@@ -73,6 +73,7 @@ const appTests = await run(process.execPath, [
   corepackEntrypoint,
   'pnpm',
   '-r',
+  '--workspace-concurrency=1',
   '--filter=@kalio/types',
   '--filter=kalio-api',
   '--filter=kalio-web',

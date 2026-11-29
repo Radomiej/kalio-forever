@@ -243,6 +243,11 @@ flowchart TB
 | `pnpm release:paid-tool-canary -- --safe-project-path <disposable-path> --confirm-paid --expected-provider <provider> --expected-model <model>` | One manually confirmed live `fs_write` canary with cleanup |
 | `pnpm release:demo-gate -- ...` | Mock gate, persistent live QA restart, then paid canary |
 
+The local gate runs test workspaces sequentially (`--workspace-concurrency=1`),
+with two Vitest workers within each workspace. This avoids overlapping native
+SQLite/filesystem tests with browser/jsdom suites on the same host. All selected
+tests and the final E2E launcher preflight remain required; timeouts are unchanged.
+
 ### Focused iteration
 
 ```powershell
