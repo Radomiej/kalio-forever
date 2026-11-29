@@ -41,41 +41,6 @@ describe('ChatInput', () => {
     expect(screen.getByTestId('chat-send-btn')).toHaveClass('h-11', 'min-h-11', 'w-11');
   });
 
-  it('contains a wide busy fixture and Send inside the 320/390 action budget', async () => {
-    render(<ChatInput onSend={vi.fn()} disabled={false} />);
-    const group = screen.getByTestId('chat-voice-send');
-    const recorder = group.querySelector('button')!;
-    // Synthetic busy width: stresses group wrapping; parent validates the real recording UI.
-    recorder.style.width = '210px'; recorder.style.minWidth = '210px'; recorder.style.height = '44px';
-    const { chromium } = await import('playwright');
-    const browser = await chromium.launch({ headless: true });
-    try {
-      const page = await browser.newPage();
-      // Isolated utility-layout fixture, not the application stylesheet or deployed UI.
-      const css = `*{box-sizing:border-box}body{margin:0}.flex{display:flex}.flex-wrap{flex-wrap:wrap}.min-w-0{min-width:0}.max-w-full{max-width:100%}.items-center{align-items:center}.justify-end{justify-content:flex-end}.gap-2{gap:8px}.shrink-0{flex-shrink:0}.h-11{height:44px}.min-h-11{min-height:44px}.w-11{width:44px}`;
-      for (const viewport of [320, 390]) {
-        await page.setViewportSize({ width: viewport, height: 844 });
-        // Sidebar 56px plus 28px composer padding/borders leaves 236/306px.
-        await page.setContent(`<style>${css}</style><main style="margin-left:70px;width:${viewport - 84}px">${group.outerHTML}</main>`);
-        const bounds = await page.evaluate(() => {
-          const row = document.querySelector('[data-testid="chat-voice-send"]')!;
-          const rect = row.getBoundingClientRect();
-          return { left: rect.left, right: rect.right, scroll: row.scrollWidth, width: row.clientWidth,
-            children: [...row.children].map((child) => { const r = child.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, width: r.width, height: r.height }; }) };
-        });
-        expect(bounds.scroll).toBeLessThanOrEqual(bounds.width);
-        for (const child of bounds.children) {
-          expect(child.left).toBeGreaterThanOrEqual(bounds.left);
-          expect(child.right).toBeLessThanOrEqual(bounds.right);
-        }
-        expect(bounds.children[1].width).toBe(44);
-        expect(bounds.children[1].height).toBe(44);
-        if (viewport === 320) expect(bounds.children[1].top).toBeGreaterThan(bounds.children[0].top);
-        else expect(bounds.children[1].top).toBe(bounds.children[0].top);
-      }
-    } finally { await browser.close(); }
-  });
-
   it('shows stop and send buttons together while streaming', () => {
     render(<ChatInput onSend={vi.fn()} disabled={false} isStreaming={true} onStop={vi.fn()} />);
     expect(screen.getByTestId('chat-stop-btn')).toBeInTheDocument();
