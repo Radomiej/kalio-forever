@@ -15,11 +15,11 @@ vi.mock('../voice/VoiceInputControl', () => ({
 // deadline. Vitest awaits teardown and propagates cleanup errors to the gate.
 const browserIt = it.extend<{ page: Page }>({
   // eslint-disable-next-line no-empty-pattern -- Vitest fixture dependency signature.
-  page: [async ({}, use) => {
+  page: [async ({}, providePage) => {
     const browser = await chromium.launch({ headless: true });
     try {
       const context = await browser.newContext();
-      await use(await context.newPage());
+      await providePage(await context.newPage());
     } finally { await browser.close(); }
   }, { scope: 'file' }],
 });
