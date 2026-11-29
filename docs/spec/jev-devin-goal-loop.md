@@ -4,6 +4,17 @@ Source: USER-20261004-03/05 in ../meetings/2026-10-04-user-notes.md. Status: par
 
 ## User outcome
 
+### Release boundary — owner decision, 2026-11-29
+
+Accepted-goal activation is disabled in 1.1.0; the complete goal loop is planned
+for 1.2. See `project-spec.md`, "Accepted-goal activation remains disabled until".
+The public runtime refuses activation with a readable `CONTRACT_VIOLATION`
+message and starts no worker. It creates no execution evidence or completion
+authorization. `goalProtocol`, `persistGoalVisit`, `openGoalWorkerAttempt` and
+`commitGoalTerminal` must be composed and proven before activation. The positive
+public worker test is explicitly pending with that reason; the public refusal
+test runs normally. Local prerequisite tests do not prove an active goal loop.
+
 ### Publication ownership — 2026-11-03
 
 `ArchitectureRegistryModule` owns the sole registry independently of chat/execution. `ArchitectureModule` imports and re-exports that leaf. `AgentFlowGoalLaunchSnapshotModule` composes the registry publication port, existing alias publisher and freshly read user policy; it imports no execution runtime. Initial `readForLaunch` and decision-time `readCurrent` share exact allowlist/publication validation. Neither snapshot grants approval, child allocation or launch authority. Production protected disclosure/decision/claim/reservation/pair wiring and the full worker/reviewer loop remain incomplete; these modules alone do not activate a goal workflow.

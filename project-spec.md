@@ -475,6 +475,12 @@ After Stop, a late Jev checkpoint may remain in immutable event history, but
 `createRun` returns the recorded cancelled run rather than an obsolete running
 object. Accepted-goal activation remains disabled until trusted adapter,
 durable visit, worker-attempt and terminal callbacks are composed and proven.
+Owner decision (2026-11-29): ship 1.1.0 with activation disabled; the goal loop
+is planned for 1.2. The four missing host callbacks are `goalProtocol`,
+`persistGoalVisit`, `openGoalWorkerAttempt` and `commitGoalTerminal`. Public
+`createRun` refuses an accepted goal with `CONTRACT_VIOLATION` and a readable
+disabled-activation message, before starting a worker or producing execution
+evidence. The positive worker integration test remains explicitly pending.
 
 Native ChatGPT image generation rejects execution profiles that inherit MCP
 servers before opening a provider connection. Image generation must not gain

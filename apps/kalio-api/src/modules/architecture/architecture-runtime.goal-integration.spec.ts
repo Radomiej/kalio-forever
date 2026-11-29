@@ -15,6 +15,7 @@ import { acceptGoalProjection, goalProjectionPolicyTargets, prepareGoalProjectio
 import { ArchitectureRegistryService } from './architecture-registry.service';
 import { DEVIN_JEV_GOAL_LOOP } from './architecture-seed-schemas.devin-jev';
 import { ArchitectureRuntimeService } from './architecture-runtime.service';
+import { ArchitectureRunsController } from './architecture-runs.controller';
 import type { ArchitectureRoleExecutor } from './architecture-role-executor';
 import type { ArchitectureRunPreparationService } from './architecture-run-preparation.service';
 import type { ArchitectureRuntimeChatProjectionService } from './architecture-runtime-chat-projection.service';
@@ -23,7 +24,7 @@ const clients: Database.Database[] = [];
 afterEach(() => { clients.splice(0).forEach(client => client.close()); });
 
 describe('actual ArchitectureRuntimeService accepted-goal entry', () => {
-  it('starts the accepted canonical goal worker through public createRun', async () => {
+  async function fixture() {
     const client = new Database(':memory:'); clients.push(client);
     const db = drizzle(client, { schema: tables });
     migrate(db, { migrationsFolder: resolve(__dirname, '../../database/migrations') });
@@ -64,11 +65,33 @@ describe('actual ArchitectureRuntimeService accepted-goal entry', () => {
       undefined, undefined,
       { persistParent: async () => undefined, persistParentSafely: async () => undefined } as unknown as ArchitectureRuntimeChatProjectionService);
 
+    return { runtime, schema, run, execute, db, repository };
+  }
+
+  it.todo('starts the accepted canonical goal worker through public createRun — pending 1.2: project-spec.md "Accepted-goal activation remains disabled until" goalProtocol, persistGoalVisit, openGoalWorkerAttempt and commitGoalTerminal are composed and proven', async () => {
+    const { runtime, schema, run, execute, db } = await fixture();
     const result = await runtime.createRun({ schemaId: schema.id, prompt: run.prompt, executionMode: 'subagent_execution', context: { goalProtocol: 1 } });
     const events = runtime.getEvents(run.id);
     expect(db.select().from(tables.auditLog).all().length).toBeGreaterThan(0);
     expect(execute.mock.calls.filter(([input]) => input.node?.id === 'devin-worker'),
       `Actual runtime ended ${result.status}/${result.errorCode}; events: ${events.map(event => `${event.type}:${event.message}`).join(' | ')}`,
     ).toHaveLength(1);
+  });
+
+  it('refuses accepted-goal activation through public createRun with a readable error and no execution proof', async () => {
+    const { runtime, schema, run, execute, repository } = await fixture();
+    const controller = new ArchitectureRunsController(runtime, vi.fn());
+    const result = await controller.create({ schemaId: schema.id, prompt: run.prompt, executionMode: 'subagent_execution', context: { goalProtocol: 1 } });
+    expect(result.status).toBe('failed');
+    expect(result.errorCode).toBe('CONTRACT_VIOLATION');
+    expect(result.failure?.message).toBe('Accepted-goal activation is disabled in Kalio 1.1.0; the goal loop is planned for 1.2. No worker has been started.');
+    expect(execute).not.toHaveBeenCalled();
+    const events = runtime.getEvents(run.id);
+    expect(events.some(event => event.type === 'node_failed' && event.failure?.message === result.failure?.message)).toBe(true);
+    expect(events.some(event => event.type === 'node_started' || event.status === 'completed')).toBe(false);
+    const stored = repository.load(run.id, run.rootSessionId)!;
+    expect(stored.packet.projection.status).toBe('accepted');
+    expect(stored.evidenceInventory).toBeNull();
+    expect(stored.completionAuthorization).toBeNull();
   });
 });

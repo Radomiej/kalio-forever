@@ -78,7 +78,10 @@ function validateState(ctx: ArchitectureGraphContext, state: ArchitectureGoalSta
 export function validateGoalGraphConfig(ctx: ArchitectureGraphContext): GraphGoalProtocolAdapter {
   const adapter = ctx.options.goalProtocol;
   const marker = ctx.options.run.context;
-  if ((Object.hasOwn(marker ?? {}, 'goalProtocol') && marker?.['goalProtocol'] !== 1) || !adapter
+  if (!adapter) {
+    throw createWorkflowError('CONTRACT_VIOLATION', 'Accepted-goal activation is disabled in Kalio 1.1.0; the goal loop is planned for 1.2. No worker has been started.', { source: 'architecture-graph-runtime', retryable: false });
+  }
+  if ((Object.hasOwn(marker ?? {}, 'goalProtocol') && marker?.['goalProtocol'] !== 1)
     || !ctx.options.run.goalPacket || ctx.options.run.schemaId !== ctx.options.schema.id
     || ctx.options.run.executionMode !== 'subagent_execution') fail();
   const ids = [adapter.workerNodeId, adapter.judgeNodeId, ...adapter.completionNodeIds];
