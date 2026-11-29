@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { SessionPanel } from './SessionPanel';
+import { useProjectStore } from '../../store/projectStore';
 import { formatRelativeTime } from './session.utils';
 import type { ChatMessage, ChatSession, Persona } from '@kalio/types';
 import { DEFAULT_TEST_PERSONA_AVATAR } from '../../test/personaFixtures';
@@ -2482,6 +2483,22 @@ describe('SessionPanel', () => {
     expect(mockAddSession).not.toHaveBeenCalled();
     expect(mockRemoveSession).not.toHaveBeenCalled();
     expect(mockState.sessions).toEqual(mockSessions);
+  });
+
+  it('quick new chat on a project header opens a draft bound to that project', async () => {
+    useProjectStore.setState({ projects: [], pendingLaunchProjectId: null });
+    mockGetProjects.mockResolvedValue([
+      { id: 'system:none', name: 'Bez projektu', path: null, kind: 'none', isSystem: true, createdAt: 1, updatedAt: 1 },
+      { id: 'proj-1', name: 'imperium-map-engine', path: 'E:/imperium', kind: 'workspace', isSystem: false, createdAt: 1, updatedAt: 1 },
+    ]);
+    render(<SessionPanel />);
+    const quick = await screen.findByRole('button', { name: 'New chat in imperium-map-engine' });
+    fireEvent.click(quick);
+    expect(mockSetActiveSession).toHaveBeenCalledWith(null);
+    expect(mockApiPost).not.toHaveBeenCalled();
+    expect(useProjectStore.getState().pendingLaunchProjectId).toBe('proj-1');
+    fireEvent.click(screen.getByTestId('new-session-btn'));
+    expect(useProjectStore.getState().pendingLaunchProjectId).toBeNull();
   });
 
   it('keeps New usable during list loading without persisting a draft', async () => {
