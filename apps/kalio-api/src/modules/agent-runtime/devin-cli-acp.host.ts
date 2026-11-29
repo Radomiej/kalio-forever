@@ -6,7 +6,7 @@ import { nanoid } from 'nanoid';
 import { createDevinCliConfig } from './devin-cli-config';
 import { suppressInheritedDevinMcp } from './devin-cli-mcp-catalog';
 import { createNdjsonFrameGuard, DevinCliAcpLifecycle } from './devin-cli-acp.lifecycle';
-import { captureExecutionCurrent, guardedAcpRequest, runGuardedDevinPrompt,
+import { captureExecutionCurrent, guardedAcpRequest, runGuardedDevinPrompt, resolveDevinAcpIdleLimits, withAcpDeadline,
   type ActiveDevinTurn, type ExecutionCurrentCheck } from './devin-cli-acp.execution-guard';
 import { assertDevinSessionModel, bindDevinSessionModel, DevinModelBindingError, devinAcpChildEnv } from './devin-cli-acp.model-selection';
 import { resolveDevinCliPath } from './devin-cli-model-catalog.service';
@@ -151,9 +151,12 @@ export class DevinAcpHost {
       return { sessionId: externalThreadId, cwd: normalizedCwd, processEpoch: restoredEpoch, resumed: true };
     }
 
-    const response = await guardedAcpRequest(check, () => connection.agent.request(methods.agent.session.new, {
+    const response = await guardedAcpRequest(check, () => withAcpDeadline(connection.agent.request(methods.agent.session.new, {
       ...sessionWorkspace,
       mcpServers: normalizedMcpServers,
+    }), resolveDevinAcpIdleLimits().sessionNewMs, () => {
+      this.logger.warn(`Devin ACP host ${this.model} did not answer session/new; restarting the Devin process.`);
+      void this.lifecycle.dispose().catch(() => { this.logger.warn('Devin ACP restart after session/new timeout is incomplete; reset is required.'); });
     }));
     const sessionId = response.sessionId?.trim();
     if (!sessionId) throw new Error('Devin ACP did not return a session id.');
@@ -397,7 +400,11 @@ export class DevinAcpHost {
       else active.onThought(update.content.text);
       return;
     }
-    if (update.sessionUpdate === 'tool_call' || update.sessionUpdate === 'tool_call_update') {
+    if (update.sessionUpdate !== 'tool_call' && update.sessionUpdate !== 'tool_call_update') {
+      active.onActivity?.(update.sessionUpdate);
+      return;
+    }
+    {
       active.onToolActivity?.({
         toolCallId: update.toolCallId,
         kind: update.kind,

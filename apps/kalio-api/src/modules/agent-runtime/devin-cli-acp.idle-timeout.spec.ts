@@ -3,7 +3,7 @@ import { methods, type ClientConnection } from '@agentclientprotocol/sdk';
 import { DevinAcpIdleTimeoutError, resolveDevinAcpIdleLimits, runGuardedDevinPrompt, type ActiveDevinTurn } from './devin-cli-acp.execution-guard';
 import type { DevinAcpPromptInput } from './devin-cli-acp.host';
 
-const limits = { idleMs: 1000, toolMs: 5000, cancelSettleMs: 200 };
+const limits = { idleMs: 1000, toolMs: 5000, cancelSettleMs: 200, sessionNewMs: 0 };
 
 function setup() {
   let resolvePrompt!: (value: { stopReason: 'end_turn' }) => void;
@@ -71,7 +71,7 @@ describe('Devin ACP idle watchdog', () => {
     expect(await f.settled).toBeInstanceOf(DevinAcpIdleTimeoutError);
   });
   it('can be disabled with 0 and reads limits from the environment', async () => {
-    expect(resolveDevinAcpIdleLimits({ DEVIN_ACP_IDLE_TIMEOUT_MS: '0', DEVIN_ACP_TOOL_IDLE_TIMEOUT_MS: '42' })).toEqual({ idleMs: 0, toolMs: 42, cancelSettleMs: 10_000 });
-    expect(resolveDevinAcpIdleLimits({ DEVIN_ACP_IDLE_TIMEOUT_MS: 'bad' })).toEqual({ idleMs: 300_000, toolMs: 1_800_000, cancelSettleMs: 10_000 });
+    expect(resolveDevinAcpIdleLimits({ DEVIN_ACP_IDLE_TIMEOUT_MS: '0', DEVIN_ACP_TOOL_IDLE_TIMEOUT_MS: '42', DEVIN_ACP_SESSION_NEW_TIMEOUT_MS: '7' })).toEqual({ idleMs: 0, toolMs: 42, cancelSettleMs: 10_000, sessionNewMs: 7 });
+    expect(resolveDevinAcpIdleLimits({ DEVIN_ACP_IDLE_TIMEOUT_MS: 'bad' })).toEqual({ idleMs: 300_000, toolMs: 1_800_000, cancelSettleMs: 10_000, sessionNewMs: 60_000 });
   });
 });

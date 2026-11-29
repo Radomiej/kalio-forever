@@ -34,7 +34,11 @@ export async function guardedAcpRequest<T>(check: ExecutionCurrentCheck | undefi
   return result;
 }
 
-export interface ActiveDevinTurn extends DevinAcpPromptInput { rejectConnection(error: Error): void }
+export interface ActiveDevinTurn extends DevinAcpPromptInput {
+  rejectConnection(error: Error): void;
+  /** Any other ACP session update (plan, non-text chunk, session info...): proof of life, re-arms the idle watchdog. */
+  onActivity?(kind: string): void;
+}
 
 export interface DevinAcpIdleLimits {
   /** No ACP update while nothing is pending. 0 disables the watchdog. */
@@ -43,18 +47,21 @@ export interface DevinAcpIdleLimits {
   toolMs: number;
   /** After session/cancel, how long to wait for the old session/prompt to settle before the ACP session is treated as poisoned. */
   cancelSettleMs: number;
+  /** Deadline for session/new; a wedged Devin process otherwise never answers and the turn hangs before any watchdog exists. 0 disables. */
+  sessionNewMs: number;
 }
 
 const DEFAULT_IDLE_MS = 5 * 60_000;
 const DEFAULT_TOOL_MS = 30 * 60_000;
 const DEFAULT_CANCEL_SETTLE_MS = 10_000;
+const DEFAULT_SESSION_NEW_MS = 60_000;
 
 export function resolveDevinAcpIdleLimits(env: NodeJS.ProcessEnv = process.env): DevinAcpIdleLimits {
   const read = (name: string, fallback: number): number => {
     const value = Number(env[name]);
     return Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback;
   };
-  return { idleMs: read('DEVIN_ACP_IDLE_TIMEOUT_MS', DEFAULT_IDLE_MS), toolMs: read('DEVIN_ACP_TOOL_IDLE_TIMEOUT_MS', DEFAULT_TOOL_MS), cancelSettleMs: read('DEVIN_ACP_CANCEL_SETTLE_MS', DEFAULT_CANCEL_SETTLE_MS) };
+  return { idleMs: read('DEVIN_ACP_IDLE_TIMEOUT_MS', DEFAULT_IDLE_MS), toolMs: read('DEVIN_ACP_TOOL_IDLE_TIMEOUT_MS', DEFAULT_TOOL_MS), cancelSettleMs: read('DEVIN_ACP_CANCEL_SETTLE_MS', DEFAULT_CANCEL_SETTLE_MS), sessionNewMs: read('DEVIN_ACP_SESSION_NEW_TIMEOUT_MS', DEFAULT_SESSION_NEW_MS) };
 }
 
 export class DevinAcpIdleTimeoutError extends Error {
@@ -103,6 +110,7 @@ export async function runGuardedDevinPrompt(connection: ClientConnection, sessio
   const active: ActiveDevinTurn = {
     ...input,
     rejectConnection,
+    onActivity: (kind) => { touch(kind); arm(); },
     onText: (text) => { touch('agent_message_chunk'); arm(); input.onText(text); },
     onThought: (text) => { touch('agent_thought_chunk'); arm(); input.onThought(text); },
     onToolActivity: (activity) => {
@@ -160,4 +168,22 @@ async function waitForPromptSettle(isSettled: () => boolean, ms: number, onTimeo
     if (Date.now() >= deadline) { onTimeout(); return; }
     await new Promise<void>((resolve) => { const t = setTimeout(resolve, Math.min(50, Math.max(ms, 1))); t.unref?.(); });
   }
+}
+
+export class DevinAcpSessionNewTimeoutError extends Error {
+  readonly code = 'LLM_TIMEOUT';
+  constructor(readonly ms: number) {
+    super(`DEVIN_ACP_SESSION_NEW_TIMEOUT: Devin did not create an ACP session within ${Math.round(ms / 1000)}s; the Devin process was restarted. Send a follow-up message to retry.`);
+    this.name = 'DevinAcpSessionNewTimeoutError';
+  }
+}
+
+/** Bound a request that has no watchdog of its own. onTimeout runs once, before the rejection. */
+export function withAcpDeadline<T>(request: Promise<T>, ms: number, onTimeout: () => void): Promise<T> {
+  if (ms <= 0) return request;
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => { onTimeout(); reject(new DevinAcpSessionNewTimeoutError(ms)); }, ms);
+    timer.unref?.();
+    request.then((value) => { clearTimeout(timer); resolve(value); }, (error: unknown) => { clearTimeout(timer); reject(error); });
+  });
 }
