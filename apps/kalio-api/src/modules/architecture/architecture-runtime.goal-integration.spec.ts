@@ -88,7 +88,7 @@ describe('actual ArchitectureRuntimeService accepted-goal entry', () => {
     expect(execute).not.toHaveBeenCalled();
     const events = runtime.getEvents(run.id);
     expect(events.some(event => event.type === 'node_failed' && event.failure?.message === result.failure?.message)).toBe(true);
-    expect(events.some(event => event.type === 'node_started' || event.status === 'completed')).toBe(false);
+    expect(events.some(event => event.type === 'node_started' || event.status === 'done')).toBe(false);
     const stored = repository.load(run.id, run.rootSessionId)!;
     expect(stored.packet.projection.status).toBe('accepted');
     expect(stored.evidenceInventory).toBeNull();
