@@ -73,7 +73,18 @@ export const AgentTurnBubble = memo(function AgentTurnBubble({ turn, toolActivit
     queuedDepthBySession,
     sessionStatusSnapshots,
     runtimeActivitySnapshots,
-  } = useAgentStore();
+  } = useAgentStore(useShallow((state) => ({
+    callIdToName: state.callIdToName,
+    toolArgProgress: turn.done ? null : state.toolArgProgress,
+    setCanvasFocus: state.setCanvasFocus,
+    cliChildProjections: state.cliChildProjections,
+    pendingBudgetApprovals: state.pendingBudgetApprovals,
+    removePendingBudgetApproval: state.removePendingBudgetApproval,
+    pendingConfirmations: state.pendingConfirmations,
+    queuedDepthBySession: state.queuedDepthBySession,
+    sessionStatusSnapshots: state.sessionStatusSnapshots,
+    runtimeActivitySnapshots: state.runtimeActivitySnapshots,
+  })));
   const pendingBudgetApprovalsForTurn = pendingBudgetApprovals[turn.sessionId] ?? [];
 
   useEffect(() => {

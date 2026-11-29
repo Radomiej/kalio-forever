@@ -20,7 +20,7 @@ export class HitlPolicyService {
     @Optional() private readonly localDecision?: HitlLocalDecisionService,
   ) {}
 
-  async resolveApproval(_request: HitlApprovalRequest): Promise<HitlApprovalResolution> {
+  async resolveApproval(_request: HitlApprovalRequest, humanOnly = false): Promise<HitlApprovalResolution> {
     const request = _request;
 
     try {
@@ -34,6 +34,8 @@ export class HitlPolicyService {
       }
       const inspection = inspectToolOperation(request);
       if (inspection) return inspection;
+      // Native sandbox escalation must retain hard-deny/inspection, but cannot delegate approval.
+      if (humanOnly) return { status: 'manual', source: 'manual' };
       if (hardRule) {
         if (hardRule.decision === 'allow') {
           if (this.delegatesToJev(config, request)) return this.resolveWithJev(config, request);

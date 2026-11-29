@@ -10,6 +10,7 @@ import { errorBoundaryMiddleware } from './middleware/error-boundary.middleware'
 import { metricsMiddleware } from './middleware/metrics.middleware';
 import { StreamProcessorService } from './stream-processor.service';
 import { ToolConfirmationService } from './tool-confirmation.service';
+import { NativeApprovalPolicyService } from './native-approval-policy.service';
 import { ToolDispatchService } from './tool-dispatch.service';
 import { SessionManagerService } from './session-manager.service';
 import { ContextAssemblyService } from './context-assembly.service';
@@ -107,6 +108,7 @@ import {
     // Services
     StreamProcessorService,
     ToolConfirmationService,
+    NativeApprovalPolicyService,
     ToolDispatchService,
     SessionManagerService,
     ContextAssemblyService,

@@ -55,7 +55,12 @@ export function isStaleRuntimeSnapshot(
     // TODO: legacy fallback. Snapshots written before the revision migration lack a durable order.
     return false;
   }
-  return incoming.run.revision <= current.run.revision;
+  // A run revision orders lifecycle changes, not its independently persisted HITL requests.
+  // session:status may arrive first with this same revision and no pending collections.
+  return incoming.run.revision < current.run.revision
+    || (incoming.run.revision === current.run.revision
+      && (incoming.run.status !== current.run.status || incoming.run.phase !== current.run.phase
+        || incoming.updatedAt < current.updatedAt));
 }
 
 function applyPendingConfirmationEntries(

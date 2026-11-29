@@ -13,9 +13,9 @@ beforeAll(async () => {
 function setup(accountType: string | null = 'chatgpt', result = png) {
   const listeners = new Set<(event: CodexServerNotification) => void>();
   const emit = (method: string, params: unknown) => listeners.forEach(fn => fn({ method, params }));
-  const rpc = vi.fn(async (method: string) => {
+  const rpc = vi.fn(async (method: string, input: Record<string, unknown>) => {
     if (method === 'account/read') return { account: accountType ? { type: accountType } : null };
-    if (method === 'thread/start') return { thread: { id: 'image-thread' } };
+    if (method === 'thread/start') return { thread: { id: 'image-thread' }, activePermissionProfile: { id: input['permissions'] } };
     if (method === 'turn/start') {
       emit('item/completed', { threadId: 'image-thread', turnId: 'image-turn', item: { type: 'imageGeneration', status: 'completed', result, savedPath: '/never/read/this.png' } });
       emit('turn/completed', { threadId: 'image-thread', turn: { id: 'image-turn', status: 'completed' } });
@@ -32,6 +32,20 @@ function setup(accountType: string | null = 'chatgpt', result = png) {
 }
 const request = { executionProfileId: 'profile', prompt: 'edit the image', size: '1024x1024', quality: 'high' as const, outputFormat: 'webp' as const };
 describe('Native ChatGPT image generation adapter', () => {
+  it('keeps image turns inside a verified minimal read profile without a legacy sandbox override', async () => {
+    const f = setup();
+    await f.service.generate(request);
+    const start = f.rpc.mock.calls.find(([method]) => method === 'thread/start') as unknown as [string, Record<string, unknown>];
+    const permissions = start[1]['permissions'];
+    expect(permissions).toEqual(expect.stringMatching(/^kalio_native_/));
+    expect(start[1]).toMatchObject({ config: { [`permissions.${String(permissions)}`]: {
+      filesystem: { ':root': 'deny', ':minimal': 'read' }, network: { enabled: false },
+    } } });
+    expect(start[1]).not.toHaveProperty('sandbox');
+    const turn = f.rpc.mock.calls.find(([method]) => method === 'turn/start') as unknown as [string, Record<string, unknown>];
+    expect(turn[1]).not.toHaveProperty('sandboxPolicy');
+  });
+
   it('reuses profile login, creates an ephemeral thread, and reports decoded dimensions and requested format', async () => {
     const f = setup();
     const result = await f.service.generate(request);
