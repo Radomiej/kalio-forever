@@ -5,12 +5,16 @@ import { AppSettingsService } from '../../database/app-settings.service';
 interface SearchConfigDto {
   provider: SearchProvider;
   apiKey?: string;
+  baseUrl?: string;
 }
 
 interface SearchConfig {
   provider: SearchProvider;
   configured: boolean;
   apiKeyMasked: string | null;
+  baseUrl: string;
+  effectiveProvider: SearchProvider;
+  automatic: boolean;
 }
 
 @Controller('search')
@@ -22,12 +26,7 @@ export class SearchController {
 
   @Get('config')
   async getConfig(): Promise<SearchConfig> {
-    const { provider, apiKey } = await this.webSearch.getConfig();
-    return {
-      provider,
-      configured: !!apiKey,
-      apiKeyMasked: apiKey ? `${apiKey.slice(0, 8)}…` : null,
-    };
+    return this.readConfig();
   }
 
   @Put('config')
@@ -36,12 +35,10 @@ export class SearchController {
     if (dto.apiKey) {
       await this.appSettings.set('search.api_key', dto.apiKey);
     }
-    const { provider, apiKey } = await this.webSearch.getConfig();
-    return {
-      provider,
-      configured: !!apiKey,
-      apiKeyMasked: apiKey ? `${apiKey.slice(0, 8)}…` : null,
-    };
+    if (dto.baseUrl) {
+      await this.appSettings.set('search.base_url', dto.baseUrl);
+    }
+    return this.readConfig();
   }
 
   @Post('test')
@@ -53,5 +50,18 @@ export class SearchController {
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : String(err) };
     }
+  }
+
+  private async readConfig(): Promise<SearchConfig> {
+    const { provider, apiKey } = await this.webSearch.getConfig();
+    const effective = await this.webSearch.resolveProvider();
+    return {
+      provider,
+      configured: !!apiKey || effective.provider === 'local-http' || effective.provider === 'duckduckgo',
+      effectiveProvider: effective.provider,
+      automatic: effective.auto,
+      apiKeyMasked: apiKey ? `${apiKey.slice(0, 8)}…` : null,
+      baseUrl: await this.webSearch.getBaseUrl(),
+    };
   }
 }

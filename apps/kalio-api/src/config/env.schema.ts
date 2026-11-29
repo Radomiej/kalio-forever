@@ -35,7 +35,9 @@ export const envSchema = Joi.object({
   KALIO_LOCAL_DECISION_TIMEOUT_MS: Joi.number().integer().min(100).max(120000).default(8000),
   // Web search (Perplexity) — optional, can be configured via Settings UI
   PERPLEXITY_API_KEY:  Joi.string().optional(),
-  PERPLEXITY_PROVIDER: Joi.string().valid('perplexity', 'perplexity-openrouter').optional(),
+  PERPLEXITY_PROVIDER: Joi.string().valid('perplexity', 'perplexity-openrouter', 'local-http', 'duckduckgo').optional(),
+  // Keyless local search service (mcp-web-search); loopback hosts only
+  KALIO_WEB_SEARCH_URL: Joi.string().uri().optional(),
   CREDENTIALS_MASTER_KEY: Joi.string().when('NODE_ENV', {
     is: 'production',
     then: Joi.string().required(),

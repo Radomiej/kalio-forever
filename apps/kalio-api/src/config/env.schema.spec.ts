@@ -2,6 +2,13 @@ import { describe, expect, it } from 'vitest';
 import { envSchema } from './env.schema';
 
 describe('envSchema', () => {
+  it('accepts the local web search URL and provider', () => {
+    const { error, value } = envSchema.validate({ DATABASE_PATH: './data/app.sqlite', WORKSPACE_ROOT: './sessions',
+      PERPLEXITY_PROVIDER: 'local-http', KALIO_WEB_SEARCH_URL: 'http://127.0.0.1:3792' });
+    expect(error).toBeUndefined();
+    expect(value.KALIO_WEB_SEARCH_URL).toBe('http://127.0.0.1:3792');
+  });
+
   it.each(['development', 'test', 'production'])('boots CLI-only configuration in %s without direct LLM settings', mode => {
     const { error, value } = envSchema.validate({
       DATABASE_PATH: './data/app.sqlite', WORKSPACE_ROOT: './sessions', NODE_ENV: mode,
