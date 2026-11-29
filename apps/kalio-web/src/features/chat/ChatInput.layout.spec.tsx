@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
+import { chromium, type Browser, type BrowserServer, type Page } from 'playwright';
 import { ChatInput } from './ChatInput';
 
 vi.mock('../../store/sessionStore', () => ({
@@ -13,19 +13,25 @@ vi.mock('../voice/VoiceInputControl', () => ({
 
 describe('ChatInput browser layout', () => {
   let browser: Browser | undefined;
-  let context: BrowserContext | undefined;
+  let server: BrowserServer | undefined;
   let page: Page;
 
   // Playwright owns the DOM here. Keep its Node transport out of jsdom and
   // browser startup/shutdown out of the unchanged 5000ms layout test budget.
   beforeAll(async () => {
-    browser = await chromium.launch({ headless: true });
-    context = await browser.newContext();
+    server = await chromium.launchServer({ headless: true });
+    browser = await chromium.connect(server.wsEndpoint());
+    const context = await browser.newContext();
     page = await context.newPage();
   });
   afterAll(async () => {
-    try { await context?.close(); }
-    finally { await browser?.close(); }
+    const disconnected = browser?.isConnected()
+      ? new Promise<void>(resolve => { browser!.once('disconnected', () => resolve()); })
+      : undefined;
+    // Dispose only the process tree returned by this fixture's launchServer.
+    // Windows graceful Chromium shutdown can outlive the hook deadline.
+    await server?.kill();
+    await disconnected;
   });
 
   it('contains a wide busy fixture and Send inside the 320/390 action budget', async () => {
