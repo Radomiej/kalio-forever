@@ -216,8 +216,6 @@ export class ArchitectureRunPreparationService {
         const personaId = this.resolveArchitecturePersonaId(dto.slotOverrides?.[slot.id] ?? slot.defaultPersonaId);
         await this.sessions.createWithId(sessionId, {
           personaId,
-          // Branches inherit the explicit root agent identity (CreateArchitectureRunDto contract).
-          ...(dto.executionProfileId ? { executionProfileId: dto.executionProfileId.trim() } : {}),
           title: `${schema.name}: ${slot.label}`,
           kind: 'subagent',
           parentSessionId: rootSessionId,
