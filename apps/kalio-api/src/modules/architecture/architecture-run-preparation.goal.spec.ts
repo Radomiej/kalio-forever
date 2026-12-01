@@ -43,6 +43,21 @@ describe('goal-enabled architecture preparation', () => {
     }, 'running')).rejects.toThrow('GOAL_ADMISSION_UNAVAILABLE');
   });
 
+  it('gives every branch session the root execution profile', async () => {
+    const sessions = { get: vi.fn(async () => ({ id: 'host' })), createWithId: vi.fn(async () => undefined) };
+    const profiles = { assertEnabled: vi.fn(async (id: string) => ({ id })) };
+    const service = new ArchitectureRunPreparationService(
+      new ArchitectureRegistryService(), sessions as unknown as SessionsService,
+      undefined, undefined, undefined, profiles as never,
+    );
+    await service.prepareRun({
+      schemaId: 'goal-master-delivery-loop', prompt: 'Task', executionProfileId: ' codex-sol ', executionMode: 'subagent_execution',
+    }, 'running');
+    const calls = sessions.createWithId.mock.calls as unknown as Array<[string, { executionProfileId?: string }]>;
+    expect(calls.length).toBeGreaterThan(1);
+    for (const [, input] of calls) expect(input.executionProfileId).toBe('codex-sol');
+  });
+
   it('preserves marker-free legacy preparation', async () => {
     const prepared = await fixture().prepareRun({
       schemaId: 'strategic-decision-council', prompt: 'Legacy task',
