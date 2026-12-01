@@ -52,7 +52,13 @@ export class ClaudeAgentSdkLLMSource implements ILLMSource {
     let finished = false;
     let streamError: Error | undefined;
     let partialTextSeen = false;
+    let partialThinkingSeen = false;
+    let textEmitted = false;
     let boundSessionId: string | undefined;
+    const limits = claudeSdkIdleLimits();
+    let idleTimer: ReturnType<typeof setTimeout> | undefined;
+    let nativeToolInFlight = false;
+    let pendingApprovals = 0;
 
     const enqueue = (chunk: InternalLLMChunk): void => {
       queue.push(chunk);
@@ -60,10 +66,27 @@ export class ClaudeAgentSdkLLMSource implements ILLMSource {
     };
     const finish = (error?: Error): void => {
       if (finished) return;
+      if (idleTimer) clearTimeout(idleTimer);
       streamError = error;
       finished = true;
       waiters.splice(0).forEach((wake) => wake());
     };
+    // Kalio-owned waits (tool execution incl. its HITL, native approvals) pause the watchdog:
+    // a human may legitimately take long, and those waits are visible and stoppable elsewhere.
+    const armIdle = (): void => {
+      if (idleTimer) clearTimeout(idleTimer);
+      idleTimer = undefined;
+      if (finished || bridge.pendingCount > 0 || pendingApprovals > 0) return;
+      const ms = nativeToolInFlight ? limits.toolMs : limits.idleMs;
+      if (ms <= 0) return;
+      idleTimer = setTimeout(() => {
+        finish(new ClaudeAgentSdkIdleTimeoutError(ms, nativeToolInFlight));
+        controller.abort('CLAUDE_SDK_IDLE_TIMEOUT');
+        bridge.failAll('Claude Agent SDK turn timed out.');
+      }, ms);
+      idleTimer.unref?.();
+    };
+    bridge.onIdleChange = armIdle;
     const abortHandler = (): void => {
       controller.abort(params.abortSignal?.reason);
       bridge.failAll('Claude Agent SDK turn was aborted.');
@@ -78,10 +101,10 @@ export class ClaudeAgentSdkLLMSource implements ILLMSource {
     const kalioToolMetas = params.tools.filter(isClaudeKalioTool);
     const providerToolNames = normalizeProviderToolNames(params.providerToolNames);
     const sdkTools = kalioToolMetas.map((meta) => buildSdkTool(meta, bridge, enqueue, controller.signal));
-    const autoAllowedTools = kalioToolMetas
-      .filter((meta) => !meta.requiresConfirmation)
-      .map((meta) => `mcp__kalio__${meta.name}`);
-    const autoAllowedToolNames = new Set(autoAllowedTools);
+    // Kalio tools run through Kalio's dispatcher, which owns confirmation (HITL, policy, sub-agent
+    // auto-approval and session-tree replay). A second SDK-level prompt duplicated that gate, bypassed
+    // the sub-agent policy and left architecture branches waiting on an approval no UI surfaced.
+    const autoAllowedToolNames = new Set(kalioToolMetas.map((meta) => `mcp__kalio__${meta.name}`));
     const mcpServer = createSdkMcpServer({
       name: 'kalio',
       version: '1',
@@ -113,10 +136,18 @@ export class ClaudeAgentSdkLLMSource implements ILLMSource {
               if (autoAllowedToolNames.has(toolName)) {
                 return { behavior: 'allow' as const, toolUseID: options.toolUseID };
               }
-              const decision = await params.onNativeApprovalRequested?.({
-                method: 'claude.native_approval',
-                params: { toolName, input, toolUseId: options.toolUseID, title: options.title },
-              });
+              pendingApprovals += 1;
+              armIdle();
+              let decision: Awaited<ReturnType<NonNullable<typeof params.onNativeApprovalRequested>>> | undefined;
+              try {
+                decision = await params.onNativeApprovalRequested?.({
+                  method: 'claude.native_approval',
+                  params: { toolName, input, toolUseId: options.toolUseID, title: options.title },
+                });
+              } finally {
+                pendingApprovals -= 1;
+                armIdle();
+              }
               return decision === 'accept'
                 ? { behavior: 'allow' as const, toolUseID: options.toolUseID }
                 : { behavior: 'deny' as const, message: `Kalio rejected Claude tool ${toolName}.`, toolUseID: options.toolUseID };
@@ -125,8 +156,16 @@ export class ClaudeAgentSdkLLMSource implements ILLMSource {
           },
         });
 
+        armIdle();
         for await (const message of stream) {
           if (controller.signal.aborted) break;
+          if (message.type === 'assistant') {
+            nativeToolInFlight = message.message.content.some((block) => isRecord(block)
+              && block['type'] === 'tool_use' && typeof block['name'] === 'string' && !block['name'].startsWith('mcp__kalio__'));
+          } else if (message.type === 'user' || message.type === 'result') {
+            nativeToolInFlight = false;
+          }
+          armIdle();
           if (message.type === 'system' && message.subtype === 'init') {
             boundSessionId = message.session_id;
             await params.onExternalThreadBound?.(message.session_id, {
@@ -153,15 +192,18 @@ export class ClaudeAgentSdkLLMSource implements ILLMSource {
               partialTextSeen = true;
               enqueue({ type: 'text_delta', delta: blockDelta['text'] });
             } else if (blockDelta['type'] === 'thinking_delta' && typeof blockDelta['thinking'] === 'string') {
+              partialThinkingSeen = true;
               enqueue({ type: 'thinking_delta', delta: blockDelta['thinking'] });
             }
             continue;
           }
-          if (message.type === 'assistant' && !partialTextSeen) {
+          if (message.type === 'assistant') {
+            // Full assistant messages repeat what partial deltas already streamed; emit only unseen kinds.
             for (const block of message.message.content) {
-              if (isRecord(block) && block['type'] === 'text' && typeof block['text'] === 'string') {
+              if (!partialTextSeen && isRecord(block) && block['type'] === 'text' && typeof block['text'] === 'string') {
+                textEmitted = true;
                 enqueue({ type: 'text_delta', delta: block['text'] });
-              } else if (isRecord(block) && block['type'] === 'thinking' && typeof block['thinking'] === 'string') {
+              } else if (!partialThinkingSeen && isRecord(block) && block['type'] === 'thinking' && typeof block['thinking'] === 'string') {
                 enqueue({ type: 'thinking_delta', delta: block['thinking'] });
               }
             }
@@ -169,7 +211,7 @@ export class ClaudeAgentSdkLLMSource implements ILLMSource {
           }
           if (message.type === 'result') {
             if (message.subtype === 'success') {
-              if (!partialTextSeen && message.result.trim()) enqueue({ type: 'text_delta', delta: message.result });
+              if (!partialTextSeen && !textEmitted && message.result.trim()) enqueue({ type: 'text_delta', delta: message.result });
               enqueue({ type: 'done' });
               finish();
             } else {
@@ -196,6 +238,8 @@ export class ClaudeAgentSdkLLMSource implements ILLMSource {
       }
       if (streamError) throw streamError;
     } finally {
+      if (idleTimer) clearTimeout(idleTimer);
+      bridge.onIdleChange = undefined;
       params.abortSignal?.removeEventListener('abort', abortHandler);
       bridge.failAll('Claude Agent SDK turn ended before the tool result was returned.');
       if (boundSessionId) {
@@ -205,13 +249,36 @@ export class ClaudeAgentSdkLLMSource implements ILLMSource {
   }
 }
 
+const DEFAULT_IDLE_MS = 5 * 60_000;
+const DEFAULT_TOOL_IDLE_MS = 30 * 60_000;
+
+export function claudeSdkIdleLimits(env: NodeJS.ProcessEnv = process.env): { idleMs: number; toolMs: number } {
+  const read = (name: string, fallback: number): number => {
+    const value = Number(env[name]);
+    return env[name] !== undefined && Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback;
+  };
+  return { idleMs: read('CLAUDE_SDK_IDLE_TIMEOUT_MS', DEFAULT_IDLE_MS), toolMs: read('CLAUDE_SDK_TOOL_IDLE_TIMEOUT_MS', DEFAULT_TOOL_IDLE_MS) };
+}
+
+export class ClaudeAgentSdkIdleTimeoutError extends Error {
+  readonly code = 'LLM_TIMEOUT';
+  constructor(readonly idleMs: number, readonly toolInProgress: boolean) {
+    super(`CLAUDE_SDK_IDLE_TIMEOUT: Claude sent no update for ${Math.round(idleMs / 1000)}s`
+      + `${toolInProgress ? ' while a native tool was in progress' : ''}; the turn was cancelled. Send a follow-up message to retry.`);
+  }
+}
+
 class ToolResultBridge {
   private readonly pending = new Map<string, { resolve: (result: ToolResult) => void }>();
+  onIdleChange?: () => void;
+
+  get pendingCount(): number { return this.pending.size; }
 
   wait(callId: string, abortSignal: AbortSignal): Promise<ToolResult> {
     if (abortSignal.aborted) return Promise.resolve(abortedToolResult(callId));
     return new Promise((resolve) => {
       this.pending.set(callId, { resolve });
+      this.onIdleChange?.();
       abortSignal.addEventListener('abort', () => {
         this.resolve(callId, abortedToolResult(callId));
       }, { once: true });
@@ -223,6 +290,7 @@ class ToolResultBridge {
     if (!pending) return;
     this.pending.delete(callId);
     pending.resolve(result);
+    this.onIdleChange?.();
   }
 
   failAll(message: string): void {

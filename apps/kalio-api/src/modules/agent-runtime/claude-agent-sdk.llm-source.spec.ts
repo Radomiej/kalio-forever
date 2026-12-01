@@ -182,14 +182,73 @@ describe('ClaudeAgentSdkLLMSource', () => {
       behavior: 'allow',
       toolUseID: 'read-1',
     });
-    expect(approval).toHaveBeenCalledWith(expect.objectContaining({
-      method: 'claude.native_approval',
-      params: expect.objectContaining({ toolName: 'mcp__kalio__vfs_write', toolUseId: 'write-1' }),
+    // Kalio's dispatcher owns confirmation for its own tools; the SDK must not add a second gate.
+    expect(approval).not.toHaveBeenCalledWith(expect.objectContaining({
+      params: expect.objectContaining({ toolName: 'mcp__kalio__vfs_write' }),
     }));
+    expect(approval).toHaveBeenCalledTimes(1);
     expect(approval).toHaveBeenCalledWith(expect.objectContaining({
       method: 'claude.native_approval',
       params: expect.objectContaining({ toolName: 'Read', toolUseId: 'read-1' }),
     }));
+  });
+});
+
+describe('ClaudeAgentSdkLLMSource reliability', () => {
+  const base = { messages: messages() as never, sessionId: 'kalio-session', messageId: 'm', executionProfile: profile };
+
+  it('does not repeat streamed thinking when the full assistant message arrives', async () => {
+    sdk.query.mockReturnValue((async function* () {
+      yield { type: 'stream_event', event: { type: 'content_block_delta', delta: { type: 'thinking_delta', thinking: 'plan' } } };
+      yield { type: 'assistant', message: { content: [{ type: 'thinking', thinking: 'plan' }, { type: 'text', text: 'Hi.' }] } };
+      yield { type: 'result', subtype: 'success', result: 'Hi.', errors: [] };
+    })());
+    const chunks = await collect(new ClaudeAgentSdkLLMSource().stream({ ...base, tools: [] }));
+    expect(chunks).toEqual([
+      { type: 'thinking_delta', delta: 'plan' },
+      { type: 'text_delta', delta: 'Hi.' },
+      { type: 'done' },
+    ]);
+  });
+
+  it('fails a silent turn with LLM_TIMEOUT instead of hanging', async () => {
+    vi.stubEnv('CLAUDE_SDK_IDLE_TIMEOUT_MS', '30');
+    try {
+      sdk.query.mockImplementation(({ options }: { options: { abortController: AbortController } }) => (async function* () {
+        yield { type: 'system', subtype: 'init', session_id: 's', claude_code_version: '2', model: 'm' };
+        await new Promise((resolve) => options.abortController.signal.addEventListener('abort', resolve, { once: true }));
+      })());
+      await expect(collect(new ClaudeAgentSdkLLMSource().stream({ ...base, tools: [] })))
+        .rejects.toMatchObject({ code: 'LLM_TIMEOUT', message: expect.stringContaining('CLAUDE_SDK_IDLE_TIMEOUT') });
+    } finally {
+      vi.unstubAllEnvs();
+      sdk.query.mockReset();
+    }
+  });
+
+  it('pauses the watchdog while a Kalio tool (and its approval) is pending', async () => {
+    vi.stubEnv('CLAUDE_SDK_IDLE_TIMEOUT_MS', '30');
+    try {
+      let resultHandler: ((callId: string, result: ToolResult) => void) | undefined;
+      sdk.tool.mockClear();
+      sdk.query.mockImplementation(() => (async function* () {
+        yield { type: 'system', subtype: 'init', session_id: 's', claude_code_version: '2', model: 'm' };
+        const definition = sdk.tool.mock.results[0]?.value as { handler: (args: Record<string, unknown>) => Promise<unknown> };
+        await definition.handler({ path: 'README.md' });
+        yield { type: 'result', subtype: 'success', result: 'Done.', errors: [] };
+      })());
+      const iterator = new ClaudeAgentSdkLLMSource().stream({
+        ...base, tools: [toolMeta], toolResultChannel: { setHandler: (handler) => { resultHandler = handler; } },
+      })[Symbol.asyncIterator]();
+      const call = await iterator.next();
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      const callId = (call.value as { callId: string }).callId;
+      resultHandler?.(callId, { callId, status: 'success', data: {} });
+      expect(await collectIterator(iterator)).toContainEqual({ type: 'done' });
+    } finally {
+      vi.unstubAllEnvs();
+      sdk.query.mockReset();
+    }
   });
 });
 
