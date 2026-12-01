@@ -21,6 +21,7 @@ const SUBAGENT_AUTO_APPROVE_TOOL_NAMES = new Set([
   'spawn_cli_agent',
   'message_cli_agent',
   'fs_write',
+  'fs_edit',
   'terminal_spawn',
 ]);
 

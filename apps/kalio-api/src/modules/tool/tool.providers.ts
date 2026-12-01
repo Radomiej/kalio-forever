@@ -7,6 +7,7 @@ import { MessageSubagentTool, SpawnSubagentTool, SubagentTool } from './tools/su
 import { FsReadTool } from './tools/fs-read.tool';
 import { FsListTool } from './tools/fs-list.tool';
 import { FsWriteTool } from './tools/fs-write.tool';
+import { FsEditTool } from './tools/fs-edit.tool';
 import { KVWriteTool, KVReadTool, KVListTool, KVDeleteTool } from './tools/kv.tools';
 import { GrepSearchTool, FileSearchTool } from './tools/file-search.tools';
 import { TerminalSpawnTool, TerminalListTool, TerminalOutputTool, TerminalKillTool } from './tools/terminal.tools';
@@ -38,7 +39,7 @@ import { RefreshProjectContextTool, SearchProjectContextTool } from './tools/pro
 export const TOOL_PROVIDER_CLASSES = [
   VFSWriteTool, VFSReadTool, VFSListTool, VFSGrepSearchTool, VFSFileSearchTool,
   SubagentTool, SpawnSubagentTool, MessageSubagentTool,
-  FsReadTool, FsListTool, FsWriteTool,
+  FsReadTool, FsListTool, FsWriteTool, FsEditTool,
   KVWriteTool, KVReadTool, KVListTool, KVDeleteTool,
   GrepSearchTool, FileSearchTool,
   TerminalSpawnTool, TerminalListTool, TerminalOutputTool, TerminalKillTool,

@@ -354,6 +354,7 @@ function hasLaterIndependentHostVerification(events: ArchitectureExecutionEvent[
       if (event.type === 'tool_call' && eventStatus === 'success') {
         // TODO: legacy fallback - older events only persisted raw tool names, not WorkflowEvidence.
         hasHostWrite ||= eventToolName === 'fs_write'
+          || eventToolName === 'fs_edit'
           || eventToolName === 'vfs_write';
         hasBuildEvidence ||= eventToolName === 'terminal_spawn'
           || eventToolName === 'terminal_output';
@@ -371,6 +372,7 @@ function hasLaterIndependentHostVerification(events: ArchitectureExecutionEvent[
     // TODO: legacy fallback - prefer WorkflowEvidence VFS_WRITE/BUILD_RESULT for new runtime events.
     hasHostWrite ||= successfulToolNames.some((name) => (
       name === 'fs_write'
+      || name === 'fs_edit'
       || name === 'vfs_write'
     ));
     hasBuildEvidence ||= successfulToolNames.some((name) => (

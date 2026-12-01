@@ -56,7 +56,7 @@ export function blockingGameBrowserEvidence(input: ArchitectureGraphFinalization
   const isSuccessfulTool = (event: ArchitectureExecutionEvent) => event.type === 'tool_call'
     && event.data?.event === 'tool:result' && (event.data.status ?? event.data.toolStatus) === 'success';
   const lastWrite = [...input.events].reverse().find(event => isSuccessfulTool(event)
-    && ['fs_write', 'vfs_write'].some(name => event.data?.toolName === name));
+    && ['fs_write', 'fs_edit', 'vfs_write'].some(name => event.data?.toolName === name));
   for (const nodeId of ['input-qa', 'loop-qa']) {
     const events = input.events.filter(event => event.nodeId === nodeId);
     const start = events.map(event => event.type).lastIndexOf('node_started');
@@ -245,6 +245,7 @@ function hasSuccessfulToolExecutorEvidence(data: Record<string, unknown> | undef
     || name === 'fs_list'
     || name === 'fs_read'
     || name === 'fs_write'
+    || name === 'fs_edit'
     || name === 'terminal_output'
     || name === 'terminal_spawn'
     || name === 'run_cli_agent'
@@ -375,7 +376,7 @@ function hasMaterializationEvidence(evidence: ToolEvidence, incomingEvents: Arch
 }
 
 function hasOwnMaterializationEvidence(evidence: ToolEvidence): boolean {
-  return evidence.successfulToolNames.some((name) => name === 'vfs_write' || name === 'fs_write')
+  return evidence.successfulToolNames.some((name) => name === 'vfs_write' || name === 'fs_write' || name === 'fs_edit')
     || hasCliMaterializationEvidence(evidence);
 }
 

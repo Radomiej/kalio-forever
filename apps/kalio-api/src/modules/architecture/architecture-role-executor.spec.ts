@@ -994,7 +994,7 @@ describe('ArchitectureRoleExecutorService', () => {
     expect(call?.maxIterations).toBe(30);
     expect(call?.objective).toContain('Slot: Implementer (tool_executor)');
     expect(call?.objective).toContain('Act as an execution slot, not a planner.');
-    expect(call?.objective).toContain('create or update the required artifacts first with vfs_write, fs_write, or a durable CLI child agent');
+    expect(call?.objective).toContain('create or update the required artifacts first with vfs_write, fs_edit (surgical change to an existing host file), fs_write (new host file), or a durable CLI child agent');
     expect(call?.objective).toContain('An implementer cannot pass by only inspecting an existing artifact or running build/test commands');
     expect(call?.objective).toContain('build-only work belongs to verifier slots');
     expect(call?.objective).toContain('Do not spend early tool calls on environment probes');
@@ -1227,7 +1227,7 @@ describe('ArchitectureRoleExecutorService', () => {
     });
 
     const call = vi.mocked(subagentRuntime.runSubagent).mock.calls[0]?.[0];
-    expect(call?.autoApproveTools).toEqual(['vfs_write', 'spawn_cli_agent', 'message_cli_agent', 'fs_write']);
+    expect(call?.autoApproveTools).toEqual(['vfs_write', 'spawn_cli_agent', 'message_cli_agent', 'fs_write', 'fs_edit']);
   });
 
   it('grants terminal tools to tool executor slots only when an execution cwd is configured', async () => {
@@ -1663,8 +1663,8 @@ describe('ArchitectureRoleExecutorService', () => {
       projectPath: 'C:\\Projekty\\TurboProject2',
       autoApproveArchitectureProjectWrites: true,
     });
-    expect(call?.autoApproveTools).toEqual(['vfs_write', 'spawn_cli_agent', 'message_cli_agent', 'fs_write']);
-    expect(call?.objective).toContain('use fs_write for host project files');
+    expect(call?.autoApproveTools).toEqual(['vfs_write', 'spawn_cli_agent', 'message_cli_agent', 'fs_write', 'fs_edit']);
+    expect(call?.objective).toContain('use fs_edit to change existing host project files and fs_write only to create new ones');
   });
 
   it('lets implementer slots own durable CLI child implementation and exposes child session evidence downstream', async () => {

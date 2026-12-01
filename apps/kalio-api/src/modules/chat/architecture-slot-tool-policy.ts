@@ -16,7 +16,7 @@ const ARCHITECTURE_TOOL_EXECUTOR_TOOL_NAMES = new Set([
   'vfs_write',
 ]);
 const ARCHITECTURE_PROJECT_READ_TOOL_NAMES = new Set(['fs_list', 'fs_read']);
-const ARCHITECTURE_PROJECT_WRITE_TOOL_NAMES = new Set(['fs_write']);
+const ARCHITECTURE_PROJECT_WRITE_TOOL_NAMES = new Set(['fs_write', 'fs_edit']);
 const ARCHITECTURE_TERMINAL_TOOL_NAMES = new Set(['terminal_spawn', 'terminal_output', 'terminal_list']);
 const ARCHITECTURE_SUBAGENT_TOOL_NAMES = new Set(['run_subagent', 'spawn_subagent', 'message_subagent']);
 const ARCHITECTURE_CLI_AGENT_TOOL_NAMES = new Set([
@@ -138,6 +138,7 @@ export function buildArchitectureSlotToolPolicy(
     allowed.add('vfs_write');
     if (canAutoApproveProjectWrites(context)) {
       allowed.add('fs_write');
+      allowed.add('fs_edit');
     }
     if (hasLocalProjectContext) {
       for (const name of ARCHITECTURE_PROJECT_READ_TOOL_NAMES) {
@@ -166,7 +167,7 @@ export function buildArchitectureSlotToolPolicy(
 }
 
 function requiresConfirmationByDefault(toolName: string): boolean {
-  return toolName === 'fs_write' || toolName === 'vfs_write' || toolName === 'terminal_spawn';
+  return toolName === 'fs_write' || toolName === 'fs_edit' || toolName === 'vfs_write' || toolName === 'terminal_spawn';
 }
 
 function hasIncomingReadEvidence(events: ArchitectureExecutionEvent[] | undefined): boolean {
