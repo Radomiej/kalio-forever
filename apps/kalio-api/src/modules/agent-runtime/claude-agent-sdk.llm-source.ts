@@ -113,6 +113,7 @@ export class ClaudeAgentSdkLLMSource implements ILLMSource {
       alwaysLoad: true,
     });
 
+    const maxTurns = claudeSdkMaxTurns();
     const consume = async (): Promise<void> => {
       try {
         const claudeExecutable = await resolveClaudeAgentSdkExecutable();
@@ -123,7 +124,7 @@ export class ClaudeAgentSdkLLMSource implements ILLMSource {
             cwd: params.cwd,
             model: profile.model || params.model,
             effort: normalizeEffort(profile.reasoningEffort),
-            maxTurns: 8,
+            maxTurns,
             settingSources: [],
             strictMcpConfig: true,
             systemPrompt: buildSystemPrompt(params.messages, providerToolNames),
@@ -225,6 +226,8 @@ export class ClaudeAgentSdkLLMSource implements ILLMSource {
               }
               enqueue({ type: 'done' });
               finish();
+            } else if (message.subtype === 'error_max_turns') {
+              finish(new Error(`Claude used all ${maxTurns} agentic turns without finishing; raise CLAUDE_SDK_MAX_TURNS or split the task.`));
             } else if (message.subtype === 'error_max_structured_output_retries') {
               finish(structuredOutputError('Claude Agent SDK could not produce output matching the requested schema.'));
             } else {
@@ -271,6 +274,14 @@ export function claudeSdkIdleLimits(env: NodeJS.ProcessEnv = process.env): { idl
     return env[name] !== undefined && Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback;
   };
   return { idleMs: read('CLAUDE_SDK_IDLE_TIMEOUT_MS', DEFAULT_IDLE_MS), toolMs: read('CLAUDE_SDK_TOOL_IDLE_TIMEOUT_MS', DEFAULT_TOOL_IDLE_MS) };
+}
+
+const DEFAULT_MAX_TURNS = 60;
+
+/** Agentic turns (model ↔ tool round trips) allowed in one Kalio turn; implementers routinely need more than a handful. */
+export function claudeSdkMaxTurns(env: NodeJS.ProcessEnv = process.env): number {
+  const value = Number(env['CLAUDE_SDK_MAX_TURNS']);
+  return Number.isInteger(value) && value > 0 ? value : DEFAULT_MAX_TURNS;
 }
 
 export class ClaudeAgentSdkIdleTimeoutError extends Error {

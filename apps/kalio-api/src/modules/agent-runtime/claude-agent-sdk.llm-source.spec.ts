@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { ExecutionProfile, ToolMeta, ToolResult } from '@kalio/types';
-import { ClaudeAgentSdkLLMSource } from './claude-agent-sdk.llm-source';
+import { ClaudeAgentSdkLLMSource, claudeSdkMaxTurns } from './claude-agent-sdk.llm-source';
 
 const sdk = vi.hoisted(() => ({
   query: vi.fn(),
@@ -240,6 +240,18 @@ describe('ClaudeAgentSdkLLMSource reliability', () => {
     })());
     await expect(collect(new ClaudeAgentSdkLLMSource().stream({ ...base, tools: [], structuredOutput: routerSchema })))
       .rejects.toMatchObject({ code: 'LLM_BAD_STRUCTURED_OUTPUT' });
+  });
+
+  it('allows implementer-sized tool loops (not 8 turns) and names the limit when it is hit', async () => {
+    expect(claudeSdkMaxTurns({})).toBe(60);
+    expect(claudeSdkMaxTurns({ CLAUDE_SDK_MAX_TURNS: '12' })).toBe(12);
+    expect(claudeSdkMaxTurns({ CLAUDE_SDK_MAX_TURNS: 'x' })).toBe(60);
+    sdk.query.mockReturnValue((async function* () {
+      yield { type: 'result', subtype: 'error_max_turns', errors: [] };
+    })());
+    await expect(collect(new ClaudeAgentSdkLLMSource().stream({ ...base, tools: [] })))
+      .rejects.toThrow('CLAUDE_SDK_MAX_TURNS');
+    expect(sdk.query).toHaveBeenLastCalledWith(expect.objectContaining({ options: expect.objectContaining({ maxTurns: 60 }) }));
   });
 
   it('fails a silent turn with LLM_TIMEOUT instead of hanging', async () => {
