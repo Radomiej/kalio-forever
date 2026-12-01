@@ -211,6 +211,37 @@ describe('ClaudeAgentSdkLLMSource reliability', () => {
     ]);
   });
 
+  const routerSchema = { name: 'architecture_router_output', schema: { type: 'object', properties: { nextAction: { type: 'string' } } } };
+
+  it('requests SDK structured output and emits it so router slots can route (ACCEPT must not fall back)', async () => {
+    const decision = { nextAction: 'route_to', targetNodeId: 'final-artifact' };
+    sdk.query.mockReturnValue((async function* () {
+      yield { type: 'result', subtype: 'success', result: 'ACCEPT', structured_output: decision, errors: [] };
+    })());
+    const chunks = await collect(new ClaudeAgentSdkLLMSource().stream({ ...base, tools: [], structuredOutput: routerSchema }));
+    expect(sdk.query).toHaveBeenLastCalledWith(expect.objectContaining({
+      options: expect.objectContaining({ outputFormat: { type: 'json_schema', schema: routerSchema.schema } }),
+    }));
+    expect(chunks).toEqual([
+      { type: 'text_delta', delta: 'ACCEPT' },
+      { type: 'structured_output', value: decision },
+      { type: 'done' },
+    ]);
+  });
+
+  it('fails with a repairable structured-output error instead of silently dropping the route', async () => {
+    sdk.query.mockReturnValue((async function* () {
+      yield { type: 'result', subtype: 'success', result: 'Goal Master Judgment: ACCEPT', errors: [] };
+    })());
+    await expect(collect(new ClaudeAgentSdkLLMSource().stream({ ...base, tools: [], structuredOutput: routerSchema })))
+      .rejects.toMatchObject({ code: 'LLM_BAD_STRUCTURED_OUTPUT' });
+    sdk.query.mockReturnValue((async function* () {
+      yield { type: 'result', subtype: 'error_max_structured_output_retries', errors: [] };
+    })());
+    await expect(collect(new ClaudeAgentSdkLLMSource().stream({ ...base, tools: [], structuredOutput: routerSchema })))
+      .rejects.toMatchObject({ code: 'LLM_BAD_STRUCTURED_OUTPUT' });
+  });
+
   it('fails a silent turn with LLM_TIMEOUT instead of hanging', async () => {
     vi.stubEnv('CLAUDE_SDK_IDLE_TIMEOUT_MS', '30');
     try {

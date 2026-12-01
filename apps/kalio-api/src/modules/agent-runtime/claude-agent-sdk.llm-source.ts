@@ -132,6 +132,9 @@ export class ClaudeAgentSdkLLMSource implements ILLMSource {
             env: localClaudeEnvironment(),
             ...(claudeExecutable ? { pathToClaudeCodeExecutable: claudeExecutable } : {}),
             ...(params.externalThreadId ? { resume: params.externalThreadId } : {}),
+            ...(params.structuredOutput
+              ? { outputFormat: { type: 'json_schema' as const, schema: params.structuredOutput.schema } }
+              : {}),
             canUseTool: async (toolName, input, options) => {
               if (autoAllowedToolNames.has(toolName)) {
                 return { behavior: 'allow' as const, toolUseID: options.toolUseID };
@@ -212,8 +215,18 @@ export class ClaudeAgentSdkLLMSource implements ILLMSource {
           if (message.type === 'result') {
             if (message.subtype === 'success') {
               if (!partialTextSeen && !textEmitted && message.result.trim()) enqueue({ type: 'text_delta', delta: message.result });
+              if (params.structuredOutput) {
+                const value = message.structured_output ?? parseJsonValue(message.result);
+                if (value === undefined) {
+                  finish(structuredOutputError('Claude Agent SDK finished without the requested structured output.'));
+                  continue;
+                }
+                enqueue({ type: 'structured_output', value });
+              }
               enqueue({ type: 'done' });
               finish();
+            } else if (message.subtype === 'error_max_structured_output_retries') {
+              finish(structuredOutputError('Claude Agent SDK could not produce output matching the requested schema.'));
             } else {
               finish(new Error(message.errors.join('; ') || `Claude Agent SDK ended with ${message.subtype}.`));
             }
@@ -423,4 +436,18 @@ function contentText(content: ContextManagedLLMMessage['content']): string {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function parseJsonValue(text: string): unknown {
+  const trimmed = text.trim();
+  if (!trimmed.startsWith('{') && !trimmed.startsWith('[')) return undefined;
+  try {
+    return JSON.parse(trimmed) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+function structuredOutputError(message: string): Error & { code: 'LLM_BAD_STRUCTURED_OUTPUT' } {
+  return Object.assign(new Error(message), { code: 'LLM_BAD_STRUCTURED_OUTPUT' as const });
 }
