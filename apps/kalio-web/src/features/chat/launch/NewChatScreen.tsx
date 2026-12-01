@@ -1,6 +1,6 @@
 import { imageInputBlockReason, useComposerImages } from '../composerImages';
 import { ChevronDown, Play } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ExecutionProfile, Persona, Project } from '@kalio/types';
 import type { ArchitectSchema } from '../../architect/architect.types';
 import { PersonaCombobox } from './PersonaCombobox';
@@ -9,6 +9,8 @@ import { CodeIntelligenceQuickTrust } from './CodeIntelligenceQuickTrust';
 import { ExecutionProfileCombobox } from './ExecutionProfileCombobox';
 import { VoiceInputControl } from '../../voice/VoiceInputControl';
 import { getLaunchSpeechScope } from '../../voice/voiceApi';
+import { useSessionStore } from '../../../store/sessionStore';
+import { countWorkflowUse, sortWorkflowOptionsByUse } from './workflowUsage';
 
 const WELCOME_PROMPTS = [
   'What can you do?',
@@ -97,7 +99,12 @@ export function NewChatScreen({
   const personaOptions: LaunchOption[] = personas.length > 0
     ? personas.map((persona) => ({ id: persona.id, label: persona.name, executionProfileId: persona.executionProfileId }))
     : [{ id: 'default', label: 'Default' }];
-  const workflowOptions: LaunchOption[] = architectures.map((schema) => ({ id: schema.id, label: schema.name }));
+  const sessions = useSessionStore((state) => state.sessions);
+  const workflowUseCounts = useMemo(() => countWorkflowUse(sessions), [sessions]);
+  const workflowOptions: LaunchOption[] = sortWorkflowOptionsByUse(
+    architectures.map((schema) => ({ id: schema.id, label: schema.name })),
+    workflowUseCounts,
+  );
   const activeWorkflowId = resolveWorkflowSelection(selectedArchitectureId, lastWorkflowId, workflowOptions);
   const activeArchitecture = workflowOptions.find((schema) => schema.id === activeWorkflowId) ?? null;
   const activePersona = personaOptions.find((persona) => persona.id === selectedPersonaId) ?? personaOptions[0] ?? null;
@@ -256,7 +263,9 @@ export function NewChatScreen({
                     <option value="">No workflows available</option>
                   ) : (
                     workflowOptions.map((schema) => (
-                      <option key={schema.id} value={schema.id}>{schema.label}</option>
+                      <option key={schema.id} value={schema.id}>
+                        {workflowUseCounts[schema.id] ? `${schema.label} · ${workflowUseCounts[schema.id]}×` : schema.label}
+                      </option>
                     ))
                   )}
                 </select>

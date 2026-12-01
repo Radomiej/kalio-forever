@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { NewChatScreen } from './NewChatScreen';
+import { useSessionStore } from '../../../store/sessionStore';
 
 vi.mock('./PersonaCombobox', () => ({ PersonaCombobox: () => <span>Persona control</span> }));
 vi.mock('./ExecutionProfileCombobox', () => ({ ExecutionProfileCombobox: () => <span>Runtime control</span> }));
@@ -130,4 +131,24 @@ it.each(['codex-app-server', 'devin-cli-acp'] as const)(
   expect(onRunImagePrompt).toHaveBeenCalledExactlyOnceWith('Look at this', 'codex', [image]);
   expect(onRunPrompt).not.toHaveBeenCalled();
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove clipboard.png' })).not.toBeInTheDocument());
+});
+
+describe('workflow picker ordered by use', () => {
+  it('lists the most used workflows first and shows the use count', () => {
+    useSessionStore.setState({ sessions: ['b', 'b', 'c'].map((schemaId, index) => ({
+      id: `s${index}`, personaId: 'default', title: 't', createdAt: 1, updatedAt: 1,
+      runtimeContext: { runtimeKind: 'chat', architectureContext: { schemaId } },
+    })) as never });
+    const architectures = ['a', 'b', 'c'].map((id) => ({ id, name: `Flow ${id}` })) as never;
+    render(<NewChatScreen architectures={architectures} heading="New Chat" subtitle="Test" isBusy={false}
+      personas={[]} projectPath="" selectedPersonaId="default" selectedArchitectureId="single-chat"
+      testIdPrefix="welcome" onArchitectureChange={vi.fn()} onDraftChange={vi.fn()} onPersonaChange={vi.fn()}
+      onProjectPathChange={vi.fn()} onRunPrompt={vi.fn()} />);
+    fireEvent.click(screen.getByTestId('welcome-mode-workflow'));
+    const options = Array.from(screen.getByTestId('welcome-architecture-select').querySelectorAll('option'));
+    expect(options.map((option) => option.value)).toEqual(['b', 'c', 'a']);
+    expect(options[0]).toHaveTextContent('Flow b · 2×');
+    expect(options[2]).toHaveTextContent(/^Flow a$/);
+    useSessionStore.setState({ sessions: [] });
+  });
 });
