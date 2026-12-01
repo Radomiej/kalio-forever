@@ -27,6 +27,27 @@ function makeTurn(overrides: Partial<AgentTurn> = {}): AgentTurn {
 }
 
 describe('executionGraphModel.helpers', () => {
+  it.each(['exitCode', 'lastExitCode'])('does not report completed when %s records a failed process', (exitField) => {
+    const payload = {
+      childSessionId: 'cli-child-exit-1', agentId: 'codex', status: 'completed',
+      [exitField]: 1, output: '2/2 pass',
+    };
+    expect(extractCLIAgentSessionResult(payload)).toMatchObject({ status: 'failed', lastExitCode: 1 });
+    expect(statusFromActivity(null, true, payload, 'spawn_cli_agent')).toBe('error');
+  });
+
+  it.each(['running', 'stopped', 'failed'])('preserves %s with a prior nonzero exit code', (status) => {
+    expect(extractCLIAgentSessionResult({
+      childSessionId: 'cli-child-exit-1', agentId: 'codex', status, lastExitCode: 1,
+    })).toMatchObject({ status, lastExitCode: 1 });
+  });
+
+  it('keeps a completed zero-exit process successful', () => {
+    expect(extractCLIAgentSessionResult({
+      childSessionId: 'cli-child-exit-0', agentId: 'codex', status: 'completed', exitCode: 0,
+    })).toMatchObject({ status: 'completed', lastExitCode: 0 });
+  });
+
   it('picks the first usable subagent prompt and trims whitespace', () => {
     expect(extractSubagentContextPrompt({
       prompt: '   ',

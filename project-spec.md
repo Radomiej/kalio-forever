@@ -207,6 +207,10 @@ classDiagram
 
 ## HITL And Budgets
 
+- Codex native command approvals use the effective Kalio tool allowlist, shared hard-deny/inspection rules and canonical project-root boundary before explicit human HITL, including `codex_guard`. Native file/permission grants are denied because the current file approval protocol does not supply verifiable changed paths; writes use scoped Kalio tools. The complete native command request remains visible; auto/bypass modes do not authorize sandbox escalation.
+- Codex threads and turns use a confirmed named permission profile restricting reads to the project and minimal runtime files. Missing provider support fails closed; legacy read-only/workspace-write sandbox modes do not establish a read boundary. See `docs/spec/codex-native-boundary.md` for platform limitations.
+- Pending native approvals are persisted as tool confirmations and restored from server snapshots after reload/reconnect into chat and Ongoing actions. An equal run revision may enrich pending collections without regressing lifecycle state. Completed history does not subscribe to unrelated live argument progress.
+- CLI child outcome projections must show failure when a completed snapshot carries a nonzero exit code, regardless of success claims in agent prose.
 - Tool arguments are checked against canonical host registry schemas before policy evaluation or HITL. Invalid input returns `INVALID_ARGUMENT`, never a user-denial result, and does not enter the executor. Validation does not coerce input, add defaults or remove fields; executor guards remain in place. Caller-provided metadata cannot weaken the canonical schema.
 
 - A tool denied by the user or an approval policy returns a cancelled result to the calling agent with the decision source and any supplied reason. A denial without a reason says so explicitly. An expired approval is reported separately and does not imply a user decision.

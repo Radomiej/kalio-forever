@@ -58,7 +58,7 @@ export async function runCodexImageTurn(connection: CodexAppServerConnection, th
     if (!settled) {
       const start = connection.request('turn/start', {
         threadId, input: [{ type: 'text', text: prompt, text_elements: [] }, ...imageUrls.map(url => ({ type: 'image', url }))],
-        approvalPolicy: 'never', sandboxPolicy: { type: 'readOnly' }, effort: 'low',
+        approvalPolicy: 'never', effort: 'low',
       }).then(response => {
         const turn = record(response) && record(response['turn']) ? response['turn'] : undefined;
         if (typeof turn?.['id'] !== 'string') throw new Error('ChatGPT returned no image turn id.');

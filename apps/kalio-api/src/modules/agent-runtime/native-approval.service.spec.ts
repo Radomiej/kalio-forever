@@ -14,6 +14,7 @@ describe('NativeApprovalService', () => {
       turnId: 'turn-1',
       method: 'item/commandExecution/requestApproval',
       params: { command: 'pnpm test' },
+      evaluatePolicy: async () => ({ status: 'manual' }),
       emit,
     });
 
@@ -36,6 +37,7 @@ describe('NativeApprovalService', () => {
       sessionId: 'session-1',
       method: 'item/fileChange/requestApproval',
       params: {},
+      evaluatePolicy: async () => ({ status: 'manual' }),
       emit,
       abortSignal: controller.signal,
     });

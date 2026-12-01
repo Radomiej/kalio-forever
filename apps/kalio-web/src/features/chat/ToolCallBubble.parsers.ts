@@ -118,13 +118,17 @@ export function extractCLIAgentSessionSnapshot(data: unknown): CLIAgentSessionSn
         ? 'completed'
         : 'failed'
       : 'idle';
+  const lastExitCode = typeof d['lastExitCode'] === 'number'
+    ? d['lastExitCode']
+    : typeof d['exitCode'] === 'number' ? d['exitCode'] : undefined;
 
   return {
     childSessionId: d['childSessionId'],
     parentSessionId: typeof d['parentSessionId'] === 'string' ? d['parentSessionId'] : '',
     agentId: d['agentId'],
     workdir: typeof d['workdir'] === 'string' ? d['workdir'] : '',
-    status: derivedStatus as CLIAgentSessionSnapshot['status'],
+    status: (derivedStatus === 'completed' && lastExitCode !== undefined && lastExitCode !== 0
+      ? 'failed' : derivedStatus) as CLIAgentSessionSnapshot['status'],
     lastPrompt: typeof d['lastPrompt'] === 'string' ? d['lastPrompt'] : '',
     updatedAt: typeof d['updatedAt'] === 'number' ? d['updatedAt'] : 0,
     startedAt: typeof d['startedAt'] === 'number' ? d['startedAt'] : undefined,
@@ -137,11 +141,7 @@ export function extractCLIAgentSessionSnapshot(data: unknown): CLIAgentSessionSn
       : typeof d['output'] === 'string'
         ? d['output']
         : undefined,
-    lastExitCode: typeof d['lastExitCode'] === 'number'
-      ? d['lastExitCode']
-      : typeof d['exitCode'] === 'number'
-        ? d['exitCode']
-        : undefined,
+    lastExitCode,
   };
 }
 

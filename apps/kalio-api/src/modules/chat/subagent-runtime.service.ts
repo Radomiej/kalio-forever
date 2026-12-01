@@ -24,6 +24,7 @@ import { NativeApprovalService } from '../agent-runtime/native-approval.service'
 import { RuntimeExecutionScheduler } from '../agent-runtime/runtime-execution.scheduler';
 import { createRuntimeExecutionLeaseController } from '../agent-runtime/runtime-execution-lease.controller';
 import { buildSubagentProviderOptions } from './subagent-provider-options';
+import { NativeApprovalPolicyService } from './native-approval-policy.service';
 import { prepareSubagentExecution, resolveObservedSubagentScope } from './subagent-execution-scope';
 import { ProjectsService } from './projects.service';
 import { HitlRequestService } from '../hitl/hitl-request.service';
@@ -68,6 +69,7 @@ export class SubagentRuntimeService implements SubagentRuntimePort {
     @Optional() private readonly runtimeScheduler?: RuntimeExecutionScheduler,
     @Optional() private readonly projects?: ProjectsService,
     @Optional() private readonly hitlRequests?: HitlRequestService,
+    @Optional() private readonly nativeApprovalPolicy?: NativeApprovalPolicyService,
   ) {}
 
   stopAndDrainSessions(sessionIds: readonly string[]): Promise<void> {
@@ -299,20 +301,16 @@ export class SubagentRuntimeService implements SubagentRuntimePort {
            cwd: observedScope?.cwd,
            providerToolNames: assembledContext.personaConfig?.providerToolNames,
            ...buildSubagentProviderOptions({
-            executionProfile,
-            externalThreadId: childSession.externalThreadId,
-            sessionId: childSessionId,
-             turnId,
-             runId: journalRunId,
-             abortSignal: controller.signal,
+            executionProfile, externalThreadId: childSession.externalThreadId,
+            sessionId: childSessionId, turnId, runId: journalRunId, abortSignal: controller.signal,
              onExternalRuntimeLost: () => controller.abort(),
              trackingEmit,
              onActivity: runtimeKind === 'agent-flow-branch' ? onExecutionActivity : undefined,
-            sessions: this.sessions,
-            runJournal: this.runJournal,
+            sessions: this.sessions, runJournal: this.runJournal,
             nativeApprovals: this.nativeApprovals,
-            audit: this.audit,
-            hitlRequests: this.hitlRequests,
+            nativeApprovalPolicy: this.nativeApprovalPolicy,
+            nativeApprovalScope: { cwd: observedScope?.cwd, toolMetas: assembledContext.toolMetas },
+            audit: this.audit, hitlRequests: this.hitlRequests,
             beginManualToolWait: executionBudget.beginManualToolWait,
             onNativeApprovalUnavailable: error => controller.abort(error),
           }),

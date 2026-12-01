@@ -58,9 +58,15 @@ export function ConversationTimeline({
             />
           )
       ))}
-      {orphanConfirmations.map((activity) => (
-        <ConfirmationInlineBubble key={activity.callId} activity={activity} />
-      ))}
+      {orphanConfirmations.length > 0 && (
+        <section role="region" aria-label="Pending approvals" data-testid="chat-pending-approvals"
+          className="sticky bottom-0 z-10 max-h-[50vh] overflow-y-auto rounded-lg border border-warning/40 bg-base-200 p-2 shadow-lg">
+          <h2 className="text-xs font-semibold text-warning">Pending approvals</h2>
+          {orphanConfirmations.map((activity) => (
+            <ConfirmationInlineBubble key={activity.callId} activity={activity} />
+          ))}
+        </section>
+      )}
     </>
   );
 }

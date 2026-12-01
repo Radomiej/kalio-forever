@@ -3,6 +3,17 @@
 This document describes how tools are registered, filtered, confirmed, executed, and persisted in the current Kalio runtime.
 For the wider system map, see `application-architecture-current.md`.
 
+Codex provider-native commands and file changes are a separate execution surface.
+Command approval requests reuse Kalio's effective tool allowlist, hard rules/inspector,
+canonical project-root checks and explicit human HITL. `codex_guard` no longer
+delegates these decisions to provider auto-review. Native file and permission grants
+are denied; the current file approval protocol does not supply verifiable changed
+paths, so writes use scoped Kalio tools. Pending command requests persist as
+ordinary tool confirmations for server replay after F5/reconnect; they appear
+in chat (including requests without transcript tool calls) and Ongoing actions.
+See [Codex native boundary](codex-native-boundary.md) for read isolation and
+unsupported Windows sandbox behavior.
+
 ## Source of truth components
 
 | Component | Current responsibility |

@@ -25,9 +25,9 @@ describe('Codex fs_read result contract', () => {
       const responses: string[] = [];
       const connection = {
         processEpoch: 'epoch',
-        request: vi.fn(async (method: string) => {
+        request: vi.fn(async (method: string, input: Record<string, unknown>) => {
           if (method === 'model/list') return { data: [{ model: 'gpt-6-luna' }] };
-          if (method === 'thread/start') return { thread: { id: 'thread' } };
+          if (method === 'thread/start') return { thread: { id: 'thread' }, activePermissionProfile: { id: input['permissions'] } };
           if (method === 'turn/start') {
             queueMicrotask(issueRead);
             return { turn: { id: 'turn' } };

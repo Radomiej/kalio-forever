@@ -14,6 +14,7 @@ import type { EmitFn, StreamContext } from './interfaces/stream-context.interfac
 import { Logger } from '@nestjs/common';
 import { approvedToolContext, readExecutionCwd } from './chat-input.helpers';
 import { createExternalAuditCallback, createNativeApprovalCallback } from './runtime-provider-callbacks';
+import type { NativeApprovalPolicyService } from './native-approval-policy.service';
 import { bindExternalRuntime } from './runtime-external-binding';
 
 type Request = NonNullable<Awaited<ReturnType<HitlRequestService['getById']>>>;
@@ -56,6 +57,7 @@ export async function runApprovedToolContinuation(input: NonNullable<ReturnType<
   runtimeScheduler?: RuntimeExecutionScheduler;
   executionProfiles?: ExecutionProfileService;
   nativeApprovals?: NativeApprovalService;
+  nativeApprovalPolicy?: NativeApprovalPolicyService;
   approve?: () => Promise<Request | null>;
 }): Promise<boolean> {
   if (input.approved.continuation && Object.hasOwn(input.approved.continuation, 'hostConfirmationRequirement')) return false;
@@ -125,6 +127,8 @@ export async function runApprovedToolContinuation(input: NonNullable<ReturnType<
       }),
       onNativeApprovalRequested: createNativeApprovalCallback(input.nativeApprovals, {
         sessionId, turnId, runId, emit, abortSignal: controller.signal, hitlRequests: input.hitlRequests,
+        nativePolicy: input.nativeApprovalPolicy,
+        scope: { cwd: readExecutionCwd(session.runtimeContext), toolMetas: assembled.toolMetas },
       }),
       onExternalAudit: createExternalAuditCallback(input.audit, sessionId),
       abortSignal: controller.signal, emit, maxIterations: cursor.currentLimit,

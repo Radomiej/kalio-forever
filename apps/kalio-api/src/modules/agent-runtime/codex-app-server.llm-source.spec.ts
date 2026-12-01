@@ -32,8 +32,9 @@ class FakeConnection implements CodexAppServerConnection {
 
   async request(method: string, params: unknown): Promise<unknown> {
     this.requests.push({ method, params });
-    if (method === 'thread/start') return { thread: { id: 'thread-1' } };
-    if (method === 'thread/resume') return { thread: { id: 'thread-1' } };
+    if (method === 'thread/start' || method === 'thread/resume') return {
+      thread: { id: 'thread-1' }, activePermissionProfile: { id: (params as Record<string, unknown>)['permissions'] },
+    };
     if (method === 'turn/start') {
       queueMicrotask(() => this.emitNotification({
         method: 'item/agentMessage/delta',
@@ -106,6 +107,58 @@ function params(connection: FakeConnection, overrides: Partial<LLMSourceParams> 
 }
 
 describe('CodexAppServerLLMSource', () => {
+  it.each(['codex_guard', 'kalio_strict'] as const)('restricts native reads and Kalio review for %s, including resumed threads', async (approvalMode) => {
+    const connection = new FakeConnection();
+    const source = new CodexAppServerLLMSource({ getConnection: vi.fn().mockResolvedValue(connection) } as never);
+    for await (const _chunk of source.stream(params(connection, {
+      cwd: 'C:\\Projects\\kalio', externalThreadId: 'thread-1', executionProfile: profile({ approvalMode }),
+    }))) { /* consume fixture */ }
+    const resumed = connection.requests.find(({ method }) => method === 'thread/resume')?.params as Record<string, unknown>;
+    const permissions = resumed['permissions'];
+    expect(permissions).toEqual(expect.stringMatching(/^kalio_native_/));
+    expect(resumed).toMatchObject({
+      approvalPolicy: 'untrusted', approvalsReviewer: 'user',
+      config: { [`permissions.${String(permissions)}`]: {
+        filesystem: { ':root': 'deny', ':minimal': 'read', 'C:\\Projects\\kalio': 'read' },
+        network: { enabled: false },
+      }, 'memories.use_memories': false, 'memories.generate_memories': false },
+    });
+    expect(resumed).not.toHaveProperty('sandbox');
+    const turn = connection.requests.find(({ method }) => method === 'turn/start')?.params;
+    expect(turn).toMatchObject({ permissions, approvalPolicy: 'untrusted', approvalsReviewer: 'user' });
+    expect(turn).not.toHaveProperty('sandboxPolicy');
+  });
+
+  it('refuses to start a turn when the server ignores the restricted permission profile', async () => {
+    const connection = new FakeConnection();
+    const original = connection.request.bind(connection);
+    vi.spyOn(connection, 'request').mockImplementation((method, input) => method === 'thread/start'
+      ? Promise.resolve({ thread: { id: 'thread-1' } }) : original(method, input));
+    const source = new CodexAppServerLLMSource({ getConnection: vi.fn().mockResolvedValue(connection) } as never);
+    await expect(source.stream(params(connection)).next()).rejects.toThrow('CODEX_NATIVE_BOUNDARY_UNVERIFIED');
+    expect(connection.requests.some(({ method }) => method === 'turn/start')).toBe(false);
+  });
+
+  it.each([
+    { turnId: 'turn-1' },
+    { threadId: 'thread-1' },
+    { threadId: 'other', turnId: 'turn-1' },
+  ])('declines native approval without valid session correlation: %j', async (correlation) => {
+    const connection = new FakeConnection();
+    const original = connection.request.bind(connection);
+    vi.spyOn(connection, 'request').mockImplementation(async (method, input) => {
+      if (method === 'turn/start') queueMicrotask(() => connection.notifyRequest({
+        id: 23, method: 'item/commandExecution/requestApproval', params: { ...correlation, command: 'pnpm test' },
+      }));
+      return original(method, input);
+    });
+    const approval = vi.fn().mockResolvedValue('accept');
+    const source = new CodexAppServerLLMSource({ getConnection: vi.fn().mockResolvedValue(connection) } as never);
+    for await (const _chunk of source.stream(params(connection, { onNativeApprovalRequested: approval }))) { /* consume */ }
+    expect(approval).not.toHaveBeenCalled();
+    expect(connection.responses).toEqual([{ id: 23, result: { decision: 'decline' } }]);
+  });
+
   it('starts a thread, streams agent deltas, and completes the turn', async () => {
     const connection = new FakeConnection();
     const host = { getConnection: vi.fn().mockResolvedValue(connection) };
@@ -154,7 +207,7 @@ describe('CodexAppServerLLMSource', () => {
     const connection = new FakeConnection();
     vi.spyOn(connection, 'request').mockImplementation(async (method, requestParams) => {
       connection.requests.push({ method, params: requestParams });
-      if (method === 'thread/start') return { thread: { id: 'thread-1' } };
+      if (method === 'thread/start') return { thread: { id: 'thread-1' }, activePermissionProfile: { id: (requestParams as Record<string, unknown>)['permissions'] } };
       if (method === 'turn/start') {
         await Promise.resolve();
         connection.emitNotification({
@@ -181,7 +234,7 @@ describe('CodexAppServerLLMSource', () => {
     const connection = new FakeConnection();
     vi.spyOn(connection, 'request').mockImplementation(async (method, requestParams) => {
       connection.requests.push({ method, params: requestParams });
-      if (method === 'thread/start') return { thread: { id: 'thread-1' } };
+      if (method === 'thread/start') return { thread: { id: 'thread-1' }, activePermissionProfile: { id: (requestParams as Record<string, unknown>)['permissions'] } };
       if (method === 'turn/start') {
         queueMicrotask(() => connection.emitNotification({
           method: 'thread/tokenUsage/updated',
@@ -218,7 +271,7 @@ describe('CodexAppServerLLMSource', () => {
     vi.spyOn(connection, 'request').mockImplementation(async (method, requestParams) => {
       connection.requests.push({ method, params: requestParams });
       if (method === 'thread/resume') throw new Error('thread not found after process restart');
-      if (method === 'thread/start') return { thread: { id: 'thread-2' } };
+      if (method === 'thread/start') return { thread: { id: 'thread-2' }, activePermissionProfile: { id: (requestParams as Record<string, unknown>)['permissions'] } };
       if (method === 'turn/start') {
         connection.emitNotification({
           method: 'item/agentMessage/delta',
@@ -299,11 +352,11 @@ describe('CodexAppServerLLMSource', () => {
     }]);
   });
 
-  it('routes strict native approvals through the Kalio callback and returns the protocol decision', async () => {
+  it.each(['codex_guard', 'kalio_strict'] as const)('routes %s native approvals through the Kalio callback and returns the protocol decision', async (approvalMode) => {
     const connection = new FakeConnection();
     vi.spyOn(connection, 'request').mockImplementation(async (method, requestParams) => {
       connection.requests.push({ method, params: requestParams });
-      if (method === 'thread/start') return { thread: { id: 'thread-1' } };
+      if (method === 'thread/start') return { thread: { id: 'thread-1' }, activePermissionProfile: { id: (requestParams as Record<string, unknown>)['permissions'] } };
       if (method === 'turn/start') {
         queueMicrotask(() => connection.notifyRequest({
           id: 17,
@@ -323,7 +376,7 @@ describe('CodexAppServerLLMSource', () => {
 
     const chunks = [];
     for await (const chunk of source.stream(params(connection, {
-      executionProfile: profile({ approvalMode: 'kalio_strict' }),
+      executionProfile: profile({ approvalMode }),
       onNativeApprovalRequested: approval,
     }))) chunks.push(chunk);
 

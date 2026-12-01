@@ -5,6 +5,7 @@ import { CodexAppServerHost } from './codex-app-server.host';
 import { ExecutionProfileService } from './execution-profile.service';
 import { CodexMcpPolicyService } from './codex-mcp-policy.service';
 import { runCodexImageTurn } from './codex-image-turn';
+import { createCodexNativeBoundary, verifyCodexNativeBoundary } from './codex-native-boundary';
 
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 const record = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null;
@@ -29,17 +30,20 @@ export class CodexImageGenerationService implements NativeImageGenerator {
     const account = await connection.request('account/read', { refreshToken: false });
     if (!record(account) || !record(account['account']) || account['account']['type'] !== 'chatgpt') throw new Error('Sign in with ChatGPT in the selected Codex integration before generating images. API-key login is billed separately.');
     if (request.abortSignal?.aborted) throw new Error('ChatGPT image generation cancelled.');
+    const boundary = createCodexNativeBoundary();
     const response = await connection.request('thread/start', {
       model: profile.model || null, modelProvider: 'openai', ephemeral: true,
-      approvalPolicy: 'never', sandbox: 'read-only', dynamicTools: [],
+      permissions: boundary.permissions, approvalsReviewer: 'user', approvalPolicy: 'never', dynamicTools: [],
       baseInstructions: 'Generate or edit exactly one image using the built-in image generation tool and supplied image inputs. Do not call shell, filesystem, browser, MCP, or other tools. Return the generated image, not instructions or code.',
       config: {
+        ...boundary.config,
         'features.image_generation': true, 'features.shell_tool': false,
         'features.unified_exec': false, 'features.apply_patch_freeform': false,
         'features.multi_agent': false, 'features.js_repl': false,
         'features.plugins': false, 'web_search': 'disabled',
       },
     });
+    verifyCodexNativeBoundary(response, boundary.permissions);
     const thread = record(response) && record(response['thread']) ? response['thread'] : undefined;
     if (typeof thread?.['id'] !== 'string') throw new Error('ChatGPT returned no image thread id.');
     const threadId = thread['id'];

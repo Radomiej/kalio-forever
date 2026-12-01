@@ -11,6 +11,7 @@ import { createWorkflowError } from '../../common/utils/workflow-error.util';
 import type { NativeApprovalService } from '../agent-runtime/native-approval.service';
 import { createExternalAuditCallback, createNativeApprovalCallback } from './runtime-provider-callbacks';
 import { bindExternalRuntime } from './runtime-external-binding';
+import type { NativeApprovalPolicyService, NativeApprovalScope } from './native-approval-policy.service';
 
 type ProviderOptions = Pick<
   LLMAgentLoopRequest,
@@ -31,6 +32,8 @@ export function buildSubagentProviderOptions(input: {
   sessions: SessionsService;
   runJournal?: RunJournalService;
   nativeApprovals?: NativeApprovalService;
+  nativeApprovalPolicy?: NativeApprovalPolicyService;
+  nativeApprovalScope?: Pick<NativeApprovalScope, 'cwd' | 'toolMetas'>;
   audit?: AuditService;
   hitlRequests?: Pick<HitlRequestService, 'create' | 'resolve'>;
   /** Pauses the sub-agent budget while a human answers a native permission. */
@@ -81,6 +84,8 @@ function buildNativeApprovalCallback(input: Parameters<typeof buildSubagentProvi
       emit: input.trackingEmit,
       abortSignal: input.abortSignal,
       hitlRequests: input.hitlRequests,
+      nativePolicy: input.nativeApprovalPolicy,
+      scope: input.nativeApprovalScope,
     })
     : undefined;
   return async (request) => {

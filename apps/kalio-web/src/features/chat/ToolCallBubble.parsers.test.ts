@@ -1,5 +1,6 @@
 import type { ChatMessage } from '@kalio/types';
 import { describe, expect, it } from 'vitest';
+import { projectionFromToolResult } from './cliChildProjection.model';
 import {
   extractChildToolPreviews,
   extractCLIAgentResult,
@@ -20,6 +21,28 @@ function toolResult(content: string, id: string): ChatMessage {
 }
 
 describe('ToolCallBubble.parsers', () => {
+  it.each(['exitCode', 'lastExitCode'])('does not report completed when %s records a failed process', (exitField) => {
+    const payload = {
+      childSessionId: 'cli-child-exit-1', agentId: 'codex', status: 'completed',
+      [exitField]: 1, output: '2/2 pass',
+    };
+    expect(extractCLIAgentSessionSnapshot(payload)).toMatchObject({ status: 'failed', lastExitCode: 1 });
+    expect(projectionFromToolResult('spawn_cli_agent', 'call-1', 'parent-1', payload))
+      .toMatchObject({ status: 'failed' });
+  });
+
+  it.each(['running', 'stopped', 'failed'])('preserves %s with a prior nonzero exit code', (status) => {
+    expect(extractCLIAgentSessionSnapshot({
+      childSessionId: 'cli-child-exit-1', agentId: 'codex', status, lastExitCode: 1,
+    })).toMatchObject({ status, lastExitCode: 1 });
+  });
+
+  it('keeps a completed zero-exit process successful', () => {
+    expect(extractCLIAgentSessionSnapshot({
+      childSessionId: 'cli-child-exit-0', agentId: 'codex', status: 'completed', exitCode: 0,
+    })).toMatchObject({ status: 'completed', lastExitCode: 0 });
+  });
+
   it('normalizes CLI agent results and durable snapshots from backend payloads', () => {
     expect(extractCLIAgentResult({
       lastOutput: 'Scanning files...',

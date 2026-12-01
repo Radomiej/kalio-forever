@@ -134,58 +134,74 @@ describe('FsReadTool', () => {
     });
 
     /**
-     * BUG-7: fs-read.tool.ts — silent line-range truncation
-     *
-     * When `endLine` or `startLine` exceeds the actual line count,
-     * `Array.slice()` silently returns fewer lines than requested.
-     * No error is surfaced to the LLM or the user.
-     *
-     * Expected: throw `LINE_OUT_OF_RANGE` so the caller knows the range is invalid.
-     * Actual before fix: resolves with truncated content and no indication of the problem.
+     * Line bounds are lenient: an agent that guesses a range past the end of the file
+     * still gets the content, and the clamp is reported in `note` so truncation is
+     * never silent (the original BUG-7 concern).
      */
-    it('throws LINE_OUT_OF_RANGE when endLine exceeds total line count (BUG-7)', async () => {
+    function mockFile(content: string): void {
       vi.mocked(nodefs.existsSync).mockReturnValue(true);
       vi.mocked(nodefs.statSync).mockReturnValue({ isFile: () => true, size: 50 } as ReturnType<typeof nodefs.statSync>);
-      vi.mocked(nodefs.readFileSync).mockReturnValue('line1\nline2'); // 2 lines only
+      vi.mocked(nodefs.readFileSync).mockReturnValue(content);
+    }
 
-      await expect(
-        tool.execute(makeRequest('fs_read', { path: `${ALLOWED_DIR}/f.ts`, startLine: 1, endLine: 999 })),
-      ).rejects.toThrow('LINE_OUT_OF_RANGE');
+    it('clamps endLine past the end of the file and reports it', async () => {
+      mockFile('line1\nline2');
+
+      const result = await tool.execute(makeRequest('fs_read', { path: `${ALLOWED_DIR}/f.ts`, startLine: 1, endLine: 999 }));
+
+      expect(result.content).toBe('line1\nline2');
+      expect(result).toMatchObject({ lines: 2, startLine: 1, endLine: 2 });
+      expect(result.note).toContain('clamped');
     });
 
-    it('throws LINE_OUT_OF_RANGE when startLine exceeds total line count (BUG-7)', async () => {
-      vi.mocked(nodefs.existsSync).mockReturnValue(true);
-      vi.mocked(nodefs.statSync).mockReturnValue({ isFile: () => true, size: 50 } as ReturnType<typeof nodefs.statSync>);
-      vi.mocked(nodefs.readFileSync).mockReturnValue('line1\nline2'); // 2 lines only
+    it('returns the last line when startLine is past the end of the file and reports it', async () => {
+      mockFile('line1\nline2');
 
-      await expect(
-        tool.execute(makeRequest('fs_read', { path: `${ALLOWED_DIR}/f.ts`, startLine: 5 })),
-      ).rejects.toThrow('LINE_OUT_OF_RANGE');
+      const result = await tool.execute(makeRequest('fs_read', { path: `${ALLOWED_DIR}/f.ts`, startLine: 5 }));
+
+      expect(result.content).toBe('line2');
+      expect(result).toMatchObject({ lines: 2, startLine: 2, endLine: 2 });
+      expect(result.note).toContain('past the end');
+    });
+
+    it('swaps a reversed range and reports it', async () => {
+      mockFile('line1\nline2\nline3');
+
+      const result = await tool.execute(makeRequest('fs_read', { path: `${ALLOWED_DIR}/f.ts`, startLine: 3, endLine: 2 }));
+
+      expect(result.content).toBe('line2\nline3');
+      expect(result.note).toContain('swapped');
     });
 
     it.each([
-      { label: 'startLine is zero', args: { path: `${ALLOWED_DIR}/f.ts`, startLine: 0 } },
-      { label: 'startLine is negative', args: { path: `${ALLOWED_DIR}/f.ts`, startLine: -1 } },
-      { label: 'endLine is zero', args: { path: `${ALLOWED_DIR}/f.ts`, endLine: 0 } },
-      { label: 'endLine is negative', args: { path: `${ALLOWED_DIR}/f.ts`, endLine: -2 } },
-      { label: 'startLine is fractional', args: { path: `${ALLOWED_DIR}/f.ts`, startLine: 1.5 } },
-      { label: 'endLine is fractional', args: { path: `${ALLOWED_DIR}/f.ts`, endLine: 1.5 } },
-    ])('rejects invalid line bounds when $label (REGRESSION)', async ({ args }) => {
-      vi.mocked(nodefs.existsSync).mockReturnValue(true);
-      vi.mocked(nodefs.statSync).mockReturnValue({ isFile: () => true, size: 50 } as ReturnType<typeof nodefs.statSync>);
-      vi.mocked(nodefs.readFileSync).mockReturnValue('line1\nline2\nline3');
+      { label: 'zero startLine becomes 1', args: { startLine: 0, endLine: 1 }, content: 'line1' },
+      { label: 'negative startLine becomes 1', args: { startLine: -1, endLine: 2 }, content: 'line1\nline2' },
+      { label: 'fractional bounds are floored', args: { startLine: 1.5, endLine: 2.9 }, content: 'line1\nline2' },
+      { label: 'numeric strings are accepted', args: { startLine: '2', endLine: ' 3 ' }, content: 'line2\nline3' },
+      { label: 'snake_case aliases are accepted', args: { start_line: 2, end_line: 2 }, content: 'line2' },
+    ])('accepts imprecise line bounds: $label', async ({ args, content }) => {
+      mockFile('line1\nline2\nline3');
 
-      await expect(tool.execute(makeRequest('fs_read', args))).rejects.toThrow('LINE_OUT_OF_RANGE');
+      const result = await tool.execute(makeRequest('fs_read', { path: `${ALLOWED_DIR}/f.ts`, ...args }));
+
+      expect(result.content).toBe(content);
     });
 
-    it('rejects a line range when endLine is before startLine (REGRESSION)', async () => {
-      vi.mocked(nodefs.existsSync).mockReturnValue(true);
-      vi.mocked(nodefs.statSync).mockReturnValue({ isFile: () => true, size: 50 } as ReturnType<typeof nodefs.statSync>);
-      vi.mocked(nodefs.readFileSync).mockReturnValue('line1\nline2\nline3');
+    it('omits note when the requested range fits the file', async () => {
+      mockFile('line1\nline2\nline3');
+
+      const result = await tool.execute(makeRequest('fs_read', { path: `${ALLOWED_DIR}/f.ts`, startLine: 2, endLine: 3 }));
+
+      expect(result.content).toBe('line2\nline3');
+      expect(result.note).toBeUndefined();
+    });
+
+    it('rejects a line bound that is not a number at all', async () => {
+      mockFile('line1\nline2\nline3');
 
       await expect(
-        tool.execute(makeRequest('fs_read', { path: `${ALLOWED_DIR}/f.ts`, startLine: 3, endLine: 2 })),
-      ).rejects.toThrow('LINE_OUT_OF_RANGE');
+        tool.execute(makeRequest('fs_read', { path: `${ALLOWED_DIR}/f.ts`, startLine: 'abc' })),
+      ).rejects.toThrow('INVALID_LINE');
     });
   });
 });
