@@ -110,6 +110,25 @@ describe('createArchitectureGraphEvents max visit guards', () => {
       onEvent: (event) => liveEvents.push(event),
     })).rejects.toThrow('completed without required tool evidence');
 
+    // Exactly one bounded corrective retry, carrying the contract reason, before the run fails.
+    expect(roleExecutor.execute).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(roleExecutor.execute).mock.calls[0]?.[0]).not.toHaveProperty('correction');
+    expect(vi.mocked(roleExecutor.execute).mock.calls[1]?.[0]).toMatchObject({
+      correction: expect.stringContaining('no tool result was observed'),
+    });
+
+    // A retry that produces the evidence lets the run continue instead of failing.
+    const recovering: ArchitectureRoleExecutor = {
+      execute: vi.fn(async ({ correction }) => correction
+        ? { message: 'Rewrote file.', data: { toolEvidence: { toolResultCount: 1, successfulToolNames: ['fs_write'], targetPaths: ['a.mjs'] } } }
+        : { message: 'Already done.', data: { response: 'Already done.' } }),
+    };
+    await expect(createArchitectureGraphEvents({
+      schema, run: { ...run, id: 'run-tool-evidence-recovers' }, now: run.createdAt,
+      roleExecutor: recovering, personaForSlot: () => 'agent-implementer',
+    })).resolves.toBeDefined();
+    expect(recovering.execute).toHaveBeenCalledTimes(2);
+
     expect(liveEvents).toContainEqual(expect.objectContaining({
       type: 'node_failed',
       nodeId: 'implementer',

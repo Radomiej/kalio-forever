@@ -44,6 +44,8 @@ export interface ArchitectureRoleExecutionInput {
   incomingEvents?: ArchitectureExecutionEvent[];
   outgoingNodeIds?: string[];
   resumeChildTurnId?: string;
+  /** Host-authored corrective instruction appended to the objective for a bounded retry. */
+  correction?: string;
   emit?: SubagentEmit;
   signal?: AbortSignal;
   /** Host-supplied only, never read from run.context or model tool arguments. */
@@ -146,7 +148,8 @@ export class ArchitectureRoleExecutorService implements ArchitectureRoleExecutor
         personaId: input.personaId,
         model: input.hostRuntimeReceiptObserver ? undefined : this.modelForSlot(input),
         hostRuntimeReceiptObserver: input.hostRuntimeReceiptObserver,
-        objective: goalContract?.objective ?? this.executionPolicy.buildObjective(input),
+        objective: [goalContract?.objective ?? this.executionPolicy.buildObjective(input), input.correction]
+          .filter(Boolean).join('\n\n'),
         auditContext: {
           architectureRunId: input.run.id,
           schemaId: input.schema.id,

@@ -164,7 +164,7 @@ export async function executeRoleNode(ctx: ArchitectureGraphContext, node: Archi
     if (ctx.isStopped()) return [];
     assertCurrentWork();
   }
-  const result = await ctx.options.roleExecutor.execute({
+  const executeRole = (correction?: string) => ctx.options.roleExecutor.execute({
     schema: ctx.options.schema,
     run: ctx.options.run,
     slot,
@@ -173,13 +173,15 @@ export async function executeRoleNode(ctx: ArchitectureGraphContext, node: Archi
     node,
     incomingEvents: ctx.incomingEventsForSlot(slot, ctx.incomingNodeIdsFor(node.id), node.id),
     outgoingNodeIds,
-    resumeChildTurnId: ctx.options.resumeFrom?.waitingNodeId === node.id
+    resumeChildTurnId: !correction && ctx.options.resumeFrom?.waitingNodeId === node.id
       ? ctx.options.resumeFrom.waitIdentity?.childTurnId
       : undefined,
     emit: ctx.branchEventEmit(node, slot),
     signal: ctx.options.signal,
+    ...(correction ? { correction } : {}),
     ...(attempt ? { hostRuntimeReceiptObserver: attempt.observer } : {}),
   });
+  let result = await executeRole();
   if (goalSnapshot !== undefined) {
     if (ctx.isStopped()) return [];
     assertCurrentWork();
@@ -198,12 +200,28 @@ export async function executeRoleNode(ctx: ArchitectureGraphContext, node: Archi
       && ctx.options.schema.nodes.some(target => target.id === edge.toNodeId && (target.kind === 'router' || target.kind === 'status_router')))
     : [];
   const recoveryTarget = statusTarget ?? (recoveryTargets.length === 1 ? recoveryTargets[0]?.toNodeId : undefined);
-  const toolContract = architectureToolExecutorContract({
+  const contractFor = () => architectureToolExecutorContract({
     slot,
     data: result.data,
     incomingEvents: ctx.events,
     ...ctx.finalizationInput(),
   });
+  let toolContract = contractFor();
+  // One bounded corrective turn: an agent that answered without the required tool evidence (e.g. a
+  // revisited implementer reporting "already done") gets the exact contract and one chance to meet it.
+  if (!timedOut && !toolContract.ok && !goalWork && !attempt && !ctx.isStopped()) {
+    ctx.push('router_decision', `${slot.label} produced no required tool evidence; retrying once with the contract.`, {
+      actionSummary: 'Retrying tool executor with its evidence contract.',
+      nodeId: node.id,
+      roleSlotId: slot.id,
+    });
+    result = await executeRole(`Your previous turn ended without the required tool evidence (${toolContract.reason}). `
+      + 'Answering in prose is not accepted for this slot. Perform the work now with tools: an implementer must write '
+      + 'the required artifacts (rewriting an unchanged file with fs_write is acceptable) and a verifier must read them '
+      + 'or run the narrowest check. Then report exact paths and results.');
+    if (ctx.isStopped()) return [];
+    toolContract = contractFor();
+  }
   if (!timedOut && !toolContract.ok) {
     const modeHint = ctx.options.run.executionMode === 'subagent_execution' ? ''
       : ` (run executionMode is "${ctx.options.run.executionMode}": branches were only prepared and no agent executed; create the run with executionMode "subagent_execution")`;
