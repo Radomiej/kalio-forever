@@ -249,6 +249,8 @@ export class ArchitectureRoleObjective extends ArchitectureRoleExecutionPolicy {
         'Use only the incoming graph outputs and provided evidence. Do not invent previous passes, hidden work, files, tests, or approvals.',
         'You may delegate focused review checks with synchronous run_subagent and inspect CLI child-session status, but do not spawn background review agents from this judge slot. Final acceptance must cite visible evidence from incoming outputs or tool results.',
         'If you mention a previous rejection, loop, pass, test, or artifact, it must be visible in the incoming graph outputs.',
+        'Scope check: list every requirement, deliverable, and file the user task names and check each one against visible evidence; partial delivery is not completion, and every unproven or skipped item goes into unresolvedConflicts.',
+        'Contract check: passing tests prove only what they assert. A change that contradicts a documented contract, design note, or debt entry visible in the task or evidence is not acceptable, even when tests pass; record the conflict in unresolvedConflicts and risks instead of accepting it.',
         routeHint,
         'Return provider-native structured routerOutput with selectedStrategy, mergedDecision, acceptedInputs, rejectedInputs, unresolvedConflicts, risks, confidence, and nextAction.',
       ].join(' ');

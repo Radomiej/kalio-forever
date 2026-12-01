@@ -2910,6 +2910,8 @@ describe('ArchitectureRoleExecutorService', () => {
     expect(objective).toContain('Do not invent previous passes, hidden work, files, tests, or approvals.');
     expect(objective).toContain('Route to the final artifact only when incoming graph outputs prove the goal is complete.');
     expect(objective).toContain('Available next nodes are final-artifact, implementer.');
+    expect(objective).toContain('partial delivery is not completion');
+    expect(objective).toContain('contradicts a documented contract');
     expect(objective).toContain('Tester says evidence is incomplete.');
   });
 
