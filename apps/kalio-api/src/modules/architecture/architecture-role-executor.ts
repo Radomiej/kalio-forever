@@ -228,7 +228,7 @@ export class ArchitectureRoleExecutorService implements ArchitectureRoleExecutor
     }
     const boundedToolLoopExhausted = result.reasonCode === 'max_steps';
     const routingRole = input.slot.slotType === 'router' || input.slot.slotType === 'judge' || input.node?.kind === 'router';
-    // TODO: legacy fallback - Codex App Server currently returns router JSON as text without structuredOutput.
+    // TODO: legacy fallback - older servers/providers may return router JSON as text without structuredOutput.
     const structuredOutput = routingRole
       ? result.structuredOutput === undefined
         ? routerOutputFromText(result.result) ?? undefined

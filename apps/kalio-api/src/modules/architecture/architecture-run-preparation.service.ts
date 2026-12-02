@@ -70,26 +70,46 @@ export class ArchitectureRunPreparationService {
     const now = Date.now();
     const runId = nanoid();
     const rootSessionId = `arch-${runId}-root`;
-    const branchSessionIds = await this.createBranchSessions(schema, runId, rootSessionId, normalizedDto);
-    const hydration = hydrateArchitectureRootVfs(this.vfs, rootSessionId, normalizedDto.context);
-    const contextWithEvidence = await this.addCliAgentPreferencesToContext(
-      this.addVfsEvidenceToContext(normalizedDto.context, rootSessionId, hydration),
-    );
-    const run: ArchitectureRun = {
-      id: runId,
-      schemaId: normalizedDto.schemaId,
-      prompt: normalizedDto.prompt,
-      executionMode: normalizedDto.executionMode ?? 'session_branches',
-      context: contextWithEvidence,
-      slotOverrides: normalizedDto.slotOverrides,
-      rootSessionId,
-      branchSessionIds,
-      status,
-      createdAt: now,
-      updatedAt: now,
-    };
-    await this.goalAdmission?.attach(run);
-    return { schema, run, hydration };
+    const allocatedSessionIds: string[] = [];
+    try {
+      const branchSessionIds = await this.createBranchSessions(schema, runId, rootSessionId, normalizedDto, allocatedSessionIds);
+      const hydration = hydrateArchitectureRootVfs(this.vfs, rootSessionId, normalizedDto.context);
+      const contextWithEvidence = await this.addCliAgentPreferencesToContext(
+        this.addVfsEvidenceToContext(normalizedDto.context, rootSessionId, hydration),
+      );
+      const run: ArchitectureRun = {
+        id: runId,
+        schemaId: normalizedDto.schemaId,
+        prompt: normalizedDto.prompt,
+        executionMode: normalizedDto.executionMode ?? 'session_branches',
+        context: contextWithEvidence,
+        slotOverrides: normalizedDto.slotOverrides,
+        rootSessionId,
+        branchSessionIds,
+        status,
+        createdAt: now,
+        updatedAt: now,
+      };
+      await this.goalAdmission?.attach(run);
+      return { schema, run, hydration };
+    } catch (error: unknown) {
+      const cleanupErrors: unknown[] = [];
+      // Creation has fully settled. Delete children before their newly allocated root;
+      // attempted ids also cover a persistence callback throwing after its insert.
+      for (const sessionId of allocatedSessionIds.reverse()) {
+        try {
+          await this.sessions.delete(sessionId);
+        } catch (cleanupError: unknown) {
+          if (cleanupError instanceof NotFoundException) continue;
+          this.logger.error(`Architecture preparation cleanup failed for ${sessionId}`, cleanupError);
+          cleanupErrors.push(cleanupError);
+        }
+      }
+      if (cleanupErrors.length > 0) {
+        throw new AggregateError([error, ...cleanupErrors], 'ARCHITECTURE_PREPARATION_CLEANUP_FAILED', { cause: error });
+      }
+      throw error;
+    }
   }
 
   private async normalizeCreateRunDto(dto: CreateArchitectureRunDto): Promise<CreateArchitectureRunDto> {
@@ -189,10 +209,12 @@ export class ArchitectureRunPreparationService {
     runId: string,
     rootSessionId: string,
     dto: CreateArchitectureRunDto,
+    allocatedSessionIds: string[],
   ): Promise<Record<string, string>> {
     const isAgentFlowRoot = this.isAgentFlowContext(dto.context);
     const hostSessionId = getPersistedArchitectureHostSessionId(dto.context);
     const historySessionId = getPersistedArchitectureHistorySessionId(dto.context);
+    allocatedSessionIds.push(rootSessionId);
     await this.sessions.createWithId(rootSessionId, {
       personaId: 'default',
       ...(dto.executionProfileId ? { executionProfileId: dto.executionProfileId.trim() } : {}),
@@ -210,10 +232,11 @@ export class ArchitectureRunPreparationService {
     }, { registerRuntimeProjectPath: true });
 
     const executableSlots = schema.roleSlots.filter((slot) => this.shouldCreateBranch(slot, schema, dto.executionMode));
-    const pairs = await Promise.all(
+    const results = await Promise.allSettled(
       executableSlots.map(async (slot) => {
         const sessionId = `arch-${runId}-${slot.id}`;
         const personaId = this.resolveArchitecturePersonaId(dto.slotOverrides?.[slot.id] ?? slot.defaultPersonaId);
+        allocatedSessionIds.push(sessionId);
         await this.sessions.createWithId(sessionId, {
           personaId,
           title: `${schema.name}: ${slot.label}`,
@@ -236,6 +259,11 @@ export class ArchitectureRunPreparationService {
       }),
     );
 
+    const pairs: Array<readonly [string, string]> = [];
+    for (const result of results) {
+      if (result.status === 'rejected') throw result.reason;
+      pairs.push(result.value);
+    }
     return Object.fromEntries(pairs);
   }
 
