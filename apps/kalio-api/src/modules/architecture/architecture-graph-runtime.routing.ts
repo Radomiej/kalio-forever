@@ -103,7 +103,7 @@ export async function executeRouterRoleNode(ctx: ArchitectureGraphContext,
     result.message,
     result.data,
   );
-  const actionTargetNodeId = routerActionTargetNodeId({
+  const actionTargetNodeId = hasAgentRoute || incompleteReason || guard.applied ? undefined : routerActionTargetNodeId({
     schema: ctx.options.schema,
     routerOutput,
     sourceNodeId: node.id,

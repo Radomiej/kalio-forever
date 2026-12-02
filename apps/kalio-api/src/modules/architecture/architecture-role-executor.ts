@@ -229,13 +229,16 @@ export class ArchitectureRoleExecutorService implements ArchitectureRoleExecutor
     const boundedToolLoopExhausted = result.reasonCode === 'max_steps';
     const routingRole = input.slot.slotType === 'router' || input.slot.slotType === 'judge' || input.node?.kind === 'router';
     // TODO: legacy fallback - Codex App Server currently returns router JSON as text without structuredOutput.
-    const structuredOutput = result.structuredOutput === undefined && routingRole
-      ? routerOutputFromText(result.result) ?? undefined
+    const structuredOutput = routingRole
+      ? result.structuredOutput === undefined
+        ? routerOutputFromText(result.result) ?? undefined
+        : routerOutputFromStructuredOutput(result.structuredOutput) ?? result.structuredOutput
       : result.structuredOutput;
     const message = architectureSlotMessage(input, result.result, toolEvidence, boundedToolLoopExhausted, structuredOutput);
 
     return {
       message,
+      structuredOutput,
       data: {
         ...this.baseData(input, 'subagent_execution'),
         boundedToolLoopExhausted,
@@ -243,6 +246,7 @@ export class ArchitectureRoleExecutorService implements ArchitectureRoleExecutor
         errorCode: result.errorCode,
         failure: result.failure,
         durationMs: result.durationMs,
+        structuredOutput,
         response: message,
         ...this.routeData(message, structuredOutput, input.outgoingNodeIds ?? [], input, boundedToolLoopExhausted),
         ...this.finalArtifactData(input, result.structuredOutput),

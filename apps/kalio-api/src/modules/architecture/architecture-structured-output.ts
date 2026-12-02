@@ -62,9 +62,7 @@ export function routerOutputFromStructuredOutput(output: unknown): ArchitectureR
   const mergedDecision = typeof output['mergedDecision'] === 'string' ? output['mergedDecision'] : response ?? '';
   const targetNodeId = typeof output['targetNodeId'] === 'string' ? output['targetNodeId'] : undefined;
   const selectedStrategy = typeof output['selectedStrategy'] === 'string' ? output['selectedStrategy'] : targetNodeId ?? nextAction;
-  const confidence = typeof output['confidence'] === 'number' && Number.isFinite(output['confidence'])
-    ? output['confidence']
-    : 1;
+  const confidence = routerConfidence(output['confidence']);
   return {
     selectedStrategy,
     mergedDecision,
@@ -89,11 +87,24 @@ export function routerOutputFromText(message: string): ArchitectureRouterOutput 
   return routerOutputFromStructuredOutput(output);
 }
 
+function routerConfidence(value: unknown): number {
+  const text = typeof value === 'string' ? value.trim() : undefined;
+  const percent = text?.endsWith('%') === true;
+  const numericText = percent ? text?.slice(0, -1).trim() : text;
+  const numeric = typeof value === 'number' ? value : numericText ? Number(numericText) : NaN;
+  if (!Number.isFinite(numeric)) return 1;
+  return Math.max(0, Math.min(1, percent || numeric > 1 ? numeric / 100 : numeric));
+}
+
 function routerInsights(value: unknown): ArchitectureRouterInsight[] {
   if (!Array.isArray(value)) {
     return [];
   }
   return value.flatMap((item): ArchitectureRouterInsight[] => {
+    // TODO: legacy fallback - text routers may supply insights without identifying a source slot.
+    if (typeof item === 'string' && item.trim().length > 0) {
+      return [{ fromSlot: 'unspecified', insight: item }];
+    }
     if (!isRecord(item) || typeof item['fromSlot'] !== 'string' || typeof item['insight'] !== 'string') {
       return [];
     }

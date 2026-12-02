@@ -75,7 +75,7 @@ function fixture(confidence: number | string = '98%', verification: 'passed' | '
 }
 
 describe('Codex Goal Master text routing', () => {
-  it.each([0.99, '98%', 'unknown'])('reaches final-artifact once with complete JSON and confidence %s', async confidence => {
+  it.each([0.99, 100, '98%', 'unknown'])('reaches final-artifact once with complete JSON and confidence %s', async confidence => {
     const { options } = fixture(confidence);
     const events = await createArchitectureGraphEvents(options);
     expect(events.filter(event => event.type === 'node_started').map(event => event.nodeId)).toEqual([
@@ -85,6 +85,51 @@ describe('Codex Goal Master text routing', () => {
       route: expect.objectContaining({ source: 'agent', selectedNodeIds: ['final-artifact'] }),
       routerOutput: expect.objectContaining({ nextAction: 'route_to', targetNodeId: 'final-artifact', confidence: expect.any(Number) }),
     }));
+    expect(events.filter(event => event.type === 'final_artifact')).toHaveLength(1);
+  });
+
+  it.each(['text', 'native'] as const)('replays SYdz rejection then acceptance on the second visit with %s JSON', async transport => {
+    const { options, runSubagent } = fixture();
+    let judgeVisits = 0;
+    const original = runSubagent.getMockImplementation()!;
+    runSubagent.mockImplementation(async request => {
+      const result = await original(request);
+      if (request.childSessionId !== 'branch-goal_master') return result;
+      judgeVisits += 1;
+      const response = judgeVisits === 1
+        ? 'Use fixed date inputs and rerun the tests.'
+        : 'Route to final-artifact. 12 tests passed with zero failures.';
+      const output = { routerOutput: {
+        selectedStrategy: judgeVisits === 1 ? 'route_to_implementer' : 'accept_and_route_to_final_artifact',
+        mergedDecision: judgeVisits === 1 ? 'Reject the wall clock dependency.' : 'Accept. All requested criteria are satisfied.',
+        acceptedInputs: ['Only the requested test file changed.', '12 tests passed with zero failures.'],
+        rejectedInputs: [], unresolvedConflicts: judgeVisits === 1 ? ['Wall clock dependency.'] : [], risks: [],
+        confidence: judgeVisits === 1 ? 0.98 : 100, nextAction: 'route_to',
+        targetNodeId: judgeVisits === 1 ? 'implementer' : 'final-artifact', response,
+      } };
+      return { ...result, result: JSON.stringify(output), structuredOutput: transport === 'native' ? output.routerOutput : undefined };
+    });
+    const events = await createArchitectureGraphEvents(options);
+    expect(events.filter(event => event.type === 'node_started').map(event => event.nodeId)).toEqual([
+      'orchestrator', 'implementer', 'verifier', 'tester', 'goal-master',
+      'implementer', 'verifier', 'tester', 'goal-master', 'final-artifact',
+    ]);
+    const decisions = events.filter(event => event.type === 'router_decision' && event.nodeId === 'goal-master');
+    expect(decisions.map(event => event.route?.selectedNodeIds)).toEqual([['implementer'], ['final-artifact']]);
+    for (const [index, event] of decisions.entries()) {
+      const targetNodeId = index === 0 ? 'implementer' : 'final-artifact';
+      expect(event.route).toMatchObject({ source: 'agent', nextNodeId: targetNodeId });
+      expect(event.routerOutput).toMatchObject({ nextAction: 'route_to', targetNodeId, confidence: index === 0 ? 0.98 : 1 });
+      expect(event.routerOutput?.acceptedInputs).toHaveLength(2);
+      expect(event.data?.['routerOutput']).toEqual(event.routerOutput);
+      expect(event.data?.['structuredOutput']).toEqual(event.routerOutput);
+      expect(event.message).toContain('Accepted inputs: 2');
+      expect(event.message).toContain(`Confidence: ${index === 0 ? 98 : 100}%`);
+      expect(event.data?.['runtimeGuard']).toBeUndefined();
+      expect(events.find(output => output.type === 'router_output' && output.sequence === event.sequence + 1)?.routerOutput)
+        .toEqual(event.routerOutput);
+    }
+    expect(judgeVisits).toBe(2);
     expect(events.filter(event => event.type === 'final_artifact')).toHaveLength(1);
   });
 

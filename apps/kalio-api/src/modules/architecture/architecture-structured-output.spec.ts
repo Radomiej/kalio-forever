@@ -16,9 +16,34 @@ describe('architecture structured output', () => {
     } };
     const parsed = routerOutputFromText(JSON.stringify(output));
     expect(parsed).toMatchObject({ nextAction: 'route_to', targetNodeId: 'final-artifact',
-      confidence: typeof confidence === 'number' ? confidence : 1 });
+      confidence: confidence === '98%' ? 0.98 : typeof confidence === 'number' ? confidence : 1 });
     expect(structuredRouteToCall(output)).toMatchObject({ targetNodeId: 'final-artifact', response: 'Complete.' });
     expect(routerOutputFromStructuredOutput(output)).toEqual(parsed);
+  });
+
+  it.each([
+    [100, 1], [98, 0.98], ['98%', 0.98], [' 75% ', 0.75], ['0.98', 0.98],
+    [0.98, 0.98], [0, 0], [1, 1], [-1, 0], [101, 1], ['120%', 1],
+    ['0.5%', 0.005], ['unknown', 1], ['', 1], [null, 1], [Infinity, 1], [NaN, 1],
+  ])('normalizes confidence %s to %s for native and text output', (confidence, expected) => {
+    const output = { nextAction: 'route_to', targetNodeId: 'final-artifact', confidence };
+    expect(routerOutputFromStructuredOutput(output)?.confidence).toBe(expected);
+    expect(routerOutputFromText(JSON.stringify({ routerOutput: output }))?.confidence).toBe(expected);
+  });
+
+  it('preserves string insights without inventing their source slot', () => {
+    const parsed = routerOutputFromText(JSON.stringify({ routerOutput: {
+      nextAction: 'route_to', targetNodeId: 'final-artifact',
+      acceptedInputs: ['12 tests passed.', { fromSlot: 'tester', insight: 'Fixed date input.' }, '', null, 123],
+      rejectedInputs: ['The previous test relied on the wall clock.'],
+    } }));
+    expect(parsed?.acceptedInputs).toEqual([
+      { fromSlot: 'unspecified', insight: '12 tests passed.' },
+      { fromSlot: 'tester', insight: 'Fixed date input.' },
+    ]);
+    expect(parsed?.rejectedInputs).toEqual([
+      { fromSlot: 'unspecified', insight: 'The previous test relied on the wall clock.' },
+    ]);
   });
 
   it.each([
