@@ -220,7 +220,7 @@ export class KalioMcpBridgeService {
       const context = this.activeContext(connection);
       const progressToken = request.params._meta?.progressToken;
       const progressAbort = new AbortController();
-      const abortSignal = AbortSignal.any([extra.signal, progressAbort.signal]);
+      const abortSignal = AbortSignal.any([extra.signal, progressAbort.signal, ...(dynamicContext?.abortSignal ? [dynamicContext.abortSignal] : [])]);
       let heartbeat: ReturnType<typeof setInterval> | undefined;
       let progress = 0;
       let notifications = Promise.resolve();
@@ -238,6 +238,7 @@ export class KalioMcpBridgeService {
       };
       abortSignal.addEventListener('abort', stopHeartbeat, { once: true });
       const onApprovalProgress = (state: 'waiting' | 'resolved') => {
+        dynamicContext?.onBridgeActivity?.({ callId, state });
         if (state === 'waiting' && progressToken !== undefined && !abortSignal.aborted) {
           stopHeartbeat();
           sendProgress('Awaiting human approval in Kalio');
@@ -251,12 +252,15 @@ export class KalioMcpBridgeService {
       };
       if (connection.context.dynamicContextRequired && dynamicContext?.dispatchNativeTool) {
         try {
+          dynamicContext.onBridgeActivity?.({ callId, state: 'started' });
+          abortSignal.throwIfAborted();
           const result = await dynamicContext.dispatchNativeTool({ id: callId, name: toolName, args }, { abortSignal, onApprovalProgress });
           await notifications;
           return toMcpResult(result, toolName);
         } finally {
           stopHeartbeat();
           abortSignal.removeEventListener('abort', stopHeartbeat);
+          dynamicContext.onBridgeActivity?.({ callId, state: 'settled' });
         }
       }
       // TODO: legacy fallback — standalone MCP clients have no owning chat runtime.
