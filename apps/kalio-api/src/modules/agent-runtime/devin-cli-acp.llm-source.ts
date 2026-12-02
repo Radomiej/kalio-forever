@@ -147,6 +147,9 @@ export class DevinCliAcpLLMSource implements ILLMSource {
         waiters.splice(0).forEach((wake) => wake());
       };
       const promptInput: DevinAcpPromptInput = {
+        idleNudgeState: { sent: false },
+        onIdleNudge: () => { void this.audit(params, { eventName: 'devin-cli-acp.turn.idle_nudge', status: 'started',
+          data: { sessionId: session!.sessionId, processEpoch: session!.processEpoch } }); },
         images: toAcpPromptImages(latestPromptImages(params.messages)),
         ...(check ? { assertExecutionCurrent: check } : {}),
         signal: params.abortSignal,

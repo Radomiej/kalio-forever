@@ -17,6 +17,9 @@ export interface DevinAcpPromptInput {
   onText: (text: string) => void;
   onThought: (text: string) => void;
   onToolActivity?: (activity: DevinAcpToolActivity) => void;
+  /** Shared by the initial prompt and any same-turn summary follow-up. */
+  idleNudgeState?: { sent: boolean };
+  onIdleNudge?: () => void;
   onPermission: (request: RequestPermissionRequest) => Promise<'accept' | 'decline' | 'cancel'>;
 }
 

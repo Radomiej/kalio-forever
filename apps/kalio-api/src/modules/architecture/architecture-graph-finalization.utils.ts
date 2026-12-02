@@ -380,6 +380,13 @@ function hasOwnMaterializationEvidence(evidence: ToolEvidence): boolean {
     || hasCliMaterializationEvidence(evidence);
 }
 
+export function hasSuccessfulMutationEvidence(data: Record<string, unknown>): boolean {
+  const evidence = toolEvidence(data);
+  return evidence.toolResultCount > 0 && (evidence.successfulToolNames.some(name => (
+    name === 'vfs_write' || name === 'fs_write' || name === 'fs_edit'
+  )) || evidence.childCliSessions.length > 0 && hasCliMaterializationEvidence(evidence));
+}
+
 function hasCliMaterializationEvidence(evidence: ToolEvidence): boolean {
   if (evidence.childCliSessions.some((session) => !isCompletedCliChildStatus(session.status))) {
     return false;

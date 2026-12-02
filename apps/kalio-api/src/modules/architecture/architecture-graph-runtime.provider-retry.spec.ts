@@ -82,10 +82,11 @@ describe('architecture provider failure retries', () => {
     ['non-provider timeout', createWorkflowError('TIMEOUT', 'Storage timeout', { source: 'storage', retryable: true })],
   ])('does not retry %s', async (_label, error) => {
     const f = fixture(async () => { throw error; });
-    if (error.code === 'TIMEOUT') await expect(createArchitectureGraphEvents(f.options)).resolves.toBeDefined();
-    else await expect(createArchitectureGraphEvents(f.options)).rejects.toBe(error);
+    await expect(createArchitectureGraphEvents(f.options)).rejects.toBe(error);
     expect(f.runSubagent).toHaveBeenCalledOnce();
     expect(f.events.some(event => event.data?.runtimeGuard === 'retryable_provider_failure')).toBe(false);
+    expect(f.events).toContainEqual(expect.objectContaining({ type: 'node_failed', nodeId: 'implementer', errorCode: error.code }));
+    expect(f.events.some(event => event.type === 'final_artifact' || event.nodeId === 'artifact')).toBe(false);
   });
 
   it.each(['tool:start', 'tool:result'] as const)('does not retry a provider failure after observed %s side effects', async event => {
@@ -95,10 +96,11 @@ describe('architecture provider failure retries', () => {
       else request.emit?.(event, { callId: 'write', toolName: 'fs_write', data: {}, status: 'success', sessionId: 'branch-implementer' });
       throw timeout();
     });
-    if (event === 'tool:start') await expect(createArchitectureGraphEvents(f.options)).rejects.toMatchObject({ code: 'CONTRACT_VIOLATION' });
-    else await expect(createArchitectureGraphEvents(f.options)).resolves.toBeDefined();
+    await expect(createArchitectureGraphEvents(f.options)).rejects.toMatchObject({ code: 'TIMEOUT' });
     expect(f.runSubagent).toHaveBeenCalledOnce();
     expect(f.events.some(event => event.data?.runtimeGuard === 'retryable_provider_failure')).toBe(false);
+    expect(f.events).toContainEqual(expect.objectContaining({ type: 'node_failed', nodeId: 'implementer', errorCode: 'TIMEOUT' }));
+    expect(f.events.some(event => event.type === 'final_artifact' || event.nodeId === 'artifact')).toBe(false);
   });
 
   it('suppresses retry when cancellation arrives with the failure', async () => {

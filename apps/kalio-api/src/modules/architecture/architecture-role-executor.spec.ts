@@ -1001,7 +1001,7 @@ describe('ArchitectureRoleExecutorService', () => {
         request.emit?.('tool:result', {
           callId: 'call-write',
           toolName: 'vfs_write',
-          status: 'running',
+          status: 'success',
           data: { filePath: 'project/proof.md' },
         } as never);
         return {

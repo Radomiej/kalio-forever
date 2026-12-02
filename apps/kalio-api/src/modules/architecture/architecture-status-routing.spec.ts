@@ -115,15 +115,20 @@ describe('deterministic status routing', () => {
     expect(live.some(row => row.nodeId === 'yes' || row.nodeId === 'no')).toBe(false);
   });
 
-  it('routes an exhausted tool-executor timeout through its explicit condition', async () => {
+  it('fails a tool-executor timeout without mutation evidence before its explicit condition', async () => {
     const options = fixture();
     options.schema.roleSlots[0]!.slotType = 'tool_executor';
     options.roleExecutor.execute.mockResolvedValue({
       message: 'Timed out', data: { errorCode: 'SUBAGENT_TIMEOUT', recoverableRuntimeError: 'Tool deadline exceeded' },
     });
-    const events = await createArchitectureGraphEvents(options);
-    expect(events.find(row => row.nodeId === 'if' && row.type === 'router_decision')?.route?.nextNodeId).toBe('no');
+    const events: ArchitectureExecutionEvent[] = [];
+    await expect(createArchitectureGraphEvents({ ...options, onEvent: event => events.push(event) }))
+      .rejects.toMatchObject({ code: 'SUBAGENT_TIMEOUT' });
+    expect(events).toContainEqual(expect.objectContaining({ type: 'node_failed', nodeId: 'worker', errorCode: 'SUBAGENT_TIMEOUT' }));
+    expect(events.some(event => event.nodeId === 'if' || event.nodeId === 'yes' || event.nodeId === 'no')).toBe(false);
+    expect(options.roleExecutor.execute).toHaveBeenCalledOnce();
     expect(options.chooseAutoRoute).not.toHaveBeenCalled();
+    expect(options.persistAutoRouteDecision).not.toHaveBeenCalled();
   });
 
   it('recovers an interrupted status evaluation and refuses missing storage', async () => {

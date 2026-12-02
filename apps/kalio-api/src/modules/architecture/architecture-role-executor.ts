@@ -191,6 +191,10 @@ export class ArchitectureRoleExecutorService implements ArchitectureRoleExecutor
         throw error;
       }
       const failure = workflowFailureFromError(error);
+      // TODO: legacy fallback - subagent-runtime omits retryable on its bounded timeout error.
+      const explicitRetryable = typeof error === 'object' && error !== null && 'retryable' in error
+        && typeof error.retryable === 'boolean';
+      if (failure.code === 'SUBAGENT_TIMEOUT' && failure.source === 'subagent-runtime' && !explicitRetryable) failure.retryable = true;
       const message = architectureRecoverableErrorMessage(input, error, toolEvidence);
       return {
         message,
