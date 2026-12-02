@@ -42,6 +42,9 @@ export function finalArtifactContractFromStructuredOutput(output: unknown): Arch
 }
 
 export function routerOutputFromStructuredOutput(output: unknown): ArchitectureRouterOutput | null {
+  if (isRecord(output) && Object.keys(output).length === 1 && isRecord(output['routerOutput'])) {
+    output = output['routerOutput'];
+  }
   if (!isRecord(output)) {
     return null;
   }
@@ -74,6 +77,16 @@ export function routerOutputFromStructuredOutput(output: unknown): ArchitectureR
     ...(targetNodeId ? { targetNodeId } : {}),
     ...(response ? { response } : {}),
   };
+}
+
+export function routerOutputFromText(message: string): ArchitectureRouterOutput | null {
+  let output: unknown;
+  try {
+    output = JSON.parse(message) as unknown;
+  } catch {
+    return null;
+  }
+  return routerOutputFromStructuredOutput(output);
 }
 
 function routerInsights(value: unknown): ArchitectureRouterInsight[] {

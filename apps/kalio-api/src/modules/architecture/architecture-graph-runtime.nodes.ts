@@ -12,7 +12,8 @@ import {
 } from './architecture-graph-finalization.utils';
 import { recoverableNodeErrorDecision } from './architecture-graph-recoverable-error.utils';
 import { defaultOutgoingNodeId, routeRequest, selectedRoleOutgoingNodeIds } from './architecture-graph-routing.utils';
-import { createWorkflowError } from '../../common/utils/workflow-error.util';
+import { createWorkflowError, workflowFailureFromError } from '../../common/utils/workflow-error.util';
+import type { ArchitectureRoleExecutionResult } from './architecture-role-executor';
 import type { ArchitectureGraphContext, GraphRuntimeOptions } from './architecture-graph-runtime.context';
 import { executeAutoRoutingGraphNode } from './architecture-graph-auto-routing.utils';
 import { executeRoutingNode } from './architecture-graph-runtime.routing';
@@ -164,24 +165,49 @@ export async function executeRoleNode(ctx: ArchitectureGraphContext, node: Archi
     if (ctx.isStopped()) return [];
     assertCurrentWork();
   }
-  const executeRole = (correction?: string) => ctx.options.roleExecutor.execute({
-    schema: ctx.options.schema,
-    run: ctx.options.run,
-    slot,
-    branchSessionId,
-    personaId: ctx.options.personaForSlot(slot),
-    node,
-    incomingEvents: ctx.incomingEventsForSlot(slot, ctx.incomingNodeIdsFor(node.id), node.id),
-    outgoingNodeIds,
-    resumeChildTurnId: !correction && ctx.options.resumeFrom?.waitingNodeId === node.id
-      ? ctx.options.resumeFrom.waitIdentity?.childTurnId
-      : undefined,
-    emit: ctx.branchEventEmit(node, slot),
-    signal: ctx.options.signal,
-    ...(correction ? { correction } : {}),
-    ...(attempt ? { hostRuntimeReceiptObserver: attempt.observer } : {}),
-  });
-  let result = await executeRole();
+  let retryUsed = false;
+  let toolActivity = false;
+  const branchEmit = ctx.branchEventEmit(node, slot);
+  const executeRole = (correction?: string) => {
+    toolActivity = false;
+    return ctx.options.roleExecutor.execute({
+      schema: ctx.options.schema,
+      run: ctx.options.run,
+      slot,
+      branchSessionId,
+      personaId: ctx.options.personaForSlot(slot),
+      node,
+      incomingEvents: ctx.incomingEventsForSlot(slot, ctx.incomingNodeIdsFor(node.id), node.id),
+      outgoingNodeIds,
+      resumeChildTurnId: !correction && ctx.options.resumeFrom?.waitingNodeId === node.id
+        ? ctx.options.resumeFrom.waitIdentity?.childTurnId
+        : undefined,
+      emit: (event, data) => {
+        if (event === 'tool:start' || event === 'tool:result' || event === 'tool:confirmation_required') toolActivity = true;
+        branchEmit(event, data);
+      },
+      signal: ctx.options.signal,
+      ...(correction ? { correction } : {}),
+      ...(attempt ? { hostRuntimeReceiptObserver: attempt.observer } : {}),
+    });
+  };
+  let result: ArchitectureRoleExecutionResult;
+  try {
+    result = await executeRole();
+  } catch (error) {
+    const failure = workflowFailureFromError(error);
+    if (goalWork || attempt || ctx.isStopped() || toolActivity
+      || (ctx.options.resumeFrom?.waitingNodeId === node.id && ctx.options.resumeFrom.waitIdentity?.childTurnId)
+      || failure.source !== 'llm-provider' || !failure.retryable) throw error;
+    // Provider startup recovery consumes the same extra turn as evidence correction.
+    retryUsed = true;
+    ctx.push('router_decision', `${slot.label} provider failed before any tool call; retrying once.`, {
+      actionSummary: 'Retrying a transient provider failure.', nodeId: node.id, roleSlotId: slot.id,
+      data: { runtimeGuard: 'retryable_provider_failure', retryAttempt: 1, failure },
+    });
+    if (ctx.isStopped()) return [];
+    result = await executeRole();
+  }
   if (goalSnapshot !== undefined) {
     if (ctx.isStopped()) return [];
     assertCurrentWork();
@@ -209,7 +235,8 @@ export async function executeRoleNode(ctx: ArchitectureGraphContext, node: Archi
   let toolContract = contractFor();
   // One bounded corrective turn: an agent that answered without the required tool evidence (e.g. a
   // revisited implementer reporting "already done") gets the exact contract and one chance to meet it.
-  if (!timedOut && !toolContract.ok && !goalWork && !attempt && !ctx.isStopped()) {
+  if (!timedOut && !toolContract.ok && !goalWork && !attempt && !ctx.isStopped()
+    && !retryUsed && !(toolActivity && result.data.failure)) {
     ctx.push('router_decision', `${slot.label} produced no required tool evidence; retrying once with the contract.`, {
       actionSummary: 'Retrying tool executor with its evidence contract.',
       nodeId: node.id,
