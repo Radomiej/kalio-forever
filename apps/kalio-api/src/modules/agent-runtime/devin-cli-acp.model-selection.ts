@@ -69,11 +69,13 @@ export function expandDevinModelVariants(models: string[], levelsByModel: Readon
   return [...result];
 }
 
-/** The ACP model value plus the thought level to apply on top (undefined when the id is listed verbatim). */
-function resolveModelTarget(model: string, selector: SessionConfigOption & { type: 'select' }) {
+/** A verbatim family ID still needs its requested thought level when ACP exposes that selector. */
+function resolveModelTarget(model: string, selector: SessionConfigOption & { type: 'select' }, options: ConfigOptions) {
   const values = flatValues(selector).map(option => option.value);
-  if (values.filter(value => value === model).length === 1) return { value: model, level: undefined };
   const variant = VARIANT.exec(model);
+  if (values.filter(value => value === model).length === 1) {
+    return { value: model, level: !model.startsWith('fusion-') && thoughtSelector(options) ? variant?.[2] : undefined };
+  }
   if (!variant || model.startsWith('fusion-')) return undefined;
   const bases = values.filter(value => !value.startsWith('fusion-') && VARIANT.exec(value)?.[1] === variant[1]);
   return bases.length === 1 ? { value: bases[0], level: variant[2] } : undefined;
@@ -81,7 +83,7 @@ function resolveModelTarget(model: string, selector: SessionConfigOption & { typ
 
 function modelSelector(model: string, options: ConfigOptions) {
   const selector = getModelSelector(options);
-  const target = resolveModelTarget(model, selector);
+  const target = resolveModelTarget(model, selector, options);
   if (!target) {
     throw new Error(`Devin ACP exact model ID is unavailable or ambiguous; prompt blocked. Model selection: ${modelDiagnostic(model, selector, 'selector_validation', options)}`);
   }
@@ -100,7 +102,9 @@ export async function bindDevinSessionModel(
   beforeSet?: () => void, assertExecutionCurrent?: ExecutionCurrentCheck,
 ): Promise<SessionConfigOption[]> {
   const check = captureExecutionCurrent(assertExecutionCurrent); check?.();
-  const { selector, target } = modelSelector(model, options);
+  const selection = modelSelector(model, options);
+  const { selector } = selection;
+  let { target } = selection;
   let current = options!;
   const set = async (configId: string, value: string) => {
     beforeSet?.();
@@ -111,9 +115,11 @@ export async function bindDevinSessionModel(
   };
   if (selector.currentValue !== target.value) {
     current = await set(selector.id, target.value);
-    if (modelSelector(model, current).selector.id !== selector.id) {
+    const confirmed = modelSelector(model, current);
+    if (confirmed.selector.id !== selector.id) {
       throw new DevinModelBindingError('Devin ACP model selector changed during confirmation; prompt blocked.');
     }
+    target = confirmed.target;
   }
   if (target.level && thoughtSelector(current)?.currentValue !== target.level) {
     const thought = thoughtSelector(current);

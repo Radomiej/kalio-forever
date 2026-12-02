@@ -101,7 +101,7 @@ export function App() {
       : `${talkAttentionCount} attention item${talkAttentionCount === 1 ? '' : 's'} waiting`;
   const hasTalkAttention = talkAttentionCount > 0;
   const setCanvasOpen = useAgentStore((s) => s.setCanvasOpen);
-  useAppSessionBootstrap({ isTalkActive: activeSection === 'talk' });
+  useAppSessionBootstrap({ isTalkActive: activeSection === 'talk', isHomeActive: activeSection === 'landing' });
 
   useEffect(() => {
     let wasCompact = window.innerWidth < 1024;

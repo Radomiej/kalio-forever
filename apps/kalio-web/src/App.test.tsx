@@ -457,7 +457,8 @@ describe('App view state persistence', () => {
     // Even a higher timestamp cannot let an obsolete request replace this result.
     await act(async () => older.resolve([{ id: 'session-1', title: 'Obsolete request', updatedAt: 400 }]));
     expect(sessionStoreState.sessions).toEqual([fresh]);
-    expect(loadRuntimeWatchlist).toHaveBeenCalledTimes(1);
+    expect(loadRuntimeWatchlist).toHaveBeenCalledTimes(2);
+    expect(loadRuntimeWatchlist).toHaveBeenLastCalledWith({ force: true });
     expect(screen.getByLabelText('Unsent draft')).toBe(draft);
     expect(draft).toHaveValue('Streaming chat draft');
   });

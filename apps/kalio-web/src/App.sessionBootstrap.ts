@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useSessionStore } from './store/sessionStore';
 import { eventBus } from './services/eventBus';
-import { loadConversationSessions, loadRuntimeWatchlist } from './services/sessionBootstrap';
+import { loadConversationSessions, loadRuntimeWatchlist, type RuntimeWatchTarget } from './services/sessionBootstrap';
 import {
   identifyWatchedSession,
   replaceBaselineWatchedSessions,
@@ -10,15 +10,43 @@ import {
 import { preloadRuntimeWatchSessionHistory } from './features/chat/runtimeWatchHistoryBootstrap';
 import { mergeSessionsPreservingLocal } from './features/sessions/mergeSessionsPreservingLocal';
 
-export function useAppSessionBootstrap({ isTalkActive }: { isTalkActive: boolean }) {
+const WATCHLIST_DISCOVERY_INTERVAL_MS = 15_000;
+
+export function useAppSessionBootstrap({ isTalkActive, isHomeActive }: { isTalkActive: boolean; isHomeActive: boolean }) {
   const activeSessionId = useSessionStore((state) => state.activeSessionId);
   const setSessions = useSessionStore((state) => state.setSessions);
   const epochs = useRef({ metadata: 0, watch: 0 });
   const wasTalkActive = useRef(isTalkActive);
+  const wasHomeActive = useRef(isHomeActive);
+  const refreshWatchlist = useRef<(reason: string) => void>(() => undefined);
 
   useEffect(() => {
     let disposed = false;
+    let discoveryPending = false;
     const generation = epochs.current;
+    const restoreWatches = (runtimeWatchTargets: RuntimeWatchTarget[], reason: string, force = false) => {
+      replaceBaselineWatchedSessions(runtimeWatchTargets.map((target) => target.sessionId), `${reason}-watchlist`);
+      void preloadRuntimeWatchSessionHistory({
+        sessions: useSessionStore.getState().sessions,
+        runtimeWatchTargets,
+        ...(force ? { force: true } : {}),
+      });
+      identifyWatchedSession(useSessionStore.getState().activeSessionId, `${reason}-active-session`, { sticky: true });
+    };
+    const discoverWatches = (reason: string) => {
+      if (disposed || !eventBus.connected || discoveryPending) return;
+      discoveryPending = true;
+      const request = ++generation.watch;
+      void loadRuntimeWatchlist({ force: true })
+        .then((targets) => {
+          if (!disposed && generation.watch === request) restoreWatches(targets, reason);
+        })
+        .catch((err: unknown) => {
+          console.warn('[App] Failed to refresh runtime watchlist', err);
+        })
+        .finally(() => { discoveryPending = false; });
+    };
+    refreshWatchlist.current = discoverWatches;
     const loadRuntimeState = (force: boolean) => {
       const metadataRequest = ++generation.metadata;
       const watchRequest = ++generation.watch;
@@ -36,14 +64,7 @@ export function useAppSessionBootstrap({ isTalkActive }: { isTalkActive: boolean
           }
           // Talk refreshes metadata only; they must not invalidate watch restoration.
           if (generation.watch !== watchRequest) return;
-          const reason = force ? 'reconnect' : 'bootstrap';
-          replaceBaselineWatchedSessions(runtimeWatchTargets.map((target) => target.sessionId), `${reason}-watchlist`);
-          void preloadRuntimeWatchSessionHistory({
-            sessions: useSessionStore.getState().sessions,
-            runtimeWatchTargets,
-            ...(force ? { force: true } : {}),
-          });
-          identifyWatchedSession(useSessionStore.getState().activeSessionId, `${reason}-active-session`, { sticky: true });
+          restoreWatches(runtimeWatchTargets, force ? 'reconnect' : 'bootstrap', force);
         })
         .catch((err: unknown) => {
           console.warn(force
@@ -53,6 +74,9 @@ export function useAppSessionBootstrap({ isTalkActive }: { isTalkActive: boolean
     };
 
     loadRuntimeState(false);
+    const onFocus = () => discoverWatches('window-focus');
+    window.addEventListener('focus', onFocus);
+    const discoveryInterval = window.setInterval(() => discoverWatches('discovery'), WATCHLIST_DISCOVERY_INTERVAL_MS);
     const offReconnect = eventBus.onReconnect(() => {
       resetSessionWatchConnectionEpoch('socket-reconnect');
       loadRuntimeState(true);
@@ -61,6 +85,9 @@ export function useAppSessionBootstrap({ isTalkActive }: { isTalkActive: boolean
       disposed = true;
       ++generation.metadata;
       ++generation.watch;
+      refreshWatchlist.current = () => undefined;
+      window.removeEventListener('focus', onFocus);
+      window.clearInterval(discoveryInterval);
       offReconnect();
     };
   }, [setSessions]);
@@ -68,6 +95,12 @@ export function useAppSessionBootstrap({ isTalkActive }: { isTalkActive: boolean
   useEffect(() => {
     identifyWatchedSession(activeSessionId, 'active-session', { sticky: true });
   }, [activeSessionId]);
+
+  useEffect(() => {
+    const enteredHome = isHomeActive && !wasHomeActive.current;
+    wasHomeActive.current = isHomeActive;
+    if (enteredHome) refreshWatchlist.current('home-entry');
+  }, [isHomeActive]);
 
   useEffect(() => {
     const enteredTalk = isTalkActive && !wasTalkActive.current;

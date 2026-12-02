@@ -1,8 +1,39 @@
 import { describe, expect, it } from 'vitest';
-import type { ArchitectureRoleSlot, ArchitectureSchemaNode } from '@kalio/types';
+import type { ArchitectureExecutionEvent, ArchitectureRoleSlot, ArchitectureSchemaNode } from '@kalio/types';
 import { buildArchitectureSlotToolPolicy } from './architecture-slot-tool-policy';
 
 describe('buildArchitectureSlotToolPolicy', () => {
+  const implementer: ArchitectureRoleSlot = { ...orchestratorSlot, id: 'implementer', slotType: 'tool_executor' };
+  const readTools = ['fs_read', 'fs_list', 'vfs_read', 'vfs_list', 'vfs_grep_search', 'vfs_file_search', 'terminal_output'];
+  const context = { projectPath: 'C:\\project', executionCwd: 'C:\\project', architectureCliAgentsEnabled: false };
+  const evidence = (toolName: string): ArchitectureExecutionEvent[] => [{
+    id: 'upstream', runId: 'run', sequence: 1, type: 'participant_output', createdAt: 1, message: 'Upstream evidence',
+    data: { toolEvidence: { successfulToolNames: [toolName], targetPaths: ['C:\\project\\unrelated.ts'] } },
+  }];
+
+  it.each(['fs_list', 'fs_read', 'vfs_list', 'vfs_read'])('keeps corrective reads after upstream %s evidence with CLI delegation disabled', (toolName) => {
+    const policy = buildArchitectureSlotToolPolicy({ slot: implementer, architectureContext: context, incomingEvents: evidence(toolName) });
+    expect(policy?.allowedToolNames).toEqual(expect.arrayContaining([...readTools, 'fs_edit']));
+    expect(policy?.allowedToolNames).not.toContain('spawn_cli_agent');
+  });
+
+  it('keeps an explicit implementer override authoritative despite upstream evidence', () => {
+    expect(buildArchitectureSlotToolPolicy({
+      slot: implementer, architectureContext: context, incomingEvents: evidence('fs_list'),
+      node: { toolOverride: { allowedToolNames: ['vfs_read'] } },
+    })).toEqual({ allowedToolNames: ['vfs_read'] });
+  });
+
+  it('does not grant host reads or terminal tools without project/execution scope', () => {
+    const policy = buildArchitectureSlotToolPolicy({ slot: implementer, architectureContext: {
+      architectureCliAgentsEnabled: false, orchestratorScopeRestriction: true,
+    }, incomingEvents: evidence('fs_read') });
+    expect(policy?.allowedToolNames).toContain('vfs_read');
+    for (const name of ['fs_read', 'fs_list', 'fs_edit', 'terminal_output', 'terminal_spawn']) {
+      expect(policy?.allowedToolNames).not.toContain(name);
+    }
+  });
+
   it('keeps the default orchestrator policy when a node tool override is absent', () => {
     const policy = buildArchitectureSlotToolPolicy({
       slot: orchestratorSlot,

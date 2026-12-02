@@ -8,6 +8,14 @@ import { createGoalPacket, appendGoalSource } from './architecture-goal-source';
 import { DevinStructuredOutput } from '../agent-runtime/devin-structured-output';
 import { workflowFailureFromError } from '../../common/utils/workflow-error.util';
 import { ArchitectureRoleObjective } from './architecture-role-objective';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { AllowedPathsService } from '../allowed-paths/allowed-paths.service';
+import type { VFSService } from '../vfs/vfs.service';
+import { FsEditTool } from '../tool/tools/fs-edit.tool';
+import { FsReadTool } from '../tool/tools/fs-read.tool';
 
 it('bounds repeated QA visit context while retaining the latest report and handoff', () => {
   const schema = new ArchitectureRegistryService().findOne('game-development-2');
@@ -266,6 +274,51 @@ function finalizeOutput(response: string): ArchitectureRouterOutput {
 }
 
 describe('ArchitectureRoleExecutorService', () => {
+  it.each(['STALE_FILE', 'NO_MATCH'])('lets an implementer reread and recover a real fs_edit after %s with CLI disabled', async (failure) => {
+    const schema = getGoalMasterSchema();
+    const slot = schema.roleSlots.find((candidate) => candidate.id === 'implementer');
+    if (!slot) throw new Error('Expected implementer slot');
+    const directory = mkdtempSync(join(tmpdir(), 'kalio-implementer-recovery-'));
+    const file = join(directory, 'source.ts');
+    const allowed = { isAllowed: async (path: string) => path === file } as unknown as AllowedPathsService;
+    const vfs = { resolveFilesystemPath: async (_id: string, path: string) => ({ path }) } as unknown as VFSService;
+    const edit = new FsEditTool(allowed, vfs);
+    const read = new FsReadTool(allowed, vfs);
+    const subagentRuntime: SubagentRuntimePort = {
+      runSubagent: vi.fn(async (request: RunSubagentRequest) => {
+        const executeEdit = (args: Record<string, unknown>) => {
+          expect(request.slotPolicy?.allowedToolNames).toContain('fs_edit');
+          return edit.execute({ callId: 'edit', sessionId: 'branch', toolName: 'fs_edit', args: { path: file, ...args } });
+        };
+        await expect(executeEdit({ oldText: 'const value = 1;', newText: 'const value = 3;',
+          ...(failure === 'STALE_FILE' ? { expectedSha256: createHash('sha256').update('const value = 1;\n').digest('hex') } : {}),
+        })).rejects.toThrow(failure);
+        expect(request.slotPolicy?.allowedToolNames).toContain('fs_read');
+        expect(request.slotPolicy?.allowedToolNames).not.toContain('spawn_cli_agent');
+        const fresh = await read.execute({ callId: 'reread', sessionId: 'branch', toolName: 'fs_read', args: { path: file } });
+        await executeEdit({ oldText: fresh.content, newText: 'const value = 3;\n',
+          expectedSha256: createHash('sha256').update(fresh.content).digest('hex') });
+        return { result: 'Recovered edit', taskId: 'task', childSessionId: 'branch', parentSessionId: 'root-1',
+          vfsMode: 'shared' as const, vfsSessionId: 'root-1', copiedFiles: [], durationMs: 1,
+          toolEvidence: { toolCallCount: 3, toolResultCount: 3, toolNames: ['fs_edit', 'fs_read'],
+            successfulToolNames: ['fs_read', 'fs_edit'], targetPaths: [file] } };
+      }),
+    };
+    try {
+      writeFileSync(file, 'const value = 2;\n');
+      await new ArchitectureRoleExecutorService(subagentRuntime).execute({
+        schema, slot, branchSessionId: 'branch', personaId: slot.defaultPersonaId,
+        run: { ...createRun('subagent_execution'), context: { projectPath: directory, executionCwd: directory, architectureCliAgentsEnabled: false } },
+        incomingEvents: [{ id: 'upstream', runId: 'run-1', sequence: 1, type: 'participant_output', message: 'Unrelated listing',
+          createdAt: 1, data: { toolEvidence: { successfulToolNames: ['fs_list'] } } }],
+      });
+      expect(subagentRuntime.runSubagent).toHaveBeenCalledOnce();
+      expect(readFileSync(file, 'utf8')).toBe('const value = 3;\n');
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
   it('prepares branch sessions without invoking live subagents by default', async () => {
     const schema = getSchema();
     const slot = schema.roleSlots[0];
@@ -1013,7 +1066,7 @@ describe('ArchitectureRoleExecutorService', () => {
     });
   });
 
-  it('gates implementer read tools when upstream evidence already includes project reads', async () => {
+  it.each(['fs_list', 'fs_read'])('preserves implementer corrective reads after unrelated upstream %s evidence', async (upstreamTool) => {
     const schema = getGoalMasterSchema();
     const implementer = schema.roleSlots.find((slot) => slot.id === 'implementer');
     if (!implementer) throw new Error('Expected implementer slot');
@@ -1055,9 +1108,9 @@ describe('ArchitectureRoleExecutorService', () => {
         toolEvidence: {
           toolCallCount: 1,
           toolResultCount: 1,
-          toolNames: ['fs_read'],
-          successfulToolNames: ['fs_read'],
-          targetPaths: ['C:\\Projekty\\TurboProject2\\src\\App.tsx'],
+          toolNames: [upstreamTool],
+          successfulToolNames: [upstreamTool],
+          targetPaths: ['C:\\Projekty\\TurboProject2\\unrelated.ts'],
         },
       },
       createdAt: Date.now(),
@@ -1071,6 +1124,7 @@ describe('ArchitectureRoleExecutorService', () => {
         context: {
           projectPath: 'C:\\Projekty\\TurboProject2',
           executionCwd: 'C:\\Projekty\\TurboProject2',
+          architectureCliAgentsEnabled: false,
         },
       },
       slot: implementer,
@@ -1083,11 +1137,13 @@ describe('ArchitectureRoleExecutorService', () => {
     const architectureContext = {
       projectPath: 'C:\\Projekty\\TurboProject2',
       executionCwd: 'C:\\Projekty\\TurboProject2',
+      architectureCliAgentsEnabled: false,
     };
     expectSlotPolicy(call, implementer, architectureContext, incomingEvents);
-    expect(slotToolNames(call)).not.toContain('fs_read');
-    expect(slotToolNames(call)).not.toContain('vfs_read');
-    expect(slotToolNames(call)).toContain('fs_write');
+    expect(slotToolNames(call)).toEqual(expect.arrayContaining([
+      'fs_read', 'fs_list', 'vfs_read', 'vfs_list', 'fs_edit', 'fs_write', 'terminal_output',
+    ]));
+    expect(slotToolNames(call)).not.toContain('spawn_cli_agent');
   });
 
   it('grants host project read tools to non-executor slots when a local project path is configured', async () => {
