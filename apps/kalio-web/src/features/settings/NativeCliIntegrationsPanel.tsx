@@ -3,6 +3,7 @@ import { CheckCircle2, ChevronDown, Loader2, RefreshCw, RotateCcw, ServerCog, XC
 import type { DevinCliStatus } from '../../services/apiClient';
 import { DevinCliIntegrationCard, type DevinCliSettings, type DevinNativeToolsPolicy } from './DevinCliIntegrationCard';
 import { NativeIntegrationResetDialog } from './NativeIntegrationResetDialog';
+import { CodexWindowsReadModeSetting } from './CodexWindowsReadModeSetting';
 
 type NativeCliIntegrationStatus = {
   id: string;
@@ -338,6 +339,7 @@ export function NativeCliIntegrationsPanel() {
                 <span className="badge badge-sm badge-outline">{group.items.length} {group.items.length === 1 ? 'profile' : 'profiles'}</span>
               </summary>
               <div className="flex flex-col gap-2 border-t border-base-300 p-3">
+                {group.provider === 'codex' && <CodexWindowsReadModeSetting />}
           {group.items.map((integration) => {
             const checkAction = `${integration.authProfileId}:check` as IntegrationAction;
             const resetAction = `${integration.authProfileId}:reset` as IntegrationAction;

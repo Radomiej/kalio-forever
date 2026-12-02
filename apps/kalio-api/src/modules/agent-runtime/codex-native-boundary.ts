@@ -15,6 +15,15 @@ export interface CodexNativeBoundaryHost {
   homeDir: string;
   exists: (target: string) => boolean;
   listDir: (target: string) => string[];
+  windowsReadModeEnabled?: () => boolean;
+}
+
+let readWindowsReadMode = () => false;
+
+/** Module-owned cache: call sites remain synchronous and do not depend on Nest. */
+export function registerCodexWindowsReadMode(getter: () => boolean): () => void {
+  readWindowsReadMode = getter;
+  return () => { if (readWindowsReadMode === getter) readWindowsReadMode = () => false; };
 }
 
 const defaultHost = (): CodexNativeBoundaryHost => ({
@@ -23,6 +32,7 @@ const defaultHost = (): CodexNativeBoundaryHost => ({
   homeDir: homedir(),
   exists: existsSync,
   listDir: (target) => readdirSync(target),
+  windowsReadModeEnabled: readWindowsReadMode,
 });
 
 /** Credential files and folders under the user's home that a Windows deny-list profile hides from native Codex commands. */
@@ -44,7 +54,8 @@ const HOME_SECRETS = [
 export function createCodexNativeBoundary(cwd?: string, host: CodexNativeBoundaryHost = defaultHost()) {
   // A fresh id avoids merging a same-named profile's extra roots from user/project config.
   const permissions = `kalio_native_${nanoid().replace(/-/g, '_')}`;
-  const windowsDenyList = host.platform === 'win32' && host.env[CODEX_WINDOWS_READ_MODE_ENV] === 'deny-list';
+  const windowsDenyList = host.platform === 'win32'
+    && (host.env[CODEX_WINDOWS_READ_MODE_ENV] === 'deny-list' || host.windowsReadModeEnabled?.() === true);
   const filesystem: Record<string, FilesystemAccess> = windowsDenyList
     ? { ':root': 'read', ...(cwd ? { [cwd]: 'read' } : {}), ...windowsDenies(cwd, host) }
     : { ':root': 'deny', ':minimal': 'read', ...(cwd ? { [cwd]: 'read' } : {}) };

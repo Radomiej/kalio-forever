@@ -28,6 +28,28 @@ describe('createCodexNativeBoundary', () => {
     expect(filesystemOf(boundary)[':root']).toBe('deny');
   });
 
+  it('uses the operator setting on Windows while keeping network and approval policy restricted', () => {
+    const boundary = createCodexNativeBoundary('E:\\work', host({ windowsReadModeEnabled: () => true }, [`${home}\\.ssh`]));
+    expect(filesystemOf(boundary)).toEqual({ ':root': 'read', 'E:\\work': 'read', [`${home}\\.ssh`]: 'deny' });
+    expect(boundary.config['windows.sandbox']).toBe('elevated');
+    expect((boundary.config as Record<string, unknown>)[`permissions.${boundary.permissions}`]).toMatchObject({ network: { enabled: false } });
+    expect(boundary.approvalPolicy).toBe('untrusted');
+    expect(boundary.approvalsReviewer).toBe('user');
+  });
+
+  it.each(['linux', 'darwin'] as const)('ignores the operator setting on %s', (platform) => {
+    const boundary = createCodexNativeBoundary('/srv/project', host({ platform, windowsReadModeEnabled: () => true }));
+    expect(filesystemOf(boundary)[':root']).toBe('deny');
+    expect(boundary.config).not.toHaveProperty(['windows.sandbox']);
+  });
+
+  it('keeps the env override effective when the operator setting is off', () => {
+    const boundary = createCodexNativeBoundary(undefined, host({
+      windowsReadModeEnabled: () => false, env: { KALIO_CODEX_WINDOWS_READ_MODE: 'deny-list' },
+    }));
+    expect(filesystemOf(boundary)[':root']).toBe('read');
+  });
+
   it('opt-in Windows mode reads the disk but denies existing secrets, the data dir and extras', () => {
     const boundary = createCodexNativeBoundary('E:\\work\\project', host(
       { env: { KALIO_CODEX_WINDOWS_READ_MODE: 'deny-list', DATABASE_PATH: 'D:\\kalio-data\\kalio.db', KALIO_CODEX_WINDOWS_DENY: 'D:\\vault; D:\\missing' } },
