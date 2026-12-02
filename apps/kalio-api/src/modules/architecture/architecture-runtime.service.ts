@@ -10,6 +10,7 @@ import type {
 } from '@kalio/types';
 import { SessionsService } from '../chat/sessions.service';
 import { SessionManagerService } from '../chat/session-manager.service';
+import { SessionRuntimeStopService } from '../chat/session-runtime-stop.service';
 import { AuditService } from '../chat/audit.service';
 import { RuntimeAuditLogger } from '../chat/runtime-audit-logger.service';
 import { VFSService } from '../vfs/vfs.service';
@@ -51,6 +52,8 @@ import { GOAL_ROUTE_RESUME, prepareArchitectureResume,
   type ArchitectureResumeInput, type GoalRouteResumePort } from './architecture-runtime-resume.utils';
 import { ArchitectureRunMutationBarrier } from './architecture-run-mutation-barrier';
 import { persistArchitectureStop, requiresGoalStopAck } from './architecture-runtime-stop';
+import { ArchitectureInterruptedRunRecovery } from './architecture-interrupted-run-recovery';
+import { childAgentStatusForRun } from './architecture-graph-projection';
 
 @Injectable()
 export class ArchitectureRuntimeService implements ArchitectureRuntimeStopPort {
@@ -68,6 +71,7 @@ export class ArchitectureRuntimeService implements ArchitectureRuntimeStopPort {
   private readonly auditRecovery: ArchitectureRuntimeAuditRecovery;
   private readonly chatProjection: ArchitectureRuntimeChatProjectionService;
   private readonly graphProjection: ArchitectureRuntimeGraphProjectionService;
+  private readonly interruptedRecovery: ArchitectureInterruptedRunRecovery;
 
   constructor(
     private readonly registry: ArchitectureRegistryService,
@@ -86,6 +90,7 @@ export class ArchitectureRuntimeService implements ArchitectureRuntimeStopPort {
     @Optional() private readonly autoRouting?: ArchitectureAutoRoutingService,
     @Optional() private readonly goalResume?: ArchitectureGoalRunResumeService,
     @Optional() @Inject(GOAL_ROUTE_RESUME) private readonly goalRouteResume?: GoalRouteResumePort,
+    @Optional() sessionStop?: SessionRuntimeStopService,
   ) {
     // TODO: legacy fallback: preserve direct-construction compatibility for existing tests and integrations.
     this.preparation = preparation ?? new ArchitectureRunPreparationService(registry, sessions, vfs, cliAgentConfig);
@@ -97,6 +102,9 @@ export class ArchitectureRuntimeService implements ArchitectureRuntimeStopPort {
     this.chatProjection = chatProjection ?? new ArchitectureRuntimeChatProjectionService(sessions, sessionManager);
     // TODO: legacy fallback: preserve direct-construction compatibility until all callers use Nest DI.
     this.graphProjection = graphProjection ?? new ArchitectureRuntimeGraphProjectionService(sessions, registry);
+    this.interruptedRecovery = new ArchitectureInterruptedRunRecovery(
+      this.auditRecovery, registry, this.auditWriter, this.chatProjection, sessionStop,
+    );
   }
 
   async createRun(dto: CreateArchitectureRunDto, emit?: ArchitectureRoleExecutionInput['emit']): Promise<ArchitectureRun> {
@@ -281,7 +289,7 @@ export class ArchitectureRuntimeService implements ArchitectureRuntimeStopPort {
   }
 
   async findRunDurable(id: string): Promise<ArchitectureRun | null> {
-    return this.findRun(id) ?? this.auditRecovery.reconstructRun(id);
+    return this.interruptedRecovery.find(id, () => this.findRun(id));
   }
 
   async stopRun(id: string): Promise<ArchitectureRun> {
@@ -358,6 +366,7 @@ export class ArchitectureRuntimeService implements ArchitectureRuntimeStopPort {
   }
 
   async getEventsDurable(runId: string): Promise<ArchitectureExecutionEvent[]> {
+    await this.findRunDurable(runId);
     const liveEvents = this.getEvents(runId);
     return mergeArchitectureRuntimeEvents(liveEvents, await this.auditRecovery.reconstructEvents(runId));
   }
@@ -424,10 +433,14 @@ export class ArchitectureRuntimeService implements ArchitectureRuntimeStopPort {
     const schema = this.schemasByRunId.get(runId) ?? this.registry.findOne(run.schemaId);
     const auditEvents = await this.auditRecovery.reconstructEvents(runId);
     if (schema && auditEvents.length > 0) {
-      return this.graphProjection.mergePersistedChildAgents(
+      const graph = this.graphProjection.mergePersistedChildAgents(
         this.graphProjection.build(runId, schema, auditEvents, run.status),
         persistedGraph,
       );
+      if (run.reasonCode === 'runtime_missing') {
+        for (const child of graph.childAgents ?? []) child.status = childAgentStatusForRun(child.status, run.status);
+      }
+      return graph;
     }
 
     if (persistedGraph) {

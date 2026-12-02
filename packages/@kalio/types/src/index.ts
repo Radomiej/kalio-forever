@@ -709,6 +709,7 @@ export const WORKFLOW_ERROR_CODES = [
   'CLI_AGENT_STOPPED',
   'SUBAGENT_TIMEOUT',
   'RAAPP_RELEASE_NOT_FOUND',
+  'ARCHITECTURE_RUN_INTERRUPTED',
   'UNKNOWN',
 ] as const;
 export type WorkflowErrorCode = (typeof WORKFLOW_ERROR_CODES)[number];

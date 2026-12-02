@@ -156,6 +156,7 @@ export class ArchitectureRuntimeAuditWriterService implements ArchitectureRuntim
         executionMode: run.executionMode, rootSessionId: run.rootSessionId,
         eventId: event.id, eventType: event.type, sequence: event.sequence,
         lifecycle: event.lifecycle, status: event.status, reasonCode: event.reasonCode,
+        errorCode: event.errorCode, failure: event.failure,
         nodeId: event.nodeId, roleSlotId: event.roleSlotId,
         route: event.route, routerOutput: event.routerOutput,
         autoRoutingVisit: event.data?.['autoRoutingVisit'],

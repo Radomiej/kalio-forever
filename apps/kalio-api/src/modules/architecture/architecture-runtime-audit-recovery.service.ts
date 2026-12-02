@@ -95,6 +95,8 @@ export class ArchitectureRuntimeAuditRecoveryService implements ArchitectureRunt
       });
     }
     const status = statusFromArchitectureAuditEventSummary(events);
+    const terminalRecord = status === 'failed' ? [...records].reverse().find(record =>
+      architectureAuditWorkflowErrorCodeField(record, 'errorCode') !== undefined) : undefined;
     const createdAt = Math.min(...rows.map((row) => row.createdAt));
     const updatedAt = Math.max(...rows.map((row) => row.createdAt));
     const executionMode = architectureAuditExecutionMode(source);
@@ -125,6 +127,11 @@ export class ArchitectureRuntimeAuditRecoveryService implements ArchitectureRunt
       rootSessionId,
       branchSessionIds,
       status,
+      ...(terminalRecord ? {
+        errorCode: architectureAuditWorkflowErrorCodeField(terminalRecord, 'errorCode'),
+        failure: architectureAuditWorkflowFailureField(terminalRecord, 'failure'),
+        reasonCode: architectureAuditWorkflowReasonCodeField(terminalRecord, 'reasonCode'),
+      } : {}),
       createdAt,
       updatedAt,
       completedAt: status === 'running' ? undefined : updatedAt,

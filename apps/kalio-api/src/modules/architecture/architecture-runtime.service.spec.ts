@@ -3,6 +3,7 @@ import type { ArchitectureExecutionEvent, ArchitectureRouterOutput, Architecture
 import { describe, expect, it, vi } from 'vitest';
 import type { SessionsService } from '../chat/sessions.service';
 import type { SessionManagerService } from '../chat/session-manager.service';
+import type { SessionRuntimeStopService } from '../chat/session-runtime-stop.service';
 import type { AuditLogEntry, AuditService } from '../chat/audit.service';
 import { RuntimeAuditLogger } from '../chat/runtime-audit-logger.service';
 import type { VFSService } from '../vfs/vfs.service';
@@ -4777,7 +4778,7 @@ describe('ArchitectureRuntimeService', () => {
           kind: 'architecture_event',
           runId,
           architectureRunId: runId,
-          schemaId: 'goal-guard-delivery-loop',
+          schemaId: 'goal-master-delivery-loop',
           executionMode: 'subagent_execution',
           eventId: `${runId}:event:1`,
           eventType: 'run_created',
@@ -4796,7 +4797,7 @@ describe('ArchitectureRuntimeService', () => {
         runtimeKind: 'agent-flow-root',
         architectureContext: {
           architectureRunId: runId,
-          schemaId: 'goal-guard-delivery-loop',
+          schemaId: 'goal-master-delivery-loop',
         },
       },
       createdAt,
@@ -4814,7 +4815,7 @@ describe('ArchitectureRuntimeService', () => {
           architectureSlotId: 'orchestrator',
           architectureContext: {
             architectureRunId: runId,
-            schemaId: 'goal-guard-delivery-loop',
+            schemaId: 'goal-master-delivery-loop',
             roleSlotId: 'orchestrator',
           },
         },
@@ -4824,11 +4825,14 @@ describe('ArchitectureRuntimeService', () => {
     sessions.listChildren.mockImplementation(async (parentSessionId: string) =>
       parentSessionId === hostSessionId ? [rootSession] : parentSessionId === rootSessionId ? [branchSession] : []);
 
+    // Only run_created survived: no executor or durable human gate owns this run.
     await expect(service.findRunDurable(runId)).resolves.toMatchObject({
       id: runId,
       rootSessionId,
       branchSessionIds: { orchestrator: 'opaque-branch-session' },
-      status: 'running',
+      status: 'failed',
+      reasonCode: 'runtime_missing',
+      errorCode: 'ARCHITECTURE_RUN_INTERRUPTED',
     });
     expect(sessions.listChildren).toHaveBeenNthCalledWith(1, hostSessionId);
     expect(sessions.listChildren).toHaveBeenNthCalledWith(2, rootSessionId);
@@ -5309,8 +5313,10 @@ describe('ArchitectureRuntimeService', () => {
 
     const graph = await service.getGraphDurable(runId);
 
+    // The orphan run fails and its CLI overlay stops; completed audit node evidence survives.
     expect(graph).toMatchObject({
       runId,
+      status: 'failed',
       nodes: expect.arrayContaining([
         expect.objectContaining({
           id: 'implementer',
@@ -5324,7 +5330,7 @@ describe('ArchitectureRuntimeService', () => {
         parentRoleSlotId: 'implementer',
         kind: 'cli-agent',
         backend: 'copilot',
-        status: 'running',
+        status: 'stopped',
         toolName: 'spawn_cli_agent',
         workdir: 'C:\\Projekty\\TurboProject2',
         targetPaths: ['src/App.tsx'],
@@ -5650,8 +5656,15 @@ function createService(options: {
   };
   const audit = {
     log: vi.fn().mockResolvedValue('audit-id'),
+    logRequired: vi.fn<AuditService['logRequired']>(),
     listEntries: vi.fn().mockResolvedValue([]),
   };
+  audit.logRequired.mockImplementation(async (id, entry) => {
+    const rows: AuditLogEntry[] = await audit.listEntries();
+    audit.listEntries.mockResolvedValue([...rows, auditRow({ id, label: entry.label,
+      data: Object.fromEntries(Object.entries(entry.data ?? {}).filter(([, value]) => value !== undefined)),
+      createdAt: Date.now(), type: entry.type, sessionId: entry.sessionId })]);
+  });
   const vfs = {
     copySessionFiles: vi.fn(() => []),
     listFiles: vi.fn((sessionId: string) => ({
@@ -5692,6 +5705,8 @@ function createService(options: {
       vfs as unknown as VFSService,
       cliAgentConfig,
       new RuntimeAuditLogger(audit as unknown as AuditService),
+      undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined,
+      { stopSessionTrees: vi.fn().mockResolvedValue(undefined) } as unknown as SessionRuntimeStopService,
     ),
     executor,
     sessions,

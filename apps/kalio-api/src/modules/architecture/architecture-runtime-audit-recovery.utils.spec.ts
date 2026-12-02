@@ -1,4 +1,5 @@
 import type { ArchitectureExecutionEvent } from '@kalio/types';
+import { WORKFLOW_ERROR_CODES } from '@kalio/types';
 import { describe, expect, it } from 'vitest';
 import {
   architectureAuditExecutionMode,
@@ -9,9 +10,24 @@ import {
   statusFromArchitectureEvents,
   architectureAuditLifecycleField,
   architectureAuditStatusField,
+  architectureAuditWorkflowErrorCodeField,
+  architectureAuditWorkflowFailureField,
 } from './architecture-runtime-audit-recovery.utils';
 
 describe('architecture runtime audit recovery utils', () => {
+  it.each(WORKFLOW_ERROR_CODES)('preserves shared terminal error code and failure %s', code => {
+    const failure = { code, message: 'Terminal failure', retryable: false, source: 'architecture-runtime' };
+    expect(architectureAuditWorkflowErrorCodeField({ errorCode: code }, 'errorCode')).toBe(code);
+    expect(architectureAuditWorkflowFailureField({ failure }, 'failure')).toEqual(failure);
+  });
+
+  it('rejects unknown terminal error codes and failures', () => {
+    expect(architectureAuditWorkflowErrorCodeField({ errorCode: 'UNRECOGNIZED' }, 'errorCode')).toBeUndefined();
+    expect(architectureAuditWorkflowFailureField({ failure: {
+      code: 'UNRECOGNIZED', message: 'Invalid failure', retryable: false,
+    } }, 'failure')).toBeUndefined();
+  });
+
   it.each(['queued', 'running', 'waiting_on_orchestrator', 'done', 'failed', 'cancelled', 'blocked'] as const)(
     'TASK59 preserves recognized status %s', status => {
       expect(architectureAuditStatusField({ status })).toBe(status);
