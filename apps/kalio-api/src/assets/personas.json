@@ -98,6 +98,7 @@
             "fs_read",
             "fs_list",
             "fs_write",
+            "fs_edit",
             "ide_query",
             "ide_diagnostics",
             "ide_status"
@@ -127,6 +128,7 @@
             "fs_read",
             "fs_list",
             "fs_write",
+            "fs_edit",
             "ide_query",
             "ide_diagnostics",
             "ide_status"
@@ -182,6 +184,7 @@
             "fs_read",
             "fs_list",
             "fs_write",
+            "fs_edit",
             "ide_query",
             "ide_diagnostics",
             "ide_status"
@@ -208,6 +211,7 @@
             "fs_read",
             "fs_list",
             "fs_write",
+            "fs_edit",
             "design_preview",
             "list_tools",
             "get_tool_details"
@@ -264,6 +268,7 @@
             "fs_read",
             "fs_list",
             "fs_write",
+            "fs_edit",
             "design_preview",
             "ide_query",
             "ide_diagnostics",

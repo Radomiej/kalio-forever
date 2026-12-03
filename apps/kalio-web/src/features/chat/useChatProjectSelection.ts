@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { ChatSession, Project } from '@kalio/types';
 import { assignSessionProject } from '../../services/apiClient';
+import { useProjectStore } from '../../store/projectStore';
 import { getLaunchProjectPath } from './launch/launchContext';
 
 export function useChatProjectSelection({
@@ -22,10 +23,20 @@ export function useChatProjectSelection({
   const [projectPath, setProjectPath] = useState('');
   const [projectId, setProjectId] = useState('system:none');
 
+  const pendingProject = useProjectStore((state) => (
+    state.projects.find((project) => project.id === state.pendingLaunchProjectId) ?? null
+  ));
+  const hasActiveSession = activeSessionId !== null;
+
   useEffect(() => {
-    setProjectPath(getLaunchProjectPath(activeSession?.runtimeContext));
-    setProjectId(activeSession?.projectId ?? 'system:none');
-  }, [activeSession?.runtimeContext, activeSession?.projectId, activeSessionId]);
+    if (hasActiveSession) useProjectStore.getState().setPendingLaunchProjectId(null);
+  }, [hasActiveSession]);
+
+  useEffect(() => {
+    const draftProject = activeSessionId ? null : pendingProject;
+    setProjectPath(draftProject?.path ?? getLaunchProjectPath(activeSession?.runtimeContext));
+    setProjectId(activeSession?.projectId ?? draftProject?.id ?? 'system:none');
+  }, [pendingProject, activeSession?.runtimeContext, activeSession?.projectId, activeSessionId]);
 
   const handleProjectChange = useCallback(async (project: Project) => {
     setProjectId(project.id);

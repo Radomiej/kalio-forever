@@ -41,6 +41,8 @@ cp .env.example .env         # optional; mock LLM works offline
 
 Launcher: `start-dev.ps1` (also exposed as root `pnpm dev`).
 
+The launcher checks API readiness at `http://127.0.0.1:3016/api/health` (or the selected backend port), so a host-specific `localhost` resolution failure cannot block frontend startup.
+
 | | |
 |---|---|
 | Backend | `nest start --watch` |
@@ -240,6 +242,11 @@ flowchart TB
 | `pnpm release:paid-canary -- --confirm-paid --expected-provider <provider> --expected-model <model>` | One capped live workflow canary without project context |
 | `pnpm release:paid-tool-canary -- --safe-project-path <disposable-path> --confirm-paid --expected-provider <provider> --expected-model <model>` | One manually confirmed live `fs_write` canary with cleanup |
 | `pnpm release:demo-gate -- ...` | Mock gate, persistent live QA restart, then paid canary |
+
+The local gate runs test workspaces sequentially (`--workspace-concurrency=1`),
+with two Vitest workers within each workspace. This avoids overlapping native
+SQLite/filesystem tests with browser/jsdom suites on the same host. All selected
+tests and the final E2E launcher preflight remain required; timeouts are unchanged.
 
 ### Focused iteration
 

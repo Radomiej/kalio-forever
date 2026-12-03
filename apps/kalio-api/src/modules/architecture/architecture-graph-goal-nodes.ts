@@ -78,7 +78,10 @@ function validateState(ctx: ArchitectureGraphContext, state: ArchitectureGoalSta
 export function validateGoalGraphConfig(ctx: ArchitectureGraphContext): GraphGoalProtocolAdapter {
   const adapter = ctx.options.goalProtocol;
   const marker = ctx.options.run.context;
-  if ((Object.hasOwn(marker ?? {}, 'goalProtocol') && marker?.['goalProtocol'] !== 1) || !adapter
+  if (!adapter) {
+    throw createWorkflowError('CONTRACT_VIOLATION', 'Accepted-goal activation is disabled in Kalio 1.1.0; the goal loop is planned for 1.2. No worker has been started.', { source: 'architecture-graph-runtime', retryable: false });
+  }
+  if ((Object.hasOwn(marker ?? {}, 'goalProtocol') && marker?.['goalProtocol'] !== 1)
     || !ctx.options.run.goalPacket || ctx.options.run.schemaId !== ctx.options.schema.id
     || ctx.options.run.executionMode !== 'subagent_execution') fail();
   const ids = [adapter.workerNodeId, adapter.judgeNodeId, ...adapter.completionNodeIds];
@@ -186,7 +189,7 @@ export async function executeGoalNode(ctx: ArchitectureGraphContext, node: Archi
         personaId: ctx.options.personaForSlot(slot), node, incomingEvents: ctx.incomingEventsForSlot(slot, ctx.incomingNodeIdsFor(node.id)),
         outgoingNodeIds, purpose: { kind: 'goal_proposal', packet: structuredClone(state.packet) },
         resumeChildTurnId: ctx.options.resumeFrom?.waitingNodeId === node.id ? ctx.options.resumeFrom.waitIdentity?.childTurnId : undefined,
-        emit: ctx.branchEventEmit(node, slot) });
+        emit: ctx.branchEventEmit(node, slot), signal: ctx.options.signal });
       if (ctx.isStopped()) return [];
       unchanged();
       const proposal = prepareGoalProjection(state.packet, result.structuredOutput);

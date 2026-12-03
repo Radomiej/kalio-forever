@@ -249,6 +249,9 @@ function trimTrailingSlash(value: string): string {
 }
 
 function isSuccessfulToolResultEvent(event: ArchitectureBranchStreamSnapshot['events'][number]): boolean {
+  if (event.toolName === 'fs_write' || event.toolName === 'fs_edit' || event.toolName === 'vfs_write') {
+    return event.status === 'success' || event.status === 'completed';
+  }
   return event.status !== 'failed' && event.status !== 'error' && event.status !== 'cancelled';
 }
 

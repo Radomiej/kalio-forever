@@ -3,6 +3,17 @@
 This document describes how tools are registered, filtered, confirmed, executed, and persisted in the current Kalio runtime.
 For the wider system map, see `application-architecture-current.md`.
 
+Codex provider-native commands and file changes are a separate execution surface.
+Command approval requests reuse Kalio's effective tool allowlist, hard rules/inspector,
+canonical project-root checks and explicit human HITL. `codex_guard` no longer
+delegates these decisions to provider auto-review. Native file and permission grants
+are denied; the current file approval protocol does not supply verifiable changed
+paths, so writes use scoped Kalio tools. Pending command requests persist as
+ordinary tool confirmations for server replay after F5/reconnect; they appear
+in chat (including requests without transcript tool calls) and Ongoing actions.
+See [Codex native boundary](codex-native-boundary.md) for read isolation and
+unsupported Windows sandbox behavior.
+
 ## Source of truth components
 
 | Component | Current responsibility |
@@ -223,3 +234,10 @@ This means tool visibility is a session-level orchestration concern, while tool 
 - Confirmation enforcement must stay session-bound in both the gateway and dispatch layer.
 - Any tool that streams progress should use `_emit` and still end with a normal `ToolResult`.
 - New mutating tools should prefer `@ConfirmedTool(...)` unless there is a deliberate reason not to use it.
+## Tool confirmation outcomes
+
+A denied tool returns `cancelled` with an agent-facing explanation. Manual denial identifies the user and preserves any reason they supplied. Policy denial identifies the policy source and preserves its reason when available. The Kalio MCP bridge carries the cancelled result and its explanation to the calling client. An expired confirmation is separate from denial.
+
+Project commands launched by `terminal_spawn` choose their own runtime mode. The backend's `NODE_ENV` is removed from the child environment, while PATH and other inherited variables are preserved.
+
+Managed Devin ACP may discover external MCP tools explicitly listed for its bridge connection. Calling them requires the live Kalio turn dispatcher, which applies the tool policy and HITL. Standalone bridge clients cannot call external MCP tools.

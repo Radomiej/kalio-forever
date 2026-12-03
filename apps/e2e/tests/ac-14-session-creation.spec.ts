@@ -3,18 +3,24 @@ import { API_BASE, expectComposerEnabled } from './helpers/test-config';
 
 // AC-14: New session can be created and becomes the active session
 test.describe('AC-14: Session creation', () => {
-  test('clicking new session creates a session and selects it', async ({ page }) => {
+  test('clicking new session opens a draft chat that is persisted only on first submit', async ({ page }) => {
     await page.goto('/');
 
     // Open Talk section (contains Conversations)
     await page.getByTestId('nav-talk').click();
+    const sessionItems = page.getByTestId('session-item');
+    const before = await sessionItems.count();
 
     const newSessionBtn = page.getByTestId('new-session-btn');
     await expect(newSessionBtn).toBeVisible();
     await newSessionBtn.click();
 
-    // Session list should have at least one item after clicking
-    await expect(page.getByTestId('session-item').first()).toBeVisible({ timeout: 5000 });
+    // A new conversation has no durable identity until its first submit (sessionPanelCreateSession.ts),
+    // so the click opens an empty composer without adding a session row.
+    const chatInput = page.getByTestId('welcome-prompt-input').or(page.getByTestId('chat-input'));
+    await expect(chatInput).toBeVisible({ timeout: 5000 });
+    await expectComposerEnabled(page, 5000);
+    await expect(sessionItems).toHaveCount(before);
   });
 
   test('chat input is enabled after session is created', async ({ page }) => {

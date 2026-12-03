@@ -8,6 +8,7 @@ function fixture(admission?: Pick<ArchitectureGoalRunAdmissionService, 'attach'>
   const sessions = {
     get: vi.fn(async () => ({ id: 'host' })),
     createWithId: vi.fn(async () => undefined),
+    delete: vi.fn(async () => undefined),
   };
   return new ArchitectureRunPreparationService(
     new ArchitectureRegistryService(), sessions as unknown as SessionsService,

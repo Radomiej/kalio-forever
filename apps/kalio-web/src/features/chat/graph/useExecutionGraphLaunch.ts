@@ -2,6 +2,7 @@ import { useEffect, useState, type Dispatch, type SetStateAction } from 'react';
 import type { ChatSession, Persona } from '@kalio/types';
 import { useAgentStore } from '../../../store/agentStore';
 import { useSessionStore } from '../../../store/sessionStore';
+import { useProjectStore } from '../../../store/projectStore';
 import { apiClient } from '../../../services/apiClient';
 import { getArchitectureSchemas } from '../../architect/architect.api';
 import type { ArchitectSchema } from '../../architect/architect.types';
@@ -65,9 +66,15 @@ export function useExecutionGraphLaunch(): ExecutionGraphLaunchState {
   const [emptyPromptError, setEmptyPromptError] = useState<string | null>(null);
   const [creatingGraphSession, setCreatingGraphSession] = useState(false);
   const activeSession = sessions.find((session) => session.id === activeSessionId) ?? null;
+  const pendingProject = useProjectStore((state) => (
+    state.projects.find((project) => project.id === state.pendingLaunchProjectId) ?? null
+  ));
   useEffect(() => {
-    setProjectId(activeSession?.projectId ?? 'system:none');
-  }, [activeSession?.projectId, activeSessionId]);
+    if (activeSessionId) useProjectStore.getState().setPendingLaunchProjectId(null);
+  }, [activeSessionId]);
+  useEffect(() => {
+    setProjectId(activeSession?.projectId ?? (activeSessionId ? null : pendingProject?.id) ?? 'system:none');
+  }, [activeSession?.projectId, activeSessionId, pendingProject]);
   const {
     personas,
     selectedPersonaId,
@@ -94,8 +101,8 @@ export function useExecutionGraphLaunch(): ExecutionGraphLaunchState {
   }, []);
 
   useEffect(() => {
-    setProjectPath(getLaunchProjectPath(activeSession?.runtimeContext));
-  }, [activeSession?.runtimeContext, activeSessionId]);
+    setProjectPath(getLaunchProjectPath(activeSession?.runtimeContext) || (activeSessionId ? '' : pendingProject?.path ?? ''));
+  }, [activeSession?.runtimeContext, activeSessionId, pendingProject]);
 
   const requestWorkflowTitle = (sessionId: string, shouldGenerateTitle: boolean) => {
     if (!shouldGenerateTitle) {

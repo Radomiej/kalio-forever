@@ -2,8 +2,48 @@ import type { ArchitectureRoleExecutor } from './architecture-role-executor';
 import type { ArchitectureRouterOutput, ArchitectureRun, ArchitectureSchema } from '@kalio/types';
 import { describe, expect, it, vi } from 'vitest';
 import { createArchitectureGraphEvents } from './architecture-graph-runtime';
+import { ArchitectureRoleExecutorService } from './architecture-role-executor';
+import { CODING_REVIEW } from './architecture-seed-schemas.lab';
 
 describe('createArchitectureGraphEvents max visit guards', () => {
+  it('runs a second Coding Review cycle before publishing the corrected artifact', async () => {
+    const visits: string[] = [];
+    const finding = 'The mobile navigation cannot close via Escape.';
+    const run: ArchitectureRun = {
+      id: 'coding-review-correction', schemaId: CODING_REVIEW.id, prompt: 'Verify Home Site navigation.',
+      executionMode: 'subagent_execution', context: { maxArchitectureSteps: 20, maxVisitsPerNode: 3 },
+      rootSessionId: 'coding-review-root',
+      branchSessionIds: Object.fromEntries(CODING_REVIEW.roleSlots.map(slot => [slot.id, `child-${slot.id}`])),
+      status: 'running', createdAt: 100, updatedAt: 100,
+    };
+    const roleExecutor: ArchitectureRoleExecutor = {
+      execute: async ({ slot, incomingEvents }) => {
+        visits.push(slot.id);
+        const secondPass = visits.filter(id => id === slot.id).length > 1;
+        if (slot.id === 'orchestrator') return { message: 'Start implementation.', data: routerData('implementer') };
+        if (slot.id === 'release_guard') {
+          const message = secondPass ? 'Verified.' : finding;
+          const decision = routerData(secondPass ? 'final-artifact' : 'implementer', message);
+          if (!secondPass) decision.routerOutput.nextAction = 'run_more_research';
+          return { message, data: decision };
+        }
+        if (slot.id === 'reviewer') return { message: secondPass ? 'The Escape regression is resolved.' : finding, data: {} };
+        if (slot.id === 'implementer' && secondPass) {
+          expect(incomingEvents?.some(event => event.message.includes(finding))).toBe(true);
+        }
+        const successfulToolNames = slot.id === 'implementer' ? ['vfs_write'] : ['vfs_read'];
+        return {
+          message: slot.id === 'finalizer' ? 'Corrected and independently verified.' : 'Fixture tool result recorded.',
+          data: { toolEvidence: { toolResultCount: 1, successfulToolNames, targetPaths: ['src/App.jsx'] } },
+        };
+      },
+    };
+    const events = await createArchitectureGraphEvents({ schema: CODING_REVIEW, run, now: 100, roleExecutor, personaForSlot: slot => slot.id });
+    expect(visits).toEqual(['orchestrator', 'implementer', 'reviewer', 'qa', 'release_guard',
+      'implementer', 'reviewer', 'qa', 'release_guard', 'finalizer']);
+    expect(events.filter(event => event.type === 'final_artifact')).toHaveLength(1);
+  });
+
   it('emits typed contract failure when a tool executor finishes without required tool evidence', async () => {
     const schema: ArchitectureSchema = {
       id: 'tool-evidence-contract-runtime',
@@ -70,6 +110,25 @@ describe('createArchitectureGraphEvents max visit guards', () => {
       onEvent: (event) => liveEvents.push(event),
     })).rejects.toThrow('completed without required tool evidence');
 
+    // Exactly one bounded corrective retry, carrying the contract reason, before the run fails.
+    expect(roleExecutor.execute).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(roleExecutor.execute).mock.calls[0]?.[0]).not.toHaveProperty('correction');
+    expect(vi.mocked(roleExecutor.execute).mock.calls[1]?.[0]).toMatchObject({
+      correction: expect.stringContaining('no tool result was observed'),
+    });
+
+    // A retry that produces the evidence lets the run continue instead of failing.
+    const recovering: ArchitectureRoleExecutor = {
+      execute: vi.fn(async ({ correction }) => correction
+        ? { message: 'Rewrote file.', data: { toolEvidence: { toolResultCount: 1, successfulToolNames: ['fs_write'], targetPaths: ['a.mjs'] } } }
+        : { message: 'Already done.', data: { response: 'Already done.' } }),
+    };
+    await expect(createArchitectureGraphEvents({
+      schema, run: { ...run, id: 'run-tool-evidence-recovers' }, now: run.createdAt,
+      roleExecutor: recovering, personaForSlot: () => 'agent-implementer',
+    })).resolves.toBeDefined();
+    expect(recovering.execute).toHaveBeenCalledTimes(2);
+
     expect(liveEvents).toContainEqual(expect.objectContaining({
       type: 'node_failed',
       nodeId: 'implementer',
@@ -82,6 +141,31 @@ describe('createArchitectureGraphEvents max visit guards', () => {
         retryable: false,
       }),
     }));
+  });
+
+  it('never calls the subagent runtime in session_branches mode and names the mode in the contract failure', async () => {
+    const runSubagent = vi.fn();
+    const executor = new ArchitectureRoleExecutorService({ runSubagent } as never);
+    const schema: ArchitectureSchema = {
+      id: 'branches-mode', name: 'Branches Mode', description: 'x', version: '0.1.0',
+      roleSlots: [{ id: 'implementer', label: 'Implementer', description: 'x', slotType: 'tool_executor',
+        defaultPersonaId: 'agent-implementer', allowedPersonaTags: [], required: true, canOverrideAtRunStart: true }],
+      nodes: [{ id: 'implementer', label: 'Implementer', kind: 'role', roleSlotId: 'implementer' }],
+      edges: [],
+      routerPolicy: { mode: 'evidence_first', mustAddressCriticFindings: true, canReturnNeedsMoreResearch: true },
+      contextPolicy: { includeUserTask: true, includeProjectMemory: false, includeBrowserSession: false, includePriorDecisions: false },
+      memoryPolicy: { persistFinalArtifact: true, persistRouterDecision: true },
+      outputArtifactSchema: 'runtime-test',
+    };
+    const run: ArchitectureRun = {
+      id: 'run-branches-mode', schemaId: schema.id, prompt: 'Do work.', executionMode: 'session_branches',
+      context: {}, rootSessionId: 'root', branchSessionIds: { implementer: 'branch-implementer' },
+      status: 'running', createdAt: 100, updatedAt: 100,
+    };
+    await expect(createArchitectureGraphEvents({
+      schema, run, now: 100, roleExecutor: executor, personaForSlot: () => 'devin-persona',
+    })).rejects.toThrow(/executionMode is "session_branches".*subagent_execution/);
+    expect(runSubagent).not.toHaveBeenCalled();
   });
 
   it('emits typed node_failed before unrecoverable branch errors reject the graph run', async () => {

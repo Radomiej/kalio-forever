@@ -1,9 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
-import type { ExecutionProfile, ToolMeta, ToolResult } from '@kalio/types';
+import type { ExecutionProfile, ToolResult } from '@kalio/types';
 import type { ILLMSource, LLMSourceParams } from '../chat/interfaces/llm-source.interface';
 import type { InternalLLMChunk } from '../chat/interfaces/llm-chunk.types';
 import type { ContextManagedLLMMessage } from '../../common/utils/context-managed-llm-message.util';
 import { readCodexModels } from './codex-model-catalog';
+import { latestPromptImages } from './latest-prompt-images';
+import { toDynamicTool, toDynamicToolResponse } from './codex-dynamic-tools';
+import { CodexStructuredOutputCollector, startCodexTurn } from './codex-app-server.structured-output';
+import { createCodexNativeBoundary, verifyCodexNativeBoundary, type CodexNativeBoundary } from './codex-native-boundary';
 import {
   CodexAppServerHost,
   type CodexAppServerConnection,
@@ -23,24 +27,26 @@ export class CodexAppServerLLMSource implements ILLMSource {
   constructor(private readonly host: CodexAppServerHost) {}
 
   async *stream(params: LLMSourceParams): AsyncGenerator<InternalLLMChunk> {
+    if (params.toolsDisabled) throw new Error('LLM_TOOLS_DISABLED_UNSUPPORTED');
     const profile = params.executionProfile;
     if (!profile || profile.kind !== 'codex-app-server') {
       throw new Error('Codex App Server source requires a codex-app-server execution profile.');
     }
     const authProfileId = profile.authProfileId?.trim() || profile.id;
-    const permission = profile.approvalMode === 'kalio_strict' ? 'read-only' : 'workspace-write';
-    const connection = await this.host.getConnection(authProfileId, permission);
+    const boundary = createCodexNativeBoundary(params.cwd);
+    const connection = await this.host.getConnection(authProfileId, boundary.permissions);
     const model = profile.model || params.model;
     if (!model || !(await readCodexModels(connection)).includes(model)) {
       throw new Error(`Codex model is not currently available: ${model || '(unspecified)'}. Recheck the integration and select an available model.`);
     }
-    const threadId = await this.ensureThread(connection, authProfileId, profile, params);
+    const threadId = await this.ensureThread(connection, authProfileId, profile, params, boundary);
     const queue: InternalLLMChunk[] = [];
     const waiters: Array<() => void> = [];
     const toolResults = new Map<string, { resolve: (result: ToolResult) => void }>();
     let turnId: string | undefined;
     let finished = false;
     let streamError: Error | undefined;
+    const structuredOutput = new CodexStructuredOutputCollector(params.structuredOutput !== undefined);
 
     const enqueue = (chunk: InternalLLMChunk): void => {
       queue.push(chunk);
@@ -78,6 +84,7 @@ export class CodexAppServerLLMSource implements ILLMSource {
     };
 
     const removeNotification = connection.onNotification((notification) => {
+      if (matchesTurn(notification.params)) structuredOutput.collect(notification);
       this.handleNotification(notification, matchesTurn, enqueue, finish);
     });
     const removeRequest = connection.onRequest(async (request) => {
@@ -88,7 +95,6 @@ export class CodexAppServerLLMSource implements ILLMSource {
         turnId,
         authProfileId,
         processEpoch: connection.processEpoch,
-        profile,
         enqueue,
         toolResults,
       toolResultChannel: params.toolResultChannel,
@@ -98,7 +104,10 @@ export class CodexAppServerLLMSource implements ILLMSource {
     });
 
     try {
-      const response = await connection.request('turn/start', this.buildTurnParams(profile, params, threadId));
+      const response = await startCodexTurn(connection, this.buildTurnParams(profile, params, threadId, boundary), () => {
+        structuredOutput.disable();
+        this.logger.warn('Codex App Server does not support outputSchema; retaining legacy text output.');
+      }, params.abortSignal);
       turnId = readId((response as TurnResponse | undefined)?.turn?.id);
       if (!turnId) throw new Error('Codex App Server did not return a turn id.');
       await params.onExternalThreadBound?.(threadId, {
@@ -118,7 +127,14 @@ export class CodexAppServerLLMSource implements ILLMSource {
       });
 
       while (!finished || queue.length > 0) {
-        while (queue.length > 0) yield queue.shift()!;
+        while (queue.length > 0) {
+          const chunk = queue.shift()!;
+          if (chunk.type === 'done') {
+            const value = structuredOutput.value();
+            if (value !== undefined) yield { type: 'structured_output', value };
+          }
+          yield chunk;
+        }
         if (finished) break;
         await new Promise<void>((resolve) => waiters.push(resolve));
       }
@@ -148,17 +164,17 @@ export class CodexAppServerLLMSource implements ILLMSource {
     authProfileId: string,
     profile: ExecutionProfile,
     params: LLMSourceParams,
+    boundary: CodexNativeBoundary,
   ): Promise<string> {
     if (params.externalThreadId) {
       try {
         const response = await connection.request('thread/resume', {
           threadId: params.externalThreadId,
           cwd: params.cwd ?? null,
-          approvalPolicy: 'on-request',
-          approvalsReviewer: profile.approvalMode === 'codex_guard' ? 'auto_review' : 'user',
-          sandbox: profile.approvalMode === 'codex_guard' ? 'workspace-write' : 'read-only',
+          ...boundary,
           model: profile.model || params.model || null,
         });
+        verifyCodexNativeBoundary(response, boundary.permissions);
         const resumedId = readId((response as ThreadResponse | undefined)?.thread?.id);
         if (!resumedId) throw new Error('Codex App Server did not resume the persisted thread.');
         this.host.registerThread?.(authProfileId, resumedId);
@@ -173,7 +189,7 @@ export class CodexAppServerLLMSource implements ILLMSource {
       }
     }
 
-    return this.startThread(connection, authProfileId, profile, params);
+    return this.startThread(connection, authProfileId, profile, params, boundary);
   }
 
   private async startThread(
@@ -181,38 +197,40 @@ export class CodexAppServerLLMSource implements ILLMSource {
     authProfileId: string,
     profile: ExecutionProfile,
     params: LLMSourceParams,
+    boundary: CodexNativeBoundary,
   ): Promise<string> {
     const response = await connection.request('thread/start', {
       model: profile.model || params.model || null,
       ...(profile.provider ? { modelProvider: profile.provider } : {}),
       cwd: params.cwd ?? null,
       runtimeWorkspaceRoots: params.cwd ? [params.cwd] : null,
-      approvalPolicy: 'on-request',
-      approvalsReviewer: profile.approvalMode === 'codex_guard' ? 'auto_review' : 'user',
-      sandbox: profile.approvalMode === 'codex_guard' ? 'workspace-write' : 'read-only',
+      ...boundary,
       baseInstructions: firstSystemMessage(params.messages),
       dynamicTools: params.tools.map(toDynamicTool),
     });
+    verifyCodexNativeBoundary(response, boundary.permissions);
     const startedId = readId((response as ThreadResponse | undefined)?.thread?.id);
     if (!startedId) throw new Error('Codex App Server did not return a thread id.');
     this.host.registerThread?.(authProfileId, startedId);
     return startedId;
   }
 
-  private buildTurnParams(profile: ExecutionProfile, params: LLMSourceParams, threadId: string): Record<string, unknown> {
+  private buildTurnParams(profile: ExecutionProfile, params: LLMSourceParams, threadId: string, boundary: CodexNativeBoundary): Record<string, unknown> {
     const inputText = latestUserMessage(params.messages) || 'Continue the current task.';
     return {
       threadId,
       clientUserMessageId: params.messageId,
-      input: [{ type: 'text', text: inputText, text_elements: [] }],
+      input: [
+        { type: 'text', text: inputText, text_elements: [] },
+        ...latestPromptImages(params.messages).map(({ image_url }) => ({ type: 'image', url: image_url.url })),
+      ],
       ...(params.cwd ? { cwd: params.cwd } : {}),
       model: profile.model || params.model || null,
       effort: normalizeCodexReasoningEffort(profile.model ?? params.model ?? 'gpt-5.4', profile.reasoningEffort),
-      approvalPolicy: 'on-request',
-      approvalsReviewer: profile.approvalMode === 'codex_guard' ? 'auto_review' : 'user',
-      sandboxPolicy: profile.approvalMode === 'codex_guard'
-        ? { type: 'workspaceWrite', writableRoots: params.cwd ? [params.cwd] : [] }
-        : { type: 'readOnly' },
+      permissions: boundary.permissions,
+      approvalPolicy: boundary.approvalPolicy,
+      approvalsReviewer: boundary.approvalsReviewer,
+      ...(params.structuredOutput ? { outputSchema: params.structuredOutput.schema } : {}),
     };
   }
 
@@ -223,7 +241,6 @@ export class CodexAppServerLLMSource implements ILLMSource {
     turnId: string | undefined;
     authProfileId: string;
     processEpoch: string;
-    profile: ExecutionProfile;
     enqueue: (chunk: InternalLLMChunk) => void;
     toolResults: Map<string, { resolve: (result: ToolResult) => void }>;
     toolResultChannel: LLMSourceParams['toolResultChannel'];
@@ -237,7 +254,6 @@ export class CodexAppServerLLMSource implements ILLMSource {
       turnId,
       authProfileId,
       processEpoch,
-      profile,
       enqueue,
       toolResults,
       toolResultChannel,
@@ -301,7 +317,7 @@ export class CodexAppServerLLMSource implements ILLMSource {
           resultStatus: result.status,
         },
       });
-      connection.respond(request.id, toDynamicToolResponse(result));
+      connection.respond(request.id, toDynamicToolResponse(result, toolName));
       return;
     }
 
@@ -313,7 +329,7 @@ export class CodexAppServerLLMSource implements ILLMSource {
       const nativeParams = isRecord(request.params) ? request.params : {};
       const nativeThreadId = readId(nativeParams['threadId']);
       const nativeTurnId = readId(nativeParams['turnId']);
-      if ((nativeThreadId && nativeThreadId !== threadId) || (nativeTurnId && turnId && nativeTurnId !== turnId)) {
+      if (!nativeThreadId || !nativeTurnId || nativeThreadId !== threadId || (turnId && nativeTurnId !== turnId)) {
         await onExternalAudit?.({
           eventName: 'codex.native_approval_correlation_mismatch',
           status: 'failed',
@@ -322,7 +338,7 @@ export class CodexAppServerLLMSource implements ILLMSource {
         connection.respond(request.id, toNativeApprovalResponse(request.method, 'decline', nativeParams));
         return;
       }
-      const decision = profile.approvalMode === 'kalio_strict' && onNativeApprovalRequested
+      const decision = onNativeApprovalRequested
         ? await onNativeApprovalRequested({ method: request.method, params: nativeParams })
         : 'decline';
       await onExternalAudit?.({
@@ -380,25 +396,6 @@ export class CodexAppServerLLMSource implements ILLMSource {
       finish(new Error(isRecord(params) ? readText(params['error']) ?? 'Codex App Server error.' : 'Codex App Server error.'));
     }
   }
-}
-
-function toDynamicTool(meta: ToolMeta): Record<string, unknown> {
-  return {
-    type: 'function',
-    name: meta.name,
-    description: meta.description,
-    inputSchema: meta.parameters,
-  };
-}
-
-function toDynamicToolResponse(result: Partial<ToolResult>): Record<string, unknown> {
-  const text = result.status === 'success'
-    ? JSON.stringify(result.data ?? null)
-    : result.errorMessage ?? result.errorCode ?? 'Tool execution failed.';
-  return {
-    contentItems: [{ type: 'inputText', text }],
-    success: result.status === 'success',
-  };
 }
 
 function toNativeApprovalResponse(

@@ -1,24 +1,41 @@
 import { useState, useEffect, useCallback } from 'react';
 import { AlertCircle, Loader2, Zap, Check, ExternalLink } from 'lucide-react';
 
-type SearchProvider = 'perplexity' | 'perplexity-openrouter';
+type SearchProvider = 'perplexity' | 'perplexity-openrouter' | 'local-http' | 'duckduckgo';
 
 interface SearchConfig {
   provider: SearchProvider;
   configured: boolean;
   apiKeyMasked: string | null;
+  baseUrl: string;
+  effectiveProvider: SearchProvider;
+  automatic: boolean;
 }
 
-const PROVIDER_INFO: Record<SearchProvider, { label: string; placeholder: string; docsUrl: string }> = {
+const PROVIDER_INFO: Record<SearchProvider, { label: string; placeholder: string; docsUrl: string; kind: 'key' | 'url' | 'none' }> = {
   'perplexity': {
     label: 'Perplexity (direct)',
     placeholder: 'pplx-…',
     docsUrl: 'https://docs.perplexity.ai/',
+    kind: 'key',
   },
   'perplexity-openrouter': {
     label: 'Perplexity via OpenRouter',
     placeholder: 'sk-or-…',
     docsUrl: 'https://openrouter.ai/models/perplexity',
+    kind: 'key',
+  },
+  'local-http': {
+    label: 'Local search service (mcp-web-search)',
+    placeholder: 'http://127.0.0.1:3792',
+    docsUrl: '',
+    kind: 'url',
+  },
+  'duckduckgo': {
+    label: 'DuckDuckGo (built-in, no key)',
+    placeholder: '',
+    docsUrl: '',
+    kind: 'none',
   },
 };
 
@@ -39,6 +56,7 @@ export function WebSearchPanel() {
   const [config, setConfig] = useState<SearchConfig | null>(null);
   const [provider, setProvider] = useState<SearchProvider>('perplexity');
   const [apiKey, setApiKey] = useState('');
+  const [baseUrl, setBaseUrl] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -52,6 +70,7 @@ export function WebSearchPanel() {
       const cfg = await apiFetch<SearchConfig>('/search/config');
       setConfig(cfg);
       setProvider(cfg.provider);
+      setBaseUrl(cfg.baseUrl);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load');
     } finally {
@@ -60,6 +79,8 @@ export function WebSearchPanel() {
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+
+  const providerInfo = PROVIDER_INFO[provider];
 
   const handleTest = async () => {
     setTestState('testing');
@@ -86,7 +107,11 @@ export function WebSearchPanel() {
     try {
       const updated = await apiFetch<SearchConfig>('/search/config', {
         method: 'PUT',
-        body: JSON.stringify({ provider, apiKey: apiKey || undefined }),
+        body: JSON.stringify(
+          providerInfo.kind === 'url'
+            ? { provider, baseUrl: baseUrl || undefined }
+            : { provider, apiKey: providerInfo.kind === 'key' ? apiKey || undefined : undefined },
+        ),
       });
       setConfig(updated);
       setApiKey('');
@@ -99,15 +124,13 @@ export function WebSearchPanel() {
     }
   };
 
-  const providerInfo = PROVIDER_INFO[provider];
-
   return (
     <div className="flex flex-col gap-5" data-testid="web-search-panel">
       <div>
         <h2 className="text-base font-semibold mb-1">Web Search</h2>
         <p className="text-xs text-base-content/60">
-          Configure the <code className="font-mono">web_search</code> tool. Powered by Perplexity AI —
-          provides real-time search with citations. Requires a Perplexity API key.
+          Configure the <code className="font-mono">web_search</code> tool. Works without a key: by default it uses
+          Perplexity when a key is set, else the local mcp-web-search service if running, else DuckDuckGo.
         </p>
       </div>
 
@@ -148,8 +171,14 @@ export function WebSearchPanel() {
               </div>
               {config.configured && (
                 <div className="text-xs text-base-content/60 ml-5 flex flex-col gap-0.5">
-                  <span>Provider: <span className="font-mono">{PROVIDER_INFO[config.provider]?.label ?? config.provider}</span></span>
-                  <span>API key: <span className="font-mono">{config.apiKeyMasked}</span></span>
+                  <span>
+                    Active provider:{' '}
+                    <span className="font-mono">{PROVIDER_INFO[config.effectiveProvider]?.label ?? config.effectiveProvider}</span>
+                    {config.automatic ? ' (automatic)' : ''}
+                  </span>
+                  {config.apiKeyMasked && (
+                    <span>API key: <span className="font-mono">{config.apiKeyMasked}</span></span>
+                  )}
                 </div>
               )}
               {!config.configured && (
@@ -190,27 +219,49 @@ export function WebSearchPanel() {
                 </div>
               </div>
 
-              <div className="flex items-center gap-1 text-xs text-base-content/50">
-                <a
-                  href={providerInfo.docsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="link link-hover flex items-center gap-1"
-                >
-                  Get API key <ExternalLink size={10} />
-                </a>
-              </div>
+              {providerInfo.kind === 'key' && (
+                <>
+                  <div className="flex items-center gap-1 text-xs text-base-content/50">
+                    <a
+                      href={providerInfo.docsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="link link-hover flex items-center gap-1"
+                    >
+                      Get API key <ExternalLink size={10} />
+                    </a>
+                  </div>
 
-              <label className="form-control gap-1">
-                <span className="text-xs text-base-content/60">API Key</span>
-                <input
-                  className="input input-bordered input-sm font-mono"
-                  type="password"
-                  placeholder={providerInfo.placeholder}
-                  value={apiKey}
-                  onChange={(e) => setApiKey(e.target.value)}
-                />
-              </label>
+                  <label className="form-control gap-1">
+                    <span className="text-xs text-base-content/60">API Key</span>
+                    <input
+                      className="input input-bordered input-sm font-mono"
+                      type="password"
+                      placeholder={providerInfo.placeholder}
+                      value={apiKey}
+                      onChange={(e) => setApiKey(e.target.value)}
+                    />
+                  </label>
+                </>
+              )}
+              {providerInfo.kind === 'url' && (
+                <>
+                <label className="form-control gap-1">
+                  <span className="text-xs text-base-content/60">Base URL</span>
+                  <input
+                    className="input input-bordered input-sm font-mono"
+                    type="text"
+                    placeholder={providerInfo.placeholder}
+                    value={baseUrl}
+                    onChange={(e) => setBaseUrl(e.target.value)}
+                  />
+                </label>
+                <span className="text-xs text-base-content/50">
+                  Loopback only (127.0.0.1, localhost, ::1). Start it with{' '}
+                  <code className="font-mono">npm run start:http</code> in mcp-web-search.
+                </span>
+                </>
+              )}
 
               <div className="flex gap-2 items-center justify-between">
                 <div />

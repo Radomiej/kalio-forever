@@ -15,7 +15,7 @@ import { ToolDispatchService } from './tool-dispatch.service';
 import { applyArchitectureCliToolPreferences } from './architecture-slot-tool-policy';
 import { resolveToolAlias } from './mcp-tool-allow-list';
 
-const LEGACY_HOST_FS_TOOL_NAMES = new Set(['fs_list', 'fs_read', 'fs_write', 'fs_grep', 'fs_delete']);
+const LEGACY_HOST_FS_TOOL_NAMES = new Set(['fs_list', 'fs_read', 'fs_write', 'fs_edit', 'fs_grep', 'fs_delete']);
 const LEGACY_TERMINAL_TOOL_NAMES = new Set(['terminal_spawn', 'terminal_output', 'terminal_list']);
 const LEGACY_CLI_AGENT_TOOL_NAMES = new Set([
   'spawn_cli_agent',
