@@ -65,7 +65,7 @@ export function resolveDevinAcpIdleLimits(env: NodeJS.ProcessEnv = process.env):
     const value = Number(env[name]);
     return Number.isFinite(value) && value >= 0 ? Math.floor(value) : fallback;
   };
-  return { idleMs: read('DEVIN_ACP_IDLE_TIMEOUT_MS', DEFAULT_IDLE_MS), toolMs: read('DEVIN_ACP_TOOL_IDLE_TIMEOUT_MS', DEFAULT_TOOL_MS), cancelSettleMs: read('DEVIN_ACP_CANCEL_SETTLE_MS', DEFAULT_CANCEL_SETTLE_MS), sessionNewMs: read('DEVIN_ACP_SESSION_NEW_TIMEOUT_MS', DEFAULT_SESSION_NEW_MS), nudgeMs: read('DEVIN_ACP_IDLE_NUDGE_MS', 90_000) };
+  return { idleMs: read('DEVIN_ACP_IDLE_TIMEOUT_MS', DEFAULT_IDLE_MS), toolMs: read('DEVIN_ACP_TOOL_IDLE_TIMEOUT_MS', DEFAULT_TOOL_MS), cancelSettleMs: read('DEVIN_ACP_CANCEL_SETTLE_MS', DEFAULT_CANCEL_SETTLE_MS), sessionNewMs: read('DEVIN_ACP_SESSION_NEW_TIMEOUT_MS', DEFAULT_SESSION_NEW_MS), nudgeMs: read('DEVIN_ACP_IDLE_NUDGE_MS', 150_000) };
 }
 
 export class DevinAcpIdleTimeoutError extends Error {
@@ -124,7 +124,7 @@ export async function runGuardedDevinPrompt(connection: ClientConnection, sessio
   let observedToolResult = false;
   const nudgeState = input.idleNudgeState ?? { sent: false };
   // Leave time for cancellation and continuation before the architecture branch's 300s idle limit.
-  const nudgeMs = Math.min(limits.nudgeMs ?? 90_000, limits.idleMs / 2, 240_000);
+  const nudgeMs = Math.min(limits.nudgeMs ?? 150_000, limits.idleMs / 2, 240_000);
   let resolveNudge!: () => void;
   const nudge = new Promise<'nudge'>(resolve => { resolveNudge = () => resolve('nudge'); });
   const firstUpdateMs = Number(process.env['DEVIN_ACP_FIRST_UPDATE_TIMEOUT_MS']);
@@ -133,7 +133,8 @@ export async function runGuardedDevinPrompt(connection: ClientConnection, sessio
   let lastUpdate = { kind: 'none (since prompt sent)', at: new Date().toISOString() };
   let lastActivityAt = Date.now();
   let lastUpdateAt = lastActivityAt;
-  const touch = (kind: string): void => { observedActivity = true; lastActivityAt = lastUpdateAt = Date.now(); lastUpdate = { kind, at: new Date(lastUpdateAt).toISOString() }; };
+  let onNudgeActivity: (() => void) | undefined;
+  const touch = (kind: string): void => { observedActivity = true; lastActivityAt = lastUpdateAt = Date.now(); lastUpdate = { kind, at: new Date(lastUpdateAt).toISOString() }; onNudgeActivity?.(); };
   const hasPendingTool = (): boolean => toolsInProgress.size > 0 || bridgeTools.size > 0;
   const idleTimeout = (): DevinAcpIdleTimeoutError => new DevinAcpIdleTimeoutError(Math.max(0, Date.now() - lastUpdateAt), hasPendingTool(), lastUpdate);
   let promptSettled = false;
@@ -239,19 +240,24 @@ export async function runGuardedDevinPrompt(connection: ClientConnection, sessio
       arm(); // Keep the original silence deadline while cancellation is pending.
       cancelSettleMs = Math.min(limits.cancelSettleMs, Math.max(0, limits.idleMs - (Date.now() - lastActivityAt)));
       cancelDeadline = Date.now() + cancelSettleMs;
+      let resumed = false;
+      const progress = new Promise<'active'>(resolve => { onNudgeActivity = () => { resumed = true; resolve('active'); }; });
       void connection.agent.notify(methods.agent.session.cancel, { sessionId }).catch(error => {
         session.poisoned = true;
         rejectConnection(error instanceof Error ? error : new Error('Devin ACP cancellation failed.'));
       });
-      const acknowledged = await Promise.race([waitForPromptAcknowledgement(request, cancelSettleMs), connectionFailure]);
-      if (!acknowledged) { session.poisoned = true; throw idleTimeout(); }
+      // The watchdog owns the full silence budget; cancelSettleMs is only a cleanup window.
+      // Provider progress revives the original prompt, even if cancellation never gets an ACK.
+      await Promise.race([request, progress, connectionFailure]);
+      onNudgeActivity = undefined;
       check?.();
       if (input.signal?.aborted || session.active !== active) throw new DOMException('Devin ACP continuation cancelled.', 'AbortError');
-      if (pendingPermissions > 0 || bridgeApprovals.size > 0 || hasPendingTool()) throw idleTimeout();
-      arm(); // Keep the original silence deadline; sending our prompt is not provider progress.
-      request = send([{ type: 'text', text: 'Continue from the last tool result; if the task is done, reply with a short summary' }]);
-      timedOut = false;
-      cancelDeadline = undefined;
+      if (!resumed) {
+        arm(); // Keep the original silence deadline; sending our prompt is not provider progress.
+        request = send([{ type: 'text', text: 'Continue from the last tool result; if the task is done, reply with a short summary' }]);
+        timedOut = false;
+        cancelDeadline = undefined;
+      }
       response = await Promise.race([request, connectionFailure]);
     }
     check?.();
@@ -288,13 +294,4 @@ async function waitForPromptSettle(isSettled: () => boolean, ms: number, onTimeo
     if (Date.now() >= deadline) { onTimeout(); return; }
     await new Promise<void>((resolve) => { const t = setTimeout(resolve, Math.min(50, Math.max(deadline - Date.now(), 1))); t.unref?.(); });
   }
-}
-
-async function waitForPromptAcknowledgement<T>(request: Promise<T>, ms: number): Promise<boolean> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([request.then(() => true, () => false), new Promise<false>(resolve => {
-      timer = setTimeout(() => resolve(false), ms); timer.unref?.();
-    })]);
-  } finally { if (timer) clearTimeout(timer); }
 }

@@ -15,6 +15,7 @@ import { captureExecutionCurrent, DevinAcpIdleTimeoutError, DevinAcpFirstUpdateT
 import { DevinAcpPhaseTimeoutError } from './devin-cli-acp.request-guard';
 import { DevinStructuredOutput, DevinStructuredOutputError } from './devin-structured-output';
 import { latestPromptImages, toAcpPromptImages } from './latest-prompt-images';
+import { projectDevinPermissionDetails } from './devin-cli-acp.permission-projection';
 
 const EMPTY_TURN_FOLLOW_UP = 'Your previous turn ended without a written reply. Do not call any tools now. Reply with a concise written summary of what you did, what you found, and the final result.';
 const EMPTY_TURN_NOTICE = 'Devin finished its tool work but returned no written answer, even after asking for a summary. The runtime is still running; review the tool activity above and send a follow-up message if more is needed.';
@@ -367,6 +368,7 @@ export class DevinCliAcpLLMSource implements ILLMSource {
             kind: request.toolCall.kind ?? null,
             title: request.toolCall.title ?? null,
             name: request.toolCall.name ?? null,
+            ...projectDevinPermissionDetails(request.toolCall),
           },
           options: request.options.map((option) => ({ optionId: option.optionId, kind: option.kind, name: option.name })),
         },

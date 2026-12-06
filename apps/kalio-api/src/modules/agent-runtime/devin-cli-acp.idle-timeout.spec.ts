@@ -110,7 +110,7 @@ describe('Devin ACP idle watchdog', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
   it('can be disabled with 0 and reads limits from the environment', async () => {
-    expect(resolveDevinAcpIdleLimits({ DEVIN_ACP_IDLE_TIMEOUT_MS: '0', DEVIN_ACP_TOOL_IDLE_TIMEOUT_MS: '42', DEVIN_ACP_SESSION_NEW_TIMEOUT_MS: '7' })).toEqual({ idleMs: 0, toolMs: 42, cancelSettleMs: 10_000, sessionNewMs: 7, nudgeMs: 90_000 });
-    expect(resolveDevinAcpIdleLimits({ DEVIN_ACP_IDLE_TIMEOUT_MS: 'bad' })).toEqual({ idleMs: 300_000, toolMs: 1_800_000, cancelSettleMs: 10_000, sessionNewMs: 60_000, nudgeMs: 90_000 });
+    expect(resolveDevinAcpIdleLimits({ DEVIN_ACP_IDLE_TIMEOUT_MS: '0', DEVIN_ACP_TOOL_IDLE_TIMEOUT_MS: '42', DEVIN_ACP_SESSION_NEW_TIMEOUT_MS: '7' })).toEqual({ idleMs: 0, toolMs: 42, cancelSettleMs: 10_000, sessionNewMs: 7, nudgeMs: 150_000 });
+    expect(resolveDevinAcpIdleLimits({ DEVIN_ACP_IDLE_TIMEOUT_MS: 'bad' })).toEqual({ idleMs: 300_000, toolMs: 1_800_000, cancelSettleMs: 10_000, sessionNewMs: 60_000, nudgeMs: 150_000 });
   });
 });

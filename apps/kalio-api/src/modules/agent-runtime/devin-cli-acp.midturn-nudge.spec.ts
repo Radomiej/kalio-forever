@@ -72,11 +72,11 @@ describe('Devin mid-turn idle continuation', () => {
     f.bridge('bridge-result', 'started'); f.bridge('bridge-result', 'settled');
     // Providers can repeat the stale status, or omit all metadata on later updates.
     f.session.active!.onToolActivity!({ toolCallId: wrapper.toolCallId, status: 'in_progress' });
-    await vi.advanceTimersByTimeAsync(89_999);
+    await vi.advanceTimersByTimeAsync(149_999);
     expect(f.nudged).not.toHaveBeenCalled(); expect(f.notify).not.toHaveBeenCalled();
     await vi.advanceTimersByTimeAsync(1);
     expect(f.nudged).toHaveBeenCalledOnce(); expect(f.request).toHaveBeenCalledTimes(2);
-    await vi.advanceTimersByTimeAsync(209_999); expect(f.session.active).toBeDefined();
+    await vi.advanceTimersByTimeAsync(149_999); expect(f.session.active).toBeDefined();
     await vi.advanceTimersByTimeAsync(1);
     expect(await f.result).toMatchObject({ idleMs: 300_000, toolInProgress: false });
     expect(f.nudged).toHaveBeenCalledOnce(); expect(f.session.active).toBeUndefined();
@@ -120,18 +120,23 @@ describe('Devin mid-turn idle continuation', () => {
     f.replies[1]!.resolve({ stopReason: 'end_turn' }); expect(await f.result).toBe('end_turn');
   });
 
-  it('fails and poisons an unacknowledged cancel instead of overlapping prompts', async () => {
+  it('waits the full idle budget before poisoning an unacknowledged cancel', async () => {
     const f = fixture(false); f.completed();
-    await vi.advanceTimersByTimeAsync(101);
+    await vi.advanceTimersByTimeAsync(299);
+    expect(f.session.active).toBeDefined(); expect(f.session.poisoned).not.toBe(true);
+    await vi.advanceTimersByTimeAsync(1);
     expect(await f.result).toBeInstanceOf(DevinAcpIdleTimeoutError);
     expect(f.session.poisoned).toBe(true); expect(f.request).toHaveBeenCalledOnce();
     expect(f.session.active).toBeUndefined(); expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('reports the actual 100s silence when the 90s nudge receives no cancel acknowledgement', async () => {
-    const f = fixture(false, resolveDevinAcpIdleLimits({})); f.completed();
+  it('reports the full real silence when the QA 90s nudge receives no cancel acknowledgement', async () => {
+    const f = fixture(false, { ...resolveDevinAcpIdleLimits({}), nudgeMs: 90_000 }); f.completed();
     await vi.advanceTimersByTimeAsync(100_000);
-    expect(await f.result).toMatchObject({ idleMs: 100_000, message: expect.stringContaining('no update for 100s') });
+    expect(f.session.active).toBeDefined(); expect(f.session.poisoned).not.toBe(true);
+    await vi.advanceTimersByTimeAsync(199_999); expect(f.session.active).toBeDefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await f.result).toMatchObject({ idleMs: 300_000, message: expect.stringContaining('no update for 300s') });
     expect(f.nudged).toHaveBeenCalledOnce(); expect(f.session.poisoned).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -139,7 +144,7 @@ describe('Devin mid-turn idle continuation', () => {
   it('re-arms after approval and every update even after the one nudge has been sent', async () => {
     const decision = deferred<'decline'>();
     const f = fixture(true, resolveDevinAcpIdleLimits({}), { onPermission: () => decision.promise }); f.completed();
-    await vi.advanceTimersByTimeAsync(90_000); expect(f.nudged).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(150_000); expect(f.nudged).toHaveBeenCalledOnce();
     const waiting = f.session.active!.onPermission({ sessionId: 'same-session', toolCall: { toolCallId: 'approval' }, options: [] });
     await vi.advanceTimersByTimeAsync(600_000);
     expect(f.notify).toHaveBeenCalledOnce();
@@ -193,7 +198,7 @@ describe('Devin mid-turn idle continuation', () => {
     const f = fixture(false); f.completed();
     if (behavior === 'rejects') f.notify.mockRejectedValueOnce(new Error('cancel transport failed'));
     else f.notify.mockImplementation(() => new Promise(() => undefined));
-    await vi.advanceTimersByTimeAsync(101);
+    await vi.advanceTimersByTimeAsync(behavior === 'rejects' ? 101 : 300);
     if (behavior === 'rejects') expect(await f.result).toMatchObject({ message: 'cancel transport failed' });
     else expect(await f.result).toBeInstanceOf(DevinAcpIdleTimeoutError);
     expect(f.session.poisoned).toBe(true); expect(f.request).toHaveBeenCalledOnce(); expect(vi.getTimerCount()).toBe(0);
@@ -227,13 +232,14 @@ describe('Devin mid-turn idle continuation', () => {
     expect(f.session.poisoned).toBe(true); expect(f.session.active).toBeUndefined(); expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('cancels a late old-prompt permission wait instead of carrying it into the continuation', async () => {
+  it('treats a late permission request as progress and never sends a continuation', async () => {
     const decision = deferred<'accept'>();
     const f = fixture(false, undefined, { onPermission: () => decision.promise }); f.completed();
     await vi.advanceTimersByTimeAsync(90);
     const waiting = f.session.active!.onPermission({ sessionId: 'same-session', toolCall: { toolCallId: 'late' }, options: [] });
+    decision.resolve('accept'); expect(await waiting).toBe('accept');
     f.replies[0]!.resolve({ stopReason: 'cancelled' });
-    expect(await f.result).toBeInstanceOf(DevinAcpIdleTimeoutError); expect(await waiting).toBe('cancel');
+    expect(await f.result).toBe('cancelled');
     expect(f.request).toHaveBeenCalledOnce(); expect(f.session.active).toBeUndefined(); expect(vi.getTimerCount()).toBe(0);
   });
 
@@ -257,6 +263,59 @@ describe('Devin mid-turn idle continuation', () => {
 
   it('resolves configurable nudge limits, with defaults for invalid input', () => {
     expect(resolveDevinAcpIdleLimits({ DEVIN_ACP_IDLE_NUDGE_MS: '12000' }).nudgeMs).toBe(12_000);
-    expect(resolveDevinAcpIdleLimits({ DEVIN_ACP_IDLE_NUDGE_MS: 'bad' }).nudgeMs).toBe(90_000);
+    expect(resolveDevinAcpIdleLimits({ DEVIN_ACP_IDLE_NUDGE_MS: 'bad' }).nudgeMs).toBe(150_000);
   });
+
+  it.each(['text', 'thought', 'plan', 'tool', 'bridge'])('keeps the original prompt alive after a %s update during unacknowledged cancellation', async kind => {
+    const f = fixture(false); f.completed();
+    await vi.advanceTimersByTimeAsync(110);
+    expect(f.session.active).toBeDefined();
+    if (kind === 'text') f.session.active!.onText('Still working');
+    if (kind === 'thought') f.session.active!.onThought('Still thinking');
+    if (kind === 'plan') f.session.active!.onActivity!('plan');
+    if (kind === 'tool') f.completed();
+    if (kind === 'bridge') f.bridge('result', 'settled');
+    await vi.advanceTimersByTimeAsync(299);
+    expect(f.session.active).toBeDefined(); expect(f.session.poisoned).not.toBe(true);
+    expect(f.request).toHaveBeenCalledOnce(); expect(f.nudged).toHaveBeenCalledOnce();
+    f.replies[0]!.resolve({ stopReason: 'end_turn' });
+    expect(await f.result).toBe('end_turn'); expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('does not continue on a late cancellation acknowledgement after real ACP progress', async () => {
+    const f = fixture(false); f.completed();
+    await vi.advanceTimersByTimeAsync(95); f.session.active!.onThought('Still thinking');
+    f.replies[0]!.resolve({ stopReason: 'cancelled' });
+    expect(await f.result).toBe('cancelled'); expect(f.request).toHaveBeenCalledOnce();
+    expect(f.session.poisoned).not.toBe(true); expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('still continues after acknowledgement later than the cleanup window with no ACP progress', async () => {
+    const f = fixture(false); f.completed();
+    await vi.advanceTimersByTimeAsync(120);
+    f.replies[0]!.resolve({ stopReason: 'cancelled' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(f.request).toHaveBeenCalledTimes(2);
+    f.replies[1]!.resolve({ stopReason: 'end_turn' });
+    expect(await f.result).toBe('end_turn'); expect(f.session.poisoned).not.toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('uses the renewed full idle budget after ACP progress during cancellation', async () => {
+    const f = fixture(false); f.completed();
+    await vi.advanceTimersByTimeAsync(110); f.session.active!.onThought('Still thinking');
+    await vi.advanceTimersByTimeAsync(299); expect(f.session.active).toBeDefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await f.result).toMatchObject({ idleMs: 300, lastUpdate: { kind: 'agent_thought_chunk' } });
+    expect(f.session.poisoned).toBe(true); expect(f.request).toHaveBeenCalledOnce(); expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([{ idleMs: 200, nudgeMs: undefined, expected: 100 }, { idleMs: 1_000_000, nudgeMs: 500_000, expected: 240_000 }])(
+    'caps nudge at half idle or 240s: %j', async ({ idleMs, nudgeMs, expected }) => {
+      const f = fixture(true, { idleMs, toolMs: 5000, cancelSettleMs: 10, sessionNewMs: 100, nudgeMs }); f.completed();
+      await vi.advanceTimersByTimeAsync(expected - 1); expect(f.nudged).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(1); expect(f.nudged).toHaveBeenCalledOnce();
+      f.replies[1]!.resolve({ stopReason: 'end_turn' }); expect(await f.result).toBe('end_turn');
+      expect(vi.getTimerCount()).toBe(0);
+    });
 });
