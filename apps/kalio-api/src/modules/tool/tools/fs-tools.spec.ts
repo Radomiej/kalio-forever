@@ -130,7 +130,36 @@ describe('FsReadTool', () => {
 
       await expect(
         tool.execute(makeRequest('fs_read', { path: `${ALLOWED_DIR}/huge.bin` })),
-      ).rejects.toThrow('FILE_TOO_LARGE');
+      ).rejects.toThrow('pass startLine/endLine');
+    });
+
+    it('reads a line range from a file larger than 512KB', async () => {
+      vi.mocked(nodefs.existsSync).mockReturnValue(true);
+      vi.mocked(nodefs.statSync).mockReturnValue({ isFile: () => true, size: 2 * 1024 * 1024 } as ReturnType<typeof nodefs.statSync>);
+      vi.mocked(nodefs.readFileSync).mockReturnValue('a\nb\nc\nd');
+
+      const result = await tool.execute(makeRequest('fs_read', { path: `${ALLOWED_DIR}/big.md`, startLine: 2, endLine: 3 }));
+
+      expect(result).toMatchObject({ content: 'b\nc', startLine: 2, endLine: 3, lines: 4 });
+    });
+
+    it('rejects a range whose slice exceeds 512KB', async () => {
+      vi.mocked(nodefs.existsSync).mockReturnValue(true);
+      vi.mocked(nodefs.statSync).mockReturnValue({ isFile: () => true, size: 2 * 1024 * 1024 } as ReturnType<typeof nodefs.statSync>);
+      vi.mocked(nodefs.readFileSync).mockReturnValue(`${'x'.repeat(600 * 1024)}\nend`);
+
+      await expect(
+        tool.execute(makeRequest('fs_read', { path: `${ALLOWED_DIR}/big.md`, startLine: 1, endLine: 1 })),
+      ).rejects.toThrow('RANGE_TOO_LARGE');
+    });
+
+    it('rejects ranged reads of files over 32MB', async () => {
+      vi.mocked(nodefs.existsSync).mockReturnValue(true);
+      vi.mocked(nodefs.statSync).mockReturnValue({ isFile: () => true, size: 40 * 1024 * 1024 } as ReturnType<typeof nodefs.statSync>);
+
+      await expect(
+        tool.execute(makeRequest('fs_read', { path: `${ALLOWED_DIR}/huge.bin`, startLine: 1, endLine: 5 })),
+      ).rejects.toThrow('32MB');
     });
 
     /**

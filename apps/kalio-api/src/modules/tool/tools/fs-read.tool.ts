@@ -5,7 +5,8 @@ import type { ToolCallRequest } from '@kalio/types';
 import { Tool } from '../../../common/decorators/tool.decorator';
 import { AllowedPathsService } from '../../allowed-paths/allowed-paths.service';
 
-const MAX_BYTES = 512 * 1024; // 512 KB safety cap
+const MAX_BYTES = 512 * 1024; // 512 KB cap for a whole-file read and for any returned slice
+const MAX_RANGED_FILE_BYTES = 32 * 1024 * 1024; // a line range may come from a larger file
 
 function getPathArg(args: ToolCallRequest['args']): string {
   const rawPath = args['path'];
@@ -72,7 +73,13 @@ export class FsReadTool {
 
     const stat = statSync(absPath);
     if (!stat.isFile()) throw new Error(`NOT_A_FILE: ${rawPath}. Use fs_list for directories.`);
-    if (stat.size > MAX_BYTES) throw new Error(`FILE_TOO_LARGE: ${stat.size} bytes exceeds 512KB limit`);
+    const ranged = startLine !== undefined || endLine !== undefined;
+    if (!ranged && stat.size > MAX_BYTES) {
+      throw new Error(`FILE_TOO_LARGE: ${stat.size} bytes exceeds 512KB limit; pass startLine/endLine to read a range`);
+    }
+    if (ranged && stat.size > MAX_RANGED_FILE_BYTES) {
+      throw new Error(`FILE_TOO_LARGE: ${stat.size} bytes exceeds the 32MB limit for ranged reads`);
+    }
 
     const raw = readFileSync(absPath, 'utf8');
     const allLines = raw.split('\n');
@@ -98,9 +105,13 @@ export class FsReadTool {
       notes.push(`endLine ${requestedEnd} clamped to file length`);
       requestedEnd = total;
     }
+    const content = allLines.slice(requestedStart - 1, requestedEnd).join('\n');
+    if (Buffer.byteLength(content, 'utf8') > MAX_BYTES) {
+      throw new Error(`RANGE_TOO_LARGE: lines ${requestedStart}-${requestedEnd} exceed 512KB; request a smaller range`);
+    }
     const result: FsReadResult = {
       path: absPath,
-      content: allLines.slice(requestedStart - 1, requestedEnd).join('\n'),
+      content,
       lines: total,
       startLine: requestedStart,
       endLine: requestedEnd,
