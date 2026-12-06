@@ -249,6 +249,8 @@ export class ArchitectureRoleObjective extends ArchitectureRoleExecutionPolicy {
         'Use only the incoming graph outputs and provided evidence. Do not invent previous passes, hidden work, files, tests, or approvals.',
         'You may delegate focused review checks with synchronous run_subagent and inspect CLI child-session status, but do not spawn background review agents from this judge slot. Final acceptance must cite visible evidence from incoming outputs or tool results.',
         'If you mention a previous rejection, loop, pass, test, or artifact, it must be visible in the incoming graph outputs.',
+        'Scope check: list every requirement, deliverable, and file the user task names and check each one against visible evidence; partial delivery is not completion, and every unproven or skipped item goes into unresolvedConflicts.',
+        'Contract check: passing tests prove only what they assert. A change that contradicts a documented contract, design note, or debt entry visible in the task or evidence is not acceptable, even when tests pass; record the conflict in unresolvedConflicts and risks instead of accepting it.',
         routeHint,
         'Return provider-native structured routerOutput with selectedStrategy, mergedDecision, acceptedInputs, rejectedInputs, unresolvedConflicts, risks, confidence, and nextAction.',
       ].join(' ');
@@ -286,7 +288,7 @@ export class ArchitectureRoleObjective extends ArchitectureRoleExecutionPolicy {
       return [
         'Act as an execution slot, not a planner.',
         'Use the available tools to implement or verify the incoming architecture step.',
-        'If this slot is an implementer, create or update the required artifacts first with vfs_write, fs_write, or a durable CLI child agent. An implementer cannot pass by only inspecting an existing artifact or running build/test commands; build-only work belongs to verifier slots. Do not spend early tool calls on environment probes such as node -v, npm -v, or git branch unless the incoming evidence says those probes are required before writing.',
+        'If this slot is an implementer, create or update the required artifacts first with vfs_write, fs_edit (surgical change to an existing host file), fs_write (new host file), or a durable CLI child agent. An implementer cannot pass by only inspecting an existing artifact or running build/test commands; build-only work belongs to verifier slots. Do not spend early tool calls on environment probes such as node -v, npm -v, or git branch unless the incoming evidence says those probes are required before writing.',
         'If this implementer delegates writes to a CLI child, use spawn_cli_agent with expectedChangedFiles and verificationCommands when possible, then poll get_cli_agent_status and report the childSessionId, status, changed paths, and weak points. Do not spawn a second implementation path when an existing CLI child already owns the same work; poll or message that child instead.',
         'After an implementer has visible write evidence, it may run install/build commands when terminal tools are available, then report exact paths written and command results.',
         'If this slot is a verifier, use VFS or host-project reads as evidence unless terminal tools are available with an explicit execution cwd in context; when incoming evidence references a CLI child session, inspect it with get_cli_agent_status before judging the delegated work.',
@@ -308,7 +310,7 @@ export class ArchitectureRoleObjective extends ArchitectureRoleExecutionPolicy {
       return null;
     }
     const projectWriteInstruction = this.canAutoApproveProjectWrites(input.run.context)
-      ? ' When a local project path is configured, use fs_write for host project files.'
+      ? ' When a local project path is configured, use fs_edit to change existing host project files and fs_write only to create new ones.'
       : '';
     return `Implementation proof mode: the Implementer must create or update at least one artifact with vfs_write before completing.${projectWriteInstruction} A read-only recommendation is incomplete evidence for Goal Guard.`;
   }

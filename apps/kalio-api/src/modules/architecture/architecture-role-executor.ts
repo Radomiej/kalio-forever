@@ -17,6 +17,7 @@ import { SUBAGENT_RUNTIME, type SubagentEmit, type SubagentRuntimePort } from '.
 import {
   finalArtifactContractFromStructuredOutput,
   routerOutputFromStructuredOutput,
+  routerOutputFromText,
   structuredRouteToCall,
 } from './architecture-structured-output';
 import { structuredOutputForArchitectureSlot } from './architecture-structured-output-contracts';
@@ -44,6 +45,8 @@ export interface ArchitectureRoleExecutionInput {
   incomingEvents?: ArchitectureExecutionEvent[];
   outgoingNodeIds?: string[];
   resumeChildTurnId?: string;
+  /** Host-authored corrective instruction appended to the objective for a bounded retry. */
+  correction?: string;
   emit?: SubagentEmit;
   signal?: AbortSignal;
   /** Host-supplied only, never read from run.context or model tool arguments. */
@@ -146,7 +149,8 @@ export class ArchitectureRoleExecutorService implements ArchitectureRoleExecutor
         personaId: input.personaId,
         model: input.hostRuntimeReceiptObserver ? undefined : this.modelForSlot(input),
         hostRuntimeReceiptObserver: input.hostRuntimeReceiptObserver,
-        objective: goalContract?.objective ?? this.executionPolicy.buildObjective(input),
+        objective: [goalContract?.objective ?? this.executionPolicy.buildObjective(input), input.correction]
+          .filter(Boolean).join('\n\n'),
         auditContext: {
           architectureRunId: input.run.id,
           schemaId: input.schema.id,
@@ -172,6 +176,7 @@ export class ArchitectureRoleExecutorService implements ArchitectureRoleExecutor
     } catch (error) {
       if (input.hostRuntimeReceiptObserver) throw error;
       if (goalContract) throw createWorkflowError('CONTRACT_VIOLATION', 'Goal proposal worker failed.', { source: 'architecture-goal-worker' });
+      if (workflowFailureFromError(error).source === 'devin-cli-acp-poisoned-session') throw error;
       const routingRole = input.slot.slotType === 'router' || input.slot.slotType === 'judge' || input.node?.kind === 'router';
       const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
       if (routingRole && code === 'LLM_BAD_STRUCTURED_OUTPUT') throw error;
@@ -187,6 +192,10 @@ export class ArchitectureRoleExecutorService implements ArchitectureRoleExecutor
         throw error;
       }
       const failure = workflowFailureFromError(error);
+      // TODO: legacy fallback - subagent-runtime omits retryable on its bounded timeout error.
+      const explicitRetryable = typeof error === 'object' && error !== null && 'retryable' in error
+        && typeof error.retryable === 'boolean';
+      if (failure.code === 'SUBAGENT_TIMEOUT' && failure.source === 'subagent-runtime' && !explicitRetryable) failure.retryable = true;
       const message = architectureRecoverableErrorMessage(input, error, toolEvidence);
       return {
         message,
@@ -223,10 +232,18 @@ export class ArchitectureRoleExecutorService implements ArchitectureRoleExecutor
       }
     }
     const boundedToolLoopExhausted = result.reasonCode === 'max_steps';
-    const message = architectureSlotMessage(input, result.result, toolEvidence, boundedToolLoopExhausted, result.structuredOutput);
+    const routingRole = input.slot.slotType === 'router' || input.slot.slotType === 'judge' || input.node?.kind === 'router';
+    // TODO: legacy fallback - older servers/providers may return router JSON as text without structuredOutput.
+    const structuredOutput = routingRole
+      ? result.structuredOutput === undefined
+        ? routerOutputFromText(result.result) ?? undefined
+        : routerOutputFromStructuredOutput(result.structuredOutput) ?? result.structuredOutput
+      : result.structuredOutput;
+    const message = architectureSlotMessage(input, result.result, toolEvidence, boundedToolLoopExhausted, structuredOutput);
 
     return {
       message,
+      structuredOutput,
       data: {
         ...this.baseData(input, 'subagent_execution'),
         boundedToolLoopExhausted,
@@ -234,8 +251,9 @@ export class ArchitectureRoleExecutorService implements ArchitectureRoleExecutor
         errorCode: result.errorCode,
         failure: result.failure,
         durationMs: result.durationMs,
+        structuredOutput,
         response: message,
-        ...this.routeData(message, result.structuredOutput, input.outgoingNodeIds ?? [], input, boundedToolLoopExhausted),
+        ...this.routeData(message, structuredOutput, input.outgoingNodeIds ?? [], input, boundedToolLoopExhausted),
         ...this.finalArtifactData(input, result.structuredOutput),
         rawSubagentResult: boundedToolLoopExhausted ? result.result : undefined,
         stream: compactStreamSnapshot(streamSnapshot),

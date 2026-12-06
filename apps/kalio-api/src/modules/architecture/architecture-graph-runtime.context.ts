@@ -18,7 +18,7 @@ import { architectureBranchStreamProjection } from './architecture-graph-branch-
 import { continuationOutgoingNodeId } from './architecture-graph-routing.utils';
 import { incomingNodeIdsFor, isNodeReady, isToolTimeoutRecovery, markActiveIncoming, selectedNodeIdsFromEvent } from './architecture-graph-topology.utils';
 import { createArchitectureRouterOutput } from './architecture-router-output';
-import { isWorkflowError } from '../../common/utils/workflow-error.util';
+import { isWorkflowError, workflowFailureFromError } from '../../common/utils/workflow-error.util';
 import type { GoalBatchDirective, GraphGoalProtocolAdapter } from './architecture-graph-goal-nodes';
 import type { GoalCompletionAuthorized } from './architecture-graph-goal-nodes';
 import type { GoalVisitInput } from './architecture-graph-goal-visits';
@@ -217,7 +217,11 @@ export class ArchitectureGraphContext {
     return nextNodeId ? [nextNodeId] : [];
   }
 
-  isRecoverableNodeError(error: unknown): boolean {
+  isRecoverableNodeError(error: unknown, node?: ArchitectureSchemaNode): boolean {
+    const slot = this.options.schema.roleSlots.find(candidate => candidate.id === node?.roleSlotId);
+    const failure = workflowFailureFromError(error);
+    if ((slot?.slotType === 'tool_executor' || slot?.id === 'implementer')
+      && (failure.code === 'SUBAGENT_TIMEOUT' || failure.code === 'TIMEOUT')) return false;
     return isWorkflowError(error, 'RATE_LIMITED')
       || isWorkflowError(error, 'TIMEOUT')
       || isWorkflowError(error, 'PROVIDER_UNAVAILABLE');

@@ -428,7 +428,7 @@ function toChildAgents(
   return [...childAgents.values()];
 }
 
-function childAgentStatusForRun(
+export function childAgentStatusForRun(
   status: NonNullable<ArchitectureGraphProjection['childAgents']>[number]['status'],
   runStatus?: ArchitectureRunStatus,
 ): NonNullable<ArchitectureGraphProjection['childAgents']>[number]['status'] {

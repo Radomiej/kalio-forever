@@ -302,6 +302,51 @@ describe('Devin reasoning-level model variants', () => {
     await expect(bindDevinSessionModel(connection, 'thread', 'swe-2-1-high-lightning', acp('glm-5-2'))).rejects.toThrow('unavailable');
     await expect(bindDevinSessionModel(connection, 'thread', 'nonexistent-high', acp('glm-5-2'))).rejects.toThrow('unavailable');
   });
+
+  it('rejects medium when the verbatim family model is currently at high', () => {
+    expect(() => assertDevinSessionModel('swe-2-1-medium', acp('swe-2-1-medium', 'high'))).toThrow(DevinModelBindingError);
+    expect(() => assertDevinSessionModel('swe-2-1-high', acp('swe-2-1-medium', 'high'))).not.toThrow();
+  });
+
+  it('reselects medium on the verbatim family model and validates the setter response', async () => {
+    const request = vi.fn().mockResolvedValue({ configOptions: acp('swe-2-1-medium', 'medium') });
+    const connection = { agent: { request } } as unknown as ClientConnection;
+    const bound = await bindDevinSessionModel(connection, 'thread', 'swe-2-1-medium', acp('swe-2-1-medium', 'high'));
+    expect(request).toHaveBeenCalledExactlyOnceWith(methods.agent.session.setConfigOption, {
+      sessionId: 'thread', configId: 'thought_level', value: 'medium',
+    });
+    expect(() => assertDevinSessionModel('swe-2-1-medium', bound)).not.toThrow();
+    request.mockResolvedValue({ configOptions: acp('swe-2-1-medium', 'high') });
+    await expect(bindDevinSessionModel(connection, 'thread', 'swe-2-1-medium', acp('swe-2-1-medium', 'high'))).rejects.toThrow(DevinModelBindingError);
+  });
+
+  it('blocks prompting when the verbatim family model does not offer the requested level', async () => {
+    const metadata = acp('swe-2-1-medium', 'high');
+    metadata[1] = select('thought_level', 'thought_level', 'high', ['high']);
+    const test = setup(metadata, undefined, 'swe-2-1-medium');
+    await expect(test.ensure()).rejects.toThrow('does not offer thought level medium');
+    await expect(test.prompt()).rejects.toThrow();
+    expect(test.request.mock.calls.some(([method]) => method === methods.agent.session.prompt)).toBe(false);
+  });
+
+  it('checks the verbatim requested level when thought metadata appears only after model selection', async () => {
+    const request = vi.fn().mockImplementation(async (_method: string, params: { configId: string; value: string }) => ({
+      configOptions: acp('swe-2-1-medium', params.configId === 'model' ? 'high' : params.value),
+    }));
+    const connection = { agent: { request } } as unknown as ClientConnection;
+    await bindDevinSessionModel(connection, 'thread', 'swe-2-1-medium', acp('glm-5-2'));
+    expect(request.mock.calls.map(([, params]) => [params.configId, params.value])).toEqual([
+      ['model', 'swe-2-1-medium'], ['thought_level', 'medium'],
+    ]);
+  });
+
+  it('preserves direct model IDs without a thought selector', async () => {
+    const metadata = [select('model', 'model', 'swe-2-1-medium', ['swe-2-1-medium'])];
+    const test = setup(metadata, undefined, 'swe-2-1-medium');
+    await test.ensure();
+    await expect(test.prompt()).resolves.toBe('end_turn');
+    expect(test.request.mock.calls.some(([method]) => method === methods.agent.session.setConfigOption)).toBe(false);
+  });
 });
 describe('Devin model rebind after a stale config_option_update', () => {
   const levels = ['low', 'medium', 'high', 'xhigh', 'max'];

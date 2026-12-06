@@ -10,6 +10,7 @@ import { MessageSubagentTool, SpawnSubagentTool, SubagentTool } from './tools/su
 import { FsReadTool } from './tools/fs-read.tool';
 import { FsListTool } from './tools/fs-list.tool';
 import { FsWriteTool } from './tools/fs-write.tool';
+import { FsEditTool } from './tools/fs-edit.tool';
 import { KVWriteTool, KVReadTool, KVListTool, KVDeleteTool } from './tools/kv.tools';
 import { GrepSearchTool, FileSearchTool } from './tools/file-search.tools';
 import { TerminalSpawnTool, TerminalListTool, TerminalOutputTool, TerminalKillTool } from './tools/terminal.tools';
@@ -55,6 +56,7 @@ const HOST_DISPATCH_IDENTITIES: ReadonlyMap<string, readonly [string, string, nu
   ['fs_list', ['kalio.catalog.fs-list', 'kalio.executor.fs-list', 1]],
   ['fs_read', ['kalio.catalog.fs-read', 'kalio.executor.fs-read', 1]],
   ['fs_write', ['kalio.catalog.fs-write', 'kalio.executor.fs-write', 1]],
+  ['fs_edit', ['kalio.catalog.fs-edit', 'kalio.executor.fs-edit', 1]],
   ['terminal_spawn', ['kalio.catalog.terminal-spawn', 'kalio.executor.terminal-spawn', 1]],
   ['terminal_list', ['kalio.catalog.terminal-list', 'kalio.executor.terminal-list', 1]],
   ['terminal_output', ['kalio.catalog.terminal-output', 'kalio.executor.terminal-output', 1]],
@@ -82,6 +84,7 @@ export class ToolRegistryService {
     private readonly fsRead: FsReadTool,
     private readonly fsList: FsListTool,
     private readonly fsWrite: FsWriteTool,
+    private readonly fsEdit: FsEditTool,
     private readonly kvWrite: KVWriteTool,
     private readonly kvRead: KVReadTool,
     private readonly kvList: KVListTool,
@@ -138,7 +141,7 @@ export class ToolRegistryService {
   ) {
     const all: object[] = [
       vfsWrite, vfsRead, vfsList, vfsGrepSearch, vfsFileSearch, subagent, spawnSubagent, messageSubagent,
-      fsRead, fsList, fsWrite,
+      fsRead, fsList, fsWrite, fsEdit,
       kvWrite, kvRead, kvList, kvDelete,
       grepSearch, fileSearch,
       terminalSpawn, terminalList, terminalOutput, terminalKill,

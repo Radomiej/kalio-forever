@@ -10,14 +10,16 @@ import {
   incompleteToolExecutorReason,
   workflowEvidenceArray,
 } from './architecture-graph-finalization.utils';
-import { recoverableNodeErrorDecision } from './architecture-graph-recoverable-error.utils';
+import { recoverableNodeErrorDecision, toolExecutorTimeoutDecision } from './architecture-graph-recoverable-error.utils';
 import { defaultOutgoingNodeId, routeRequest, selectedRoleOutgoingNodeIds } from './architecture-graph-routing.utils';
-import { createWorkflowError } from '../../common/utils/workflow-error.util';
+import { createWorkflowError, workflowFailureFromError } from '../../common/utils/workflow-error.util';
+import type { ArchitectureRoleExecutionResult } from './architecture-role-executor';
 import type { ArchitectureGraphContext, GraphRuntimeOptions } from './architecture-graph-runtime.context';
 import { executeAutoRoutingGraphNode } from './architecture-graph-auto-routing.utils';
 import { executeRoutingNode } from './architecture-graph-runtime.routing';
 import { executeGoalNode, goalProtocolRequired } from './architecture-graph-goal-nodes';
 import { assertGoalArtifactPort, persistGoalRoute, publishGoalArtifact, refreshGoalWorkState } from './architecture-graph-goal-completion';
+import { executeRoleWithStallRecovery, roleStallRetryUsed } from './architecture-role-stall-recovery';
 
 export async function executeNode(ctx: ArchitectureGraphContext,
   node: ArchitectureSchemaNode,
@@ -164,22 +166,51 @@ export async function executeRoleNode(ctx: ArchitectureGraphContext, node: Archi
     if (ctx.isStopped()) return [];
     assertCurrentWork();
   }
-  const result = await ctx.options.roleExecutor.execute({
-    schema: ctx.options.schema,
-    run: ctx.options.run,
-    slot,
-    branchSessionId,
-    personaId: ctx.options.personaForSlot(slot),
-    node,
-    incomingEvents: ctx.incomingEventsForSlot(slot, ctx.incomingNodeIdsFor(node.id), node.id),
-    outgoingNodeIds,
-    resumeChildTurnId: ctx.options.resumeFrom?.waitingNodeId === node.id
-      ? ctx.options.resumeFrom.waitIdentity?.childTurnId
-      : undefined,
-    emit: ctx.branchEventEmit(node, slot),
-    signal: ctx.options.signal,
-    ...(attempt ? { hostRuntimeReceiptObserver: attempt.observer } : {}),
-  });
+  let retryUsed = false;
+  let toolActivity = false;
+  const branchEmit = ctx.branchEventEmit(node, slot);
+  const executeRole = (correction?: string) => {
+    toolActivity = false;
+    return executeRoleWithStallRecovery(ctx, {
+      schema: ctx.options.schema,
+      run: ctx.options.run,
+      slot,
+      branchSessionId,
+      personaId: ctx.options.personaForSlot(slot),
+      node,
+      incomingEvents: ctx.incomingEventsForSlot(slot, ctx.incomingNodeIdsFor(node.id), node.id),
+      outgoingNodeIds,
+      resumeChildTurnId: !correction && ctx.options.resumeFrom?.waitingNodeId === node.id
+        ? ctx.options.resumeFrom.waitIdentity?.childTurnId
+        : undefined,
+      emit: (event, data) => {
+        if (event === 'tool:start' || event === 'tool:result' || event === 'tool:confirmation_required') toolActivity = true;
+        branchEmit(event, data);
+      },
+      signal: ctx.options.signal,
+      ...(correction ? { correction } : {}),
+      ...(attempt ? { hostRuntimeReceiptObserver: attempt.observer } : {}),
+    }, !retryUsed);
+  };
+  let result: ArchitectureRoleExecutionResult;
+  try {
+    result = await executeRole();
+  } catch (error) {
+    const failure = workflowFailureFromError(error);
+    if (goalWork || attempt || ctx.isStopped() || toolActivity || roleStallRetryUsed(ctx, { slot, node })
+      || (ctx.options.resumeFrom?.waitingNodeId === node.id && ctx.options.resumeFrom.waitIdentity?.childTurnId)
+      || failure.source !== 'llm-provider' || !failure.retryable
+      || failure.code === 'CONTRACT_VIOLATION') throw error;
+    // Provider startup recovery consumes the same extra turn as evidence correction.
+    retryUsed = true;
+    ctx.push('router_decision', `${slot.label} provider failed before any tool call; retrying once.`, {
+      actionSummary: 'Retrying a transient provider failure.', nodeId: node.id, roleSlotId: slot.id,
+      data: { runtimeGuard: 'retryable_provider_failure', retryAttempt: 1, failure },
+    });
+    if (ctx.isStopped()) return [];
+    result = await executeRole();
+  }
+  retryUsed ||= roleStallRetryUsed(ctx, { slot, node });
   if (goalSnapshot !== undefined) {
     if (ctx.isStopped()) return [];
     assertCurrentWork();
@@ -187,7 +218,6 @@ export async function executeRoleNode(ctx: ArchitectureGraphContext, node: Archi
       throw createWorkflowError('CONTRACT_VIOLATION', 'Goal graph protocol failed.', { source: 'architecture-graph-runtime', retryable: false });
     }
   }
-  const timedOut = !goalWork && slot.slotType === 'tool_executor' && result.data.errorCode === 'SUBAGENT_TIMEOUT';
   const statusTarget = !goalWork && outgoingNodeIds.length === 1
     && ctx.options.schema.nodes.some(target => target.id === outgoingNodeIds[0] && target.kind === 'status_router'
       && target.statusRouting?.sourceNodeId === node.id) ? outgoingNodeIds[0] : undefined;
@@ -198,13 +228,36 @@ export async function executeRoleNode(ctx: ArchitectureGraphContext, node: Archi
       && ctx.options.schema.nodes.some(target => target.id === edge.toNodeId && (target.kind === 'router' || target.kind === 'status_router')))
     : [];
   const recoveryTarget = statusTarget ?? (recoveryTargets.length === 1 ? recoveryTargets[0]?.toNodeId : undefined);
-  const toolContract = architectureToolExecutorContract({
+  const timeoutFor = () => !goalWork ? toolExecutorTimeoutDecision({ schema: ctx.options.schema, node, slot,
+    data: result.data, defaultNodeId: normalTarget ?? (outgoingNodeIds.length === 1 ? outgoingNodeIds[0] : undefined),
+    events: ctx.events, visit: ctx.visitCount(node.id) + 1 }) : undefined;
+  let timeout = timeoutFor();
+  const contractFor = () => architectureToolExecutorContract({
     slot,
     data: result.data,
     incomingEvents: ctx.events,
     ...ctx.finalizationInput(),
   });
-  if (!timedOut && !toolContract.ok) {
+  let toolContract = contractFor();
+  // One bounded corrective turn: an agent that answered without the required tool evidence (e.g. a
+  // revisited implementer reporting "already done") gets the exact contract and one chance to meet it.
+  if (!timeout && !toolContract.ok && !goalWork && !attempt && !ctx.isStopped()
+    && !retryUsed && !(toolActivity && result.data.failure)) {
+    ctx.push('router_decision', `${slot.label} produced no required tool evidence; retrying once with the contract.`, {
+      actionSummary: 'Retrying tool executor with its evidence contract.',
+      nodeId: node.id,
+      roleSlotId: slot.id,
+    });
+    retryUsed = true;
+    result = await executeRole(`Your previous turn ended without the required tool evidence (${toolContract.reason}). `
+      + 'Answering in prose is not accepted for this slot. Perform the work now with tools: an implementer must write '
+      + 'the required artifacts (rewriting an unchanged file with fs_write is acceptable) and a verifier must read them '
+      + 'or run the narrowest check. Then report exact paths and results.');
+    if (ctx.isStopped()) return [];
+    toolContract = contractFor();
+    timeout = timeoutFor();
+  }
+  if (!timeout && !toolContract.ok) {
     const modeHint = ctx.options.run.executionMode === 'subagent_execution' ? ''
       : ` (run executionMode is "${ctx.options.run.executionMode}": branches were only prepared and no agent executed; create the run with executionMode "subagent_execution")`;
     throw createWorkflowError(
@@ -213,9 +266,9 @@ export async function executeRoleNode(ctx: ArchitectureGraphContext, node: Archi
       { source: 'architecture-graph-runtime' },
     );
   }
-  const incompleteReason = architectureIncompleteResultReason(result.data)
+  const incompleteReason = timeout?.incompleteReason ?? architectureIncompleteResultReason(result.data)
     ?? incompleteToolExecutorReason({ slot, data: result.data, incomingEvents: ctx.events });
-  const selectedNodeIds = timedOut ? recoveryTarget ? [recoveryTarget] : [] : goalWork ? outgoingNodeIds.filter(id => id === ctx.options.goalProtocol?.judgeNodeId) : incompleteReason
+  const selectedNodeIds = timeout ? timeout.verificationNodeId ? [timeout.verificationNodeId] : [] : goalWork ? outgoingNodeIds.filter(id => id === ctx.options.goalProtocol?.judgeNodeId) : incompleteReason
     ? ctx.incompleteContinuationNodeIds(outgoingNodeIds, node.id, defaultOutgoingNodeId(ctx.options.schema, node.id, outgoingNodeIds))
     : selectedRoleOutgoingNodeIds({ data: result.data, outgoingNodeIds: outgoingNodeIds.filter(id => statusTarget !== undefined || id !== recoveryTarget) });
   const requestedRoute = routeRequest(result.data);
@@ -231,7 +284,7 @@ export async function executeRoleNode(ctx: ArchitectureGraphContext, node: Archi
     actionSummary: architectureActionSummaryForEvent('participant_output', 'role'),
     nodeId: node.id,
     roleSlotId: slot.id,
-    ...(timedOut ? { errorCode: 'SUBAGENT_TIMEOUT' as const } : {}),
+    ...(timeout ? { errorCode: timeout.failure.code, failure: timeout.failure } : {}),
     route: {
       source: incompleteReason ? 'runtime_fallback' : hasAgentRoute ? 'agent' : 'runtime_fallback',
       fromNodeId: node.id,
@@ -243,17 +296,18 @@ export async function executeRoleNode(ctx: ArchitectureGraphContext, node: Archi
     evidence: workflowEvidenceArray(result.data),
     data: {
       ...result.data,
-      ...(timedOut && recoveryTarget ? { runtimeGuard: 'tool_timeout_recovery' } : {}),
+      ...(timeout ? { errorCode: timeout.failure.code, failure: timeout.failure } : {}),
+      ...(timeout?.verificationNodeId ? { runtimeGuard: 'tool_timeout_recovery', timeoutRecoveryAttempt: 1,
+        timeoutRecoveryVisit: ctx.visitCount(node.id) + 1 } : {}),
       incompleteReason,
       incomingNodeIds: ctx.incomingNodeIdsFor(node.id),
       selectedNodeIds,
     },
   });
-  if (timedOut && !recoveryTarget) {
-    const message = result.data.recoverableRuntimeError;
-    throw createWorkflowError('SUBAGENT_TIMEOUT', typeof message === 'string' ? message : `${slot.label} timed out.`, {
+  if (timeout && !timeout.verificationNodeId) {
+    throw createWorkflowError(timeout.failure.code, timeout.failure.message, {
       source: 'architecture-role-executor',
-      retryable: true,
+      retryable: timeout.failure.retryable,
     });
   }
   if (goalWork) {
@@ -285,7 +339,7 @@ export async function executeFinalizerNode(ctx: ArchitectureGraphContext,
   if (!branchSessionId) {
     throw new Error(`Missing branch session for role slot ${slot.id}`);
   }
-  const result = await ctx.options.roleExecutor.execute({
+  const result = await executeRoleWithStallRecovery(ctx, {
     schema: ctx.options.schema,
     run: ctx.options.run,
     slot,

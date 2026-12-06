@@ -54,7 +54,7 @@ function fixture(statuses: Array<string | undefined>, gate: 'passed' | 'failed' 
 }
 
 describe('runtime finalizer refuses unresolved implementation children', () => {
-  it('routes a timed-out attempt to the orchestrator and sends only the successful retry to QA', async () => {
+  it('fails a read-only timeout even when a continuation router is available', async () => {
     const graph: ArchitectureSchema = {
       ...schema,
       roleSlots: [
@@ -73,42 +73,32 @@ describe('runtime finalizer refuses unresolved implementation children', () => {
         { id: 'router-work', fromNodeId: 'router', toNodeId: 'work' },
       ],
     };
-    let firstAttempt = true;
     const calls: string[] = [];
-    const events = await createArchitectureGraphEvents({
+    const events: ArchitectureExecutionEvent[] = [];
+    await expect(createArchitectureGraphEvents({
       schema: graph,
       run: { id: 'recover', schemaId: graph.id, prompt: 'Fix game', executionMode: 'subagent_execution',
         status: 'running', branchSessionIds: { implementer: 'work-session', router: 'router-session', qa: 'qa-session' },
         createdAt: 1, updatedAt: 1 },
       now: 1,
       personaForSlot: slot => slot.id,
-      roleExecutor: { async execute({ slot, incomingEvents }) {
+      onEvent: event => { events.push(event); },
+      roleExecutor: { async execute({ slot }) {
         calls.push(slot.id);
-        if (slot.id === 'implementer' && firstAttempt) {
-          firstAttempt = false;
-          return { message: 'Timed out after reading the engine', data: {
-            errorCode: 'SUBAGENT_TIMEOUT',
-            failure: { code: 'SUBAGENT_TIMEOUT', message: 'Sub-agent timed out', retryable: true },
-            toolEvidence: { toolResultCount: 1, successfulToolNames: ['fs_read'], targetPaths: ['src/engine.ts'] },
-          } };
-        }
-        if (slot.id === 'router') {
-          expect(incomingEvents).toContainEqual(expect.objectContaining({
-            nodeId: 'work', errorCode: 'SUBAGENT_TIMEOUT',
-            data: expect.objectContaining({ toolEvidence: expect.objectContaining({ targetPaths: ['src/engine.ts'] }) }),
-          }));
-        }
-        return { message: 'Verified', data: {
-          toolEvidence: { toolCallCount: 1, toolResultCount: 1, successfulToolNames: ['fs_write'], targetPaths: ['src/engine.ts'] },
+        return { message: 'Timed out after reading the engine', data: {
+          errorCode: 'SUBAGENT_TIMEOUT',
+          failure: { code: 'SUBAGENT_TIMEOUT', message: 'Sub-agent timed out', retryable: true },
+          toolEvidence: { toolResultCount: 1, successfulToolNames: ['fs_read'], targetPaths: ['src/engine.ts'] },
         } };
       } },
-    });
-    expect(calls).toEqual(['implementer', 'router', 'implementer', 'qa']);
-    expect(events.filter(event => event.type === 'node_completed' && event.nodeId === 'work')).toHaveLength(1);
+    })).rejects.toMatchObject({ code: 'SUBAGENT_TIMEOUT' });
+    expect(calls).toEqual(['implementer']);
+    expect(events.filter(event => event.type === 'node_completed' && event.nodeId === 'work')).toHaveLength(0);
     expect(events).toContainEqual(expect.objectContaining({
       type: 'participant_output', nodeId: 'work', errorCode: 'SUBAGENT_TIMEOUT',
-      route: expect.objectContaining({ selectedNodeIds: ['router'], rejectedNodeIds: ['qa'] }),
+      route: expect.objectContaining({ selectedNodeIds: [], rejectedNodeIds: ['qa', 'router'] }),
     }));
+    expect(events).toContainEqual(expect.objectContaining({ type: 'node_failed', nodeId: 'work' }));
   });
 
   it('keeps partial tool evidence but never advances or completes a timed-out implementation', async () => {

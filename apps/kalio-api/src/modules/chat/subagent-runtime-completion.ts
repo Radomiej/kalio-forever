@@ -7,6 +7,24 @@ import { TurnState } from './turn-state';
 import { exhaustedLoopResultText } from './subagent-result-text';
 import { displayTextFromStructuredOutput } from './subagent-runtime.support';
 import { hostReceiptIdentity } from './llm-turn-tool-execution';
+import type { Logger } from '@nestjs/common';
+import type { SessionManagerService } from './session-manager.service';
+
+export async function persistSubagentTerminal(
+  sessionManager: Pick<SessionManagerService, 'persistAssistantMessage'>,
+  logger: Pick<Logger, 'warn'>,
+  sessionId: string, messageId: string, state: TurnState,
+  metadata: { turnId: string; promptMessageId: string }, context: string,
+): Promise<string | null> {
+  try {
+    await sessionManager.persistAssistantMessage(sessionId, messageId, state, metadata);
+    return messageId;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    logger.warn(`Failed to persist ${context} for subagent ${sessionId}: ${message}`);
+    return null;
+  }
+}
 
 export async function completeSubagentRuntime(input: {
   request: RunSubagentRequest;

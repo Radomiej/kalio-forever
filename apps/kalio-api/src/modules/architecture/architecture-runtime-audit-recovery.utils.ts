@@ -343,6 +343,7 @@ function isWorkflowErrorCode(value: string): value is WorkflowErrorCode {
     || value === 'CLI_AGENT_STOPPED'
     || value === 'SUBAGENT_TIMEOUT'
     || value === 'RAAPP_RELEASE_NOT_FOUND'
+    || value === 'ARCHITECTURE_RUN_INTERRUPTED'
     || value === 'UNKNOWN';
 }
 

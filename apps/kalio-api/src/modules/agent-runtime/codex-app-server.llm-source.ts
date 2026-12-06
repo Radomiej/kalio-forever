@@ -6,6 +6,7 @@ import type { ContextManagedLLMMessage } from '../../common/utils/context-manage
 import { readCodexModels } from './codex-model-catalog';
 import { latestPromptImages } from './latest-prompt-images';
 import { toDynamicTool, toDynamicToolResponse } from './codex-dynamic-tools';
+import { CodexStructuredOutputCollector, startCodexTurn } from './codex-app-server.structured-output';
 import { createCodexNativeBoundary, verifyCodexNativeBoundary, type CodexNativeBoundary } from './codex-native-boundary';
 import {
   CodexAppServerHost,
@@ -45,6 +46,7 @@ export class CodexAppServerLLMSource implements ILLMSource {
     let turnId: string | undefined;
     let finished = false;
     let streamError: Error | undefined;
+    const structuredOutput = new CodexStructuredOutputCollector(params.structuredOutput !== undefined);
 
     const enqueue = (chunk: InternalLLMChunk): void => {
       queue.push(chunk);
@@ -82,6 +84,7 @@ export class CodexAppServerLLMSource implements ILLMSource {
     };
 
     const removeNotification = connection.onNotification((notification) => {
+      if (matchesTurn(notification.params)) structuredOutput.collect(notification);
       this.handleNotification(notification, matchesTurn, enqueue, finish);
     });
     const removeRequest = connection.onRequest(async (request) => {
@@ -101,7 +104,10 @@ export class CodexAppServerLLMSource implements ILLMSource {
     });
 
     try {
-      const response = await connection.request('turn/start', this.buildTurnParams(profile, params, threadId, boundary));
+      const response = await startCodexTurn(connection, this.buildTurnParams(profile, params, threadId, boundary), () => {
+        structuredOutput.disable();
+        this.logger.warn('Codex App Server does not support outputSchema; retaining legacy text output.');
+      }, params.abortSignal);
       turnId = readId((response as TurnResponse | undefined)?.turn?.id);
       if (!turnId) throw new Error('Codex App Server did not return a turn id.');
       await params.onExternalThreadBound?.(threadId, {
@@ -121,7 +127,14 @@ export class CodexAppServerLLMSource implements ILLMSource {
       });
 
       while (!finished || queue.length > 0) {
-        while (queue.length > 0) yield queue.shift()!;
+        while (queue.length > 0) {
+          const chunk = queue.shift()!;
+          if (chunk.type === 'done') {
+            const value = structuredOutput.value();
+            if (value !== undefined) yield { type: 'structured_output', value };
+          }
+          yield chunk;
+        }
         if (finished) break;
         await new Promise<void>((resolve) => waiters.push(resolve));
       }
@@ -217,6 +230,7 @@ export class CodexAppServerLLMSource implements ILLMSource {
       permissions: boundary.permissions,
       approvalPolicy: boundary.approvalPolicy,
       approvalsReviewer: boundary.approvalsReviewer,
+      ...(params.structuredOutput ? { outputSchema: params.structuredOutput.schema } : {}),
     };
   }
 

@@ -22,7 +22,7 @@ export function selectedNodeIdsFromEvent(event: ArchitectureExecutionEvent): str
 export function isToolTimeoutRecovery(event: ArchitectureExecutionEvent): boolean {
   return event.type === 'participant_output'
     && event.data?.runtimeGuard === 'tool_timeout_recovery'
-    && event.errorCode === 'SUBAGENT_TIMEOUT';
+    && (event.errorCode === 'SUBAGENT_TIMEOUT' || event.errorCode === 'TIMEOUT');
 }
 
 export function rootArchitectureNodes(

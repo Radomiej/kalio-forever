@@ -46,12 +46,14 @@ describe('buildSubagentProviderOptions native approvals', () => {
   });
 
   it('declines when the human declines (no auto-approve)', async () => {
-    const { emit, nativeApprovals, options } = build();
+    const onApprovalRejected = vi.fn();
+    const { emit, nativeApprovals, options } = build({ onApprovalRejected });
     const decision = options.onNativeApprovalRequested!(devinRequest);
     await vi.waitFor(() => expect(emit).toHaveBeenCalled());
     const request = emit.mock.calls[0]![1] as ToolConfirmationRequest;
     await nativeApprovals.resolve(request.requestId, 'arch-run-1-a', 'decline');
     await expect(decision).resolves.toBe('decline');
+    expect(onApprovalRejected).toHaveBeenCalledOnce();
   });
 
   it('holds a manual budget wait for the whole approval and releases it afterwards', async () => {

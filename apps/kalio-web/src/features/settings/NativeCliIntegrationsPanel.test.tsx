@@ -132,6 +132,9 @@ describe('NativeCliIntegrationsPanel', () => {
   beforeEach(() => {
     vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
+      if (url === '/api/runtime/codex-native-boundary/settings') {
+        return new Response(JSON.stringify({ platform: 'linux', windowsReadModeEnabled: false, environmentOverride: false, effectiveWindowsReadMode: false }), { status: 200 });
+      }
       if (url === '/api/runtime/native-cli-integrations' && !init?.method) {
         return new Response(JSON.stringify([STATUS]), { status: 200 });
       }
