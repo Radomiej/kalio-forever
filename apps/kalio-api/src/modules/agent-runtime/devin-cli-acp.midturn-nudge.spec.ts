@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { methods, type ClientConnection, type StopReason } from '@agentclientprotocol/sdk';
 import type { KalioMcpBridgeActivity } from '../../common/kalio-mcp-bridge-context';
-import { DevinAcpIdleTimeoutError, resolveDevinAcpIdleLimits, runGuardedDevinPrompt, type ActiveDevinTurn } from './devin-cli-acp.execution-guard';
+import { DevinAcpIdleTimeoutError, resolveDevinAcpIdleLimits, runGuardedDevinPrompt, type ActiveDevinTurn, type DevinAcpIdleLimits } from './devin-cli-acp.execution-guard';
 import type { DevinAcpPromptInput } from './devin-cli-acp.host';
 
 function deferred<T>() {
@@ -10,7 +10,7 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-function fixture(acknowledgeCancel = true, limits = { idleMs: 300, toolMs: 5000, cancelSettleMs: 10, sessionNewMs: 100, nudgeMs: 90 }, overrides: Partial<DevinAcpPromptInput> = {}) {
+function fixture(acknowledgeCancel = true, limits: DevinAcpIdleLimits = { idleMs: 300, toolMs: 5000, cancelSettleMs: 10, sessionNewMs: 100, nudgeMs: 90 }, overrides: Partial<DevinAcpPromptInput> = {}) {
   const replies: ReturnType<typeof deferred<{ stopReason: StopReason }>>[] = [];
   const request = vi.fn(() => { const reply = deferred<{ stopReason: StopReason }>(); replies.push(reply); return reply.promise; });
   const notify = vi.fn(async () => { if (acknowledgeCancel) replies.at(-1)?.resolve({ stopReason: 'cancelled' }); });
@@ -61,14 +61,53 @@ describe('Devin mid-turn idle continuation', () => {
     expect(f.request).toHaveBeenCalledOnce(); expect(f.nudged).not.toHaveBeenCalled();
   });
 
-  it('uses the default 90s nudge before the 300s branch deadline despite a late ACP pending status', async () => {
-    const f = fixture(true, { ...resolveDevinAcpIdleLimits({}), nudgeMs: 90_000 });
+  it.each([
+    { toolCallId: 'bridge-result' },
+    { toolCallId: 'wrapper', title: 'Calling terminal_spawn from kalio-runtime', kind: 'execute' },
+    { toolCallId: 'wrapper', kind: 'kalio-mcp-bridge' },
+    { toolCallId: 'wrapper', name: 'mcp_call_tool', rawInput: { server: 'kalio-runtime', tool: 'terminal_spawn' } },
+  ])('settles a bridge wrapper without ACP completion: %j', async wrapper => {
+    const f = fixture(true, resolveDevinAcpIdleLimits({}));
+    f.session.active!.onToolActivity!({ ...wrapper, status: 'in_progress' });
     f.bridge('bridge-result', 'started'); f.bridge('bridge-result', 'settled');
-    f.session.active!.onToolActivity!({ toolCallId: 'stale-wrapper', status: 'in_progress', kind: 'execute' });
-    await vi.advanceTimersByTimeAsync(90_000); expect(f.request).toHaveBeenCalledTimes(2);
+    // Providers can repeat the stale status, or omit all metadata on later updates.
+    f.session.active!.onToolActivity!({ toolCallId: wrapper.toolCallId, status: 'in_progress' });
+    await vi.advanceTimersByTimeAsync(89_999);
+    expect(f.nudged).not.toHaveBeenCalled(); expect(f.notify).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(f.nudged).toHaveBeenCalledOnce(); expect(f.request).toHaveBeenCalledTimes(2);
     await vi.advanceTimersByTimeAsync(209_999); expect(f.session.active).toBeDefined();
     await vi.advanceTimersByTimeAsync(1);
-    expect(await f.result).toBeInstanceOf(DevinAcpIdleTimeoutError); expect(f.nudged).toHaveBeenCalledOnce();
+    expect(await f.result).toMatchObject({ idleMs: 300_000, toolInProgress: false });
+    expect(f.nudged).toHaveBeenCalledOnce(); expect(f.session.active).toBeUndefined();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each(['read', 'execute'])('keeps the tool deadline for a native %s tool overlapping a settled bridge wrapper', async kind => {
+    const f = fixture(true, { ...resolveDevinAcpIdleLimits({}), nudgeMs: 90_000 });
+    f.session.active!.onToolActivity!({ toolCallId: 'wrapper', status: 'in_progress', title: 'Calling terminal_spawn from kalio-runtime' });
+    f.bridge('bridge-result', 'started');
+    f.session.active!.onToolActivity!({ toolCallId: 'running', status: 'in_progress', kind });
+    f.bridge('bridge-result', 'settled');
+    await vi.advanceTimersByTimeAsync(1_799_999);
+    expect(f.session.active).toBeDefined(); expect(f.nudged).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await f.result).toMatchObject({ toolInProgress: true, idleMs: 1_800_000 });
+    expect(f.request).toHaveBeenCalledOnce(); expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('waits for all overlapping bridge calls before settling uncorrelated wrappers', async () => {
+    const f = fixture();
+    f.session.active!.onToolActivity!({ toolCallId: 'wrapper', status: 'in_progress', title: 'Calling fs_list from kalio-runtime' });
+    f.bridge('first', 'started'); f.bridge('second', 'started');
+    f.bridge('first', 'settled'); f.bridge('second', 'resolved');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(f.nudged).not.toHaveBeenCalled(); expect(f.session.active).toBeDefined();
+    f.bridge('second', 'settled');
+    await vi.advanceTimersByTimeAsync(90); expect(f.nudged).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(210);
+    expect(await f.result).toMatchObject({ idleMs: 300, toolInProgress: false });
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it('pauses continuation while a bridge tool or human approval is outstanding', async () => {
@@ -87,6 +126,67 @@ describe('Devin mid-turn idle continuation', () => {
     expect(await f.result).toBeInstanceOf(DevinAcpIdleTimeoutError);
     expect(f.session.poisoned).toBe(true); expect(f.request).toHaveBeenCalledOnce();
     expect(f.session.active).toBeUndefined(); expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('reports the actual 100s silence when the 90s nudge receives no cancel acknowledgement', async () => {
+    const f = fixture(false, resolveDevinAcpIdleLimits({})); f.completed();
+    await vi.advanceTimersByTimeAsync(100_000);
+    expect(await f.result).toMatchObject({ idleMs: 100_000, message: expect.stringContaining('no update for 100s') });
+    expect(f.nudged).toHaveBeenCalledOnce(); expect(f.session.poisoned).toBe(true);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('re-arms after approval and every update even after the one nudge has been sent', async () => {
+    const decision = deferred<'decline'>();
+    const f = fixture(true, resolveDevinAcpIdleLimits({}), { onPermission: () => decision.promise }); f.completed();
+    await vi.advanceTimersByTimeAsync(90_000); expect(f.nudged).toHaveBeenCalledOnce();
+    const waiting = f.session.active!.onPermission({ sessionId: 'same-session', toolCall: { toolCallId: 'approval' }, options: [] });
+    await vi.advanceTimersByTimeAsync(600_000);
+    expect(f.notify).toHaveBeenCalledOnce();
+    decision.resolve('decline'); await waiting;
+    for (const update of [() => f.session.active!.onText('progress'), () => f.session.active!.onThought('checking'), () => f.session.active!.onActivity!('plan')]) {
+      await vi.advanceTimersByTimeAsync(200_000); update();
+    }
+    await vi.advanceTimersByTimeAsync(299_999); expect(f.session.active).toBeDefined();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await f.result).toMatchObject({ idleMs: 300_000, message: expect.stringContaining('no update for 300s') });
+    expect(f.nudged).toHaveBeenCalledOnce(); expect(f.request).toHaveBeenCalledTimes(2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('replays the QA approval/result/in-progress timeline without a stale 300s timeout or nudge', async () => {
+    vi.setSystemTime(new Date('2026-12-06T09:14:49.000Z'));
+    const decision = deferred<'decline'>();
+    const f = fixture(true, resolveDevinAcpIdleLimits({}), { onPermission: () => decision.promise });
+    const waiting = f.session.active!.onPermission({ sessionId: 'same-session', toolCall: { toolCallId: 'read' }, options: [] });
+    await vi.advanceTimersByTimeAsync(121_000);
+    decision.resolve('decline'); await waiting;
+    f.bridge('read-result', 'started'); f.bridge('read-result', 'settled');
+    await vi.advanceTimersByTimeAsync(79_487);
+    f.session.active!.onToolActivity!({ toolCallId: 'running', status: 'in_progress' });
+    await vi.advanceTimersByTimeAsync(99_513);
+    expect(new Date().toISOString()).toBe('2026-12-06T09:19:49.000Z');
+    expect(f.session.active).toBeDefined(); expect(f.notify).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1_700_486);
+    expect(f.session.active).toBeDefined(); expect(f.nudged).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(await f.result).toMatchObject({ idleMs: 1_800_000, toolInProgress: true,
+      lastUpdate: { kind: 'tool_call:in_progress', at: '2026-12-06T09:18:09.487Z' } });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each(['completed', 'failed'])('waits for the matching tool %s before allowing a nudge', async status => {
+    const f = fixture(); f.completed();
+    f.session.active!.onToolActivity!({ toolCallId: 'running', status: 'in_progress' });
+    f.session.active!.onToolActivity!({ toolCallId: 'other', status });
+    f.session.active!.onToolActivity!({ toolCallId: 'running', title: 'partial update without status' });
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(f.nudged).not.toHaveBeenCalled(); expect(f.session.active).toBeDefined();
+    f.session.active!.onToolActivity!({ toolCallId: 'running', status });
+    await vi.advanceTimersByTimeAsync(90); expect(f.nudged).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(210);
+    expect(await f.result).toMatchObject({ idleMs: 300, toolInProgress: false });
+    expect(f.request).toHaveBeenCalledTimes(2); expect(vi.getTimerCount()).toBe(0);
   });
 
   it.each(['rejects', 'hangs'] as const)('bounds a cancel notification that %s and poisons the unacknowledged session', async behavior => {

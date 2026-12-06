@@ -5,7 +5,7 @@ import type { DevinAcpPromptInput } from './devin-cli-acp.host';
 
 const limits = { idleMs: 1000, toolMs: 5000, cancelSettleMs: 200, sessionNewMs: 0, nudgeMs: 0 };
 
-function setup() {
+function setup(idleLimits = limits) {
   let resolvePrompt!: (value: { stopReason: 'end_turn' }) => void;
   const request = vi.fn(() => new Promise<{ stopReason: 'end_turn' }>((resolve) => { resolvePrompt = resolve; }));
   const notify = vi.fn(async () => undefined);
@@ -13,7 +13,7 @@ function setup() {
   const session: { active?: ActiveDevinTurn; poisoned?: boolean } = {};
   const onPermission = vi.fn<DevinAcpPromptInput['onPermission']>(async () => 'accept');
   const input: DevinAcpPromptInput = { onText: vi.fn(), onThought: vi.fn(), onToolActivity: vi.fn(), onPermission };
-  const turn = runGuardedDevinPrompt(connection, session, 'sid', 'prompt', input, undefined, limits);
+  const turn = runGuardedDevinPrompt(connection, session, 'sid', 'prompt', input, undefined, idleLimits);
   const settled = turn.then(() => 'ok', (error: unknown) => error);
   return { session, notify, onPermission, request, settled, resolve: () => resolvePrompt({ stopReason: 'end_turn' }) };
 }
@@ -69,6 +69,45 @@ describe('Devin ACP idle watchdog', () => {
     await expect(answer).resolves.toBe('accept');
     await vi.advanceTimersByTimeAsync(1001 + 300);
     expect(await f.settled).toBeInstanceOf(DevinAcpIdleTimeoutError);
+  });
+
+  it('reports actual silence when the event loop delivers the timeout late', async () => {
+    const f = setup();
+    f.session.active!.onText('last update');
+    vi.setSystemTime(Date.now() + 2000);
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(await f.settled).toMatchObject({ idleMs: 3000, message: expect.stringContaining('no update for 3s') });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each(['accept', 'decline'] as const)('renews 300s after approval %s and every subsequent ACP update', async decision => {
+    const f = setup({ ...limits, idleMs: 300_000 });
+    let decide!: (value: typeof decision) => void;
+    f.onPermission.mockImplementation(() => new Promise<typeof decision>(resolve => { decide = resolve; }));
+    const answer = f.session.active!.onPermission({ sessionId: 'sid', toolCall: { toolCallId: 'read' }, options: [] });
+    await vi.advanceTimersByTimeAsync(600_000); expect(f.notify).not.toHaveBeenCalled();
+    decide(decision); await answer;
+    for (const update of [() => f.session.active!.onText('text'), () => f.session.active!.onThought('thought'), () => f.session.active!.onActivity!('plan')]) {
+      await vi.advanceTimersByTimeAsync(200_000); update();
+    }
+    await vi.advanceTimersByTimeAsync(299_999); expect(f.notify).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1); expect(f.notify).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(limits.cancelSettleMs);
+    expect(await f.settled).toMatchObject({ idleMs: 300_000, message: expect.stringContaining('no update for 300s') });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('keeps approval resolution separate from the actual last ACP update in diagnostics', async () => {
+    const f = setup();
+    let decide!: (value: 'accept') => void;
+    f.onPermission.mockImplementation(() => new Promise<'accept'>(resolve => { decide = resolve; }));
+    const answer = f.session.active!.onPermission({ sessionId: 'sid', toolCall: { toolCallId: 'read' }, options: [] });
+    await vi.advanceTimersByTimeAsync(10_000); decide('accept'); await answer;
+    await vi.advanceTimersByTimeAsync(999); expect(f.notify).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(201);
+    expect(await f.settled).toMatchObject({ idleMs: 11_000, lastUpdate: { kind: 'request_permission' },
+      message: expect.stringContaining('no update for 11s') });
+    expect(vi.getTimerCount()).toBe(0);
   });
   it('can be disabled with 0 and reads limits from the environment', async () => {
     expect(resolveDevinAcpIdleLimits({ DEVIN_ACP_IDLE_TIMEOUT_MS: '0', DEVIN_ACP_TOOL_IDLE_TIMEOUT_MS: '42', DEVIN_ACP_SESSION_NEW_TIMEOUT_MS: '7' })).toEqual({ idleMs: 0, toolMs: 42, cancelSettleMs: 10_000, sessionNewMs: 7, nudgeMs: 90_000 });

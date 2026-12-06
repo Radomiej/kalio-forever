@@ -1,6 +1,6 @@
 import { methods, type ClientConnection, type PromptRequest, type StopReason } from '@agentclientprotocol/sdk';
 import { types } from 'node:util';
-import type { DevinAcpPromptInput } from './devin-cli-acp.host';
+import type { DevinAcpPromptInput, DevinAcpToolActivity } from './devin-cli-acp.host';
 import type { KalioMcpBridgeActivity } from '../../common/kalio-mcp-bridge-context';
 export { DevinAcpSessionNewTimeoutError } from './devin-cli-acp.request-guard';
 
@@ -87,6 +87,13 @@ export class DevinAcpFirstUpdateTimeoutError extends Error {
   }
 }
 
+function isBridgeWrapper(activity: DevinAcpToolActivity): boolean {
+  return /^Calling \S+ from kalio-runtime$/.test(activity.title ?? '')
+    || /^(mcp|mcp_call_tool|kalio-mcp-bridge)$/i.test(activity.kind ?? '')
+    || (activity.name === 'mcp_call_tool' && typeof activity.rawInput === 'object' && activity.rawInput !== null
+      && 'server' in activity.rawInput && activity.rawInput.server === 'kalio-runtime');
+}
+
 /** Own only this active turn. Guarding is independent of onTurnStart, whose
  * failures must not strand an active entry or abort listener. */
 export async function runGuardedDevinPrompt(connection: ClientConnection, session: { active?: ActiveDevinTurn; poisoned?: boolean; prompted?: boolean },
@@ -108,6 +115,8 @@ export async function runGuardedDevinPrompt(connection: ClientConnection, sessio
   };
   // Idle watchdog: any ACP update re-arms it; it is paused while Kalio waits for a human permission decision.
   const toolsInProgress = new Set<string>();
+  const bridgeWrappers = new Set<string>();
+  const settledBridgeTools = new Set<string>();
   const bridgeApprovals = new Set<string>();
   const bridgeTools = new Set<string>();
   let live = true;
@@ -123,7 +132,10 @@ export async function runGuardedDevinPrompt(connection: ClientConnection, sessio
   const revisit = session.prompted === true;
   let lastUpdate = { kind: 'none (since prompt sent)', at: new Date().toISOString() };
   let lastActivityAt = Date.now();
-  const touch = (kind: string): void => { observedActivity = true; lastActivityAt = Date.now(); lastUpdate = { kind, at: new Date().toISOString() }; };
+  let lastUpdateAt = lastActivityAt;
+  const touch = (kind: string): void => { observedActivity = true; lastActivityAt = lastUpdateAt = Date.now(); lastUpdate = { kind, at: new Date(lastUpdateAt).toISOString() }; };
+  const hasPendingTool = (): boolean => toolsInProgress.size > 0 || bridgeTools.size > 0;
+  const idleTimeout = (): DevinAcpIdleTimeoutError => new DevinAcpIdleTimeoutError(Math.max(0, Date.now() - lastUpdateAt), hasPendingTool(), lastUpdate);
   let promptSettled = false;
   let timedOut = false;
   let cancelSettleMs = limits.cancelSettleMs;
@@ -132,20 +144,20 @@ export async function runGuardedDevinPrompt(connection: ClientConnection, sessio
   let timer: ReturnType<typeof setTimeout> | undefined;
   const arm = (): void => {
     if (!live || session.active !== active) return;
-    if (timer) clearTimeout(timer);
+    if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
-    const pendingTool = toolsInProgress.size > 0 || bridgeTools.size > 0;
+    const pendingTool = hasPendingTool();
     const firstUpdate = revisit && !observedActivity;
     const budget = firstUpdate ? firstUpdateLimit : pendingTool ? limits.toolMs : limits.idleMs;
     const remaining = budget - (Date.now() - lastActivityAt);
-    const canNudge = observedToolResult && !nudgeState.sent && nudgeMs > 0 && bridgeTools.size === 0;
+    const canNudge = observedToolResult && !nudgeState.sent && nudgeMs > 0 && !pendingTool;
     if (pendingPermissions > 0 || bridgeApprovals.size > 0 || budget <= 0) return;
     const ms = Math.max(0, canNudge ? Math.min(nudgeMs, remaining) : remaining);
     timer = setTimeout(() => {
       if (canNudge && remaining > 0) { nudgeState.sent = true; resolveNudge(); return; }
       timedOut = true;
       void connection.agent.notify(methods.agent.session.cancel, { sessionId }).catch(error => { rejectConnection(error instanceof Error ? error : new Error('Devin ACP cancellation failed.')); });
-      rejectConnection(firstUpdate ? new DevinAcpFirstUpdateTimeoutError(budget) : new DevinAcpIdleTimeoutError(budget, pendingTool, lastUpdate));
+      rejectConnection(firstUpdate ? new DevinAcpFirstUpdateTimeoutError(budget) : idleTimeout());
     }, ms);
     timer.unref?.();
   };
@@ -159,7 +171,10 @@ export async function runGuardedDevinPrompt(connection: ClientConnection, sessio
       if (!live) return;
       touch(`tool_call:${activity.status ?? 'unknown'}`);
       if (activity.status === 'completed' || activity.status === 'failed') { observedToolResult = true; toolsInProgress.delete(activity.toolCallId); }
-      else if (activity.status === 'in_progress' || activity.status === 'pending') toolsInProgress.add(activity.toolCallId);
+      else {
+        if (isBridgeWrapper(activity)) bridgeWrappers.add(activity.toolCallId);
+        if ((activity.status === 'in_progress' || activity.status === 'pending') && !settledBridgeTools.has(activity.toolCallId)) toolsInProgress.add(activity.toolCallId);
+      }
       arm();
       input.onToolActivity?.(activity);
     },
@@ -169,7 +184,12 @@ export async function runGuardedDevinPrompt(connection: ClientConnection, sessio
       pendingPermissions += 1;
       arm();
       try { return await Promise.race([input.onPermission(request), permissionCancelled]); }
-      finally { pendingPermissions -= 1; if (live) touch('permission_resolved'); arm(); }
+      finally {
+        pendingPermissions -= 1;
+        // Resume with a full budget; the local decision is not an ACP update.
+        if (live) lastActivityAt = Date.now();
+        arm();
+      }
     },
   };
   const onBridgeActivity: KalioMcpBridgeActivity = ({ callId, state }) => {
@@ -178,7 +198,18 @@ export async function runGuardedDevinPrompt(connection: ClientConnection, sessio
     if (state === 'started') bridgeTools.add(callId);
     if (state === 'waiting') bridgeApprovals.add(callId);
     if (state === 'resolved' || state === 'settled') bridgeApprovals.delete(callId);
-    if (state === 'settled') { observedToolResult = true; bridgeTools.delete(callId); }
+    if (state === 'settled') {
+      observedToolResult = true;
+      bridgeTools.delete(callId);
+      settledBridgeTools.add(callId);
+      toolsInProgress.delete(callId);
+      // TODO: legacy fallback: bridge IDs are independent of ACP wrapper IDs, which may never complete.
+      // Wait for all bridge work to end before settling identified wrappers; retain native tool IDs.
+      if (bridgeTools.size === 0) {
+        for (const id of bridgeWrappers) { toolsInProgress.delete(id); settledBridgeTools.add(id); }
+        bridgeWrappers.clear();
+      }
+    }
     arm();
   };
   let releaseTurn: (() => void) | undefined;
@@ -205,8 +236,6 @@ export async function runGuardedDevinPrompt(connection: ClientConnection, sessio
       check?.();
       input.onIdleNudge?.();
       timedOut = true;
-      // Bridge activity is authoritative for pending tool work. ACP wrappers can remain pending after its result.
-      toolsInProgress.clear();
       arm(); // Keep the original silence deadline while cancellation is pending.
       cancelSettleMs = Math.min(limits.cancelSettleMs, Math.max(0, limits.idleMs - (Date.now() - lastActivityAt)));
       cancelDeadline = Date.now() + cancelSettleMs;
@@ -215,10 +244,10 @@ export async function runGuardedDevinPrompt(connection: ClientConnection, sessio
         rejectConnection(error instanceof Error ? error : new Error('Devin ACP cancellation failed.'));
       });
       const acknowledged = await Promise.race([waitForPromptAcknowledgement(request, cancelSettleMs), connectionFailure]);
-      if (!acknowledged) { session.poisoned = true; throw new DevinAcpIdleTimeoutError(limits.idleMs, false, lastUpdate); }
+      if (!acknowledged) { session.poisoned = true; throw idleTimeout(); }
       check?.();
       if (input.signal?.aborted || session.active !== active) throw new DOMException('Devin ACP continuation cancelled.', 'AbortError');
-      if (pendingPermissions > 0 || bridgeApprovals.size > 0 || bridgeTools.size > 0) throw new DevinAcpIdleTimeoutError(limits.idleMs, bridgeTools.size > 0, lastUpdate);
+      if (pendingPermissions > 0 || bridgeApprovals.size > 0 || hasPendingTool()) throw idleTimeout();
       arm(); // Keep the original silence deadline; sending our prompt is not provider progress.
       request = send([{ type: 'text', text: 'Continue from the last tool result; if the task is done, reply with a short summary' }]);
       timedOut = false;
