@@ -16,6 +16,7 @@ import { DevinAcpPhaseTimeoutError } from './devin-cli-acp.request-guard';
 import { DevinStructuredOutput, DevinStructuredOutputError } from './devin-structured-output';
 import { latestPromptImages, toAcpPromptImages } from './latest-prompt-images';
 import { projectDevinPermissionDetails } from './devin-cli-acp.permission-projection';
+import { bridgeWrapperTool } from './devin-cli-acp.tool-state';
 
 const EMPTY_TURN_FOLLOW_UP = 'Your previous turn ended without a written reply. Do not call any tools now. Reply with a concise written summary of what you did, what you found, and the final result.';
 const EMPTY_TURN_NOTICE = 'Devin finished its tool work but returned no written answer, even after asking for a summary. The runtime is still running; review the tool activity above and send a follow-up message if more is needed.';
@@ -136,6 +137,7 @@ export class DevinCliAcpLLMSource implements ILLMSource {
       const toolActivities = new Map<string, DevinAcpToolActivity>();
       let textTail = '';
       let textAfterTool = false;
+      let thoughtChunkId = 0;
       let finished = false;
       let streamError: Error | undefined;
       const enqueue = (chunk: InternalLLMChunk): void => {
@@ -154,13 +156,23 @@ export class DevinCliAcpLLMSource implements ILLMSource {
         images: toAcpPromptImages(latestPromptImages(params.messages)),
         ...(check ? { assertExecutionCurrent: check } : {}),
         signal: params.abortSignal,
+        onNativeToolWait: (toolCallId, state) => { void this.audit(params, {
+          eventName: 'devin-cli-acp.native_tool_wait', status: state === 'started' ? 'started' : 'completed',
+          data: { toolCallId, state },
+        }); },
         onTurnStart: toolsDisabled ? undefined : (onBridgeActivity, abortSignal) => this.mcpBridgeContext.activate({
           sessionId: params.sessionId,
           vfsSessionId: params.sessionId,
           turnId: params.turnId,
           promptMessageId: params.promptMessageId,
           dispatchNativeTool: params.dispatchNativeTool,
-          onBridgeActivity,
+          onBridgeActivity: (activity) => {
+            onBridgeActivity?.(activity);
+            if (activity.state === 'started' || activity.state === 'settled') {
+              void this.audit(params, { eventName: 'devin-cli-acp.bridge', status: activity.state === 'started' ? 'started' : 'completed',
+                data: { callId: activity.callId, state: activity.state } });
+            }
+          },
           abortSignal,
         }),
         onText: (text) => {
@@ -175,14 +187,19 @@ export class DevinCliAcpLLMSource implements ILLMSource {
           textTail = (textTail + text).slice(-2);
           enqueue({ type: 'text_delta', delta: text });
         },
-        onThought: (text) => enqueue({ type: 'thinking_delta', delta: text }),
+        onThought: (text) => {
+          // Count receipt before stream consumption can wait behind a tool/persistence lane; never audit reasoning content.
+          if (text) void this.audit(params, { eventName: 'devin-cli-acp.thought', status: 'running', data: { chunkId: `${params.messageId}:${++thoughtChunkId}` } });
+          enqueue({ type: 'thinking_delta', delta: text });
+        },
         onToolActivity: (activity) => {
           if (toolsDisabled) {
             void this.audit(params, { eventName: 'devin-cli-acp.tool.blocked', status: 'failed', data: { toolsDisabled: true } });
             return;
           }
           if (!toolActivities.has(activity.toolCallId)) textAfterTool = true;
-          toolActivities.set(activity.toolCallId, mergeToolActivity(toolActivities.get(activity.toolCallId), activity));
+          const merged = mergeToolActivity(toolActivities.get(activity.toolCallId), activity);
+          toolActivities.set(activity.toolCallId, merged);
           void this.audit(params, {
             eventName: 'devin-cli-acp.tool',
             status: activity.status === 'completed' ? 'completed' : activity.status === 'failed' ? 'failed' : 'running',
@@ -195,7 +212,7 @@ export class DevinCliAcpLLMSource implements ILLMSource {
               title: activity.title,
               toolStatus: activity.status,
               // Lets sub-agent runtimes count real native executions as tool evidence; MCP wrapper calls are not native.
-              nativeCategory: classifyDevinNativeTool(activity) ?? null,
+              nativeCategory: bridgeWrapperTool(merged) === undefined ? classifyDevinNativeTool(merged) ?? null : null,
               ...(typeof activity.rawInput === 'object' && activity.rawInput !== null && typeof (activity.rawInput as { path?: unknown }).path === 'string' ? { toolPath: (activity.rawInput as { path: string }).path } : {}),
               ...summarizeDevinToolOutput(activity.status, activity.rawOutput, activity.content),
             },

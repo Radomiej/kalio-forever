@@ -227,11 +227,11 @@ export class SubagentRuntimeService implements SubagentRuntimePort {
       mode: runtimeKind === 'agent-flow-branch' ? 'idle' : 'active',
       signal: controller.signal, isCurrent: () => this.activeRuns.getStatus(childSessionId)?.turnId === turnId,
       onExpired: error => controller.abort(error) });
-    onExecutionActivity = createSubagentActivityObserver({ sessionId: childSessionId, turnId, noteActivity: executionBudget.noteActivity });
+    onExecutionActivity = createSubagentActivityObserver({ sessionId: childSessionId, turnId, noteActivity: executionBudget.noteActivity,
+      ...(runtimeKind === 'agent-flow-branch' ? { beginManualToolWait: executionBudget.beginManualToolWait } : {}) });
     let journalRunId: string | undefined;
     let journalCommitted = false;
     let loopExecution: Promise<LLMAgentLoopResult> | undefined;
-
     try {
       parentSignal?.addEventListener('abort', abortFromParent, { once: true });
       if (parentSignal?.aborted) abortFromParent();

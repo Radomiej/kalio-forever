@@ -8,7 +8,7 @@ export interface NativeToolExecutionOptions {
 
 export type NativeToolDispatch = (call: LLMToolCall, options: NativeToolExecutionOptions) => Promise<ToolResult>;
 
-export type KalioMcpBridgeActivity = (activity: { callId: string; state: 'started' | 'waiting' | 'resolved' | 'settled' }) => void;
+export type KalioMcpBridgeActivity = (activity: { callId: string; state: 'started' | 'waiting' | 'resolved' | 'settled'; toolName?: string }) => void;
 
 export interface KalioMcpBridgeTurnContext {
   sessionId: string;

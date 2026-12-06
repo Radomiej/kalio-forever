@@ -1,7 +1,9 @@
 import { methods, type ClientConnection, type PromptRequest, type StopReason } from '@agentclientprotocol/sdk';
 import { types } from 'node:util';
-import type { DevinAcpPromptInput, DevinAcpToolActivity } from './devin-cli-acp.host';
+import { Logger } from '@nestjs/common';
+import type { DevinAcpPromptInput } from './devin-cli-acp.host';
 import type { KalioMcpBridgeActivity } from '../../common/kalio-mcp-bridge-context';
+import { createDevinToolState } from './devin-cli-acp.tool-state';
 export { DevinAcpSessionNewTimeoutError } from './devin-cli-acp.request-guard';
 
 export type ExecutionCurrentCheck = () => void;
@@ -87,13 +89,6 @@ export class DevinAcpFirstUpdateTimeoutError extends Error {
   }
 }
 
-function isBridgeWrapper(activity: DevinAcpToolActivity): boolean {
-  return /^Calling \S+ from kalio-runtime$/.test(activity.title ?? '')
-    || /^(mcp|mcp_call_tool|kalio-mcp-bridge)$/i.test(activity.kind ?? '')
-    || (activity.name === 'mcp_call_tool' && typeof activity.rawInput === 'object' && activity.rawInput !== null
-      && 'server' in activity.rawInput && activity.rawInput.server === 'kalio-runtime');
-}
-
 /** Own only this active turn. Guarding is independent of onTurnStart, whose
  * failures must not strand an active entry or abort listener. */
 export async function runGuardedDevinPrompt(connection: ClientConnection, session: { active?: ActiveDevinTurn; poisoned?: boolean; prompted?: boolean },
@@ -114,9 +109,7 @@ export async function runGuardedDevinPrompt(connection: ClientConnection, sessio
     rejectConnection(new DOMException('Devin ACP prompt cancelled.', 'AbortError'));
   };
   // Idle watchdog: any ACP update re-arms it; it is paused while Kalio waits for a human permission decision.
-  const toolsInProgress = new Set<string>();
-  const bridgeWrappers = new Set<string>();
-  const settledBridgeTools = new Set<string>();
+  const tools = createDevinToolState(input.onNativeToolWait);
   const bridgeApprovals = new Set<string>();
   const bridgeTools = new Set<string>();
   let live = true;
@@ -135,7 +128,16 @@ export async function runGuardedDevinPrompt(connection: ClientConnection, sessio
   let lastUpdateAt = lastActivityAt;
   let onNudgeActivity: (() => void) | undefined;
   const touch = (kind: string): void => { observedActivity = true; lastActivityAt = lastUpdateAt = Date.now(); lastUpdate = { kind, at: new Date(lastUpdateAt).toISOString() }; onNudgeActivity?.(); };
-  const hasPendingTool = (): boolean => toolsInProgress.size > 0 || bridgeTools.size > 0;
+  const hasPendingTool = (): boolean => tools.pending.size > 0 || bridgeTools.size > 0;
+  const logger = new Logger('DevinAcpGuard');
+  let skippedPending: string | undefined;
+  const logDecision = (decision: 'nudge' | 'timeout' | 'skip_nudge', budgetMs: number): void => {
+    logger.log(JSON.stringify({ runtime_event: 'devin-cli-acp.guard', sessionId, decision, budgetMs,
+      silenceMs: Math.max(0, Date.now() - lastUpdateAt),
+      pendingTools: [...tools.pending].map(([id, tool]) => ({ id, kind: tool.kind }))
+        .concat([...bridgeTools].map(id => ({ id, kind: 'bridge' }))),
+    }));
+  };
   const idleTimeout = (): DevinAcpIdleTimeoutError => new DevinAcpIdleTimeoutError(Math.max(0, Date.now() - lastUpdateAt), hasPendingTool(), lastUpdate);
   let promptSettled = false;
   let timedOut = false;
@@ -152,10 +154,16 @@ export async function runGuardedDevinPrompt(connection: ClientConnection, sessio
     const budget = firstUpdate ? firstUpdateLimit : pendingTool ? limits.toolMs : limits.idleMs;
     const remaining = budget - (Date.now() - lastActivityAt);
     const canNudge = observedToolResult && !nudgeState.sent && nudgeMs > 0 && !pendingTool;
+    const pendingKey = JSON.stringify([...tools.pending.keys(), ...bridgeTools]);
+    if (pendingTool && observedToolResult && !nudgeState.sent && nudgeMs > 0 && skippedPending !== pendingKey) {
+      logDecision('skip_nudge', budget); skippedPending = pendingKey;
+    }
+    if (!pendingTool) skippedPending = undefined;
     if (pendingPermissions > 0 || bridgeApprovals.size > 0 || budget <= 0) return;
     const ms = Math.max(0, canNudge ? Math.min(nudgeMs, remaining) : remaining);
     timer = setTimeout(() => {
-      if (canNudge && remaining > 0) { nudgeState.sent = true; resolveNudge(); return; }
+      if (canNudge && remaining > 0) { logDecision('nudge', budget); nudgeState.sent = true; resolveNudge(); return; }
+      logDecision('timeout', budget);
       timedOut = true;
       void connection.agent.notify(methods.agent.session.cancel, { sessionId }).catch(error => { rejectConnection(error instanceof Error ? error : new Error('Devin ACP cancellation failed.')); });
       rejectConnection(firstUpdate ? new DevinAcpFirstUpdateTimeoutError(budget) : idleTimeout());
@@ -171,11 +179,8 @@ export async function runGuardedDevinPrompt(connection: ClientConnection, sessio
     onToolActivity: (activity) => {
       if (!live) return;
       touch(`tool_call:${activity.status ?? 'unknown'}`);
-      if (activity.status === 'completed' || activity.status === 'failed') { observedToolResult = true; toolsInProgress.delete(activity.toolCallId); }
-      else {
-        if (isBridgeWrapper(activity)) bridgeWrappers.add(activity.toolCallId);
-        if ((activity.status === 'in_progress' || activity.status === 'pending') && !settledBridgeTools.has(activity.toolCallId)) toolsInProgress.add(activity.toolCallId);
-      }
+      if (activity.status === 'completed' || activity.status === 'failed') observedToolResult = true;
+      tools.tool(activity);
       arm();
       input.onToolActivity?.(activity);
     },
@@ -193,23 +198,16 @@ export async function runGuardedDevinPrompt(connection: ClientConnection, sessio
       }
     },
   };
-  const onBridgeActivity: KalioMcpBridgeActivity = ({ callId, state }) => {
+  const onBridgeActivity: KalioMcpBridgeActivity = ({ callId, state, toolName }) => {
     if (!live || session.active !== active) return;
     touch(`bridge:${state}`);
     if (state === 'started') bridgeTools.add(callId);
     if (state === 'waiting') bridgeApprovals.add(callId);
     if (state === 'resolved' || state === 'settled') bridgeApprovals.delete(callId);
+    tools.bridge(callId, state, toolName);
     if (state === 'settled') {
       observedToolResult = true;
       bridgeTools.delete(callId);
-      settledBridgeTools.add(callId);
-      toolsInProgress.delete(callId);
-      // TODO: legacy fallback: bridge IDs are independent of ACP wrapper IDs, which may never complete.
-      // Wait for all bridge work to end before settling identified wrappers; retain native tool IDs.
-      if (bridgeTools.size === 0) {
-        for (const id of bridgeWrappers) { toolsInProgress.delete(id); settledBridgeTools.add(id); }
-        bridgeWrappers.clear();
-      }
     }
     arm();
   };
@@ -275,6 +273,7 @@ export async function runGuardedDevinPrompt(connection: ClientConnection, sessio
       cancelDeadline === undefined ? cancelSettleMs : Math.max(0, cancelDeadline - Date.now()), () => { session.poisoned = true; });
   } finally {
     live = false;
+    tools.release();
     endPermissionWait('cancel');
     turnAbort.abort();
     if (timer) clearTimeout(timer);

@@ -49,9 +49,9 @@ describe('Devin bridge approval lifecycle without a server', () => {
     const outcome = await result;
     if (decision === 'throw') expect(outcome).toMatchObject({ message: 'dispatcher rejected' });
     else expect(outcome).toBe(decision === 'stop' ? 'cancelled' : 'end_turn');
-    expect(activity).toHaveBeenCalledWith({ callId: 'mcp-bridge-1', state: 'started' });
-    expect(activity).toHaveBeenCalledWith({ callId: 'mcp-bridge-1', state: 'waiting' });
-    expect(activity).toHaveBeenCalledWith({ callId: 'mcp-bridge-1', state: 'settled' });
+    expect(activity).toHaveBeenCalledWith({ callId: 'mcp-bridge-1', state: 'started', toolName: 'fs_write' });
+    expect(activity).toHaveBeenCalledWith({ callId: 'mcp-bridge-1', state: 'waiting', toolName: 'fs_write' });
+    expect(activity).toHaveBeenCalledWith({ callId: 'mcp-bridge-1', state: 'settled', toolName: 'fs_write' });
     expect(registry.get('kalio')).toBeUndefined(); expect(vi.getTimerCount()).toBe(0);
   });
 });

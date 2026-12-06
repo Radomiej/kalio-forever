@@ -1,7 +1,12 @@
+import type { BeginManualToolWait } from './interfaces/stream-context.interface';
+
 /** Observe current execution traffic, never status/budget heartbeats or provider timestamps. */
-export function createSubagentActivityObserver(input: { sessionId: string; turnId: string; noteActivity: () => void }) {
+export function createSubagentActivityObserver(input: {
+  sessionId: string; turnId: string; noteActivity: () => void; beginManualToolWait?: BeginManualToolWait;
+}) {
   const seen = new Set<string>();
   const argumentSizes = new Map<string, number>();
+  const nativeWaits = new Map<string, () => void>();
   const mark = (key: string) => {
     if (seen.has(key)) return;
     if (seen.size >= 4096) seen.delete(seen.values().next().value!);
@@ -11,8 +16,33 @@ export function createSubagentActivityObserver(input: { sessionId: string; turnI
     if (!data || typeof data !== 'object' || Array.isArray(data)) return;
     const read = (key: string): unknown => Object.getOwnPropertyDescriptor(data, key)?.value;
     const native = event === 'devin-cli-acp.tool';
-    if (read(native ? 'kalioSessionId' : 'sessionId') !== input.sessionId
+    const nativeWait = event === 'devin-cli-acp.native_tool_wait';
+    const thought = event === 'devin-cli-acp.thought';
+    const bridge = event === 'devin-cli-acp.bridge';
+    if (read(native || nativeWait || thought || bridge ? 'kalioSessionId' : 'sessionId') !== input.sessionId
       || (read('turnId') !== undefined && read('turnId') !== input.turnId)) return;
+    if (nativeWait) {
+      const id = read('toolCallId'), state = read('state');
+      if (read('turnId') !== input.turnId || typeof id !== 'string' || !id || id.length > 1024
+        || (state !== 'started' && state !== 'settled')) return;
+      const key = `native-wait:${id}`;
+      if (state === 'started' && !seen.has(`${key}:settled`) && !nativeWaits.has(id)) {
+        mark(`${key}:started`);
+        const release = input.beginManualToolWait?.(key);
+        if (release) nativeWaits.set(id, release);
+      } else if (state === 'settled') {
+        mark(`${key}:settled`);
+        nativeWaits.get(id)?.(); nativeWaits.delete(id);
+      }
+      return;
+    }
+    if (thought || bridge) {
+      const id = read(thought ? 'chunkId' : 'callId');
+      if (read('turnId') !== input.turnId || typeof id !== 'string' || !id || id.length > 1024) return;
+      const phase = thought ? 'delta' : read('state');
+      if (!thought && phase !== 'started' && phase !== 'settled') return;
+      mark(`${event}:${id}:${phase}`); return;
+    }
     if (native) {
       const id = read('toolCallId'), status = read('toolStatus');
       if (read('turnId') !== input.turnId || typeof id !== 'string' || !id || id.length > 1024

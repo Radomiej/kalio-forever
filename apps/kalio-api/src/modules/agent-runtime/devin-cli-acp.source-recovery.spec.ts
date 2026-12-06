@@ -71,7 +71,7 @@ describe('Devin source fresh-session recovery', () => {
       prompt: async (_id: string, _prompt: string, turn: DevinAcpPromptInput) => {
         const release = turn.onTurnStart?.(activity, turnAbort.signal);
         const context = registry.get('branch');
-        expect(context?.onBridgeActivity).toBe(activity); expect(context?.abortSignal).toBe(turnAbort.signal);
+        expect(context?.onBridgeActivity).toBeTypeOf('function'); expect(context?.abortSignal).toBe(turnAbort.signal);
         context?.onBridgeActivity?.({ callId: 'a', state: 'waiting' });
         expect(activity).toHaveBeenCalledWith({ callId: 'a', state: 'waiting' });
         turn.onText('Completed'); release?.(); return 'end_turn' as const;

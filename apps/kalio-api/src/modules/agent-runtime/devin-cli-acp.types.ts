@@ -17,6 +17,8 @@ export interface DevinAcpPromptInput {
   onText: (text: string) => void;
   onThought: (text: string) => void;
   onToolActivity?: (activity: DevinAcpToolActivity) => void;
+  /** The guard owns classification and the bounded native tool deadline. */
+  onNativeToolWait?: (toolCallId: string, state: 'started' | 'settled') => void;
   /** Shared by the initial prompt and any same-turn summary follow-up. */
   idleNudgeState?: { sent: boolean };
   onIdleNudge?: () => void;
