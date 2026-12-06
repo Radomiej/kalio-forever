@@ -40,6 +40,7 @@ export function buildSubagentProviderOptions(input: {
   beginManualToolWait?: BeginManualToolWait;
   /** Called when a native permission cannot reach any approval channel. */
   onNativeApprovalUnavailable?: (error: Error) => void;
+  onApprovalRejected?: () => void;
 }): ProviderOptions {
   const audit = input.audit ? createExternalAuditCallback(input.audit, input.sessionId) : undefined;
   const nativeToolsSeen = new Set<string>();
@@ -91,7 +92,11 @@ function buildNativeApprovalCallback(input: Parameters<typeof buildSubagentProvi
   return async (request) => {
     if (!inner) throw unavailable(request.method, request.params);
     const release = input.beginManualToolWait?.(`native-approval:${nanoid()}`);
-    try { return await inner(request); } finally { release?.(); }
+    try {
+      const decision = await inner(request);
+      if (decision !== 'accept') input.onApprovalRejected?.();
+      return decision;
+    } finally { release?.(); }
   };
 }
 /**

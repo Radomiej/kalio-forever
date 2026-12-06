@@ -176,6 +176,7 @@ export class ArchitectureRoleExecutorService implements ArchitectureRoleExecutor
     } catch (error) {
       if (input.hostRuntimeReceiptObserver) throw error;
       if (goalContract) throw createWorkflowError('CONTRACT_VIOLATION', 'Goal proposal worker failed.', { source: 'architecture-goal-worker' });
+      if (workflowFailureFromError(error).source === 'devin-cli-acp-poisoned-session') throw error;
       const routingRole = input.slot.slotType === 'router' || input.slot.slotType === 'judge' || input.node?.kind === 'router';
       const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined;
       if (routingRole && code === 'LLM_BAD_STRUCTURED_OUTPUT') throw error;

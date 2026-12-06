@@ -19,6 +19,7 @@ import { executeAutoRoutingGraphNode } from './architecture-graph-auto-routing.u
 import { executeRoutingNode } from './architecture-graph-runtime.routing';
 import { executeGoalNode, goalProtocolRequired } from './architecture-graph-goal-nodes';
 import { assertGoalArtifactPort, persistGoalRoute, publishGoalArtifact, refreshGoalWorkState } from './architecture-graph-goal-completion';
+import { executeRoleWithStallRecovery, roleStallRetryUsed } from './architecture-role-stall-recovery';
 
 export async function executeNode(ctx: ArchitectureGraphContext,
   node: ArchitectureSchemaNode,
@@ -170,7 +171,7 @@ export async function executeRoleNode(ctx: ArchitectureGraphContext, node: Archi
   const branchEmit = ctx.branchEventEmit(node, slot);
   const executeRole = (correction?: string) => {
     toolActivity = false;
-    return ctx.options.roleExecutor.execute({
+    return executeRoleWithStallRecovery(ctx, {
       schema: ctx.options.schema,
       run: ctx.options.run,
       slot,
@@ -189,16 +190,17 @@ export async function executeRoleNode(ctx: ArchitectureGraphContext, node: Archi
       signal: ctx.options.signal,
       ...(correction ? { correction } : {}),
       ...(attempt ? { hostRuntimeReceiptObserver: attempt.observer } : {}),
-    });
+    }, !retryUsed);
   };
   let result: ArchitectureRoleExecutionResult;
   try {
     result = await executeRole();
   } catch (error) {
     const failure = workflowFailureFromError(error);
-    if (goalWork || attempt || ctx.isStopped() || toolActivity
+    if (goalWork || attempt || ctx.isStopped() || toolActivity || roleStallRetryUsed(ctx, { slot, node })
       || (ctx.options.resumeFrom?.waitingNodeId === node.id && ctx.options.resumeFrom.waitIdentity?.childTurnId)
-      || failure.source !== 'llm-provider' || !failure.retryable) throw error;
+      || failure.source !== 'llm-provider' || !failure.retryable
+      || failure.code === 'CONTRACT_VIOLATION') throw error;
     // Provider startup recovery consumes the same extra turn as evidence correction.
     retryUsed = true;
     ctx.push('router_decision', `${slot.label} provider failed before any tool call; retrying once.`, {
@@ -208,6 +210,7 @@ export async function executeRoleNode(ctx: ArchitectureGraphContext, node: Archi
     if (ctx.isStopped()) return [];
     result = await executeRole();
   }
+  retryUsed ||= roleStallRetryUsed(ctx, { slot, node });
   if (goalSnapshot !== undefined) {
     if (ctx.isStopped()) return [];
     assertCurrentWork();
@@ -245,6 +248,7 @@ export async function executeRoleNode(ctx: ArchitectureGraphContext, node: Archi
       nodeId: node.id,
       roleSlotId: slot.id,
     });
+    retryUsed = true;
     result = await executeRole(`Your previous turn ended without the required tool evidence (${toolContract.reason}). `
       + 'Answering in prose is not accepted for this slot. Perform the work now with tools: an implementer must write '
       + 'the required artifacts (rewriting an unchanged file with fs_write is acceptable) and a verifier must read them '
@@ -335,7 +339,7 @@ export async function executeFinalizerNode(ctx: ArchitectureGraphContext,
   if (!branchSessionId) {
     throw new Error(`Missing branch session for role slot ${slot.id}`);
   }
-  const result = await ctx.options.roleExecutor.execute({
+  const result = await executeRoleWithStallRecovery(ctx, {
     schema: ctx.options.schema,
     run: ctx.options.run,
     slot,

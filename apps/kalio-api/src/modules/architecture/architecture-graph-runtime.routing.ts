@@ -15,6 +15,7 @@ import {
   selectedOutgoingNodeIds,
 } from './architecture-graph-routing.utils';
 import type { ArchitectureGraphContext } from './architecture-graph-runtime.context';
+import { executeRoleWithStallRecovery } from './architecture-role-stall-recovery';
 
 export async function executeRoutingNode(ctx: ArchitectureGraphContext,
   node: ArchitectureSchemaNode,
@@ -46,7 +47,7 @@ export async function executeRouterRoleNode(ctx: ArchitectureGraphContext,
   if (!branchSessionId) {
     throw new Error(`Missing branch session for role slot ${slot.id}`);
   }
-  const result = await ctx.options.roleExecutor.execute({
+  const result = await executeRoleWithStallRecovery(ctx, {
     signal: ctx.options.signal,
     schema: ctx.options.schema,
     run: ctx.options.run,

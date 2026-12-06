@@ -38,6 +38,17 @@ export class DevinAcpHostRegistry implements OnModuleDestroy {
     return this.resetPromise;
   }
 
+  /** Retire only the failed Kalio branch's host; closure is a process/stdio barrier. */
+  async retireSession(sessionId: string): Promise<boolean> {
+    const entries = [...this.hosts.entries()].filter(([key]) => key.endsWith(`\u0000${sessionId}`));
+    if (entries.length === 0) return false;
+    for (const [key, host] of entries) {
+      await host.close();
+      if (this.hosts.get(key) === host) this.hosts.delete(key);
+    }
+    return true;
+  }
+
   private async resetNow(): Promise<void> {
     const results = await Promise.allSettled([...this.hosts.entries()].map(async ([key, host]) => {
       await host.close();

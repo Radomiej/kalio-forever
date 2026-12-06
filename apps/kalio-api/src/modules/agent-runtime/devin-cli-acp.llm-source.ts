@@ -80,7 +80,7 @@ export class DevinCliAcpLLMSource implements ILLMSource {
     let host: DevinAcpHost | undefined;
     let session: DevinAcpSession | undefined;
     try {
-      host = await this.registry.get(model, toolsDisabled ? `reviewer-deny-all:${params.sessionId}` : bridgeConfig ? params.sessionId : undefined, nativeToolsPolicy, ...guardArgs);
+      host = await this.registry.get(model, toolsDisabled ? `reviewer-deny-all:${params.sessionId}` : params.sessionId, nativeToolsPolicy, ...guardArgs);
       check?.();
       if (toolsDisabled && params.abortSignal?.aborted) throw new Error('LLM_TOOLS_DISABLED_ABORTED');
       // Devin CLI 3000.x advertises ACP but ignores session/new MCP entries in
