@@ -290,6 +290,8 @@ Aktywne wykonania korzystają ze wspólnego limitu pięciu lease'ów dla foregro
 
 `DEVIN_PRINT_TIMEOUT_MS` is a positive timeout in milliseconds (default `1800000`, 30 minutes; invalid values use the default). Timeout or cancellation terminates the worker process tree. Temporary prompt/export files are removed after the turn. The exported `session_id` binds the first turn to `externalThreadId`; follow-ups pass `-r` and only the latest user text. Missing or invalid exports are tolerated. Audits contain model/mode, completion counts and reason codes, without stderr content.
 
+Structured output uses the same host-validated JSON contract as ACP (`DevinStructuredOutput`): the schema instruction is appended to the prompt and the final answer must parse and validate, otherwise the turn fails with `LLM_BAD_STRUCTURED_OUTPUT`. The turn ends when the `devin` process exits; MCP servers it started are reaped afterwards (Windows: recorded descendant tree, pid + creation time; POSIX: process group), and a reaper that misses its 15 s window only logs a warning. Known limitation: print mode reports no progress until the final answer, so an AgentFlow branch with an idle budget shorter than the task aborts it with `SUBAGENT_TIMEOUT`. Use ACP or a larger branch timeout for long branch work.
+
 ### 3.6. VFS, FS i KV
 
 VFS jest sesyjną przestrzenią plików pod `WORKSPACE_ROOT/sessions/{sessionId}/files/`. Narzędzia VFS nie powinny wychodzić poza sandbox sesji.

@@ -75,6 +75,22 @@ describe('DevinCliPrintLLMSource', () => {
       .toEqual([{ type: 'text_delta', delta: 'Final answer.' }, { type: 'done' }]);
     expect(unused.stream).not.toHaveBeenCalled();
   });
+  it('prompts the JSON contract and emits validated structured output', async () => {
+    const f = fixture({ stdout: '{"route":"done"}\n' });
+    const structuredOutput = { name: 'verdict', schema: { type: 'object', properties: { route: { type: 'string' } },
+      required: ['route'], additionalProperties: false } };
+    expect(await collect(f.source.stream(params({ structuredOutput }))))
+      .toEqual([{ type: 'text_delta', delta: '{"route":"done"}' }, { type: 'structured_output', value: { route: 'done' } }, { type: 'done' }]);
+    expect(f.prompt()).toContain('KALIO FINAL JSON CONTRACT');
+  });
+  it('rejects a final answer that does not match the structured output schema', async () => {
+    const f = fixture({ stdout: 'Not JSON.' });
+    const audit = vi.fn();
+    const structuredOutput = { name: 'verdict', schema: { type: 'object' } };
+    await expect(collect(f.source.stream(params({ structuredOutput, onExternalAudit: audit }))))
+      .rejects.toMatchObject({ code: 'LLM_BAD_STRUCTURED_OUTPUT' });
+    expect(audit).toHaveBeenCalledWith({ eventName: 'devin.print.failed', status: 'failed', data: { reason: 'LLM_BAD_STRUCTURED_OUTPUT' } });
+  });
   it('passes safe argv/cwd, prefixes the transcript, returns one final answer, binds export and removes temp files', async () => {
     vi.stubEnv('DEVIN_CLI_PATH', 'C:/Devin CLI/devin.exe');
     const f = fixture({ exportText: JSON.stringify({ session_id: 'remote-1' }) });
@@ -86,7 +102,8 @@ describe('DevinCliPrintLLMSource', () => {
     expect(executable).toBe('C:/Devin CLI/devin.exe');
     expect(args).toEqual(['--model', 'swe-2-1-high', '--permission-mode', 'auto', '--respect-workspace-trust', 'false',
       '--export', expect.stringContaining('export.json'), '--prompt-file', expect.stringContaining('prompt.txt'), '-p']);
-    expect(spawnOptions).toEqual({ cwd: 'C:/work tree', shell: false, windowsHide: true });
+    expect(spawnOptions).toEqual({ cwd: 'C:/work tree', shell: false, windowsHide: true,
+      ...(process.platform === 'win32' ? {} : { detached: true }) });
     expect(f.prompt()).toBe(`${prefix}\n\nUSER:\nInspect files.`);
     expect(bound).toHaveBeenCalledWith('remote-1', { processEpoch: 'devin-print:remote-1' });
     expect(audit).toHaveBeenCalledWith({ eventName: 'devin.print.started', status: 'started',

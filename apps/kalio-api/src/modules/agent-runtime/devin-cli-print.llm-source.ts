@@ -8,6 +8,7 @@ import type { InternalLLMChunk } from '../chat/interfaces/llm-chunk.types';
 import type { ContextManagedLLMMessage } from '../../common/utils/context-managed-llm-message.util';
 import { resolveDevinCliPath } from './devin-cli-model-catalog.service';
 import { DevinPrintRunner } from './devin-cli-print.runner';
+import { DevinStructuredOutput, DevinStructuredOutputError } from './devin-structured-output';
 
 const HEADLESS_PREFIX = 'Headless worker run: do not load skills, do not call any MCP server or read external docs/boards; use only local file read, search and shell tools in this directory.';
 const REJECTION = 'rejected a tool call that requires confirmation';
@@ -40,10 +41,13 @@ export class DevinCliPrintLLMSource implements ILLMSource {
     const startedAt = Date.now();
     let tempDir: string | undefined;
     try {
+      // Print mode has no schema flag: prompt the JSON contract and validate the final answer locally, as ACP does.
+      const structured = params.structuredOutput ? new DevinStructuredOutput(params.structuredOutput) : undefined;
       tempDir = await mkdtemp(join(tmpdir(), 'kalio-devin-print-'));
       const exportPath = join(tempDir, 'export.json');
       const promptPath = join(tempDir, 'prompt.txt');
-      await writeFile(promptPath, `${HEADLESS_PREFIX}\n\n${buildPrompt(params.messages, resumed)}`, 'utf8');
+      await writeFile(promptPath, `${HEADLESS_PREFIX}\n\n${buildPrompt(params.messages, resumed)}`
+        + (structured ? `\n\n${structured.instruction}` : ''), 'utf8');
       const args = ['--model', profile.model, '--permission-mode', permissionMode,
         '--respect-workspace-trust', 'false', '--export', exportPath, '--prompt-file', promptPath, '-p'];
       if (params.externalThreadId) args.push('-r', params.externalThreadId);
@@ -62,11 +66,21 @@ export class DevinCliPrintLLMSource implements ILLMSource {
         throw new Error(`DEVIN_PRINT_TOOL_REJECTED: Devin needed a tool that permission mode "${permissionMode}" does not allow in print mode.`);
       }
       if (!output) throw new Error('DEVIN_PRINT_EMPTY_OUTPUT');
+      let structuredValue: unknown;
+      if (structured) {
+        structured.onText(output);
+        structuredValue = structured.result();
+      }
       await params.onExternalAudit?.({ eventName: 'devin.print.completed', status: 'completed',
         data: { durationMs: Date.now() - startedAt, exitCode: result.exitCode, outputChars: output.length } });
       yield { type: 'text_delta', delta: output };
+      if (structured) yield { type: 'structured_output', value: structuredValue };
       yield { type: 'done' };
     } catch (error) {
+      if (error instanceof DevinStructuredOutputError) {
+        await params.onExternalAudit?.({ eventName: 'devin.print.failed', status: 'failed', data: { reason: error.code } });
+        throw error;
+      }
       const reason = error instanceof Error && /^DEVIN_PRINT_[A-Z_]+(?::|$)/.test(error.message)
         ? error.message.split(':')[0]! : 'DEVIN_PRINT_FAILED';
       this.logger.warn(`Devin print failed: ${reason}`);
