@@ -5,6 +5,7 @@ import { HitlNotificationService } from '../hitl/hitl-notification.service';
 import { HitlPolicyService } from '../hitl/hitl-policy.service';
 import { HitlRequestService } from '../hitl/hitl-request.service';
 import { RuntimeAuditLogger } from './runtime-audit-logger.service';
+import { SessionEventsService } from './session-events.service';
 import { readHostConfirmationRequirement } from './tool-confirmation.persistence';
 import { awaitToolConfirmation } from './tool-confirmation-wait';
 import type { ConfirmationWaitResult, PendingConfirmation } from './tool-confirmation-pending';
@@ -32,6 +33,7 @@ export class ToolConfirmationService {
     @Optional() @Inject(HitlNotificationService) private readonly hitlNotifications: HitlNotificationService | null,
     @Optional() @Inject(RuntimeAuditLogger) private readonly runtimeAudit: RuntimeAuditLogger | null = null,
     @Optional() @Inject(HitlRequestService) private readonly hitlRequests: HitlRequestService | null = null,
+    @Optional() @Inject(SessionEventsService) private readonly sessionEvents: SessionEventsService | null = null,
   ) {}
 
   /** Wake an existing waiter from a durable decision; never claim or launch execution. */
@@ -125,7 +127,7 @@ export class ToolConfirmationService {
     this.pending.set(payload.requestId, {
       sessionId: payload.sessionId,
       payload,
-      emit: () => undefined,
+      emit: this.sessionEvents?.emitRuntimeEvent ?? (() => undefined),
       resolve: () => undefined,
       reject: () => undefined,
     });

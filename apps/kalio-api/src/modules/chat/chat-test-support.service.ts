@@ -142,7 +142,9 @@ export class ChatTestSupportService {
     await this.sessions.get(input.sessionId);
 
     const now = Date.now();
+    const turnId = input.turnId ?? `seeded-budget-turn-${nanoid()}`;
     const promptMessage: ChatMessage = {
+      turnId,
       id: nanoid(),
       sessionId: input.sessionId,
       role: 'user',
@@ -166,7 +168,7 @@ export class ChatTestSupportService {
     };
 
     this.agentBudgetApprovals.seedPendingApproval(payload);
-    this.sessionPipeline.seedActiveTurn(input.sessionId, input.turnId ?? `seeded-budget-turn-${nanoid()}`);
+    this.sessionPipeline.seedActiveTurn(input.sessionId, turnId);
     return payload;
   }
 

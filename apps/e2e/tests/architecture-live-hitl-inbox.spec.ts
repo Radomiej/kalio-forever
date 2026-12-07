@@ -12,7 +12,11 @@ test(`REST architecture child approval ${decision} clears Home live without F5`,
   const launchBarrier = new Promise<void>(resolve => { releaseLaunch = resolve; });
   const before = await (await hitlFixtureRequest(request, 'GET')).json();
   await hitlFixtureRequest(request, 'PUT', { mode: 'manual' });
-  await installMockLaunchProfile(page, request);
+  const profile = await installMockLaunchProfile(page, request);
+  const guardPersonaResponse = await request.get(`${API_BASE}/personas/agent-release-guard`);
+  expect(guardPersonaResponse.ok()).toBe(true);
+  const guardPersona = await guardPersonaResponse.json() as { executionProfileId?: string };
+  const expectedGuardProfileId = guardPersona.executionProfileId ?? profile.id;
   await page.route('**/api/architecture-runs/async', async route => {
     await launchBarrier;
     await route.continue();
@@ -46,7 +50,10 @@ test(`REST architecture child approval ${decision} clears Home live without F5`,
     if (!nestedChild) throw new Error('Missing approval child');
     const owner = await (await request.get(`${API_BASE}/sessions/${hostId}`)).json() as ChatSession;
     expect(nestedChild.projectId).toBe(owner.projectId);
-    expect(nestedChild.executionProfileId).toBe(owner.executionProfileId);
+    expect(owner.executionProfileId).toBe(profile.id);
+    const guard = await (await request.get(`${API_BASE}/sessions/${guardId}`)).json() as ChatSession;
+    expect(guard.executionProfileId).toBe(expectedGuardProfileId);
+    expect(nestedChild.executionProfileId).toBe(guard.executionProfileId);
     if (decision === 'approve') {
       await approval.click();
     } else {

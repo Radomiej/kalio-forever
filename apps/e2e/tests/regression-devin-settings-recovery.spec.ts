@@ -35,7 +35,7 @@ for (const action of ['policy', 'token'] as const) {
     await page.screenshot({ path: resolve(__dirname, `../../../apps/e2e/outputs/qa-run-60/assets/settings-recovery-${action}-fixture-390.png`), fullPage: true });
     await page.reload();
     await page.getByTestId('nav-settings').click();
-    await page.getByRole('button', { name: 'Agent runtimes', exact: true }).click();
+    await page.getByTestId('settings-section-select').selectOption('integrations');
     await expect(filesystem).toBeChecked();
     expect(writes).toBe(1);
   });
