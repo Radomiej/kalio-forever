@@ -47,7 +47,7 @@ export function buildSubagentProviderOptions(input: {
   return {
     executionProfile: input.executionProfile,
     externalThreadId: input.externalThreadId,
-    providerCompletesTurn: input.executionProfile?.kind === 'codex-app-server' || input.executionProfile?.kind === 'claude-agent-sdk' || input.executionProfile?.kind === 'devin-api' || input.executionProfile?.kind === 'devin-cli-acp',
+    providerCompletesTurn: input.executionProfile?.kind === 'codex-app-server' || input.executionProfile?.kind === 'claude-agent-sdk' || input.executionProfile?.kind === 'devin-api' || input.executionProfile?.kind === 'devin-cli-acp' || input.executionProfile?.kind === 'devin-cli-print',
     onExternalThreadBound: async (externalThreadId, binding) => bindExternalRuntime({
       sessions: input.sessions,
       runJournal: input.runJournal,

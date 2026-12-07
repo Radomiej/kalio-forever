@@ -194,6 +194,7 @@ export class ExecutionProfileService {
     if (dto.model !== undefined) {
       const model = dto.model.trim();
       if (existing.kind === 'devin-cli-acp' && !model) throw new ConflictException('Devin CLI ACP profiles require a model.');
+      if (existing.kind === 'devin-cli-print' && !model) throw new ConflictException('Devin CLI print profiles require a model.');
       set.model = model;
     }
     if (dto.authProfileId !== undefined) set.authProfileId = normalizeOptional(dto.authProfileId);
@@ -248,7 +249,7 @@ function normalizeCreateProfile(dto: CreateExecutionProfileDto): {
     model,
     authProfileId: normalizeOptional(dto.authProfileId),
     reasoningEffort: normalizeOptional(dto.reasoningEffort),
-    approvalMode: dto.approvalMode ?? (dto.kind === 'devin-cli-acp' ? 'kalio_strict' : DEFAULT_APPROVAL_MODE),
+    approvalMode: dto.approvalMode ?? (dto.kind === 'devin-cli-acp' || dto.kind === 'devin-cli-print' ? 'kalio_strict' : DEFAULT_APPROVAL_MODE),
     enabled: dto.enabled ?? true,
   };
 }

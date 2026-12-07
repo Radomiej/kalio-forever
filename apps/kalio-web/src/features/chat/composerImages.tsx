@@ -15,6 +15,7 @@ export interface ComposerSendOptions {
 export function imageInputBlockReason(profile: ExecutionProfile | undefined, isChat: boolean): string | undefined {
   if (!isChat) return 'Image attachments are unavailable in this workflow.';
   if (!profile?.enabled) return 'Choose a connected execution profile to send images.';
+  if (profile.kind === 'devin-cli-print') return 'Devin CLI (print) in Kalio accepts text only.';
   if (profile.kind === 'devin-api') {
     return 'Devin API chat in Kalio currently accepts text only.';
   }

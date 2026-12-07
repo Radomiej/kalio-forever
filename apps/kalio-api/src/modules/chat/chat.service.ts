@@ -255,7 +255,7 @@ export class ChatService {
           providerToolNames: assembledContext.personaConfig?.providerToolNames,
           executionProfile,
          externalThreadId: session.externalThreadId,
-          providerCompletesTurn: executionProfile?.kind === 'codex-app-server' || executionProfile?.kind === 'claude-agent-sdk' || executionProfile?.kind === 'devin-api' || executionProfile?.kind === 'devin-cli-acp',
+          providerCompletesTurn: executionProfile?.kind === 'codex-app-server' || executionProfile?.kind === 'claude-agent-sdk' || executionProfile?.kind === 'devin-api' || executionProfile?.kind === 'devin-cli-acp' || executionProfile?.kind === 'devin-cli-print',
           onExternalRuntimeLost: () => controller.abort(),
           cwd: readExecutionCwd(runtimeContext),
           onExternalThreadBound: async (externalThreadId, binding) => bindExternalRuntime({
