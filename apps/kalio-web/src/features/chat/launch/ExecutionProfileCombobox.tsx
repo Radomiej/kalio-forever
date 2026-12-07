@@ -217,13 +217,13 @@ export function ExecutionProfileCombobox({ profiles, value, onChange, disabled =
 
 function profilePriority(profile: ExecutionProfile | null): number {
   if (!profile) return 0;
-  if (profile.kind === 'devin-cli-acp' || profile.kind === 'devin-api') return 0;
+  if (profile.kind === 'devin-cli-acp' || profile.kind === 'devin-cli-print' || profile.kind === 'devin-api') return 0;
   if (profile.kind === 'codex-app-server') return 1;
   return 2;
 }
 
 export function executionProfileLabel(profile: ExecutionProfile): string {
-  const runtime = profile.kind === 'devin-cli-acp'
+  const runtime = profile.kind === 'devin-cli-print' ? 'Devin CLI (print)' : profile.kind === 'devin-cli-acp'
     ? 'Devin CLI'
     : profile.kind === 'devin-api'
       ? 'Devin Cloud'

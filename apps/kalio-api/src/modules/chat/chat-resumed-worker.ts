@@ -119,7 +119,7 @@ export async function runApprovedToolContinuation(input: NonNullable<ReturnType<
       effectiveSystemPrompt: assembled.effectiveSystemPrompt, toolMetas: assembled.toolMetas, model: assembled.model,
       providerToolNames: assembled.personaConfig?.providerToolNames, executionProfile, externalThreadId: session.externalThreadId,
       providerCompletesTurn: executionProfile?.kind === 'codex-app-server' || executionProfile?.kind === 'claude-agent-sdk'
-        || executionProfile?.kind === 'devin-api' || executionProfile?.kind === 'devin-cli-acp',
+        || executionProfile?.kind === 'devin-api' || executionProfile?.kind === 'devin-cli-acp' || executionProfile?.kind === 'devin-cli-print',
       onExternalRuntimeLost: () => { externalRuntimeLost = true; controller.abort(); },
       cwd: readExecutionCwd(session.runtimeContext),
       onExternalThreadBound: (externalThreadId, binding) => bindExternalRuntime({

@@ -224,7 +224,7 @@ export type LLMProviderType =
   | 'custom'
   | 'mock';
 
-export type ExecutionProfileKind = 'direct-llm' | 'codex-app-server' | 'claude-agent-sdk' | 'devin-api' | 'devin-cli-acp';
+export type ExecutionProfileKind = 'direct-llm' | 'codex-app-server' | 'claude-agent-sdk' | 'devin-api' | 'devin-cli-acp' | 'devin-cli-print';
 export type ExecutionApprovalMode = 'codex_guard' | 'kalio_strict';
 
 export interface ExecutionProfile {

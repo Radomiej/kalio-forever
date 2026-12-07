@@ -270,7 +270,7 @@ Zasady:
 
 ### 3.5a. Codex App Server i profile wykonawcze
 
-`execution_profiles` przechowuje typ runtime (`direct-llm`, `codex-app-server`, `claude-agent-sdk`, `devin-api` albo `devin-cli-acp`), model, opcjonalny provider/auth profile, reasoning effort i tryb approval (`codex_guard` albo `kalio_strict`). Projekt wskazuje domyślny profil, persona może go nadpisać, a sesja zapisuje profil rozstrzygnięty przy utworzeniu. Child session dziedziczy profil rodzica. Migracja `0034_devin_local_cli_profiles.sql` seedsuje hostowe profile `devin-local-glm-5-2` i `devin-local-swe-1-7`.
+`execution_profiles` przechowuje typ runtime (`direct-llm`, `codex-app-server`, `claude-agent-sdk`, `devin-api`, `devin-cli-acp` albo `devin-cli-print`), model, opcjonalny provider/auth profile, reasoning effort i tryb approval (`codex_guard` albo `kalio_strict`). Projekt wskazuje domyślny profil, persona może go nadpisać, a sesja zapisuje profil rozstrzygnięty przy utworzeniu. Child session dziedziczy profil rodzica. Migracja `0034_devin_local_cli_profiles.sql` seedsuje hostowe profile `devin-local-glm-5-2` i `devin-local-swe-1-7`.
 
 `CodexAppServerHost` utrzymuje jeden proces `codex app-server --stdio` na profil zaufania/auth. `thread/start` otrzymuje model, cwd, sandbox, system instructions i dynamic tools. `item/tool/call` jest mapowany na `ToolDispatchService`; native command approval w obu trybach (`codex_guard`, `kalio_strict`) przechodzi przez efektywną allowlistę Kalio, wspólne hard-deny/inspector i granicę projektu rozwiązaną do ścieżki kanonicznej, następnie przez jawny ludzki HITL w kanale `tool:confirmation_required`. Native file/permission grants są odrzucane: bieżący protokół file approval nie dostarcza weryfikowalnych ścieżek zmian; zapis odbywa się przez narzędzia Kalio. Thread/turn wymaga potwierdzonego nazwanego profilu ograniczającego odczyty; brak obsługi sandboxa kończy się odmową bez fallbacku. Szczegóły i ograniczenia Windows: `codex-native-boundary.md`.
 
@@ -281,6 +281,14 @@ Aktywne wykonania korzystają ze wspólnego limitu pięciu lease'ów dla foregro
 `DevinApiClient` wymaga po stronie serwera `DEVIN_API_KEY`, `DEVIN_ORG_ID` i dodatniego `DEVIN_MAX_ACU_LIMIT`; endpoint `GET /api/runtime/devin/status` zwraca wyłącznie bezpieczny stan konfiguracji. Pierwszy adapter nie forwarduje lokalnego `cwd` ani narzędzi Kalio; gdy persona ma dostępne narzędzia, ich pominięcie jest zapisane w audycie. Trwały checkpoint zdalnego `event_id` po restarcie backendu pozostaje osobnym domknięciem przed pełnym reconnect release gate.
 
 `DevinCliIntegrationController` udostępnia `GET /api/runtime/devin-cli/status`, który bez ujawniania promptów lub tokenów sprawdza lokalny executable, wersję, login, tryb ACP i obecność dwóch darmowych lane'ów. Hostowy smoke test powinien odbywać się w pustym katalogu; uruchomienie w prywatnym repo wymaga osobnej, jawnej zgody użytkownika.
+
+#### Devin CLI (print)
+
+`devin-cli-print` is an opt-in execution profile with an explicit model and default `kalio_strict` approval mode. It uses the same local executable resolution as ACP (`DEVIN_CLI_PATH`, otherwise `devin.exe` on Windows or `devin`), but starts a separate `devin -p` process per turn in the requested workspace. ACP behavior is unchanged. Create a print profile through the execution-profile API, then select **Devin CLI (print)** in the runtime picker.
+
+`DEVIN_PRINT_PERMISSION_MODE` accepts `auto` (default: read-only tools), `accept-edits` (also workspace edits), or `smart` (Devin's fast model decides which actions are safe). Invalid values, including `dangerous`, fall back to `auto` with a warning. Print mode has no live streaming and no Kalio tool approvals: Devin's own permission mode governs tools. Kalio tools are omitted with an audit event; images and system messages are not forwarded. A headless prefix instructs Devin to use local files/search/shell only and avoid global skills, MCP servers and external boards/docs. A rejected confirmation requirement with empty output fails as `DEVIN_PRINT_TOOL_REJECTED` rather than returning an empty answer.
+
+`DEVIN_PRINT_TIMEOUT_MS` is a positive timeout in milliseconds (default `1800000`, 30 minutes; invalid values use the default). Timeout or cancellation terminates the worker process tree. Temporary prompt/export files are removed after the turn. The exported `session_id` binds the first turn to `externalThreadId`; follow-ups pass `-r` and only the latest user text. Missing or invalid exports are tolerated. Audits contain model/mode, completion counts and reason codes, without stderr content.
 
 ### 3.6. VFS, FS i KV
 
