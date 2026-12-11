@@ -34,6 +34,9 @@ export function createLLMProvider(config: ProviderConfig): ILLMProvider {
       return new XiaomiMiMoProvider(apiKey, model, baseUrl);
     case 'openai':
       return new OpenAIProvider(apiKey, model, baseUrl);
+    case 'anthropic':
+      // Anthropic's OpenAI-compatible endpoint (https://api.anthropic.com/v1/chat/completions).
+      return new BaseOpenAICompatibleProvider('anthropic', apiKey, model, baseUrl);
     case 'ollama':
       return new OllamaProvider(apiKey, model, baseUrl);
     case 'custom':
@@ -45,6 +48,6 @@ export function createLLMProvider(config: ProviderConfig): ILLMProvider {
     case 'bitnet':
       return new BaseOpenAICompatibleProvider('bitnet', apiKey, model, baseUrl ?? 'http://localhost:8080/v1');
     default:
-      throw new Error(`Unknown LLM provider: "${provider}". Supported: openai, openrouter, cometapi, xiaomimimo, ollama, deepseek, bitnet, custom`);
+      throw new Error(`Unknown LLM provider: "${provider}". Supported: openai, anthropic, openrouter, cometapi, xiaomimimo, ollama, deepseek, bitnet, custom`);
   }
 }

@@ -60,8 +60,8 @@ runs its tests, stops the server, restarts it and verifies persistence. It write
 a JSON receipt and fails on missing readiness or a surviving runtime lock.
 This project is a deterministic API smoke fixture, not an LLM-generated project.
 
-`ci.yml` runs lifecycle regressions and builds/tests a real Linux Node archive.
-Its `quality-gate` requires the Linux runtime job. The Linux release workflow
+The manual `full-tests.yml` workflow runs lifecycle regressions and builds/tests a real Linux Node archive.
+Its `full-gate` requires the Linux runtime job. The Linux release workflow
 also smoke-tests the Node archive before upload. Bun archives remain available,
 but the added runtime smoke job specifically validates Node.
 

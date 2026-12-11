@@ -15,6 +15,7 @@ export interface RuntimeProfileLabel {
 
 const PROVIDER_LABELS: Record<string, string> = {
   openai: 'ChatGPT',
+  anthropic: 'Anthropic',
   openrouter: 'OpenRouter',
   cometapi: 'CometAPI',
   xiaomimimo: 'MiMo',

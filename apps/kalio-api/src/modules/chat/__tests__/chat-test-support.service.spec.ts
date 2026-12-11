@@ -120,6 +120,7 @@ describe('ChatTestSupportService', () => {
         sessionId: 'sess-budget',
         role: 'user',
         content: 'Continue until you need more tool calls.',
+        turnId: 'turn-budget-1',
       }));
       expect(agentBudgetApprovals.seedPendingApproval).toHaveBeenCalledWith({
         requestId: 'budget-1',
@@ -148,6 +149,16 @@ describe('ChatTestSupportService', () => {
         roleSlotId: undefined,
         agentRun: undefined,
       });
+    });
+
+    it('links a generated budget turn to its durable prompt', async () => {
+      await service.seedBudgetReplayFixture({
+        sessionId: 'sess-budget', requestId: 'budget-generated', promptMessage: 'Continue',
+        currentLimit: 60, usedIterations: 60,
+      });
+      const prompt = repo.saveMessage.mock.calls[0]?.[0] as { turnId?: string };
+      expect(prompt.turnId).toEqual(expect.any(String));
+      expect(sessionPipeline.seedActiveTurn).toHaveBeenCalledWith('sess-budget', prompt.turnId);
     });
 
     it('rejects budget replay seeding outside test mode before mutating runtime state', async () => {

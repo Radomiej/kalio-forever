@@ -301,16 +301,26 @@ E2E defaults: mock LLM, isolated DB under `data/playwright-stack/<runId>/`, reje
 
 ### CI (`.github/workflows/ci.yml`)
 
-Triggers: `push` to `main` / `mvp`, all `pull_request`.
+Triggers: every `push` and `pull_request`. Fast by design: no coverage, tests sharded 2x per app, each test step capped at 2 minutes.
 
 | Job | Runs |
 |---|---|
-| `tests` | `pnpm turbo run test` |
-| `backend` | api typecheck + `test:cov` |
-| `frontend` | web typecheck + `test:cov` |
+| `backend` (2 shards) | shard 1: api typecheck; both: `vitest run --shard=N/2` |
+| `frontend` (2 shards) | shard 1: web typecheck; both: `vitest run --shard=N/2` |
+| `quality-gate` | Aggregator — `backend` + `frontend` must pass |
+
+### Full tests (`.github/workflows/full-tests.yml`) — label, post-merge or manual
+
+Trigger: add the `full-tests` label to a pull request (runs on the exact PR head SHA; works on release branches), , automatically on every push to `main` and `release/**` (after a merge), or Actions → **Full tests (manual)** → Run workflow once the file is on `main`. Run before tagging a release and verify the packaged-runtime update on that SHA.
+
+| Job | Runs |
+|---|---|
+| `tests` | `pnpm turbo run test`, Playwright launcher, Linux installer/updater regressions |
+| `backend` / `frontend` | typecheck + `test:cov` coverage gates |
 | `audit` | `pnpm audit:report` |
-| `e2e` | Playwright chromium (`pnpm --filter @kalio/e2e test:e2e -- --project=chromium`) |
-| `quality-gate` | Aggregator — all jobs must pass |
+| `e2e` | Playwright chromium smoke |
+| `linux-runtime` | package + smoke the Linux Node runtime and container image |
+| `full-gate` | Aggregator |
 
 ### GitHub Pages (`.github/workflows/pages.yml`)
 
@@ -330,18 +340,12 @@ flowchart LR
         MAIN["push main / mvp"]
     end
 
-    subgraph CI["ci.yml"]
-        T["tests"]
-        BE["backend"]
-        FE["frontend"]
-        AUD["audit"]
-        E2E_CI["e2e"]
+    subgraph CI["ci.yml (fast)"]
+        BE["backend x2 shards"]
+        FE["frontend x2 shards"]
         QG["quality-gate"]
-        T --> QG
         BE --> QG
         FE --> QG
-        AUD --> QG
-        E2E_CI --> QG
     end
 
     subgraph PAGES["pages.yml"]

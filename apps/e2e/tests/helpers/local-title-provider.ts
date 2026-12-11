@@ -10,6 +10,7 @@ export async function createLocalTitleProvider(request: APIRequestContext, strea
   }
   const model = `e2e-title-provider-${randomUUID()}`;
   let pendingStreams = 0;
+  const pendingBodies = new Map<string, string>();
   const server = createServer((incoming, outgoing) => {
     if (incoming.url === '/v1/models') {
       outgoing.setHeader('Content-Type', 'application/json');
@@ -31,7 +32,9 @@ export async function createLocalTitleProvider(request: APIRequestContext, strea
         const finish = () => outgoing.end(`data: ${JSON.stringify({ choices: [{ delta: { content: 'OK' } }] })}\n\ndata: [DONE]\n\n`);
         if (streamDelayMs > 0) {
           pendingStreams += 1;
-          outgoing.once('close', () => { pendingStreams -= 1; });
+          const requestId = randomUUID();
+          pendingBodies.set(requestId, body);
+          outgoing.once('close', () => { pendingStreams -= 1; pendingBodies.delete(requestId); });
           const timer = setTimeout(finish, streamDelayMs);
           outgoing.once('close', () => clearTimeout(timer));
         } else finish();
@@ -48,6 +51,7 @@ export async function createLocalTitleProvider(request: APIRequestContext, strea
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('Missing local provider port');
   let credentialId: string | null = null;
+  let executionProfileId: string;
   try {
     const response = await request.post(`${API_BASE}/credentials`, { data: {
       name: 'Local title fixture', provider: 'ollama', apiKey: 'local-fixture',
@@ -60,6 +64,7 @@ export async function createLocalTitleProvider(request: APIRequestContext, strea
       authProfileId: credentialId,
     } });
     expect(profile.ok()).toBeTruthy();
+    executionProfileId = (await profile.json() as { id: string }).id;
   } catch (error) {
     try {
       if (credentialId) await request.delete(`${API_BASE}/credentials/${credentialId}`);
@@ -69,7 +74,9 @@ export async function createLocalTitleProvider(request: APIRequestContext, strea
     }
     throw error;
   }
-  return { model, get pendingStreams() { return pendingStreams; }, async close() {
+  return { model, executionProfileId,
+    pendingStreamsFor(marker: string) { return [...pendingBodies.values()].filter(body => body.includes(marker)).length; },
+    get pendingStreams() { return pendingStreams; }, async close() {
     try {
       if (credentialId) await request.delete(`${API_BASE}/credentials/${credentialId}`);
     } finally {

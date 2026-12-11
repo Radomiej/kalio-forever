@@ -155,13 +155,14 @@ test.describe('shipped Interactive Q&A: real UI, transport and durable history',
     await selectSession(page, source.id, title);
     const session = await launch(page, '');
     ownedSessions.push(session.id);
-    const error = /Interactive Q&A requires a non-empty question/;
+    const error = /inputs must have required property 'question'/;
     await expect(page.getByText(error).first()).toBeVisible();
     await idle(request, session.id);
     await expect(page.getByTestId('gui-dsl-renderer')).toHaveCount(0);
     const results = (await messages(request, session.id)).filter((message) => message.role === 'tool_result')
-      .map((message) => JSON.parse(message.content) as { status: string; message?: string });
-    expect(results.some((result) => result.status === 'error' && error.test(result.message ?? ''))).toBe(true);
+      .map((message) => JSON.parse(message.content) as { status: string; errorCode?: string; errorMessage?: string });
+    expect(results.some((result) => result.status === 'error' && result.errorCode === 'RAAPP_INVALID_INPUT'
+      && error.test(result.errorMessage ?? ''))).toBe(true);
     expect(results.some((result) => result.status === 'ready')).toBe(false);
     await page.reload();
     await expect(page.getByText(error).first()).toBeVisible();

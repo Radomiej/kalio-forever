@@ -78,7 +78,7 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
       messages: messages.map((m) => this.buildRequestMessage(m)),
       stream: true,
       stream_options: { include_usage: true },
-      max_tokens: maxOutputTokens,
+      [this.maxOutputTokensParam()]: maxOutputTokens,
       tools: requestTools.length > 0
         ? requestTools.map((t) => ({
             type: 'function',
@@ -231,6 +231,11 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
       'Content-Type': 'application/json',
       ...buildProviderCompatHeaders(this.providerName, this.apiKey || undefined),
     };
+  }
+
+  /** Name of the output-cap request field. OpenAI's own API rejects `max_tokens` on newer models. */
+  protected maxOutputTokensParam(): 'max_tokens' | 'max_completion_tokens' {
+    return 'max_tokens';
   }
 
   protected buildThinkingParams(): Record<string, unknown> {

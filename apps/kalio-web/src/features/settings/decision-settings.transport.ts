@@ -2,7 +2,7 @@ import type { DecisionPurpose, DecisionSettings, DecisionSettingsPort } from '@k
 import { createDecisionProtectedFetcher } from './decision-protected-fetch';
 
 type SettingsPath = `/api/decision/config?purpose=${DecisionPurpose}` | '/api/decision/config' | '/api/hitl/config' | '/api/runtime/default-profile'
-  | '/api/decision/ollama/models' | '/api/decision/ollama/install' | `/api/decision/ollama/install/${string}`;
+  | '/api/updates/apply' | '/api/decision/ollama/models' | '/api/decision/ollama/install' | `/api/decision/ollama/install/${string}`;
 type Fetcher = typeof fetch;
 
 export class DecisionSettingsTransportError extends Error {
@@ -36,13 +36,14 @@ export function createDecisionSettingsRequest(rawFetcher: Fetcher = (...args) =>
   return async function request(path: SettingsPath, init: RequestInit = {}): Promise<Response> {
     const jobPath = /^\/api\/decision\/ollama\/install\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}(\/cancel)?$/.exec(path);
     const modelRoute = path === '/api/decision/ollama/models' || path === '/api/decision/ollama/install' || jobPath !== null;
-    if (!modelRoute && !/^\/api\/decision\/config(?:\?purpose=(?:tools|goals))?$/.test(path) && !['/api/hitl/config', '/api/runtime/default-profile'].includes(path)) throw new Error('Unsupported settings route.');
+    const updateRoute = path === '/api/updates/apply';
+    if (!updateRoute && !modelRoute && !/^\/api\/decision\/config(?:\?purpose=(?:tools|goals))?$/.test(path) && !['/api/hitl/config', '/api/runtime/default-profile'].includes(path)) throw new Error('Unsupported settings route.');
     const method = init.method ?? 'GET';
-    if (method !== 'GET' && method !== 'PUT') throw new Error('Unsupported settings method.');
+    if (method !== 'GET' && method !== 'PUT' && !(updateRoute && method === 'POST')) throw new Error('Unsupported settings method.');
     if (modelRoute && method !== (path === '/api/decision/ollama/install' || jobPath?.[1] ? 'PUT' : 'GET')) throw new Error('Unsupported settings method.');
     const headers = new Headers(init.headers);
     headers.delete('Authorization');
-    if (method === 'PUT') headers.set('Content-Type', 'application/json');
+    if (method === 'PUT' || method === 'POST') headers.set('Content-Type', 'application/json');
     const options: RequestInit = { ...init, method, headers, credentials: 'same-origin', redirect: 'error', cache: 'no-store' };
     const response = await fetcher(path, options);
     // Only an explicit auth rejection is safe to replay; network/5xx failures may follow a completed PUT.

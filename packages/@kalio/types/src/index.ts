@@ -215,6 +215,7 @@ export interface LLMConfig {
 
 export type LLMProviderType =
   | 'openai'
+  | 'anthropic'
   | 'openrouter'
   | 'cometapi'
   | 'xiaomimimo'

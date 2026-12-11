@@ -380,7 +380,17 @@ await cp(join(root, 'apps/kalio-api/package.json'), join(serverRoot, 'package.js
 await installFlatRuntimeDependencies();
 await stageRuntimeTypes(root, serverRoot);
 await removeLinuxOptionalArtifacts();
-if (platform === 'linux') await compressClaudeAgentSdkExecutable(join(serverRoot, 'node_modules', '@anthropic-ai', 'claude-agent-sdk-linux-x64'));
+// The Claude runtime talks to the user's installed `claude` CLI. Skip the ~300 MB native binary per platform
+// unless a build explicitly opts in (KALIO_BUNDLE_CLAUDE_BINARY=1).
+if (process.env.KALIO_BUNDLE_CLAUDE_BINARY === '1') {
+  if (platform === 'linux') await compressClaudeAgentSdkExecutable(join(serverRoot, 'node_modules', '@anthropic-ai', 'claude-agent-sdk-linux-x64'));
+} else {
+  const anthropicRoot = join(serverRoot, 'node_modules', '@anthropic-ai');
+  const anthropicEntries = await readdir(anthropicRoot, { withFileTypes: true }).catch(() => []);
+  await Promise.all(anthropicEntries
+    .filter((entry) => entry.isDirectory() && /^claude-agent-sdk-(linux|darwin|win32)/.test(entry.name))
+    .map((entry) => rm(join(anthropicRoot, entry.name), { recursive: true, force: true })));
+}
 await removeUnneededOnnxRuntimeArtifacts();
 await removeUnneededOnnxRuntimeWebArtifacts();
 await rm(join(serverRoot, 'dist'), { recursive: true, force: true });
