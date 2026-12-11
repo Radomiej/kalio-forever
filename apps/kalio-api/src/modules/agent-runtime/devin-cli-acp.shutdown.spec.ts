@@ -15,6 +15,29 @@ function attach(host: DevinAcpHost, resources: { child?: unknown; config?: unkno
 }
 
 describe('Devin ACP shutdown', () => {
+  it('retires only the poisoned branch host after its child closes, then provides a different host', async () => {
+    const registry = new DevinAcpHostRegistry({} as never);
+    const host = await registry.get('swe-2', 'poisoned');
+    const other = await registry.get('swe-2', 'other');
+    const otherClose = vi.spyOn(other, 'close');
+    const child = Object.assign(new EventEmitter(), { exitCode: null, signalCode: null, kill: vi.fn(() => true) });
+    const cleanup = vi.fn(async () => undefined);
+    attach(host, { child, config: { cleanup } });
+    let retired = false;
+    const retirement = registry.retireSession('poisoned').then(value => { retired = true; return value; });
+    await Promise.resolve();
+    expect(child.kill).toHaveBeenCalledOnce();
+    expect(retired).toBe(false);
+    expect(cleanup).not.toHaveBeenCalled();
+    child.emit('close', 0, null);
+    await expect(retirement).resolves.toBe(true);
+    expect(cleanup).toHaveBeenCalledOnce();
+    expect(await registry.get('swe-2', 'poisoned')).not.toBe(host);
+    expect(await registry.get('swe-2', 'other')).toBe(other);
+    expect(otherClose).not.toHaveBeenCalled();
+    await registry.reset();
+  });
+
   it('retains ownership after a missing close barrier times out and permits reset to retry', async () => {
     vi.useFakeTimers();
     const child = Object.assign(new EventEmitter(), { exitCode: 0, signalCode: null, kill: vi.fn(() => true) });

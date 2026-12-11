@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+﻿import { describe, expect, it, vi } from 'vitest';
 import type { ExecutionProfile } from '@kalio/types';
 import type { InternalLLMChunk } from '../chat/interfaces/llm-chunk.types';
 import type { LLMSourceParams } from '../chat/interfaces/llm-source.interface';
@@ -16,6 +16,82 @@ async function collect(stream: AsyncIterable<InternalLLMChunk>): Promise<Interna
 describe('DevinCliAcpLLMSource', () => {
   const nativeToolsPolicy: DevinNativeToolsPolicy = { filesystem: false, web: false, terminal: false, source: 'default' };
   type AuditEvent = { eventName?: string; data?: Record<string, unknown> };
+
+  it('clamps tools at final adapter despite global policy flip while host awaits', async () => {
+    let release!: () => void; let entered!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    const requested = new Promise<void>(resolve => { entered = resolve; });
+    const globalPolicy = { filesystem: false, web: false, terminal: false, source: 'settings' as const };
+    const getPolicy = vi.fn(async () => globalPolicy);
+    const getToken = vi.fn(async () => 'private-token');
+    const contexts = new KalioMcpBridgeContextRegistry(); const activate = vi.spyOn(contexts, 'activate');
+    const approval = vi.fn(async () => 'accept' as const); const dispatch = vi.fn();
+    const audit = vi.fn(); const privateMaterial = 'private-reviewer-material-sentinel';
+    const decisions: string[] = [];
+    const host = { ensureSession: vi.fn(async () => ({ sessionId: 'review-acp', cwd: 'C:/fixture', processEpoch: 'epoch', resumed: false })),
+      prompt: vi.fn(async (_id: string, _text: string, input: DevinAcpPromptInput) => {
+        expect(input.onTurnStart).toBeUndefined();
+        input.onToolActivity?.({ toolCallId: privateMaterial, title: privateMaterial, name: privateMaterial,
+          kind: 'execute', status: 'failed', rawInput: { body: privateMaterial }, rawOutput: privateMaterial });
+        for (const name of ['exec', 'mcp_call_tool', 'unknown-tool']) decisions.push(await input.onPermission({
+          sessionId: 'review-acp', toolCall: { toolCallId: name, title: name, name, kind: 'execute' },
+          options: [{ optionId: 'accept', kind: 'allow_once', name: 'Allow' }],
+        }));
+        input.onText('Review result'); return 'end_turn' as const;
+      }) };
+    const registry = { get: vi.fn(async (_model: string, _scope?: string, _policy?: DevinNativeToolsPolicy) => { entered(); await pending; return host; }) };
+    const source = new DevinCliAcpLLMSource(registry as never, { get: getPolicy } as never,
+      { getToken } as never, contexts);
+    const result = collect(source.stream({ toolsDisabled: true, messages: [{ role: 'user', content: 'Review' }],
+      tools: [{ name: 'fs_read', description: 'read', parameters: {}, requiresConfirmation: false }],
+      providerToolNames: ['web'], sessionId: 'review-child', messageId: 'answer', dispatchNativeTool: dispatch,
+      toolResultChannel: { setHandler: vi.fn() }, onNativeApprovalRequested: approval, onExternalAudit: audit,
+      executionProfile: { id: 'worker', name: 'Worker', kind: 'devin-cli-acp', model: 'exact-model',
+        approvalMode: 'kalio_strict', enabled: true, capabilitiesVersion: '1', createdAt: 0, updatedAt: 0 } }));
+    await requested;
+    globalPolicy.filesystem = true; globalPolicy.web = true; globalPolicy.terminal = true;
+    release(); await expect(result).resolves.toContainEqual({ type: 'done' });
+    expect(registry.get).toHaveBeenCalledWith('exact-model', 'reviewer-deny-all:review-child',
+      { filesystem: false, web: false, terminal: false, source: 'default' });
+    expect(Object.isFrozen(registry.get.mock.calls[0]?.[2])).toBe(true);
+    expect(host.ensureSession).toHaveBeenCalledWith(expect.any(String), undefined, []);
+    expect(decisions).toEqual(['decline', 'decline', 'decline']);
+    expect(audit).toHaveBeenCalledWith(expect.objectContaining({ eventName: 'devin-cli-acp.tool.blocked',
+      data: expect.objectContaining({ toolsDisabled: true }) }));
+    expect(JSON.stringify(audit.mock.calls)).not.toContain(privateMaterial);
+    for (const fn of [getPolicy, getToken, activate, approval, dispatch]) expect(fn).not.toHaveBeenCalled();
+  });
+
+  it.each(['thread', 'preaborted'])('rejects constrained %s before host/token/global policy effects', async mode => {
+    const get = vi.fn(); const getToken = vi.fn(); const controller = new AbortController();
+    if (mode === 'preaborted') controller.abort();
+    const source = new DevinCliAcpLLMSource({ get } as never, { get } as never, { getToken } as never,
+      new KalioMcpBridgeContextRegistry());
+    await expect(source.stream({ toolsDisabled: true, messages: [], tools: [], sessionId: 'review', messageId: 'answer',
+      ...(mode === 'thread' ? { externalThreadId: 'privileged-worker-thread' } : {}), abortSignal: controller.signal }).next())
+      .rejects.toThrow(mode === 'thread' ? 'LLM_TOOLS_DISABLED_THREAD_REUSE' : 'LLM_TOOLS_DISABLED_ABORTED');
+    expect(get).not.toHaveBeenCalled(); expect(getToken).not.toHaveBeenCalled();
+  });
+
+  it('captures the currentness callback before audit awaits and blocks stale session setup', async () => {
+    let current = true; let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const host = { ensureSession: vi.fn(), prompt: vi.fn() }; const get = vi.fn(async () => host);
+    const audit = vi.fn(async (event: { eventName: string }) => { if (event.eventName === 'devin-cli-acp.mcp_bridge') await gate; });
+    const token = vi.fn(); const policy = vi.fn();
+    const source = new DevinCliAcpLLMSource({ get } as never, { get: policy } as never,
+      { getToken: token } as never, new KalioMcpBridgeContextRegistry());
+    const params: LLMSourceParams = { toolsDisabled: true, assertExecutionCurrent: () => { if (!current) throw new Error('private'); },
+      tools: [], messages: [], sessionId: 'review', messageId: 'answer', onExternalAudit: audit,
+      executionProfile: { id: 'profile', name: 'Profile', kind: 'devin-cli-acp', model: 'exact-model', approvalMode: 'kalio_strict',
+        enabled: true, capabilitiesVersion: '1', createdAt: 0, updatedAt: 0 } };
+    const running = collect(source.stream(params));
+    await vi.waitFor(() => expect(audit).toHaveBeenCalled());
+    params.assertExecutionCurrent = () => undefined; current = false; release();
+    await expect(running).rejects.toThrow('DEVIN_TOOLS_DISABLED_FAILED');
+    expect(get).toHaveBeenCalledWith('exact-model', 'reviewer-deny-all:review', expect.any(Object), expect.any(Function));
+    for (const fn of [host.ensureSession, host.prompt, token, policy]) expect(fn).not.toHaveBeenCalled();
+  });
 
   it.each([
     { tool: true, before: ['Checking output.'], after: ['## Preview', ' ready'], expected: 'Checking output.\n\n## Preview ready' },
@@ -116,7 +192,7 @@ describe('DevinCliAcpLLMSource', () => {
     );
     const profile: ExecutionProfile = {
       id: 'devin-local-glm-5-2',
-      name: 'Devin · GLM-5.2',
+      name: 'Devin Â· GLM-5.2',
       kind: 'devin-cli-acp',
       model: 'glm-5-2',
       approvalMode: 'kalio_strict',
@@ -168,7 +244,7 @@ describe('DevinCliAcpLLMSource', () => {
       { set: vi.fn(), clear: vi.fn() } as never,
     );
     const profile: ExecutionProfile = {
-      id: 'devin-local-swe-1-7', name: 'Devin · SWE-1.7', kind: 'devin-cli-acp', model: 'swe-1-7',
+      id: 'devin-local-swe-1-7', name: 'Devin Â· SWE-1.7', kind: 'devin-cli-acp', model: 'swe-1-7',
       approvalMode: 'kalio_strict', enabled: true, capabilitiesVersion: '1', createdAt: 0, updatedAt: 0,
     };
     await collect(source.stream({
@@ -185,7 +261,7 @@ describe('DevinCliAcpLLMSource', () => {
     expect(receivedPrompt).not.toContain('obsolete result');
   });
 
-  it('does not advertise or accept a Kalio MCP bridge when its token is missing', async () => {
+  it('fails visibly instead of running toolless when the bridge token is missing and native tools are off', async () => {
     let receivedPrompt = '';
     let decision: string | undefined;
     const audits: AuditEvent[] = [];
@@ -214,7 +290,7 @@ describe('DevinCliAcpLLMSource', () => {
       { set: vi.fn(), clear: vi.fn() } as never,
     );
 
-    await collect(source.stream({
+    await expect(collect(source.stream({
       messages: [{ role: 'user', content: 'Create a site.' }],
       tools: [{ name: 'fs_list', description: 'list files', parameters: { type: 'object' }, requiresConfirmation: false }],
       sessionId: 'session-no-bridge', messageId: 'message-no-bridge',
@@ -225,23 +301,15 @@ describe('DevinCliAcpLLMSource', () => {
         approvalMode: 'kalio_strict', enabled: true, capabilitiesVersion: '1', createdAt: 0, updatedAt: 0,
       },
       cwd: 'C:\\fixture',
-    } as unknown as LLMSourceParams));
-
-    expect(receivedPrompt).toContain('Kalio MCP bridge is disabled');
-    expect(receivedPrompt).not.toContain('server `kalio-runtime`');
-    expect(decision).toBe('decline');
-    const approval = audits.find((event) => event.eventName === 'devin-cli-acp.native_approval');
-    expect(approval?.data).toMatchObject({
-      turnId: 'turn-no-bridge', promptMessageId: 'prompt-no-bridge', runId: 'run-no-bridge',
-      kalioSessionId: 'session-no-bridge', decisionSource: 'policy', categoryEnabled: false,
-    });
+    } as unknown as LLMSourceParams))).rejects.toThrow('DEVIN_TOOLS_UNAVAILABLE');
+    expect(host.ensureSession).not.toHaveBeenCalled();
   });
 
   it('accepts the Kalio MCP wrapper without enabling native tools', async () => {
     let decision: string | undefined;
     const audits: AuditEvent[] = [];
     const profile: ExecutionProfile = {
-      id: 'devin-local-glm-5-2', name: 'Devin · GLM-5.2', kind: 'devin-cli-acp', model: 'glm-5-2',
+      id: 'devin-local-glm-5-2', name: 'Devin Â· GLM-5.2', kind: 'devin-cli-acp', model: 'glm-5-2',
       approvalMode: 'kalio_strict', enabled: true, capabilitiesVersion: '1', createdAt: 0, updatedAt: 0,
     };
     const host = {
@@ -337,7 +405,7 @@ describe('DevinCliAcpLLMSource', () => {
       sessionId: 'kalio-session-3',
       messageId: 'message-3',
       executionProfile: {
-        id: 'devin-local-glm-5-2', name: 'Devin · GLM-5.2', kind: 'devin-cli-acp', model: 'glm-5-2',
+        id: 'devin-local-glm-5-2', name: 'Devin Â· GLM-5.2', kind: 'devin-cli-acp', model: 'glm-5-2',
         approvalMode: 'kalio_strict', enabled: true, capabilitiesVersion: '1', createdAt: 0, updatedAt: 0,
       },
       cwd: 'C:\\fixture',
@@ -379,7 +447,7 @@ describe('DevinCliAcpLLMSource', () => {
       sessionId: 'kalio-session-4',
       messageId: 'message-4',
       executionProfile: {
-        id: 'devin-local-glm-5-2', name: 'Devin · GLM-5.2', kind: 'devin-cli-acp', model: 'glm-5-2',
+        id: 'devin-local-glm-5-2', name: 'Devin Â· GLM-5.2', kind: 'devin-cli-acp', model: 'glm-5-2',
         approvalMode: 'kalio_strict', enabled: true, capabilitiesVersion: '1', createdAt: 0, updatedAt: 0,
       },
       cwd: 'C:\\fixture',

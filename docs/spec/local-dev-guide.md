@@ -41,6 +41,8 @@ cp .env.example .env         # optional; mock LLM works offline
 
 Launcher: `start-dev.ps1` (also exposed as root `pnpm dev`).
 
+The launcher checks API readiness at `http://127.0.0.1:3016/api/health` (or the selected backend port), so a host-specific `localhost` resolution failure cannot block frontend startup.
+
 | | |
 |---|---|
 | Backend | `nest start --watch` |
@@ -241,6 +243,11 @@ flowchart TB
 | `pnpm release:paid-tool-canary -- --safe-project-path <disposable-path> --confirm-paid --expected-provider <provider> --expected-model <model>` | One manually confirmed live `fs_write` canary with cleanup |
 | `pnpm release:demo-gate -- ...` | Mock gate, persistent live QA restart, then paid canary |
 
+The local gate runs test workspaces sequentially (`--workspace-concurrency=1`),
+with two Vitest workers within each workspace. This avoids overlapping native
+SQLite/filesystem tests with browser/jsdom suites on the same host. All selected
+tests and the final E2E launcher preflight remain required; timeouts are unchanged.
+
 ### Focused iteration
 
 ```powershell
@@ -294,16 +301,26 @@ E2E defaults: mock LLM, isolated DB under `data/playwright-stack/<runId>/`, reje
 
 ### CI (`.github/workflows/ci.yml`)
 
-Triggers: `push` to `main` / `mvp`, all `pull_request`.
+Triggers: every `push` and `pull_request`. Fast by design: no coverage, tests sharded 2x per app, each test step capped at 2 minutes.
 
 | Job | Runs |
 |---|---|
-| `tests` | `pnpm turbo run test` |
-| `backend` | api typecheck + `test:cov` |
-| `frontend` | web typecheck + `test:cov` |
+| `backend` (2 shards) | shard 1: api typecheck; both: `vitest run --shard=N/2` |
+| `frontend` (2 shards) | shard 1: web typecheck; both: `vitest run --shard=N/2` |
+| `quality-gate` | Aggregator — `backend` + `frontend` must pass |
+
+### Full tests (`.github/workflows/full-tests.yml`) — label, post-merge or manual
+
+Trigger: add the `full-tests` label to a pull request (runs on the exact PR head SHA; works on release branches), , automatically on every push to `main` and `release/**` (after a merge), or Actions → **Full tests (manual)** → Run workflow once the file is on `main`. Run before tagging a release and verify the packaged-runtime update on that SHA.
+
+| Job | Runs |
+|---|---|
+| `tests` | `pnpm turbo run test`, Playwright launcher, Linux installer/updater regressions |
+| `backend` / `frontend` | typecheck + `test:cov` coverage gates |
 | `audit` | `pnpm audit:report` |
-| `e2e` | Playwright chromium (`pnpm --filter @kalio/e2e test:e2e -- --project=chromium`) |
-| `quality-gate` | Aggregator — all jobs must pass |
+| `e2e` | Playwright chromium smoke |
+| `linux-runtime` | package + smoke the Linux Node runtime and container image |
+| `full-gate` | Aggregator |
 
 ### GitHub Pages (`.github/workflows/pages.yml`)
 
@@ -323,18 +340,12 @@ flowchart LR
         MAIN["push main / mvp"]
     end
 
-    subgraph CI["ci.yml"]
-        T["tests"]
-        BE["backend"]
-        FE["frontend"]
-        AUD["audit"]
-        E2E_CI["e2e"]
+    subgraph CI["ci.yml (fast)"]
+        BE["backend x2 shards"]
+        FE["frontend x2 shards"]
         QG["quality-gate"]
-        T --> QG
         BE --> QG
         FE --> QG
-        AUD --> QG
-        E2E_CI --> QG
     end
 
     subgraph PAGES["pages.yml"]

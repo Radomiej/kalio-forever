@@ -2,7 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { IncomingHttpHeaders, IncomingMessage, ServerResponse } from 'node:http';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
-import { CallToolRequestSchema, ListToolsRequestSchema, type Tool as McpTool } from '@modelcontextprotocol/sdk/types.js';
+import { CallToolRequestSchema, ListToolsRequestSchema, type CallToolRequest, type CallToolResult, type ServerNotification, type ServerRequest, type Tool as McpTool } from '@modelcontextprotocol/sdk/types.js';
+import type { RequestHandlerExtra } from '@modelcontextprotocol/sdk/shared/protocol.js';
 import type { ToolMeta, ToolResult } from '@kalio/types';
 import { ToolDispatchService } from '../chat/tool-dispatch.service';
 import { ChatGateway } from '../chat/chat.gateway';
@@ -12,6 +13,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { isKalioMcpBridgeEnabled } from '../../common/kalio-mcp-bridge-config';
 import { KalioMcpBridgeTokenService } from '../../database/kalio-mcp-bridge-token.service';
 import { KalioMcpBridgeContextRegistry, type KalioMcpBridgeTurnContext } from '../../common/kalio-mcp-bridge-context';
+import { readToolImage } from '../../common/utils/tool-image-content';
 
 const BLOCKED_CHILD_TOOL_NAMES = new Set([
   'run_cli_agent',
@@ -177,6 +179,30 @@ export class KalioMcpBridgeService {
 
     server.setRequestHandler(CallToolRequestSchema, async (request, extra) => {
       const toolName = request.params.name;
+      const startedAt = performance.now();
+      const label = `tool=${toolName} session=${connection.context.sessionId} request=${String(extra.requestId)}`;
+      this.logger.log(`MCP tool call start ${label}`);
+      try {
+        const result = await this.runToolCall(connection, request, extra);
+        const chars = result.content.reduce((sum, part) => sum + (part.type === 'text' ? part.text.length : 0), 0);
+        this.logger.log(`MCP tool call finish ${label} isError=${result.isError === true} chars=${chars} durationMs=${Math.round(performance.now() - startedAt)}`);
+        return result;
+      } catch (error) {
+        this.logger.warn(`MCP tool call failed ${label} durationMs=${Math.round(performance.now() - startedAt)}: ${error instanceof Error ? error.message : String(error)}`);
+        throw error;
+      }
+    });
+
+    return server;
+  }
+
+  private async runToolCall(
+    connection: BridgeConnection,
+    request: CallToolRequest,
+    extra: RequestHandlerExtra<ServerRequest, ServerNotification>,
+  ): Promise<CallToolResult> {
+    {
+      const toolName = request.params.name;
       const visible = this.visibleTools(connection);
       if (!visible.some((tool) => tool.name === toolName)) {
         return toolError(`Tool ${toolName} is not available in this Kalio bridge scope.`);
@@ -194,7 +220,7 @@ export class KalioMcpBridgeService {
       const context = this.activeContext(connection);
       const progressToken = request.params._meta?.progressToken;
       const progressAbort = new AbortController();
-      const abortSignal = AbortSignal.any([extra.signal, progressAbort.signal]);
+      const abortSignal = AbortSignal.any([extra.signal, progressAbort.signal, ...(dynamicContext?.abortSignal ? [dynamicContext.abortSignal] : [])]);
       let heartbeat: ReturnType<typeof setInterval> | undefined;
       let progress = 0;
       let notifications = Promise.resolve();
@@ -212,6 +238,7 @@ export class KalioMcpBridgeService {
       };
       abortSignal.addEventListener('abort', stopHeartbeat, { once: true });
       const onApprovalProgress = (state: 'waiting' | 'resolved') => {
+        dynamicContext?.onBridgeActivity?.({ callId, state, toolName });
         if (state === 'waiting' && progressToken !== undefined && !abortSignal.aborted) {
           stopHeartbeat();
           sendProgress('Awaiting human approval in Kalio');
@@ -225,12 +252,15 @@ export class KalioMcpBridgeService {
       };
       if (connection.context.dynamicContextRequired && dynamicContext?.dispatchNativeTool) {
         try {
+          dynamicContext.onBridgeActivity?.({ callId, state: 'started', toolName });
+          abortSignal.throwIfAborted();
           const result = await dynamicContext.dispatchNativeTool({ id: callId, name: toolName, args }, { abortSignal, onApprovalProgress });
           await notifications;
-          return toMcpResult(result);
+          return toMcpResult(result, toolName);
         } finally {
           stopHeartbeat();
           abortSignal.removeEventListener('abort', stopHeartbeat);
+          dynamicContext.onBridgeActivity?.({ callId, state: 'settled', toolName });
         }
       }
       // TODO: legacy fallback — standalone MCP clients have no owning chat runtime.
@@ -262,21 +292,20 @@ export class KalioMcpBridgeService {
         const result = await this.toolDispatch.dispatch(callId, toolName, args, streamContext, visible);
         emit('tool:result', { ...result, sessionId: context.sessionId, toolName });
         await notifications;
-        return toMcpResult(result);
+        return toMcpResult(result, toolName);
       } finally {
         stopHeartbeat();
         abortSignal.removeEventListener('abort', stopHeartbeat);
       }
-    });
-
-    return server;
+    }
   }
 
   private visibleTools(connection: BridgeConnection): ToolMeta[] {
     const allowList = this.activeContext(connection).allowedToolNames;
     return this.toolDispatch
       .getToolMetas()
-      .filter((tool) => tool.domain !== 'mcp')
+      .filter((tool) => tool.domain !== 'mcp'
+        || (connection.context.dynamicContextRequired && connection.context.allowedToolNames?.has(tool.name)))
       .filter((tool) => !BLOCKED_CHILD_TOOL_NAMES.has(tool.name))
       // A caller must opt into confirmation-gated tools explicitly. Native
       // read-only tools remain convenient for first-party MCP clients.
@@ -309,9 +338,13 @@ function toMcpTool(meta: ToolMeta): McpTool {
   };
 }
 
-function toMcpResult(result: ToolResult): { content: [{ type: 'text'; text: string }]; isError?: boolean } {
+function toMcpResult(result: ToolResult, toolName: string): CallToolResult {
   if (result.status === 'success') {
-    return { content: [{ type: 'text', text: JSON.stringify(result.data ?? null) }] };
+    const image = readToolImage(toolName, result.data);
+    return { content: [
+      { type: 'text', text: image?.text ?? JSON.stringify(result.data ?? null) },
+      ...(image?.image ? [{ type: 'image' as const, ...image.image }] : []),
+    ] };
   }
   if (result.status === 'cancelled') {
     return { content: [{ type: 'text', text: JSON.stringify(result) }] };

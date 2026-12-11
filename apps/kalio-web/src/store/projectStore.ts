@@ -6,6 +6,9 @@ interface ProjectState {
   projects: Project[];
   isLoading: boolean;
   error: string | null;
+  /** Project chosen via a sidebar quick-chat button; consumed by the launch screen while no session is active. */
+  pendingLaunchProjectId: string | null;
+  setPendingLaunchProjectId: (projectId: string | null) => void;
   setProjects: (projects: Project[]) => void;
   upsertProject: (project: Project) => void;
   loadProjects: (force?: boolean) => Promise<Project[]>;
@@ -16,6 +19,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   projects: [],
   isLoading: false,
   error: null,
+  pendingLaunchProjectId: null,
+  setPendingLaunchProjectId: (pendingLaunchProjectId) => set({ pendingLaunchProjectId }),
   setProjects: (projects) => set({ projects, error: null }),
   upsertProject: (project) => set((state) => ({
     projects: state.projects.some((item) => item.id === project.id)

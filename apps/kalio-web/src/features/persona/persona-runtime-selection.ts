@@ -9,6 +9,7 @@ export interface NativeModelOption {
 
 export const RUNTIME_KIND_LABELS: Record<PersonaRuntimeKind, string> = {
   'devin-cli-acp': 'Devin CLI (host)',
+  'devin-cli-print': 'Devin CLI (print)',
   'codex-app-server': 'ChatGPT / Codex',
   'direct-llm': 'Direct LLM',
   'claude-agent-sdk': 'Claude Code',
@@ -17,6 +18,7 @@ export const RUNTIME_KIND_LABELS: Record<PersonaRuntimeKind, string> = {
 
 const PROVIDER_LABELS: Record<string, string> = {
   openai: 'OpenAI',
+  anthropic: 'Anthropic',
   openrouter: 'OpenRouter',
   cometapi: 'CometAPI',
   xiaomimimo: 'Xiaomi MiMo',

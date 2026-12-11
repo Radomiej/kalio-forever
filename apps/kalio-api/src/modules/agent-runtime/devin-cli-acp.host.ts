@@ -1,4 +1,4 @@
-import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import { spawn } from 'node:child_process';
 import { Readable, Writable } from 'node:stream';
 import { isAbsolute } from 'node:path';
@@ -6,10 +6,14 @@ import { nanoid } from 'nanoid';
 import { createDevinCliConfig } from './devin-cli-config';
 import { suppressInheritedDevinMcp } from './devin-cli-mcp-catalog';
 import { createNdjsonFrameGuard, DevinCliAcpLifecycle } from './devin-cli-acp.lifecycle';
-import { assertDevinSessionModel, bindDevinSessionModel, devinAcpChildEnv } from './devin-cli-acp.model-selection';
+import { guardedDevinPhase, type DevinAcpPhase } from './devin-cli-acp.request-guard';
+import type { DevinAcpSession, DevinAcpPromptInput } from './devin-cli-acp.types';
+import { captureExecutionCurrent, guardedAcpRequest, runGuardedDevinPrompt, resolveDevinAcpIdleLimits,
+  type ActiveDevinTurn, type ExecutionCurrentCheck } from './devin-cli-acp.execution-guard';
+import { assertDevinSessionModel, bindDevinSessionModel, DevinModelBindingError, devinAcpChildEnv } from './devin-cli-acp.model-selection';
 import { resolveDevinCliPath } from './devin-cli-model-catalog.service';
-import { DEFAULT_DEVIN_NATIVE_TOOLS_POLICY, DEVIN_NATIVE_TOOL_CATEGORIES, type DevinNativeToolsPolicy } from './devin-native-tools';
-import { DevinCliProbeService, type DevinCliProbeStatus } from './devin-cli-probe.service';
+import { DEFAULT_DEVIN_NATIVE_TOOLS_POLICY, type DevinNativeToolsPolicy } from './devin-native-tools';
+import type { DevinCliProbeStatus } from './devin-cli-probe.service';
 import {
   client,
   methods,
@@ -22,11 +26,12 @@ import {
   type SessionNotification,
   type SessionConfigOption,
   type StopReason,
-  type ToolCallContent,
 } from '@agentclientprotocol/sdk';
 
 export { parseDevinCliProbe } from './devin-cli-probe.service';
+export { DevinAcpHostRegistry } from './devin-cli-acp.registry';
 export type { DevinCliProbe, DevinCliProbeCommand, DevinCliProbeOutput } from './devin-cli-probe.service';
+export type { DevinAcpSession, DevinAcpPromptInput, DevinAcpToolActivity } from './devin-cli-acp.types';
 
 export interface DevinCliLaunchSpec {
   command: string;
@@ -38,49 +43,21 @@ export interface DevinCliIntegrationStatus extends DevinCliProbeStatus {
   hosts: Array<{ model: string; status: 'starting' | 'online' | 'error' | 'offline'; processEpoch?: string }>;
 }
 
-export interface DevinAcpSession {
-  sessionId: string;
-  cwd: string;
-  processEpoch: string;
-  resumed: boolean;
-}
-
-export interface DevinAcpPromptInput {
-  signal?: AbortSignal;
-  onTurnStart?: () => (() => void) | void;
-  onText: (text: string) => void;
-  onThought: (text: string) => void;
-  onToolActivity?: (activity: DevinAcpToolActivity) => void;
-  onPermission: (request: RequestPermissionRequest) => Promise<'accept' | 'decline' | 'cancel'>;
-}
-
-export interface DevinAcpToolActivity {
-  toolCallId: string;
-  kind?: string | null;
-  name?: string | null;
-  title?: string | null;
-  status?: string | null;
-  rawInput?: unknown;
-  rawOutput?: unknown;
-  content?: ToolCallContent[] | null;
-}
-
 interface SessionState {
   configOptions?: SessionConfigOption[];
   cwd: string;
   processEpoch: string;
   mcpServers: McpServer[];
   tail: Promise<void>;
-  active?: ActiveTurn;
+  active?: ActiveDevinTurn;
+  /** The old session/prompt never settled after session/cancel; this ACP session must not be reused. */
+  poisoned?: boolean;
+  prompted?: boolean;
 }
 
 interface DevinSessionWorkspace {
   cwd: string;
   additionalDirectories?: string[];
-}
-
-interface ActiveTurn extends DevinAcpPromptInput {
-  rejectConnection: (error: Error) => void;
 }
 
 export function buildDevinCliLaunchSpec(model: string, executable = resolveDevinCliPath()): DevinCliLaunchSpec {
@@ -102,6 +79,7 @@ export class DevinAcpHost {
   private starting?: Promise<void>;
   private closing = false;
   private closePromise?: Promise<void>;
+  private generation = 0;
 
   constructor(readonly model: string, readonly nativePolicy: DevinNativeToolsPolicy = { ...DEFAULT_DEVIN_NATIVE_TOOLS_POLICY }) {}
 
@@ -113,44 +91,65 @@ export class DevinAcpHost {
     };
   }
 
-  async ensureSession(cwd: string, externalThreadId?: string, mcpServers: McpServer[] = []): Promise<DevinAcpSession> {
+  async ensureSession(cwd: string, externalThreadId?: string, mcpServers: McpServer[] = [], assertExecutionCurrent?: ExecutionCurrentCheck, signal?: AbortSignal): Promise<DevinAcpSession> {
+    const check = captureExecutionCurrent(assertExecutionCurrent); check?.();
+    if (check && externalThreadId !== undefined) throw new Error('EXECUTION_CURRENT_UNAVAILABLE');
     const normalizedCwd = normalizeCwd(cwd);
     const normalizedMcpServers = [...mcpServers];
-    const connection = await this.ensureConnection(normalizedMcpServers);
+    const connection = await this.ensureConnection(normalizedMcpServers, check, signal); check?.();
+    const generation = this.generation;
+    const assertSessionCurrent = () => { if (this.generation !== generation) throw new Error('DEVIN_ACP_STALE_ATTEMPT: session belongs to an old host.'); };
     const sessionWorkspace = this.buildSessionWorkspace(normalizedCwd);
     if (externalThreadId) {
       const existing = this.sessions.get(externalThreadId);
+      if (existing?.poisoned) {
+        this.logger.warn(`Devin ACP session ${externalThreadId} did not answer session/cancel; starting a fresh ACP session.`);
+        this.sessions.delete(externalThreadId);
+        const fresh = await this.ensureSession(cwd, undefined, mcpServers, assertExecutionCurrent, signal);
+        this.sessions.get(fresh.sessionId)!.prompted = true;
+        return fresh;
+      }
       if (existing) {
         if (existing.cwd !== normalizedCwd) throw new Error('Devin ACP session cannot change its working directory.');
         if (JSON.stringify(existing.mcpServers) !== JSON.stringify(normalizedMcpServers)) {
           throw new Error('Devin ACP session tool policy changed; reset the Devin host before continuing.');
         }
         if (existing.processEpoch === this.processEpoch) {
-          assertDevinSessionModel(this.model, existing.configOptions);
+          const previous = existing.tail;
+          const run = this.phase('queue', async current => { await previous; current(); }, check, signal, false)
+            .then(() => existing.poisoned ? undefined : this.phase('model-bind', bound => this.reconcileSessionModel(connection, externalThreadId, existing, bound), check, signal));
+          existing.tail = Promise.allSettled([previous, run]).then(() => undefined);
+          await run;
+          assertSessionCurrent();
+          if (existing.poisoned) return this.ensureSession(cwd, externalThreadId, mcpServers, assertExecutionCurrent, signal);
           return { sessionId: externalThreadId, cwd: normalizedCwd, processEpoch: existing.processEpoch, resumed: false };
         }
       }
-      const response = await this.restoreSession(connection, externalThreadId, sessionWorkspace, normalizedMcpServers);
-      const configOptions = await bindDevinSessionModel(connection, externalThreadId, this.model, response.configOptions, () => { this.earlyModelUpdates.delete(externalThreadId); });
-      const latestOptions = this.earlyModelUpdates.get(externalThreadId) ?? configOptions;
-      assertDevinSessionModel(this.model, latestOptions);
+      const response = await this.restoreSession(connection, externalThreadId, sessionWorkspace, normalizedMcpServers, check, signal);
+      const latestOptions = await this.phase('model-bind', async bound => {
+        const options = await bindDevinSessionModel(connection, externalThreadId, this.model, response.configOptions, () => { this.earlyModelUpdates.delete(externalThreadId); }, bound);
+        return this.rebindIfMismatched(connection, externalThreadId, this.earlyModelUpdates.get(externalThreadId) ?? options, bound);
+      }, check, signal);
       this.earlyModelUpdates.delete(externalThreadId);
+      assertSessionCurrent();
       const restoredEpoch = this.requireProcessEpoch();
-      const state: SessionState = { configOptions: latestOptions, cwd: normalizedCwd, processEpoch: restoredEpoch, mcpServers: normalizedMcpServers, tail: Promise.resolve() };
+      const state: SessionState = { configOptions: latestOptions, cwd: normalizedCwd, processEpoch: restoredEpoch, mcpServers: normalizedMcpServers, tail: Promise.resolve(), prompted: true };
       this.sessions.set(externalThreadId, state);
       return { sessionId: externalThreadId, cwd: normalizedCwd, processEpoch: restoredEpoch, resumed: true };
     }
 
-    const response = await connection.agent.request(methods.agent.session.new, {
+    const response = await this.phase('session/new', bound => guardedAcpRequest(bound, () => connection.agent.request(methods.agent.session.new, {
       ...sessionWorkspace,
       mcpServers: normalizedMcpServers,
-    });
+    })), check, signal);
     const sessionId = response.sessionId?.trim();
     if (!sessionId) throw new Error('Devin ACP did not return a session id.');
-    const configOptions = await bindDevinSessionModel(connection, sessionId, this.model, response.configOptions, () => { this.earlyModelUpdates.delete(sessionId); });
-    const latestOptions = this.earlyModelUpdates.get(sessionId) ?? configOptions;
-    assertDevinSessionModel(this.model, latestOptions);
+    const latestOptions = await this.phase('model-bind', async bound => {
+      const options = await bindDevinSessionModel(connection, sessionId, this.model, response.configOptions, () => { this.earlyModelUpdates.delete(sessionId); }, bound);
+      return this.rebindIfMismatched(connection, sessionId, this.earlyModelUpdates.get(sessionId) ?? options, bound);
+    }, check, signal);
     this.earlyModelUpdates.delete(sessionId);
+    assertSessionCurrent();
     const processEpoch = this.requireProcessEpoch();
     this.sessions.set(sessionId, { configOptions: latestOptions, cwd: normalizedCwd, processEpoch, mcpServers: normalizedMcpServers, tail: Promise.resolve() });
     return { sessionId, cwd: normalizedCwd, processEpoch, resumed: false };
@@ -161,11 +160,45 @@ export class DevinAcpHost {
     return this.capabilities.mcpCapabilities?.http === true;
   }
 
+  async restartSession(cwd: string, mcpServers: McpServer[], check?: ExecutionCurrentCheck, signal?: AbortSignal): Promise<DevinAcpSession> {
+    check?.(); signal?.throwIfAborted();
+    if ([...this.sessions.values()].some(session => session.active)) throw new Error('Devin ACP host has another active turn; automatic restart blocked.');
+    await this.close();
+    check?.(); signal?.throwIfAborted();
+    this.closing = false;
+    const session = await this.ensureSession(cwd, undefined, mcpServers, check, signal);
+    this.sessions.get(session.sessionId)!.prompted = true;
+    return session;
+  }
+
+  private phase<T>(phase: DevinAcpPhase, request: (check: ExecutionCurrentCheck) => Promise<T>, check?: ExecutionCurrentCheck, signal?: AbortSignal, invalidate = true): Promise<T> {
+    const lifecycle = this.lifecycle;
+    const generation = this.generation;
+    return guardedDevinPhase(phase, request, { check: () => {
+      check?.();
+      if (this.lifecycle !== lifecycle || this.generation !== generation) throw new Error('DEVIN_ACP_STALE_ATTEMPT: host changed during request.');
+    }, signal,
+      ...(phase === 'session/new' ? { ms: resolveDevinAcpIdleLimits().sessionNewMs } : {}),
+      invalidate: invalidate ? () => {
+        if (this.lifecycle !== lifecycle || this.generation !== generation) return;
+        if ([...this.sessions.values()].some(session => session.active)) return;
+        this.generation += 1;
+        this.status = 'error';
+        void lifecycle.dispose().catch(() => { this.logger.warn(`Devin ACP ${phase} cleanup incomplete; reset is required.`); });
+      } : undefined,
+    });
+  }
+
   async prompt(sessionId: string, prompt: string, input: DevinAcpPromptInput): Promise<StopReason> {
+    const check = captureExecutionCurrent(input.assertExecutionCurrent, input.signal); check?.();
+    const captured = check ? { ...input, assertExecutionCurrent: check } : input;
     const session = this.sessions.get(sessionId);
     if (!session) throw new Error(`Devin ACP session is not registered: ${sessionId}`);
-    const run = session.tail.then(() => this.promptNow(sessionId, prompt, input), () => this.promptNow(sessionId, prompt, input));
-    session.tail = run.then(() => undefined, () => undefined);
+    const previous = session.tail;
+    const run = this.phase('queue', async current => {
+      await previous; current();
+    }, check, input.signal, false).then(() => this.promptNow(sessionId, prompt, captured));
+    session.tail = Promise.allSettled([previous, run]).then(() => undefined);
     return run;
   }
 
@@ -177,6 +210,7 @@ export class DevinAcpHost {
   }
 
   private async closeNow(): Promise<void> {
+    this.generation += 1;
     this.closing = true;
     this.status = 'offline';
     const lifecycle = this.lifecycle;
@@ -198,36 +232,46 @@ export class DevinAcpHost {
     this.earlyModelUpdates.clear();
   }
 
-  private async ensureConnection(mcpServers: readonly McpServer[] = []): Promise<ClientConnection> {
+  private async ensureConnection(mcpServers: readonly McpServer[] = [], assertExecutionCurrent?: ExecutionCurrentCheck, signal?: AbortSignal): Promise<ClientConnection> {
+    const check = captureExecutionCurrent(assertExecutionCurrent); check?.();
+    signal?.throwIfAborted();
     if (this.closing) throw new Error('Devin ACP host is closing; acquire a new host after reset.');
     if (this.starting) {
-      await this.starting;
+      await this.phase('initialize', () => this.starting!, check, signal, false);
+      check?.();
       return this.requireConnection();
     }
     if (this.lifecycle.disposal) {
       await this.lifecycle.disposal;
-      return this.ensureConnection(mcpServers);
+      check?.();
+      return this.ensureConnection(mcpServers, check, signal);
     }
     if (this.lifecycle.usable) return this.requireConnection();
     if (this.lifecycle.hasResources) throw new Error('Devin ACP cleanup is incomplete; reset the host before continuing.');
     this.closing = false;
     this.status = 'starting';
-    this.starting = this.startConnection(mcpServers);
+    this.starting = this.startConnection(mcpServers, check, signal);
     try {
       await this.starting;
+      check?.();
       return this.requireConnection();
     } finally {
       this.starting = undefined;
     }
   }
 
-  private async startConnection(mcpServers: readonly McpServer[]): Promise<void> {
+  private async startConnection(mcpServers: readonly McpServer[], assertExecutionCurrent?: ExecutionCurrentCheck, signal?: AbortSignal): Promise<void> {
+    const authority = captureExecutionCurrent(assertExecutionCurrent);
+    const check = () => { authority?.(); signal?.throwIfAborted(); };
     const lifecycle = this.lifecycle = new DevinCliAcpLifecycle();
     try {
+      check?.();
       const spec = buildDevinCliLaunchSpec(this.model, resolveDevinCliPath());
-      const config = await createDevinCliConfig(this.model, mcpServers, this.nativePolicy, handle => { lifecycle.config = handle; });
+      const config = await createDevinCliConfig(this.model, mcpServers, this.nativePolicy, handle => { lifecycle.config = handle; }, check);
       lifecycle.config = config;
-      const suppressedCount = await suppressInheritedDevinMcp(spec.command, config, mcpServers.map(server => server.name));
+      check?.();
+      const suppressedCount = await suppressInheritedDevinMcp(spec.command, config, mcpServers.map(server => server.name), check);
+      check?.();
       this.logger.debug(`Devin ACP private MCP overlay verified (${suppressedCount} inherited entries suppressed).`);
       if (this.closing) {
         throw new Error('Devin ACP host was closed during startup.');
@@ -238,6 +282,7 @@ export class DevinAcpHost {
       // from the child cwd and select only the model on the command line.
       const processEpoch = this.processEpoch = nanoid();
       const onFailure = (reason: 'exit' | 'error' | 'closed', error: Error): void => this.handleConnectionClosed(lifecycle, processEpoch, reason, error);
+      check?.();
       const child = spawn(spec.command, spec.args, {
         env: devinAcpChildEnv(process.env),
         ...(config ? { cwd: config.cwd } : {}),
@@ -249,8 +294,11 @@ export class DevinAcpHost {
       const guardedStdout = child.stdout.pipe(createNdjsonFrameGuard());
       guardedStdout.once('error', error => onFailure('error', error));
       const app = client({ name: 'kalio' })
-        .onRequest(methods.client.session.requestPermission, ({ params }) => this.handlePermission(params))
-        .onNotification(methods.client.session.update, ({ params }) => this.handleSessionUpdate(params));
+        .onRequest(methods.client.session.requestPermission, ({ params }) => lifecycle === this.lifecycle && processEpoch === this.processEpoch
+          ? this.handlePermission(params) : { outcome: { outcome: 'cancelled' as const } })
+        .onNotification(methods.client.session.update, ({ params }) => {
+          if (lifecycle === this.lifecycle && processEpoch === this.processEpoch) this.handleSessionUpdate(params);
+        });
       const connection = app.connect(ndJsonStream(
         Writable.toWeb(child.stdin) as unknown as WritableStream<Uint8Array>,
         Readable.toWeb(guardedStdout) as unknown as ReadableStream<Uint8Array>,
@@ -258,11 +306,12 @@ export class DevinAcpHost {
       this.connection = connection;
       this.status = 'starting';
       void connection.closed.then(() => onFailure('closed', new Error('Devin ACP connection closed.')), () => onFailure('error', new Error('Devin ACP connection failed.')));
-      const response = await lifecycle.initialize(connection.agent.request(methods.agent.initialize, {
+      const response = await this.phase('initialize', bound => lifecycle.initialize(guardedAcpRequest(bound, () => connection.agent.request(methods.agent.initialize, {
         protocolVersion: PROTOCOL_VERSION,
         clientCapabilities: {},
         clientInfo: { name: 'kalio', title: 'Kalio', version: '0.1.0' },
-      }));
+      }))), check, signal);
+      check?.();
       if (this.closing || !lifecycle.usable) throw new Error('Devin ACP host was closed during startup.');
       this.capabilities = response.agentCapabilities ?? {};
       this.status = 'online';
@@ -277,16 +326,17 @@ export class DevinAcpHost {
   private buildSessionWorkspace(cwd: string): DevinSessionWorkspace {
     const configCwd = this.lifecycle.config?.cwd;
     if (!configCwd) return { cwd };
-    return this.capabilities.sessionCapabilities?.additionalDirectories !== undefined
+    const needsProjectDirectory = this.nativePolicy.filesystem || this.nativePolicy.terminal;
+    return needsProjectDirectory && this.capabilities.sessionCapabilities?.additionalDirectories !== undefined
       ? { cwd: configCwd, additionalDirectories: [cwd] }
       : { cwd: configCwd };
   }
 
-  private async restoreSession(connection: ClientConnection, sessionId: string, workspace: DevinSessionWorkspace, mcpServers: McpServer[]): Promise<{ configOptions?: SessionConfigOption[] | null }> {
+  private async restoreSession(connection: ClientConnection, sessionId: string, workspace: DevinSessionWorkspace, mcpServers: McpServer[], check?: ExecutionCurrentCheck, signal?: AbortSignal): Promise<{ configOptions?: SessionConfigOption[] | null }> {
     // Kalio already owns durable history; reattach without provider history replay.
     if (this.capabilities.sessionCapabilities?.resume) {
       try {
-        return await connection.agent.request(methods.agent.session.resume, { sessionId, ...workspace, mcpServers });
+        return await this.phase('session/resume', bound => guardedAcpRequest(bound, () => connection.agent.request(methods.agent.session.resume, { sessionId, ...workspace, mcpServers })), check, signal);
       } catch (error) {
         throw asError(error, `Devin ACP could not resume persisted session ${sessionId}.`);
       }
@@ -294,7 +344,7 @@ export class DevinAcpHost {
     // TODO: legacy fallback — load-only ACP agents cannot reattach without replay.
     if (this.capabilities.loadSession === true) {
       try {
-        return await connection.agent.request(methods.agent.session.load, { sessionId, ...workspace, mcpServers });
+        return await this.phase('session/load', bound => guardedAcpRequest(bound, () => connection.agent.request(methods.agent.session.load, { sessionId, ...workspace, mcpServers })), check, signal);
       } catch (error) {
         throw asError(error, `Devin ACP could not load persisted session ${sessionId}.`);
       }
@@ -303,41 +353,44 @@ export class DevinAcpHost {
   }
 
   private async promptNow(sessionId: string, prompt: string, input: DevinAcpPromptInput): Promise<StopReason> {
-    const connection = await this.ensureConnection();
-    const session = this.sessions.get(sessionId);
-    if (!session || session.processEpoch !== this.processEpoch) throw new Error(`Devin ACP session ${sessionId} is not active on this host.`);
-    assertDevinSessionModel(this.model, session.configOptions);
-    if (input.signal?.aborted) return 'cancelled';
-    let rejectConnection!: (error: Error) => void;
-    const connectionFailure = new Promise<never>((_, reject) => { rejectConnection = reject; });
-    const active: ActiveTurn = { ...input, rejectConnection };
-    session.active = active;
-    const releaseTurn = input.onTurnStart?.() ?? (() => undefined);
-    const abortHandler = (): void => {
-      void connection.agent.notify(methods.agent.session.cancel, { sessionId }).catch(() => undefined);
-    };
-    input.signal?.addEventListener('abort', abortHandler, { once: true });
-    try {
-      const promptRequest = connection.agent.request(methods.agent.session.prompt, {
-        sessionId,
-        prompt: [{ type: 'text', text: prompt }],
-      }, input.signal ? { cancellationSignal: input.signal } : undefined);
-      const response = await Promise.race([promptRequest, connectionFailure]);
-      return response.stopReason;
-    } catch (error) {
-      if (input.signal?.aborted) return 'cancelled';
-      throw asError(error, 'Devin ACP prompt failed.');
-    } finally {
-      releaseTurn();
-      input.signal?.removeEventListener('abort', abortHandler);
-      if (session.active === active) session.active = undefined;
+    const check = captureExecutionCurrent(input.assertExecutionCurrent, input.signal); check?.();
+    const connection = await this.ensureConnection([], check, input.signal); check?.();
+    if (input.images?.length && !this.capabilities.promptCapabilities?.image) {
+      throw new Error('This Devin runtime does not accept image attachments. Choose another runtime or remove the image.');
     }
+    const session = this.sessions.get(sessionId);
+    if (!session || session.poisoned || session.processEpoch !== this.processEpoch) throw new Error(`Devin ACP session ${sessionId} is not active on this host.`);
+    // promptNow runs on session.tail, so this rebind cannot interleave with another prompt.
+    await this.phase('model-bind', bound => this.reconcileSessionModel(connection, sessionId, session, bound), check, input.signal); check?.();
+    return runGuardedDevinPrompt(connection, session, sessionId, prompt, input, check);
+  }
+
+  /** A stale config_option_update can disagree with the setter response; re-set the same exact model once, the fresh setter response is authoritative. */
+  private async rebindIfMismatched(connection: ClientConnection, sessionId: string, options: SessionConfigOption[] | undefined, check?: ExecutionCurrentCheck): Promise<SessionConfigOption[]> {
+    try {
+      assertDevinSessionModel(this.model, options);
+      return options!;
+    } catch (error) {
+      if (!(error instanceof DevinModelBindingError) || !error.retryable) throw error;
+      this.logger.warn(`Devin ACP session ${sessionId} model state disagreed with ${this.model}; rebinding once.`);
+      return bindDevinSessionModel(connection, sessionId, this.model, options, () => { this.earlyModelUpdates.delete(sessionId); }, check);
+    }
+  }
+
+  private async reconcileSessionModel(connection: ClientConnection, sessionId: string, session: SessionState, check?: ExecutionCurrentCheck): Promise<void> {
+    if (session.active) {
+      assertDevinSessionModel(this.model, session.configOptions);
+      return;
+    }
+    session.configOptions = await this.rebindIfMismatched(connection, sessionId, session.configOptions, check);
   }
 
   private async handlePermission(params: RequestPermissionRequest): Promise<{ outcome: { outcome: 'cancelled' } | { outcome: 'selected'; optionId: string } }> {
     const session = this.sessions.get(params.sessionId);
     if (!session?.active) return { outcome: { outcome: 'cancelled' } };
-    const decision = await session.active.onPermission(params);
+    const active = session.active;
+    const decision = await active.onPermission(params);
+    if (session.active !== active) return { outcome: { outcome: 'cancelled' } };
     if (decision === 'cancel') return { outcome: { outcome: 'cancelled' } };
     const preferredKind = decision === 'accept' ? 'allow_once' : 'reject_once';
     const option = params.options.find((candidate) => candidate.kind === preferredKind)
@@ -364,6 +417,7 @@ export class DevinAcpHost {
           void this.close().catch(() => { this.logger.warn('Devin ACP model drift host shutdown failed.'); });
         }
       }
+      session.active?.onActivity?.('config_option_update');
       return;
     }
     const active = this.sessions.get(params.sessionId)?.active;
@@ -374,7 +428,11 @@ export class DevinAcpHost {
       else active.onThought(update.content.text);
       return;
     }
-    if (update.sessionUpdate === 'tool_call' || update.sessionUpdate === 'tool_call_update') {
+    if (update.sessionUpdate !== 'tool_call' && update.sessionUpdate !== 'tool_call_update') {
+      active.onActivity?.(update.sessionUpdate);
+      return;
+    }
+    {
       active.onToolActivity?.({
         toolCallId: update.toolCallId,
         kind: update.kind,
@@ -407,60 +465,6 @@ export class DevinAcpHost {
   private requireProcessEpoch(): string {
     if (!this.processEpoch) throw new Error('Devin ACP process epoch is unavailable.');
     return this.processEpoch;
-  }
-}
-
-@Injectable()
-export class DevinAcpHostRegistry implements OnModuleDestroy {
-  private readonly hosts = new Map<string, DevinAcpHost>();
-  private resetPromise?: Promise<void>;
-
-  constructor(private readonly probes: DevinCliProbeService) {}
-
-  async get(model: string, scopeKey?: string, nativePolicy: DevinNativeToolsPolicy = DEFAULT_DEVIN_NATIVE_TOOLS_POLICY): Promise<DevinAcpHost> {
-    if (this.resetPromise) await this.resetPromise;
-    const normalizedModel = model.trim();
-    if (!normalizedModel) throw new Error('Devin CLI model is required.');
-    const key = scopeKey?.trim() ? `${normalizedModel}\u0000${scopeKey.trim()}` : normalizedModel;
-    const existing = this.hosts.get(key);
-    if (existing) {
-      if (DEVIN_NATIVE_TOOL_CATEGORIES.some(category => existing.nativePolicy[category] !== nativePolicy[category])) {
-        throw new Error('Devin native tool policy changed; reset the Devin host before continuing.');
-      }
-      return existing;
-    }
-    const host = new DevinAcpHost(normalizedModel, Object.freeze({ ...nativePolicy }));
-    this.hosts.set(key, host);
-    return host;
-  }
-
-  reset(): Promise<void> {
-    if (!this.resetPromise) {
-      this.resetPromise = this.resetNow().finally(() => { this.resetPromise = undefined; });
-    }
-    return this.resetPromise;
-  }
-
-  private async resetNow(): Promise<void> {
-    const results = await Promise.allSettled([...this.hosts.entries()].map(async ([key, host]) => {
-      await host.close();
-      if (this.hosts.get(key) === host) this.hosts.delete(key);
-    }));
-    const errors = results.filter((result): result is PromiseRejectedResult => result.status === 'rejected');
-    if (errors.length) throw new AggregateError(errors.map((result) => result.reason), 'Devin ACP reset failed.');
-  }
-
-  async getStatus(refresh = false): Promise<DevinCliIntegrationStatus> {
-    const probe = await this.probes.getStatus(refresh);
-    return {
-      ...probe,
-      hostCount: this.hosts.size,
-      hosts: [...this.hosts.values()].map((host) => host.getStatus()),
-    };
-  }
-
-  async onModuleDestroy(): Promise<void> {
-    await Promise.all([...this.hosts.values()].map((host) => host.close()));
   }
 }
 

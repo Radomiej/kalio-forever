@@ -15,6 +15,7 @@ export interface RuntimeProfileLabel {
 
 const PROVIDER_LABELS: Record<string, string> = {
   openai: 'ChatGPT',
+  anthropic: 'Anthropic',
   openrouter: 'OpenRouter',
   cometapi: 'CometAPI',
   xiaomimimo: 'MiMo',
@@ -30,6 +31,7 @@ export function executionProfileProviderLabel(profile: ExecutionProfile): string
   if (profile.kind === 'claude-agent-sdk') return 'Claude Code';
   if (profile.kind === 'devin-api') return 'Devin Cloud';
   if (profile.kind === 'devin-cli-acp') return 'Devin CLI';
+  if (profile.kind === 'devin-cli-print') return 'Devin CLI (print)';
   return PROVIDER_LABELS[profile.provider?.toLowerCase() ?? ''] ?? profile.provider ?? profile.kind;
 }
 
@@ -48,6 +50,8 @@ export function resolveRuntimeProfileLabel(input: RuntimeProfileLabelInput): Run
     providerLabel = 'Codex';
   } else if (kind === 'claude-agent-sdk' || profileId === 'claude-local') {
     providerLabel = 'Claude Code';
+  } else if (kind === 'devin-cli-print') {
+    providerLabel = 'Devin CLI (print)';
   } else if (kind === 'devin-cli-acp' || profileId?.startsWith('devin-local-')) {
     providerLabel = 'Devin CLI';
   } else if (kind === 'devin-api' || profileId?.startsWith('devin-')) {

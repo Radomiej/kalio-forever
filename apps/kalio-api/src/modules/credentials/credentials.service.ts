@@ -260,9 +260,14 @@ export class CredentialsService {
       const authHeaders = buildProviderCompatHeaders(config.provider, config.apiKey || undefined);
       const res = await fetch(endpoint, { headers: authHeaders, signal: controller.signal });
       if (!res.ok) return [];
-      const json = await res.json() as { data?: { id: string }[]; models?: { id: string }[] };
+      const json = await res.json() as { data?: ProviderModelItem[]; models?: ProviderModelItem[] };
       const items = json.data ?? json.models ?? [];
-      return items.map((m) => (typeof m === 'string' ? m : m.id)).filter(Boolean);
+      // Newest first when the provider reports `created` (OpenAI, OpenRouter); otherwise keep provider order.
+      const sorted = items
+        .map((m, index) => ({ m, index }))
+        .sort((a, b) => modelCreated(b.m) - modelCreated(a.m) || a.index - b.index)
+        .map(({ m }) => m);
+      return sorted.map((m) => (typeof m === 'string' ? m : m.id)).filter(Boolean);
     } catch (err) {
       this.logger.error(
         `Failed to fetch models for ${sourceLabel ?? `provider ${config.provider}`}`,
@@ -408,4 +413,14 @@ export class CredentialsService {
       await this.upsertSetting('conversation_title_rename_every_replies', String(normalized), now);
     }
   }
+}
+
+type ProviderModelItem = string | { id: string; created?: number; created_at?: string };
+
+function modelCreated(item: ProviderModelItem): number {
+  if (typeof item !== 'object') return 0;
+  if (typeof item.created === 'number') return item.created;
+  // Anthropic reports an ISO `created_at`; normalise to epoch seconds like OpenAI's `created`.
+  const iso = typeof item.created_at === 'string' ? Date.parse(item.created_at) : Number.NaN;
+  return Number.isFinite(iso) ? Math.floor(iso / 1000) : 0;
 }

@@ -47,6 +47,14 @@ function input(slotOverride: Partial<ArchitectureRoleSlot> = {}) {
 }
 
 describe('architecture role evidence helpers', () => {
+  it.each([undefined, 'running', 'error', 'cancelled', 'success', 'completed'])('requires a confirmed mutation status (%s)', status => {
+    const evidence = summarizeToolEvidence(snapshot({ events: ['fs_write', 'fs_edit', 'vfs_write'].map((toolName, sequence) => ({
+      sequence, event: 'tool:result' as const, toolName, status,
+    })) }));
+    expect(evidence.successfulToolNames).toEqual(status === 'success' || status === 'completed'
+      ? ['fs_write', 'fs_edit', 'vfs_write'] : []);
+  });
+
   it('summarizes tool and CLI child evidence from typed stream events', () => {
     const evidence = summarizeToolEvidence(snapshot({
       events: [

@@ -1,5 +1,4 @@
 import { existsSync, statSync } from 'node:fs';
-import { createExistingMockConversation } from './helpers/existing-mock-conversation';
 import { installMockLaunchProfile, selectMockLaunchProfile } from './helpers/mock-launch-profile';
 import { expect, test, type APIRequestContext, type APIResponse, type Page } from '@playwright/test';
 import {
@@ -276,7 +275,8 @@ test.describe('Architecture chat turn projection', () => {
     expect(variantResponse.ok()).toBeTruthy();
     const variant = await variantResponse.json() as { id: string };
 
-    const session = await createExistingMockConversation(request, title);
+    await installMockLaunchProfile(page, request);
+    let sessionId: string | null = null;
     const workflowBubble = page.getByTestId('agent-turn-bubble').filter({
       has: page.getByTestId('architecture-run-timeline'),
     });
@@ -284,10 +284,16 @@ test.describe('Architecture chat turn projection', () => {
     try {
       await page.goto('/');
       await page.getByTestId('nav-talk').click();
-      await selectSession(page, session.id, title);
-
+      await page.getByTestId('new-session-btn').click();
+      await selectMockLaunchProfile(page);
       await selectArchitectureInComposer(page, variant.id);
+      const created = page.waitForResponse(response => response.request().method() === 'POST'
+        && new URL(response.url()).pathname === '/api/sessions');
       await sendMessageFromComposer(page, 'Route this through the sequential chain.');
+      const response = await created;
+      expect(response.ok()).toBeTruthy();
+      const session = await response.json() as { id: string };
+      sessionId = session.id;
 
       await expect(workflowBubble).toHaveCount(1, { timeout: 90_000 });
       await expect(page.getByTestId('architecture-run-timeline')).toBeVisible({ timeout: 90_000 });
@@ -332,15 +338,15 @@ test.describe('Architecture chat turn projection', () => {
       await expect(page.getByTestId('architecture-route-router')).toHaveCount(3);
       await expect(workflowBubble).toContainText('Router -> Pragmatist -> Router -> Innovator -> Router -> Finalizer');
     } finally {
-      await deleteSessionIfExists(request, session.id);
+      if (sessionId) await deleteSessionIfExists(request, sessionId);
       await request.delete(`${API_BASE}/architecture-registry/schemas/${variant.id}`, { timeout: 5000 }).catch(() => undefined);
     }
   });
 
   test('saves an Architect UI variant and runs it through Talk workflow mode', async ({ page, request }) => {
     test.setTimeout(240_000);
-    const title = `Architecture UI Variant E2E ${Date.now()}`;
     const variantName = `E2E UI Tool Budget ${Date.now()}`;
+    await installMockLaunchProfile(page, request);
     let sessionId: string | null = null;
     let variantId: string | null = null;
 
@@ -364,14 +370,18 @@ test.describe('Architecture chat turn projection', () => {
       variantId = variant.id;
       expect(variant.nodes?.find((node) => node.id === 'pragmatist')?.maxToolAttempts).toBe(7);
 
-      const session = await createExistingMockConversation(request, title);
-      sessionId = session.id;
-
       await page.getByTestId('nav-talk').click();
-      await selectSession(page, session.id, title);
+      await page.getByTestId('new-session-btn').click();
+      await selectMockLaunchProfile(page);
       await selectArchitectureInComposer(page, variant.id);
-      await expect(page.getByTestId('chat-architecture-select')).toHaveValue(variant.id);
+      await expect(page.getByTestId('welcome-architecture-select')).toHaveValue(variant.id);
+      const created = page.waitForResponse(response => response.request().method() === 'POST'
+        && new URL(response.url()).pathname === '/api/sessions');
       await sendMessageFromComposer(page, 'Run the UI-saved architecture variant and produce a concise final decision.');
+      const response = await created;
+      expect(response.ok()).toBeTruthy();
+      const session = await response.json() as { id: string };
+      sessionId = session.id;
 
       await expect(page.getByTestId('architecture-run-timeline')).toBeVisible({ timeout: 90_000 });
       const architectureRunId = await waitForArchitectureRunIdFromSession(request, session.id);
@@ -392,6 +402,7 @@ test.describe('Architecture chat turn projection', () => {
       expect(graph.status).toBe('completed');
       expect(graph.nodes?.some((node) => node.id === 'pragmatist')).toBe(true);
       await expect(page.getByTestId('architecture-run-timeline')).toHaveAttribute('data-status', 'completed', { timeout: 30_000 });
+      await page.screenshot({ path: test.info().outputPath('saved-variant-completed.png'), fullPage: true });
     } finally {
       if (sessionId) {
         await deleteSessionIfExists(request, sessionId);
@@ -736,7 +747,7 @@ test.describe('Architecture chat turn projection', () => {
     const projectPath = requireProjectPath();
     await installMockLaunchProfile(page, request);
     let sessionId: string | null = null;
-    let title = '';
+    let title: string;
 
     try {
       await ensureProjectForPath(request, projectPath);

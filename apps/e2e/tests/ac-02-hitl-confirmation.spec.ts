@@ -254,7 +254,7 @@ test.describe('AC-02: HITL tool confirmation', () => {
 
       await expect(page.getByTestId('confirmation-confirm-btn')).toHaveCount(0, { timeout: 10_000 });
       await expect(page.getByTestId('tool-call-chip').getByText('cancelled')).toBeVisible({ timeout: 10_000 });
-      await expect(page.getByText('Tool call was cancelled before it completed.')).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByText(/User rejected tool confirmation\. No reason was provided\./)).toBeVisible({ timeout: 10_000 });
       await expectVfsMissing(request, session.id, MOCK_VFS_WRITE_PATH);
     } finally {
       if (createdSessionId) {

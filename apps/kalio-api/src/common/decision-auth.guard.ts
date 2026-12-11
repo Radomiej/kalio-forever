@@ -13,11 +13,11 @@ export class DecisionAuthGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     if (context.getType() !== 'http') throw new UnauthorizedException({ code: 'DECISION_AUTH_REQUIRED' });
     const raw = context.switchToHttp().getRequest<Request>();
-    if (!/^\/api\/(?:decision\/config|hitl\/config|runtime\/default-profile)\/?$/.test(raw.path)) throw new UnauthorizedException({ code: 'DECISION_AUTH_REQUIRED' });
+    if (!/^\/api\/(?:decision\/config|hitl\/config|runtime\/default-profile|updates\/apply)\/?$/.test(raw.path)) throw new UnauthorizedException({ code: 'DECISION_AUTH_REQUIRED' });
     const request = decisionAuthRequest(raw);
     if (request.headers['authorization'] === undefined) this.auth.requireBrowserOrigin(request);
     if (!this.auth.isAuthorized(request)) throw new UnauthorizedException({ code: 'DECISION_AUTH_REQUIRED' });
-    if (request.method === 'PUT') this.auth.requireJson(request);
+    if (request.method === 'PUT' || request.method === 'POST') this.auth.requireJson(request);
     return true;
   }
 }

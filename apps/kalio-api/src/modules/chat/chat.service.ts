@@ -24,6 +24,7 @@ import { ExecutionProfileService } from '../agent-runtime/execution-profile.serv
 import { NativeApprovalService } from '../agent-runtime/native-approval.service';
 import { getChatErrorCode } from './chat-error.utils';
 import { createExternalAuditCallback, createNativeApprovalCallback } from './runtime-provider-callbacks';
+import { NativeApprovalPolicyService } from './native-approval-policy.service';
 import { bindExternalRuntime } from './runtime-external-binding';
 import {
   readPendingRAAppLaunchInputs,
@@ -56,6 +57,7 @@ export class ChatService {
     @Optional() private readonly runtimeScheduler?: RuntimeExecutionScheduler,
     @Optional() private readonly executionProfiles?: ExecutionProfileService,
     @Optional() private readonly nativeApprovals?: NativeApprovalService,
+    @Optional() private readonly nativeApprovalPolicy?: NativeApprovalPolicyService,
   ) {}
 
   async approveAndResumeTool(
@@ -154,6 +156,7 @@ export class ChatService {
         sessionManager: this.sessionManager, sessions: this.sessions, llmTurnRuntime: this.llmTurnRuntime, audit: this.audit,
         runJournal: this.runJournal, runtimeScheduler: this.runtimeScheduler,
         executionProfiles: this.executionProfiles, nativeApprovals: this.nativeApprovals,
+        nativeApprovalPolicy: this.nativeApprovalPolicy,
       }), version);
   }
 
@@ -252,7 +255,7 @@ export class ChatService {
           providerToolNames: assembledContext.personaConfig?.providerToolNames,
           executionProfile,
          externalThreadId: session.externalThreadId,
-          providerCompletesTurn: executionProfile?.kind === 'codex-app-server' || executionProfile?.kind === 'claude-agent-sdk' || executionProfile?.kind === 'devin-api' || executionProfile?.kind === 'devin-cli-acp',
+          providerCompletesTurn: executionProfile?.kind === 'codex-app-server' || executionProfile?.kind === 'claude-agent-sdk' || executionProfile?.kind === 'devin-api' || executionProfile?.kind === 'devin-cli-acp' || executionProfile?.kind === 'devin-cli-print',
           onExternalRuntimeLost: () => controller.abort(),
           cwd: readExecutionCwd(runtimeContext),
           onExternalThreadBound: async (externalThreadId, binding) => bindExternalRuntime({
@@ -260,6 +263,8 @@ export class ChatService {
           }),
           onNativeApprovalRequested: createNativeApprovalCallback(this.nativeApprovals, {
             sessionId, turnId, runId, emit: trackingEmit, abortSignal: controller.signal, hitlRequests: this.hitlRequests,
+            nativePolicy: this.nativeApprovalPolicy,
+            scope: { cwd: readExecutionCwd(runtimeContext), toolMetas: assembledContext.toolMetas },
           }),
           onExternalAudit: createExternalAuditCallback(this.audit, sessionId),
         abortSignal: controller.signal,

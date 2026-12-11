@@ -17,19 +17,25 @@ import { SubagentResultReplayService } from './subagent-result-replay.service';
 import { LLM_SOURCE } from './chat.tokens';
 import type { ILLMSource } from './interfaces/llm-source.interface';
 import { TurnState } from './turn-state';
-import { createWorkflowError, workflowFailureFromError } from '../../common/utils/workflow-error.util';
+import { workflowFailureFromError } from '../../common/utils/workflow-error.util';
 import { RAW_XML_TOOL_CALL_COMPAT_TOOL_NAME } from './raw-tool-call.parser';
 import { ExecutionProfileService } from '../agent-runtime/execution-profile.service';
 import { NativeApprovalService } from '../agent-runtime/native-approval.service';
 import { RuntimeExecutionScheduler } from '../agent-runtime/runtime-execution.scheduler';
 import { createRuntimeExecutionLeaseController } from '../agent-runtime/runtime-execution-lease.controller';
 import { buildSubagentProviderOptions } from './subagent-provider-options';
+import { NativeApprovalPolicyService } from './native-approval-policy.service';
 import { prepareSubagentExecution, resolveObservedSubagentScope } from './subagent-execution-scope';
 import { ProjectsService } from './projects.service';
+import { HitlRequestService } from '../hitl/hitl-request.service';
 import { failedRunResultText } from './subagent-result-text';
-import { completeSubagentRuntime } from './subagent-runtime-completion';
+import { completeSubagentRuntime, persistSubagentTerminal } from './subagent-runtime-completion';
 import { bindObservedSubagentCancellation } from './subagent-cancellation-binding';
+import { createSubagentExecutionBudget } from './subagent-execution-budget';
+import { createSubagentActivityObserver } from './subagent-execution-activity';
 import { hostReceiptIdentity } from './llm-turn-tool-execution';
+import { DevinAcpHostRegistry } from '../agent-runtime/devin-cli-acp.registry';
+import { isSubagentApprovalRejection, recoverTimedOutSubagent } from './subagent-provider-recovery';
 import {
   ActiveSubagentRunRegistry,
   type AgentRunWithDepth,
@@ -64,6 +70,9 @@ export class SubagentRuntimeService implements SubagentRuntimePort {
     @Optional() private readonly nativeApprovals?: NativeApprovalService,
     @Optional() private readonly runtimeScheduler?: RuntimeExecutionScheduler,
     @Optional() private readonly projects?: ProjectsService,
+    @Optional() private readonly hitlRequests?: HitlRequestService,
+    @Optional() private readonly nativeApprovalPolicy?: NativeApprovalPolicyService,
+    @Optional() private readonly devinHosts?: DevinAcpHostRegistry,
   ) {}
 
   stopAndDrainSessions(sessionIds: readonly string[]): Promise<void> {
@@ -75,6 +84,7 @@ export class SubagentRuntimeService implements SubagentRuntimePort {
   }
 
   async runSubagent(request: RunSubagentRequest): Promise<RunSubagentResult> {
+    request.parentSignal?.throwIfAborted();
     if (request.hostRuntimeReceiptObserver && (request.resumeTurnId || !this.runJournal)) {
       throw new Error('Host receipt runs require a durable journal and cannot replay a previous turn.');
     }
@@ -187,6 +197,8 @@ export class SubagentRuntimeService implements SubagentRuntimePort {
     if (request.hostRuntimeReceiptObserver && !promptMessageId) throw new Error('Host receipts require a persisted prompt message.');
     let hadContent = false;
     let streamedText = '';
+    let approvalRejected = false;
+    let onExecutionActivity: ReturnType<typeof createSubagentActivityObserver> = () => undefined;
     const trackingEmit = createSubagentTrackingEmit({
       emit,
       runtimeKind,
@@ -194,6 +206,10 @@ export class SubagentRuntimeService implements SubagentRuntimePort {
       turnId,
       promptMessageId: () => promptMessageId,
       onChunk: (delta) => { hadContent = true; streamedText += delta; },
+      ...(runtimeKind === 'agent-flow-branch' ? { onActivity: (event: string, data: unknown) => {
+        approvalRejected ||= isSubagentApprovalRejection(event, data);
+        onExecutionActivity(event, data);
+      } } : {}),
     });
     trackingEmit?.('agent:start', { sessionId: childSessionId, turnId, promptMessageId, agentRun });
     if (!requestedChildSessionId) {
@@ -201,6 +217,8 @@ export class SubagentRuntimeService implements SubagentRuntimePort {
     }
 
     const controller = new AbortController();
+    const parentSignal = request.parentSignal;
+    const abortFromParent = () => controller.abort(parentSignal?.reason);
     const completeActiveRun = this.activeRuns.register({
       childSessionId,
       parentSessionId: request.parentSessionId,
@@ -212,34 +230,23 @@ export class SubagentRuntimeService implements SubagentRuntimePort {
       controller,
     });
     const executionLease = this.runtimeScheduler ? createRuntimeExecutionLeaseController(this.runtimeScheduler, { projectId: childSession.projectId ?? 'system:none', priority: 'child', label: `subagent:${childSessionId}:${turnId}` }) : undefined;
-    let timeoutHandle: ReturnType<typeof setTimeout> | undefined;
+    const executionBudget = createSubagentExecutionBudget({ timeoutMs: request.timeoutMs,
+      mode: runtimeKind === 'agent-flow-branch' ? 'idle' : 'active',
+      signal: controller.signal, isCurrent: () => this.activeRuns.getStatus(childSessionId)?.turnId === turnId,
+      onExpired: error => controller.abort(error) });
+    onExecutionActivity = createSubagentActivityObserver({ sessionId: childSessionId, turnId, noteActivity: executionBudget.noteActivity,
+      ...(runtimeKind === 'agent-flow-branch' ? { beginManualToolWait: executionBudget.beginManualToolWait } : {}) });
     let journalRunId: string | undefined;
     let journalCommitted = false;
     let loopExecution: Promise<LLMAgentLoopResult> | undefined;
-    let rejectExecutionTimeout: ((error: Error) => void) | undefined;
-    const clearExecutionTimeout = () => {
-      if (timeoutHandle) {
-        clearTimeout(timeoutHandle);
-        timeoutHandle = undefined;
-      }
-    };
-    const armExecutionTimeout = () => {
-      clearExecutionTimeout();
-      timeoutHandle = setTimeout(() => {
-        const error = createWorkflowError('SUBAGENT_TIMEOUT', `Sub-agent timed out after ${request.timeoutMs}ms`, {
-          source: 'subagent-runtime',
-        });
-        controller.abort(error);
-        rejectExecutionTimeout?.(error);
-      }, request.timeoutMs);
-    };
-
     try {
+      parentSignal?.addEventListener('abort', abortFromParent, { once: true });
+      if (parentSignal?.aborted) abortFromParent();
+      controller.signal.throwIfAborted();
       await executionLease?.acquire();
-      const timeoutPromise = new Promise<never>((_, reject) => {
-        rejectExecutionTimeout = reject;
-        armExecutionTimeout();
-      });
+      controller.signal.throwIfAborted();
+      if (this.activeRuns.getStatus(childSessionId)?.turnId !== turnId) throw new Error('Sub-agent execution owner is stale.');
+      executionBudget.start();
 
       const toolPolicyRequest = {
         runtimeKind,
@@ -266,6 +273,7 @@ export class SubagentRuntimeService implements SubagentRuntimePort {
             toolPolicyRequest,
           });
 
+      controller.signal.throwIfAborted();
       const runtimeConfig = await this.llmSource.getConfig?.();
       const llmAuditData = buildSubagentLLMAuditData(runtimeConfig, assembledContext.model, observedScope ? undefined : request.model);
       const requestModel = observedScope ? undefined : request.model?.trim();
@@ -284,6 +292,7 @@ export class SubagentRuntimeService implements SubagentRuntimePort {
       const hostCancellationRecording = request.hostRuntimeReceiptObserver
         ? bindObservedSubagentCancellation(this.activeRuns, childSessionId, controller, hostReceiptIdentity({ runId: journalRunId, sessionId: childSessionId, turnId, promptMessageId })) : undefined;
 
+      controller.signal.throwIfAborted();
       const loopResult = await Promise.race([
         loopExecution = this.llmTurnRuntime.runAgentLoop({
           runtimeKind,
@@ -299,18 +308,19 @@ export class SubagentRuntimeService implements SubagentRuntimePort {
            cwd: observedScope?.cwd,
            providerToolNames: assembledContext.personaConfig?.providerToolNames,
            ...buildSubagentProviderOptions({
-            executionProfile,
-            externalThreadId: childSession.externalThreadId,
-            sessionId: childSessionId,
-             turnId,
-             runId: journalRunId,
-             abortSignal: controller.signal,
+            executionProfile, externalThreadId: childSession.externalThreadId,
+            sessionId: childSessionId, turnId, runId: journalRunId, abortSignal: controller.signal,
              onExternalRuntimeLost: () => controller.abort(),
              trackingEmit,
-            sessions: this.sessions,
-            runJournal: this.runJournal,
+             onActivity: runtimeKind === 'agent-flow-branch' ? onExecutionActivity : undefined,
+            sessions: this.sessions, runJournal: this.runJournal,
             nativeApprovals: this.nativeApprovals,
-            audit: this.audit,
+            nativeApprovalPolicy: this.nativeApprovalPolicy,
+            nativeApprovalScope: { cwd: observedScope?.cwd, toolMetas: assembledContext.toolMetas },
+            audit: this.audit, hitlRequests: this.hitlRequests,
+            beginManualToolWait: executionBudget.beginManualToolWait,
+            onNativeApprovalUnavailable: error => controller.abort(error),
+            onApprovalRejected: () => { approvalRejected = true; },
           }),
           vfsSessionId,
           agentRun,
@@ -328,6 +338,7 @@ export class SubagentRuntimeService implements SubagentRuntimePort {
           firstMessageId: `subagent-${agentRun.agentRunId}`,
           messageIdPrefix: `subagent-${agentRun.agentRunId}`,
           callbacks: {
+            ...(runtimeKind === 'agent-flow-branch' ? { beginManualToolWait: executionBudget.beginManualToolWait } : {}),
             onBeforeIteration: async (iteration, messageId, currentLimit) => {
               trackingEmit?.('agent:budget_progress', {
                 sessionId: childSessionId,
@@ -359,7 +370,7 @@ export class SubagentRuntimeService implements SubagentRuntimePort {
                 roleSlotId: typeof request.auditContext?.roleSlotId === 'string' ? request.auditContext.roleSlotId : undefined,
                 updatedAt: Date.now(),
               });
-              clearExecutionTimeout();
+              executionBudget.pauseForIterationApproval();
               const approvedLimit = await this.agentBudgetApprovals.requestAdditionalBudget(
                 {
                   sessionId: childSessionId,
@@ -383,13 +394,13 @@ export class SubagentRuntimeService implements SubagentRuntimePort {
                 },
               );
               if (approvedLimit && !controller.signal.aborted) {
-                armExecutionTimeout();
+                executionBudget.resetAfterIterationGrant();
               }
               return approvedLimit;
             },
           },
         }),
-        timeoutPromise,
+        executionBudget.expiration.then(error => { throw error; }),
       ]);
 
       const { copiedFiles, baseResultText, completionMessageId } = await completeSubagentRuntime({
@@ -397,7 +408,7 @@ export class SubagentRuntimeService implements SubagentRuntimePort {
         journalRunId, runJournal: this.runJournal, vfs: this.vfs,
         abortSignal: controller.signal,
         onJournalCommitted: () => { journalCommitted = true; },
-        persistTerminal: (id, state, context) => this.persistTerminalAssistantMessage(
+        persistTerminal: (id, state, context) => persistSubagentTerminal(this.sessionManager, this.logger,
           childSessionId, id, state, { turnId, promptMessageId }, context),
       });
 
@@ -422,7 +433,9 @@ export class SubagentRuntimeService implements SubagentRuntimePort {
         durationMs: Math.round(performance.now() - startedAt),
       };
     } catch (err) {
-      const error = err instanceof Error ? err : new Error(String(err));
+      const error = await recoverTimedOutSubagent({ error: err instanceof Error ? err : new Error(String(err)),
+        executionProfile, sessionId: childSessionId, parentSignal, controller, approvalRejected,
+        registry: this.devinHosts, sessions: this.sessions, loopExecution });
       if (request.hostRuntimeReceiptObserver) {
         controller.abort(error);
         if (loopExecution) await Promise.allSettled([loopExecution]);
@@ -433,7 +446,7 @@ export class SubagentRuntimeService implements SubagentRuntimePort {
       }
       const fallbackState = new TurnState();
       fallbackState.replaceText(failedRunResultText(error.message, streamedText.trim()));
-      if (!request.hostRuntimeReceiptObserver) await this.persistTerminalAssistantMessage(
+      if (!request.hostRuntimeReceiptObserver) await persistSubagentTerminal(this.sessionManager, this.logger,
         childSessionId,
         nanoid(),
         fallbackState,
@@ -471,26 +484,11 @@ export class SubagentRuntimeService implements SubagentRuntimePort {
       trackingEmit?.('agent:done', { sessionId: childSessionId, turnId, agentRun });
       throw error;
     } finally {
-      clearExecutionTimeout();
+      parentSignal?.removeEventListener('abort', abortFromParent);
+      executionBudget.dispose();
       executionLease?.release();
       completeActiveRun();
     }
   }
 
-  private async persistTerminalAssistantMessage(
-    sessionId: string,
-    messageId: string,
-    state: TurnState,
-    metadata: { turnId: string; promptMessageId: string },
-    context: string,
-  ): Promise<string | null> {
-    try {
-      await this.sessionManager.persistAssistantMessage(sessionId, messageId, state, metadata);
-      return messageId;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      this.logger.warn(`Failed to persist ${context} for subagent ${sessionId}: ${message}`);
-      return null;
-    }
-  }
 }

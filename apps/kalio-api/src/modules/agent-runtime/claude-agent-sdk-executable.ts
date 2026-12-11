@@ -11,13 +11,66 @@ const requireFromRuntime = createRequire(__filename);
 const defaultCacheRoot = join(tmpdir(), 'kalio-claude-agent-sdk-linux-x64');
 let executablePromise: Promise<string | undefined> | undefined;
 
+/**
+ * Finds the `claude` binary Kalio talks to. Order:
+ * 1. KALIO_CLAUDE_EXECUTABLE / CLAUDE_CODE_EXECUTABLE
+ * 2. a `claude` already installed on PATH (the normal case - the runtime package does not ship the ~300 MB native binary)
+ * 3. the bundled Linux binary, when a build opted in with KALIO_BUNDLE_CLAUDE_BINARY=1
+ * Failures are not cached, so installing Claude Code later works without restarting Kalio.
+ */
 export function resolveClaudeAgentSdkExecutable(): Promise<string | undefined> {
-  if (process.platform !== 'linux' || process.arch !== 'x64') {
-    return Promise.resolve(undefined);
-  }
-
-  executablePromise ??= resolveLinuxClaudeAgentSdkExecutable();
+  executablePromise ??= findClaudeExecutable().then(
+    (path) => {
+      if (path === undefined) executablePromise = undefined;
+      return path;
+    },
+    (error: unknown) => {
+      executablePromise = undefined;
+      throw error;
+    },
+  );
   return executablePromise;
+}
+
+async function findClaudeExecutable(): Promise<string | undefined> {
+  const installed = await findInstalledClaude();
+  if (installed) return installed;
+  if (process.platform === 'linux' && process.arch === 'x64') {
+    const bundled = await resolveBundledLinuxExecutable();
+    if (bundled) return bundled;
+  }
+  throw new Error(
+    'Claude Code CLI not found. Install it (npm i -g @anthropic-ai/claude-code, then run `claude` once to log in) '
+    + 'or set KALIO_CLAUDE_EXECUTABLE to its path.',
+  );
+}
+
+export async function findInstalledClaude(
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+): Promise<string | undefined> {
+  for (const override of [env['KALIO_CLAUDE_EXECUTABLE'], env['CLAUDE_CODE_EXECUTABLE']]) {
+    const path = override?.trim();
+    if (path && await isUsableFile(path)) return path;
+  }
+  const names = platform === 'win32' ? ['claude.exe'] : ['claude'];
+  const pathEntries = (env['PATH'] ?? env['Path'] ?? '').split(platform === 'win32' ? ';' : ':').filter(Boolean);
+  for (const directory of pathEntries) {
+    for (const name of names) {
+      const candidate = join(directory, name);
+      if (await isUsableFile(candidate)) return candidate;
+    }
+  }
+  return undefined;
+}
+
+async function resolveBundledLinuxExecutable(): Promise<string | undefined> {
+  try {
+    return await resolveLinuxClaudeAgentSdkExecutable();
+  } catch (error) {
+    if (errorCode(error) === 'MODULE_NOT_FOUND' || errorCode(error) === 'ENOENT') return undefined;
+    throw error;
+  }
 }
 
 export async function extractClaudeAgentSdkExecutable(

@@ -4,6 +4,7 @@ const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '0.0.0.0', '::1', 'ho
 
 export const PROVIDER_LABELS: Record<string, string> = {
   openai: 'OpenAI',
+  anthropic: 'Anthropic (Claude)',
   xiaomimimo: 'Xiaomi MiMo',
   deepseek: 'DeepSeek',
   cometapi: 'CometAPI',
@@ -15,6 +16,7 @@ export const PROVIDER_LABELS: Record<string, string> = {
 
 export const PROVIDER_BASE_URLS: Record<string, string> = {
   openai: 'https://api.openai.com/v1',
+  anthropic: 'https://api.anthropic.com/v1',
   xiaomimimo: 'https://token-plan-ams.xiaomimimo.com/v1',
   deepseek: 'https://api.deepseek.com/v1',
   cometapi: 'https://api.cometapi.com/v1',
@@ -26,6 +28,7 @@ export const PROVIDER_BASE_URLS: Record<string, string> = {
 
 export const PROVIDER_DEFAULT_MODELS: Record<string, string> = {
   openai: 'gpt-4o-mini',
+  anthropic: 'claude-sonnet-5-5',
   xiaomimimo: 'mimo-v2.5',
   deepseek: 'deepseek-reasoner',
   cometapi: 'gpt-4o-mini',
@@ -35,7 +38,7 @@ export const PROVIDER_DEFAULT_MODELS: Record<string, string> = {
   custom: '',
 };
 
-export const ALL_PROVIDER_TYPES = ['openai', 'xiaomimimo', 'deepseek', 'cometapi', 'openrouter', 'ollama', 'bitnet', 'custom'];
+export const ALL_PROVIDER_TYPES = ['openai', 'anthropic', 'xiaomimimo', 'deepseek', 'cometapi', 'openrouter', 'ollama', 'bitnet', 'custom'];
 
 export function isLocalBaseUrl(baseUrl?: string): boolean {
   if (!baseUrl || baseUrl.trim().length === 0) return false;

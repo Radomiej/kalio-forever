@@ -24,7 +24,7 @@ export class ArchitectureRoleExecutionPolicy {
         tools.push('spawn_cli_agent', 'message_cli_agent');
       }
       if (this.canAutoApproveProjectWrites(input.run.context)) {
-        tools.push('fs_write');
+        tools.push('fs_write', 'fs_edit');
       }
       if (this.canAutoApproveTerminal(input.run.context)) {
         tools.push('terminal_spawn');
@@ -39,7 +39,7 @@ export class ArchitectureRoleExecutionPolicy {
     if (this.isGoalGuardProofImplementer(input)) {
       const tools = ['vfs_write'];
       if (this.canAutoApproveProjectWrites(input.run.context)) {
-        tools.push('fs_write');
+        tools.push('fs_write', 'fs_edit');
       }
       return tools;
     }

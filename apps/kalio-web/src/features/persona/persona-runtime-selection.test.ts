@@ -18,8 +18,9 @@ function profile(overrides: Partial<ExecutionProfile>): ExecutionProfile {
 }
 
 describe('persona runtime selection', () => {
-  it('lists Devin CLI and Codex before the other runtime choices', () => {
-    expect(Object.keys(RUNTIME_KIND_LABELS).slice(0, 2)).toEqual(['devin-cli-acp', 'codex-app-server']);
+  it('lists both Devin CLI runtimes and Codex before the other runtime choices', () => {
+    expect(Object.keys(RUNTIME_KIND_LABELS).slice(0, 3)).toEqual(['devin-cli-acp', 'devin-cli-print', 'codex-app-server']);
+    expect(RUNTIME_KIND_LABELS['devin-cli-print']).toBe('Devin CLI (print)');
   });
 
   it('deduplicates native models and prefers the strict profile', () => {

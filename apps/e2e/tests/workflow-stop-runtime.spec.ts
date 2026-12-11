@@ -6,6 +6,7 @@ import {
   selectArchitectureInComposer,
 } from './helpers/test-config';
 import { createLocalTitleProvider } from './helpers/local-title-provider';
+import { createWorkflowRoleProfiles } from './helpers/workflow-role-profiles';
 
 const STOPPABLE_WORKFLOW_PROMPT = [
   'Evaluate the project architecture and keep the workflow running long enough for a stop request.',
@@ -39,6 +40,7 @@ test.describe('workflow stop on built QA', () => {
 
     let createdSessionId: string | null = null;
     const provider = await createLocalTitleProvider(request, 8000);
+    let roles: Awaited<ReturnType<typeof createWorkflowRoleProfiles>> | undefined;
     const stopFrames: string[] = [];
     page.on('websocket', socket => socket.on('framesent', frame => {
       const payload = String(frame.payload);
@@ -46,6 +48,11 @@ test.describe('workflow stop on built QA', () => {
     }));
 
     try {
+      roles = await createWorkflowRoleProfiles(request, 'strategic-decision-council', provider.executionProfileId);
+      const slotOverrides = roles.slotOverrides;
+      await page.route('**/api/architecture-runs/async', async route => {
+        await route.continue({ postData: JSON.stringify({ ...route.request().postDataJSON(), slotOverrides }) });
+      });
       await page.goto('/');
       await page.getByTestId('nav-talk').click();
       await page.getByTestId('new-session-btn').click();
@@ -69,6 +76,8 @@ test.describe('workflow stop on built QA', () => {
       const stopBtn = page.getByTestId('chat-stop-btn');
       await expect(stopBtn).toBeVisible({ timeout: 20_000 });
       await expect.poll(() => provider.pendingStreams).toBeGreaterThan(0);
+      const roleMarker = roles.marker;
+      await expect.poll(() => provider.pendingStreamsFor(roleMarker)).toBeGreaterThan(0);
 
       if (transport === 'delete') {
         expect(createdSessionId).not.toBeNull();
@@ -106,12 +115,15 @@ test.describe('workflow stop on built QA', () => {
       await expect(page.getByTestId('chat-queued-badge')).toHaveCount(0);
       await expect(page.getByTestId('pending-agent-bubble')).toHaveCount(0);
       expect(provider.pendingStreams).toBe(0);
+      const recovered = await request.get(`${API_BASE}/architecture-runs/${workflow.id}`);
+      expect(recovered.ok()).toBeTruthy();
+      expect(await recovered.json()).toMatchObject({ status: 'cancelled', reasonCode: 'user_stop' });
       await page.screenshot({ path: test.info().outputPath('stopped-workflow-after-reload.png'), fullPage: true });
     } finally {
       try {
         if (createdSessionId) await deleteSessionIfExists(request, createdSessionId);
       } finally {
-        await provider.close();
+        try { await roles?.close(); } finally { await provider.close(); }
       }
     }
   });

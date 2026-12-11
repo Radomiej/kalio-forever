@@ -24,6 +24,7 @@ import { MessageSubagentTool, SpawnSubagentTool, SubagentTool } from './tools/su
 import { FsReadTool } from './tools/fs-read.tool';
 import { FsListTool } from './tools/fs-list.tool';
 import { FsWriteTool } from './tools/fs-write.tool';
+import { FsEditTool } from './tools/fs-edit.tool';
 import { KVWriteTool, KVReadTool, KVListTool, KVDeleteTool } from './tools/kv.tools';
 import { GrepSearchTool, FileSearchTool } from './tools/file-search.tools';
 import { TerminalSpawnTool, TerminalListTool, TerminalOutputTool, TerminalKillTool } from './tools/terminal.tools';
@@ -72,6 +73,7 @@ describe('ToolRegistryService — all tools registered', () => {
       stub(FsReadTool),
       stub(FsListTool),
       stub(FsWriteTool),
+      stub(FsEditTool),
       stub(KVWriteTool),
       stub(KVReadTool),
       stub(KVListTool),
@@ -134,7 +136,7 @@ describe('ToolRegistryService — all tools registered', () => {
     // Subagent
     'run_subagent', 'spawn_subagent', 'message_subagent',
     // FS
-    'fs_read', 'fs_list', 'fs_write',
+    'fs_read', 'fs_list', 'fs_write', 'fs_edit',
     // KV
     'kv_write', 'kv_read', 'kv_list', 'kv_delete',
     // File search
@@ -237,6 +239,7 @@ describe('ToolRegistryService — all tools registered', () => {
     ['fs_list', 'kalio.catalog.fs-list', 'kalio.executor.fs-list'],
     ['fs_read', 'kalio.catalog.fs-read', 'kalio.executor.fs-read'],
     ['fs_write', 'kalio.catalog.fs-write', 'kalio.executor.fs-write'],
+    ['fs_edit', 'kalio.catalog.fs-edit', 'kalio.executor.fs-edit'],
     ['terminal_spawn', 'kalio.catalog.terminal-spawn', 'kalio.executor.terminal-spawn'],
     ['terminal_list', 'kalio.catalog.terminal-list', 'kalio.executor.terminal-list'],
     ['terminal_output', 'kalio.catalog.terminal-output', 'kalio.executor.terminal-output'],

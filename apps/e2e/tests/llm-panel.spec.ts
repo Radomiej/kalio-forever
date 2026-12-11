@@ -130,7 +130,7 @@ test.describe('LLMPanel E2E', () => {
       await expect(page.getByTestId('model-selector')).toHaveValue('e2e-saved-model-switch-check');
 
       await page.getByTestId('settings-tab-llm').click();
-      await expect(page.getByTestId('provider-env-mock')).toContainText('test-only fallback');
+      await expect(page.getByTestId('provider-env-mock')).toHaveCount(0);
       await expect(page.getByTestId('provider-row-env')).toHaveCount(0);
       await expect(page.getByTestId('provider-activate-env')).toHaveCount(0);
       await page.reload();

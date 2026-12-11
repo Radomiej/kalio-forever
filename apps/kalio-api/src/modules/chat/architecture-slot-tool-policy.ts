@@ -16,7 +16,7 @@ const ARCHITECTURE_TOOL_EXECUTOR_TOOL_NAMES = new Set([
   'vfs_write',
 ]);
 const ARCHITECTURE_PROJECT_READ_TOOL_NAMES = new Set(['fs_list', 'fs_read']);
-const ARCHITECTURE_PROJECT_WRITE_TOOL_NAMES = new Set(['fs_write']);
+const ARCHITECTURE_PROJECT_WRITE_TOOL_NAMES = new Set(['fs_write', 'fs_edit']);
 const ARCHITECTURE_TERMINAL_TOOL_NAMES = new Set(['terminal_spawn', 'terminal_output', 'terminal_list']);
 const ARCHITECTURE_SUBAGENT_TOOL_NAMES = new Set(['run_subagent', 'spawn_subagent', 'message_subagent']);
 const ARCHITECTURE_CLI_AGENT_TOOL_NAMES = new Set([
@@ -52,15 +52,11 @@ export function buildArchitectureSlotToolPolicy(
   const context = input.architectureContext;
   const hasLocalProjectContext = hasLocalProjectPath(context);
   const canUseCliAgents = canUseCliAgentsForSlot(context, input.slot);
-  const gateImplementationReads = isImplementationWriterSlot(input.slot)
-    && hasIncomingReadEvidence(input.incomingEvents);
   const allowed = new Set<string>();
 
   if (input.slot.slotType === 'tool_executor') {
     for (const name of ARCHITECTURE_TOOL_EXECUTOR_TOOL_NAMES) {
-      if (!gateImplementationReads || !ARCHITECTURE_BRANCH_TOOL_NAMES.has(name)) {
-        allowed.add(name);
-      }
+      allowed.add(name);
     }
     if (canUseCliAgents) {
       allowed.add('get_cli_agent_status');
@@ -72,16 +68,14 @@ export function buildArchitectureSlotToolPolicy(
       }
     }
     if (hasLocalProjectContext) {
-      if (!gateImplementationReads) {
-        for (const name of ARCHITECTURE_PROJECT_READ_TOOL_NAMES) {
-          allowed.add(name);
-        }
+      for (const name of ARCHITECTURE_PROJECT_READ_TOOL_NAMES) {
+        allowed.add(name);
       }
       for (const name of ARCHITECTURE_PROJECT_WRITE_TOOL_NAMES) {
         allowed.add(name);
       }
     }
-    if (!gateImplementationReads && hasExecutionCwd(context)) {
+    if (hasExecutionCwd(context)) {
       for (const name of ARCHITECTURE_TERMINAL_TOOL_NAMES) {
         allowed.add(name);
       }
@@ -138,6 +132,7 @@ export function buildArchitectureSlotToolPolicy(
     allowed.add('vfs_write');
     if (canAutoApproveProjectWrites(context)) {
       allowed.add('fs_write');
+      allowed.add('fs_edit');
     }
     if (hasLocalProjectContext) {
       for (const name of ARCHITECTURE_PROJECT_READ_TOOL_NAMES) {
@@ -166,28 +161,7 @@ export function buildArchitectureSlotToolPolicy(
 }
 
 function requiresConfirmationByDefault(toolName: string): boolean {
-  return toolName === 'fs_write' || toolName === 'vfs_write' || toolName === 'terminal_spawn';
-}
-
-function hasIncomingReadEvidence(events: ArchitectureExecutionEvent[] | undefined): boolean {
-  return (events ?? []).some((event) => {
-    if (!event.data || typeof event.data !== 'object' || Array.isArray(event.data)) {
-      return false;
-    }
-    const evidence = (event.data as Record<string, unknown>)['toolEvidence'];
-    if (!evidence || typeof evidence !== 'object' || Array.isArray(evidence)) {
-      return false;
-    }
-    const successfulToolNames = (evidence as Record<string, unknown>)['successfulToolNames'];
-    return Array.isArray(successfulToolNames) && successfulToolNames.some((name) => (
-      name === 'vfs_read'
-      || name === 'vfs_list'
-      || name === 'vfs_grep_search'
-      || name === 'vfs_file_search'
-      || name === 'fs_read'
-      || name === 'fs_list'
-    ));
-  });
+  return toolName === 'fs_write' || toolName === 'fs_edit' || toolName === 'vfs_write' || toolName === 'terminal_spawn';
 }
 
 function hasExecutionCwd(context: Record<string, unknown> | undefined): boolean {
