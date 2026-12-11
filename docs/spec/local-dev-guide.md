@@ -311,7 +311,7 @@ Triggers: every `push` and `pull_request`. Fast by design: no coverage, tests sh
 
 ### Full tests (`.github/workflows/full-tests.yml`) — manual
 
-Trigger: Actions → **Full tests (manual)** → Run workflow. Run before a release or after risky changes.
+Trigger: add the `full-tests` label to a pull request (runs on the exact PR head SHA; works on release branches), or Actions → **Full tests (manual)** → Run workflow once the file is on `main`. Run before tagging a release and verify the packaged-runtime update on that SHA.
 
 | Job | Runs |
 |---|---|
