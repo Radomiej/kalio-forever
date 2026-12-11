@@ -46,3 +46,23 @@ describe('Claude Agent SDK executable extraction', () => {
     }
   });
 });
+
+describe('installed Claude Code lookup', () => {
+  it('prefers an explicit override, then PATH, and returns undefined when claude is absent', async () => {
+    const { findInstalledClaude } = await import('./claude-agent-sdk-executable');
+    const root = await mkdtemp(join(tmpdir(), 'kalio-claude-path-'));
+    try {
+      const binDir = join(root, 'bin');
+      await mkdir(binDir, { recursive: true });
+      await writeFile(join(binDir, 'claude'), '#!/bin/sh\n');
+      const override = join(root, 'custom-claude');
+      await writeFile(override, '#!/bin/sh\n');
+
+      expect(await findInstalledClaude({ PATH: binDir }, 'linux')).toBe(join(binDir, 'claude'));
+      expect(await findInstalledClaude({ PATH: binDir, KALIO_CLAUDE_EXECUTABLE: override }, 'linux')).toBe(override);
+      expect(await findInstalledClaude({ PATH: join(root, 'empty') }, 'linux')).toBeUndefined();
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+});

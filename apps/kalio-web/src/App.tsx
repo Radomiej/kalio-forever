@@ -19,6 +19,7 @@ import { MemoryPage } from './features/memory/MemoryPage';
 import { LandingPage } from './features/landing/LandingPage';
 import { BackendStatusBadge } from './components/ui/BackendStatusBadge';
 import { DesktopUpdateNotice } from './features/updates/DesktopUpdateNotice';
+import { KalioUpdateNotice } from './features/updates/KalioUpdateNotice';
 import { AppNavRail } from './AppNavRail';
 import { AppSecondarySections } from './AppSecondarySections';
 import type { ActiveSection, AppViewState, MindTab, TalkTab, TalkView, ToolsTab } from './App.types';
@@ -426,6 +427,7 @@ export function App() {
       {/* Backend offline banner — only visible while the backend is unreachable */}
       <BackendStatusBadge />
       <DesktopUpdateNotice />
+      <KalioUpdateNotice />
     </div>
   );
 }

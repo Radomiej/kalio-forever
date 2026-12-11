@@ -1,7 +1,7 @@
 import type { DecisionSettings, DecisionSettingsPort } from '@kalio/types';
 import { createDecisionProtectedFetcher } from './decision-protected-fetch';
 
-type SettingsPath = '/api/decision/config' | '/api/hitl/config' | '/api/runtime/default-profile';
+type SettingsPath = '/api/decision/config' | '/api/hitl/config' | '/api/runtime/default-profile' | '/api/updates/apply';
 type Fetcher = typeof fetch;
 
 export class DecisionSettingsTransportError extends Error {
@@ -33,12 +33,12 @@ export function createDecisionSettingsRequest(rawFetcher: Fetcher = (...args) =>
     return bootstrap;
   }
   return async function request(path: SettingsPath, init: RequestInit = {}): Promise<Response> {
-    if (!['/api/decision/config', '/api/hitl/config', '/api/runtime/default-profile'].includes(path)) throw new Error('Unsupported settings route.');
+    if (!['/api/decision/config', '/api/hitl/config', '/api/runtime/default-profile', '/api/updates/apply'].includes(path)) throw new Error('Unsupported settings route.');
     const method = init.method ?? 'GET';
-    if (method !== 'GET' && method !== 'PUT') throw new Error('Unsupported settings method.');
+    if (method !== 'GET' && method !== 'PUT' && method !== 'POST') throw new Error('Unsupported settings method.');
     const headers = new Headers(init.headers);
     headers.delete('Authorization');
-    if (method === 'PUT') headers.set('Content-Type', 'application/json');
+    if (method === 'PUT' || method === 'POST') headers.set('Content-Type', 'application/json');
     const options: RequestInit = { ...init, method, headers, credentials: 'same-origin', redirect: 'error', cache: 'no-store' };
     const response = await fetcher(path, options);
     // Only an explicit auth rejection is safe to replay; network/5xx failures may follow a completed PUT.

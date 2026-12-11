@@ -10,6 +10,7 @@ import { EmbeddedUiModule } from './runtime/embedded-ui.module';
 import { KalioConfigModule } from './config/kalio-config.module';
 import { DatabaseModule } from './database/database.module';
 import { DecisionSettingsModule } from './common/decision-settings.module';
+import { UpdatesModule } from './modules/updates/updates.module';
 import { LLMModule } from './modules/llm/llm.module';
 import { PersonaModule } from './modules/persona/persona.module';
 import { ToolModule } from './modules/tool/tool.module';
@@ -82,6 +83,7 @@ const renderEmbeddedUiIndex = (_req: Request, res: Response) => {
     PersonaModule,
     CredentialsModule,
     DecisionSettingsModule,
+    UpdatesModule,
     VFSModule,
     ToolModule,
     MCPModule,
