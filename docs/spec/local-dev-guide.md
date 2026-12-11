@@ -309,9 +309,9 @@ Triggers: every `push` and `pull_request`. Fast by design: no coverage, tests sh
 | `frontend` (2 shards) | shard 1: web typecheck; both: `vitest run --shard=N/2` |
 | `quality-gate` | Aggregator — `backend` + `frontend` must pass |
 
-### Full tests (`.github/workflows/full-tests.yml`) — manual
+### Full tests (`.github/workflows/full-tests.yml`) — label, post-merge or manual
 
-Trigger: add the `full-tests` label to a pull request (runs on the exact PR head SHA; works on release branches), or Actions → **Full tests (manual)** → Run workflow once the file is on `main`. Run before tagging a release and verify the packaged-runtime update on that SHA.
+Trigger: add the `full-tests` label to a pull request (runs on the exact PR head SHA; works on release branches), , automatically on every push to `main` and `release/**` (after a merge), or Actions → **Full tests (manual)** → Run workflow once the file is on `main`. Run before tagging a release and verify the packaged-runtime update on that SHA.
 
 | Job | Runs |
 |---|---|
