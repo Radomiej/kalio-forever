@@ -37,7 +37,7 @@ test.describe('Agent budget HITL replay', () => {
 
       await expect(page.getByTestId('message-list')).toContainText('Continue until you need more tool calls.', { timeout: 10_000 });
       await expect(page.getByTestId('agent-turn-bubble')).toBeVisible({ timeout: 10_000 });
-      await expect(page.getByTestId('turn-loading-indicator')).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByTestId('pending-agent-bubble')).toBeVisible({ timeout: 10_000 });
 
       const approval = page.getByTestId('turn-budget-approval');
       await expect(approval).toContainText('Agent reached tool loop limit 60/60');
@@ -52,7 +52,7 @@ test.describe('Agent budget HITL replay', () => {
       const plusTen = approval.getByRole('button', { name: '+10', exact: true });
       await plusTen.click();
       await expect(page.getByTestId('turn-budget-approval')).toHaveCount(0);
-      await expect(page.getByTestId('turn-loading-indicator')).toBeVisible();
+      await expect(page.getByTestId('pending-agent-bubble')).toBeVisible();
     } finally {
       await request.post(`${API_BASE}/test-support/agent-budget/drop`, {
         data: {
