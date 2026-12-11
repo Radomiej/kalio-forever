@@ -17,7 +17,7 @@ export class DecisionSettingsController {
     if (!input || typeof input !== 'object' || Array.isArray(input)) throw new BadRequestException('Invalid Decision Settings.');
     const value = input as Record<string, unknown>;
     if (Object.keys(value).some((key) => !['provider', 'model', 'credentialId', 'endpoint'].includes(key))
-      || (value['provider'] !== 'openrouter' && value['provider'] !== 'typesafe' && value['provider'] !== 'custom')
+      || !['openrouter', 'typesafe', 'openai', 'local', 'custom'].includes(value['provider'] as string)
       || typeof value['model'] !== 'string' || typeof value['endpoint'] !== 'string'
       || !(value['credentialId'] === null || typeof value['credentialId'] === 'string')) {
       throw new BadRequestException('Invalid Decision Settings.');

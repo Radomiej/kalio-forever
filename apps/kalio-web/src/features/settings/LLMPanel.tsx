@@ -437,7 +437,7 @@ export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'run
           activeId={activeId}
           syncing={syncing}
           loading={loading}
-          showEnvFallback={runtimeConfig !== null}
+          showEnvFallback={runtimeConfig !== null && !activeId}
           envFallbackActive={!activeId && runtimeConfig?.source === 'env'}
           envFallbackProviderId={derived.envFallbackProviderId}
           envFallbackProviderLabel={derived.envFallbackProviderLabel}

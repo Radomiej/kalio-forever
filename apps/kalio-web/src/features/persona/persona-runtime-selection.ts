@@ -17,6 +17,7 @@ export const RUNTIME_KIND_LABELS: Record<PersonaRuntimeKind, string> = {
 
 const PROVIDER_LABELS: Record<string, string> = {
   openai: 'OpenAI',
+  anthropic: 'Anthropic',
   openrouter: 'OpenRouter',
   cometapi: 'CometAPI',
   xiaomimimo: 'Xiaomi MiMo',

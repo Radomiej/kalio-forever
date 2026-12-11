@@ -29,6 +29,7 @@ describe('llm-provider-settings', () => {
   it('keeps provider labels, defaults, and type ordering aligned with the settings UI', () => {
     expect(ALL_PROVIDER_TYPES).toEqual([
       'openai',
+      'anthropic',
       'xiaomimimo',
       'deepseek',
       'cometapi',
@@ -39,6 +40,7 @@ describe('llm-provider-settings', () => {
     ]);
     expect(PROVIDER_LABELS).toMatchObject({
       openai: 'OpenAI',
+      anthropic: 'Anthropic (Claude)',
       deepseek: 'DeepSeek',
       ollama: 'Ollama',
       bitnet: 'BitNet',
@@ -46,11 +48,13 @@ describe('llm-provider-settings', () => {
     });
     expect(PROVIDER_BASE_URLS).toMatchObject({
       openai: 'https://api.openai.com/v1',
+      anthropic: 'https://api.anthropic.com/v1',
       ollama: 'http://localhost:11434/v1',
       bitnet: 'http://localhost:8080/v1',
     });
     expect(PROVIDER_DEFAULT_MODELS).toMatchObject({
       openai: 'gpt-4o-mini',
+      anthropic: 'claude-sonnet-5-5',
       deepseek: 'deepseek-reasoner',
       bitnet: 'bitnet-b1.58-2b-4t',
     });

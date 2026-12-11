@@ -1,0 +1,207 @@
+name: Full tests (manual)
+
+# Slow, exhaustive checks: coverage gates, audit, Playwright smoke, Linux runtime packaging.
+# Run it from Actions -> "Full tests (manual)" -> Run workflow (pick the branch) before a release
+# or after risky changes. The always-on pipeline lives in ci.yml and stays under ~2 minutes of test time.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: full-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ONNXRUNTIME_NODE_INSTALL: skip
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build workspace packages
+        run: pnpm --filter @kalio/types --filter @kalio/sdk build
+
+      - name: Run workspace tests
+        run: pnpm turbo run test --filter=!@kalio/e2e
+
+      - name: Run Playwright launcher tests
+        run: pnpm --filter @kalio/e2e test
+
+      - name: Linux installer, updater and local-model harness regressions
+        run: node --test scripts/linux-installer.test.mjs scripts/linux-cli.test.mjs scripts/linux-updater.test.mjs scripts/local-model-benchmark.test.mjs scripts/runtime-dependencies.test.mjs scripts/corepack-path.test.mjs
+
+  backend:
+    runs-on: ubuntu-latest
+    env:
+      CI: 'true'
+      DATABASE_PATH: /tmp/kalio-backend-ci.db
+      MEMORY_DB_PATH: /tmp/kalio-backend-ci-memory
+      WORKSPACE_ROOT: /tmp/kalio-backend-workspace
+      CREDENTIALS_MASTER_KEY: ci-test-master-key-32-chars-minimum
+      LLM_PROVIDER: mock
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build workspace packages
+        run: pnpm --filter @kalio/types --filter @kalio/sdk build
+
+      - name: Backend typecheck
+        run: pnpm --filter kalio-api typecheck
+
+      - name: Backend coverage gate
+        run: pnpm --filter kalio-api test:cov
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Frontend typecheck
+        run: pnpm --filter kalio-web typecheck
+
+      - name: Frontend coverage gate
+        run: pnpm --filter kalio-web test:cov
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Audit gate
+        run: pnpm audit:report
+
+  e2e:
+    runs-on: ubuntu-latest
+    env:
+      CI: 'true'
+      LLM_PROVIDER: mock
+      CREDENTIALS_MASTER_KEY: ci-test-master-key-32-chars-minimum
+      KALIO_E2E_PROJECT_PATH: ${{ github.workspace }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build workspace packages
+        run: pnpm --filter @kalio/types --filter @kalio/sdk build
+
+      - name: Install Playwright browsers
+        run: pnpm --filter @kalio/e2e exec playwright install --with-deps chromium
+
+      - name: Smoke E2E gate
+        run: pnpm --filter @kalio/e2e test:e2e -- --project=chromium
+
+  linux-runtime:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build the application
+        run: pnpm build
+      - name: Package Linux Node runtime
+        run: node scripts/build-runtime-package.mjs --platform linux --runtime node --output release
+      - name: Install, start, exercise VFS and restart the packaged runtime
+        shell: bash
+        run: |
+          archive=$(find release -maxdepth 1 -name 'kalio-runtime-*-linux-x64.tar.gz' -print -quit)
+          test -n "$archive"
+          node scripts/smoke-linux-runtime.mjs --archive "$archive" --output output/linux-runtime-smoke.json
+      - name: Build and smoke-test the Linux container image
+        shell: bash
+        run: |
+          archive=$(find release -maxdepth 1 -name 'kalio-runtime-*-linux-x64.tar.gz' -print -quit)
+          test -n "$archive"
+          bash scripts/smoke-docker-runtime.sh "$archive"
+      - name: Upload the runtime smoke receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          retention-days: 3
+          name: linux-runtime-smoke
+          path: output/linux-runtime-smoke.json
+          if-no-files-found: warn
+
+  full-gate:
+    runs-on: ubuntu-latest
+    needs:
+      - tests
+      - backend
+      - frontend
+      - audit
+      - e2e
+      - linux-runtime
+    steps:
+      - name: Full test suite passed
+        run: echo 'All full-suite gates passed.'

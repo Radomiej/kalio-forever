@@ -39,6 +39,22 @@ describe('DecisionSettingsService', () => {
     }
   });
 
+  it('routes decisions through OpenAI chat completions with an OpenAI credential', async () => {
+    const { service, credentials } = setup();
+    credentials.getProviderConfigForCredential.mockResolvedValue({ provider: 'openai', apiKey: 'sk-openai' });
+    await expect(service.updateConfig({ provider: 'openai', model: 'gpt-4o-mini', credentialId: 'second', endpoint: '' })).resolves.toMatchObject({ provider: 'openai' });
+    expect(await service.resolve()).toEqual({ endpoint: 'https://api.openai.com/v1/chat/completions', model: 'gpt-4o-mini', apiKey: 'sk-openai', protocol: 'chat' });
+    credentials.getProviderConfigForCredential.mockResolvedValue({ provider: 'openrouter', apiKey: 'other' });
+    await expect(service.updateConfig({ provider: 'openai', model: 'gpt-4o-mini', credentialId: 'second', endpoint: '' })).rejects.toThrow();
+  });
+
+  it('supports a keyless local OpenAI-compatible model and normalises its chat URL', async () => {
+    const { service } = setup();
+    await service.updateConfig({ provider: 'local', model: 'llama3', credentialId: null, endpoint: 'http://127.0.0.1:11434/v1/' });
+    expect(await service.resolve()).toEqual({ endpoint: 'http://127.0.0.1:11434/v1/chat/completions', model: 'llama3', apiKey: '', protocol: 'chat' });
+    await expect(service.updateConfig({ provider: 'local', model: 'llama3', credentialId: null, endpoint: 'http://remote.example/v1' })).rejects.toThrow();
+  });
+
   it('does not replace an explicitly selected missing credential with another secret', async () => {
     const { service, values, credentials } = setup();
     values.set('decision.config', JSON.stringify({ provider: 'openrouter', model: 'typesafe/jev-1.13', credentialId: 'deleted', endpoint: '' }));

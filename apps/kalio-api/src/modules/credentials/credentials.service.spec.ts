@@ -455,4 +455,37 @@ describe('CredentialsService', () => {
       vi.unstubAllGlobals();
     });
   });
+
+  describe('model list ordering', () => {
+    it('sorts Anthropic models by their ISO created_at, newest first', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ data: [
+          { id: 'claude-old', created_at: '2025-01-01T00:00:00Z' },
+          { id: 'claude-new', created_at: '2026-06-01T00:00:00Z' },
+        ] }),
+      }));
+
+      expect(await svc.getModelsForProviderConfig({ provider: 'anthropic', apiKey: 'k', model: 'm' })).toEqual(['claude-new', 'claude-old']);
+      vi.unstubAllGlobals();
+    });
+
+    it('returns the newest models first when the provider reports `created`, keeping provider order for ties', async () => {
+      vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ data: [
+          { id: 'old', created: 100 },
+          { id: 'no-date-a' },
+          { id: 'newest', created: 300 },
+          { id: 'mid', created: 200 },
+          { id: 'no-date-b' },
+        ] }),
+      }));
+
+      const models = await svc.getModelsForProviderConfig({ provider: 'openai', apiKey: 'k', model: 'm' });
+
+      expect(models).toEqual(['newest', 'mid', 'old', 'no-date-a', 'no-date-b']);
+      vi.unstubAllGlobals();
+    });
+  });
 });

@@ -78,6 +78,26 @@ describe('DecisionSettingsPanel', () => {
     expect(screen.getByRole('button', { name: 'Save Decision Settings' })).toBeEnabled();
     expect(transport.updateConfig).not.toHaveBeenCalled();
   });
+  it('lets HITL decisions use OpenAI (OpenAI credentials only) or a local OpenAI-compatible server', async () => {
+    const user = userEvent.setup(); const transport = makeTransport();
+    vi.mocked(transport.getCredentials).mockResolvedValue([
+      { id: 'o', name: 'My OpenAI', provider: 'openai' }, { id: 'r', name: 'My OpenRouter', provider: 'openrouter' },
+    ] as never);
+    render(<DecisionSettingsPanel transport={transport} />);
+    await screen.findByLabelText('Decision provider');
+
+    fireEvent.change(screen.getByLabelText('Decision provider'), { target: { value: 'openai' } });
+    expect(screen.getByLabelText('Decision model')).toHaveValue('gpt-4o-mini');
+    expect(screen.getByRole('option', { name: 'My OpenAI' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'My OpenRouter' })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('Decision endpoint')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Decision provider'), { target: { value: 'local' } });
+    fireEvent.change(screen.getByLabelText('Decision model'), { target: { value: 'llama3.2' } });
+    fireEvent.change(screen.getByLabelText('Decision endpoint'), { target: { value: 'http://127.0.0.1:11434/v1' } });
+    await user.click(screen.getByRole('button', { name: 'Save Decision Settings' }));
+    expect(transport.updateConfig).toHaveBeenCalledWith({ provider: 'local', model: 'llama3.2', credentialId: null, endpoint: 'http://127.0.0.1:11434/v1' });
+  });
   it('prevents editing or reloading while save is pending', async () => {
     const user = userEvent.setup(); const transport = makeTransport();
     let finish!: (value: DecisionSettings) => void;
