@@ -470,3 +470,7 @@ sequenceDiagram
 | [docs/agent-skills/kalio-manual-qa.md](./agent-skills/kalio-manual-qa.md) | Manual QA from the UI |
 | [docs/QA/xiaomi-mimo-2.5-manual-qa.md](./QA/xiaomi-mimo-2.5-manual-qa.md) | Live provider QA on managed stack |
 | [agentflow-paid-run-readiness-checklist.md](./agentflow-paid-run-readiness-checklist.md) | Before paid AgentFlow runs |
+
+## Releasing
+
+Releases are cut from `main` only. To ship: run `node scripts/bump-version.mjs X.Y.Z`, merge that PR to `main`. The `Tag release` workflow tags `vX.Y.Z` automatically (skipping if the tag exists) and starts `Desktop release`. Run the `Full tests (manual)` workflow on the exact release SHA before merging the bump.

@@ -1,6 +1,12 @@
 name: Tag release
 
+# Releases are cut from `main` only. Merging a version bump (package.json) to
+# main tags it automatically; the manual dispatch is a fallback for the same
+# package.json version and refuses to run from any other branch.
 on:
+  push:
+    branches: [main]
+    paths: [package.json, .github/workflows/tag-release.yml]
   workflow_dispatch:
     inputs:
       version:
@@ -14,6 +20,7 @@ jobs:
     permissions:
       contents: write
       actions: write
+    if: github.ref == 'refs/heads/main'
     steps:
       - uses: actions/checkout@v4
 
@@ -38,14 +45,16 @@ jobs:
           fi
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Guard against existing tag
+      - name: Skip when the tag already exists
+        id: guard
         run: |
           if git ls-remote --tags origin "refs/tags/v${{ steps.release.outputs.version }}" | grep -q .; then
-            echo "Tag v${{ steps.release.outputs.version }} already exists on origin" >&2
-            exit 1
+            echo "Tag v${{ steps.release.outputs.version }} already exists - nothing to release."
+            echo "exists=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Create and push tag
+        if: steps.guard.outputs.exists != 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -53,6 +62,7 @@ jobs:
           git push origin "v${{ steps.release.outputs.version }}"
 
       - name: Trigger desktop release pipeline
+        if: steps.guard.outputs.exists != 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         # GITHUB_TOKEN pushes do not fire push-triggered workflows, so the tag
