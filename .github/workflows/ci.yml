@@ -37,7 +37,7 @@ jobs:
         run: node --test scripts/linux-installer.test.mjs scripts/linux-cli.test.mjs scripts/linux-updater.test.mjs
 
   backend:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     strategy:
       fail-fast: false
@@ -78,7 +78,7 @@ jobs:
         run: pnpm --filter kalio-api exec vitest run --shard=${{ matrix.shard }}/2
 
   frontend:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     strategy:
       fail-fast: false
@@ -115,7 +115,7 @@ jobs:
         run: pnpm --filter kalio-web exec vitest run --shard=${{ matrix.shard }}/2
 
   quality-gate:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs:
       - platform-contracts
       - backend
