@@ -42,6 +42,7 @@ if (repoPreflight.code !== 0) {
 const scriptTests = await run(process.execPath, [
   '--test',
   './scripts/stack-state.test.mjs',
+  './scripts/stack-ownership.test.mjs',
   './scripts/corepack-path.test.mjs',
   './scripts/linux-installer.test.mjs',
   './scripts/linux-cli.test.mjs',
@@ -72,6 +73,7 @@ const appTests = await run(process.execPath, [
   corepackEntrypoint,
   'pnpm',
   '-r',
+  '--workspace-concurrency=1',
   '--filter=@kalio/types',
   '--filter=kalio-api',
   '--filter=kalio-web',

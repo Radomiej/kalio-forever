@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { Logger } from '@nestjs/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
@@ -28,7 +29,7 @@ const tools: ToolMeta[] = [
   },
   {
     name: 'mcp_playwright_browser_click',
-    description: 'External MCP tools must not be exposed through the Devin native bridge.',
+    description: 'Click a browser element through the authorized Kalio turn.',
     domain: 'mcp',
     parameters: { type: 'object', properties: { selector: { type: 'string' } } },
     requiresConfirmation: true,
@@ -141,6 +142,24 @@ describe('KalioMcpBridgeService', () => {
     }
   });
 
+  it('logs start and finish with duration for each tool call so a stalled turn can be located', async () => {
+    const log = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    const client = new Client({ name: 'log-bridge-test', version: '1.0.0' });
+    const transport = new StreamableHTTPClientTransport(new URL(baseUrl), {
+      requestInit: { headers: { Authorization: 'Bearer test-bridge-token', 'x-kalio-session-id': 'session-log' } },
+    });
+    try {
+      await client.connect(transport);
+      await client.callTool({ name: 'vfs_read', arguments: { filePath: 'notes.txt' } });
+      const lines = log.mock.calls.map((call) => String(call[0]));
+      expect(lines.some((line) => /^MCP tool call start tool=vfs_read session=session-log /.test(line))).toBe(true);
+      expect(lines.some((line) => /^MCP tool call finish tool=vfs_read session=session-log .*isError=false chars=\d+ durationMs=\d+$/.test(line))).toBe(true);
+    } finally {
+      log.mockRestore();
+      await client.close();
+    }
+  });
+
   describe.each(['standalone', 'managed'] as const)('tool result serialization (%s)', (mode) => {
     it.each([
       { callId: 'cancelled-no-reason', status: 'cancelled' },
@@ -170,6 +189,28 @@ describe('KalioMcpBridgeService', () => {
         await client.close();
       }
     });
+  });
+
+  it('transports an allowed image_view result as MCP image content', async () => {
+    const imageTool = { ...tools[0]!, name: 'image_view' };
+    tools.push(imageTool);
+    const client = new Client({ name: 'image-result-test', version: '1.0.0' });
+    try {
+      dispatchSpy.mockResolvedValueOnce({ callId: 'image', status: 'success', data: {
+        output_type: 'image', path: 'images/fixture.png', image_url: 'data:image/png;base64,aGVsbG8=',
+      } });
+      await client.connect(new StreamableHTTPClientTransport(new URL(baseUrl), {
+        requestInit: { headers: { Authorization: 'Bearer test-bridge-token', 'x-kalio-tool-names': 'image_view' } },
+      }));
+      const result = await client.callTool({ name: 'image_view', arguments: { filePath: 'images/fixture.png' } });
+      expect(result.content).toEqual([
+        { type: 'text', text: JSON.stringify({ output_type: 'image', path: 'images/fixture.png' }) },
+        { type: 'image', data: 'aGVsbG8=', mimeType: 'image/png' },
+      ]);
+    } finally {
+      tools.pop();
+      await client.close();
+    }
   });
 
   it.each([
@@ -356,6 +397,33 @@ describe('KalioMcpBridgeService', () => {
     expect(nativeDispatch).toHaveBeenCalledTimes(1);
     expect(emitSessionEvent).not.toHaveBeenCalled();
     await client.close();
+  });
+
+  it('advertises an explicitly scoped external tool and executes it only through a live ACP turn', async () => {
+    const name = 'mcp_playwright_browser_click';
+    const sessionId = 'session-browser';
+    const client = new Client({ name: 'browser-bridge-test', version: '1.0.0' });
+    await client.connect(new StreamableHTTPClientTransport(new URL(baseUrl), {
+      requestInit: { headers: {
+        Authorization: 'Bearer test-bridge-token', 'x-kalio-session-id': sessionId,
+        'x-kalio-tool-names': name, 'x-kalio-bridge-client': 'devin-acp',
+      } },
+    }));
+    try {
+      expect((await client.listTools()).tools.map(tool => tool.name)).toEqual([name]);
+      const call = { name, arguments: { selector: 'button' } };
+      expect(await client.callTool(call)).toMatchObject({ isError: true });
+      const dispatchNativeTool = vi.fn(async (toolCall: { id: string }) => ({
+        callId: toolCall.id, status: 'success' as const, data: { clicked: true },
+      }));
+      contextRegistry.activate({ sessionId, dispatchNativeTool });
+      const result = await client.callTool(call);
+      expect(findTextContent(result.content)?.text).toContain('"clicked":true');
+      expect(dispatchNativeTool).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ name, args: call.arguments }), expect.any(Object),
+      );
+      expect(dispatchSpy).not.toHaveBeenCalled();
+    } finally { await client.close(); }
   });
 
   it('does not bypass durable execution when a managed context has no runtime port', async () => {

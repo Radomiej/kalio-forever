@@ -88,6 +88,13 @@ export class AllowedPathsService {
     return false;
   }
 
+  /** Enforce the session root as well as the global path registry after following junctions. */
+  async isAllowedWithinRoot(targetPath: string, rootPath: string, options: AllowedPathResolutionOptions = {}): Promise<boolean> {
+    const root = this.normalizeAndValidate(rootPath);
+    const target = this.normalizeAndValidate(targetPath, options);
+    return this.isPathWithinRoot(target, root) && await this.isAllowed(target, options);
+  }
+
   /** Get all configured roots */
   async getRoots(): Promise<string[]> {
     const rows = await this.drizzle.db.select().from(allowedPaths);

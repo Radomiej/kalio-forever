@@ -225,7 +225,7 @@ export type LLMProviderType =
   | 'custom'
   | 'mock';
 
-export type ExecutionProfileKind = 'direct-llm' | 'codex-app-server' | 'claude-agent-sdk' | 'devin-api' | 'devin-cli-acp';
+export type ExecutionProfileKind = 'direct-llm' | 'codex-app-server' | 'claude-agent-sdk' | 'devin-api' | 'devin-cli-acp' | 'devin-cli-print';
 export type ExecutionApprovalMode = 'codex_guard' | 'kalio_strict';
 
 export interface ExecutionProfile {
@@ -710,6 +710,7 @@ export const WORKFLOW_ERROR_CODES = [
   'CLI_AGENT_STOPPED',
   'SUBAGENT_TIMEOUT',
   'RAAPP_RELEASE_NOT_FOUND',
+  'ARCHITECTURE_RUN_INTERRUPTED',
   'UNKNOWN',
 ] as const;
 export type WorkflowErrorCode = (typeof WORKFLOW_ERROR_CODES)[number];
@@ -1007,17 +1008,8 @@ export interface ToolResult {
   errorMessage?: string;
 }
 
-export interface ToolConfirmationRequest {
-  requestId: string;          // unique per confirmation instance
-  toolCallId: string;         // the LLM tool call ID (matches ToolResult.callId)
-  sessionId: ID;
-  turnId?: ID;
-  promptMessageId?: ID;
-  toolName: string;
-  args: Record<string, unknown>;
-  timeoutMs: number;          // confirmation timeout in ms; 0 disables timeout
-  agentRun?: AgentRunContext;
-}
+import type { ToolConfirmationRequest } from './tool-confirmation-request';
+export type { ToolConfirmationRequest } from './tool-confirmation-request';
 
 export interface ToolConfirmationInvalidated {
   requestId: string;
@@ -1835,69 +1827,9 @@ export interface AuditRetentionStatus {
 }
 
 // ─── Image Generation ─────────────────────────────────────────────────────────
-export type ImageRefRole = 'character' | 'object' | 'style' | 'background' | 'base';
-
-export interface ImageRef {
-  vfsPath: string;
-  role: ImageRefRole;
-  label: string;
-}
-
-export type ImageDetail = 'low' | 'auto' | 'high';
-
-export interface ImageCompressionConfig {
-  enabled: boolean;
-  maxDimension: number;   // px, e.g. 1024
-  maxKb: number;          // max file size in KB, e.g. 512
-  detail: ImageDetail;
-}
-
-export type ImageProviderType = 'cometapi' | 'openai' | 'openrouter' | 'replicate' | 'auto';
-
-export interface ImageProviderConfig {
-  provider: ImageProviderType;
-  apiKey: string;
-  baseUrl?: string;
-  model?: string;
-  compression?: ImageCompressionConfig;
-}
-
-export interface ImageConfigResponse {
-  provider: ImageProviderType;
-  baseUrl?: string;
-  model?: string;
-  compression?: ImageCompressionConfig;
-  source: 'db' | 'default';
-}
-
-export interface UpdateImageConfigDto {
-  provider?: ImageProviderType;
-  apiKey?: string;
-  baseUrl?: string;
-  model?: string;
-  compression?: ImageCompressionConfig;
-}
-
-export interface ImageGenerateResult {
-  image_url: string;    // base64 data URL
-  path: string;         // VFS path where saved
-  model: string;
-  size: string;
-  format: string;
-  download_url: string;
-  message: string;
-}
-
-export interface ImageEditResult {
-  image_url: string;
-  path: string;
-  model: string;
-  refCount: number;
-  durationMs: number;
-  download_url: string;
-  message: string;
-  iteratedFrom?: string;
-}
+export * from './image';
+export * from './native-image';
+export * from './image-capabilities';
 
 export type SecurityPolicyDecision = 'allow' | 'deny' | 'ask_user';
 export type SecurityPolicyRisk = 'low' | 'medium' | 'high' | 'critical';
@@ -1936,7 +1868,7 @@ export interface SecurityPolicyResponse {
 }
 
 // Architecture Orchestration
-export type ArchitectureNodeKind = 'parallel' | 'role' | 'router' | 'artifact' | 'auto_router';
+export type ArchitectureNodeKind = 'parallel' | 'role' | 'router' | 'artifact' | 'auto_router' | 'status_router';
 export type ArchitectureNodeBehaviorMode =
   | 'fan_out_all'
   | 'choose_one'
@@ -1947,7 +1879,7 @@ export type ArchitectureNodeFanOutMode = 'parallel' | 'sequential';
 export type ArchitectureNodeScoringPolicy = 'confidence' | 'risk' | 'cost' | 'custom';
 export type ArchitectureRunStatus = 'queued' | 'running' | 'completed' | 'failed' | 'cancelled';
 export type ArchitectureExecutionMode = 'session_branches' | 'subagent_execution';
-export type ArchitectureRouteSource = 'agent' | 'router' | 'parallel' | 'runtime_fallback' | 'jev_choice';
+export type ArchitectureRouteSource = 'agent' | 'router' | 'parallel' | 'runtime_fallback' | 'jev_choice' | 'status_condition';
 export type ArchitectureEventAction =
   | 'run_created'
   | 'run_stopped'
@@ -2003,6 +1935,10 @@ export interface ArchitectureSchemaNode {
   autoRouting?: {
     confidenceThreshold: number;
     instructions: string;
+  };
+  statusRouting?: {
+    sourceNodeId: string;
+    expectedStatus: 'completed' | 'failed';
   };
   x?: number;
   y?: number;

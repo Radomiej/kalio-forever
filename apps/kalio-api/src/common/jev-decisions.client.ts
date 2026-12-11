@@ -1,6 +1,4 @@
 const JEV_TIMEOUT_MS = 8_000;
-/** Chat-completion models (esp. local ones) answer slower than the purpose-built Jev API. */
-const CHAT_TIMEOUT_MS = 45_000;
 const MAX_RESPONSE_BYTES = 65_536;
 const MAX_BATCH_QUESTIONS = 32;
 const MAX_BATCH_TEXT_LENGTH = 4096;
@@ -31,8 +29,6 @@ export interface JevDecisionRequest {
   questionId: string;
   instructions: string;
   state: Record<string, unknown>;
-  /** `chat` routes the same typed questions through an OpenAI-compatible chat-completions endpoint. */
-  protocol?: 'jev' | 'chat';
   signal?: AbortSignal;
 }
 
@@ -140,12 +136,9 @@ export class JevDecisionsClient {
     questions: Record<string, JevQuestion>,
     boundedBatch = false,
   ): Promise<JevResponse> {
-    const chat = input.protocol === 'chat';
     let requestBody: string;
     try {
-      requestBody = JSON.stringify(chat
-        ? buildChatBody(input.model, questions, input.state)
-        : { model: input.model, questions, state: input.state });
+      requestBody = JSON.stringify({ model: input.model, questions, state: input.state });
     } catch {
       throw new Error('Jev Decisions API request is not JSON serializable.');
     }
@@ -159,7 +152,7 @@ export class JevDecisionsClient {
     } else {
       input.signal?.addEventListener('abort', abortFromCaller, { once: true });
     }
-    const timeout = setTimeout(() => controller.abort(new Error('Jev request timed out.')), chat ? CHAT_TIMEOUT_MS : JEV_TIMEOUT_MS);
+    const timeout = setTimeout(() => controller.abort(new Error('Jev request timed out.')), JEV_TIMEOUT_MS);
 
     try {
       if (controller.signal.aborted) throw abortedRequest();
@@ -194,7 +187,7 @@ export class JevDecisionsClient {
       if (!isRecord(body)) {
         throw new Error('Jev Decisions API returned an invalid response.');
       }
-      return chat ? parseChatResponse(body, questions) : body;
+      return body;
     } finally {
       clearTimeout(timeout);
       input.signal?.removeEventListener('abort', abortFromCaller);
@@ -267,45 +260,4 @@ async function readBoundedResponse(response: Response, signal: AbortSignal): Pro
       if (!complete) await reader.cancel();
     } finally { reader.releaseLock(); }
   }
-}
-
-function buildChatBody(model: string, questions: Record<string, JevQuestion>, state: Record<string, unknown>): Record<string, unknown> {
-  const system = [
-    'You are a decision engine. Answer every question using only the provided state.',
-    'Reply with a single JSON object and nothing else, shaped as {"answers": {"<questionId>": ...}}.',
-    'For a question of type "noul" answer {"type":"noul","noul":<probability 0..1 that the "true" criterion holds>}.',
-    'For a question of type "choice" answer {"type":"choice","choice":"<one criteria key>","confidence":<0..1>}.',
-  ].join('\n');
-  return {
-    model,
-    temperature: 0,
-    stream: false,
-    response_format: { type: 'json_object' },
-    messages: [
-      { role: 'system', content: system },
-      { role: 'user', content: JSON.stringify({ questions, state }) },
-    ],
-  };
-}
-
-/** Converts a chat-completions reply into the Jev `{answers, model}` shape the typed readers validate. */
-function parseChatResponse(body: Record<string, unknown>, questions: Record<string, JevQuestion>): JevResponse {
-  const choices = body['choices'];
-  const message = Array.isArray(choices) && isRecord(choices[0]) ? choices[0]['message'] : undefined;
-  const content = isRecord(message) ? message['content'] : undefined;
-  if (typeof content !== 'string') throw new Error('Jev Decisions API returned an invalid response.');
-  let parsed: unknown;
-  try {
-    // Some local servers wrap JSON in a markdown fence despite response_format.
-    parsed = JSON.parse(content.trim().replace(/^```(?:json)?\s*|\s*```$/g, '')) as unknown;
-  } catch {
-    throw new Error('Jev Decisions API returned invalid JSON.');
-  }
-  const answers = isRecord(parsed) && isRecord(parsed['answers']) ? parsed['answers'] : undefined;
-  if (!answers) throw new Error('Jev Decisions API returned an invalid response.');
-  for (const id of Object.keys(questions)) {
-    const answer = answers[id];
-    if (isRecord(answer)) answer['type'] ??= questions[id]!.type;
-  }
-  return { answers, ...(typeof body['model'] === 'string' ? { model: body['model'] } : {}) };
 }

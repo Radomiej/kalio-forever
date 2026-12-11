@@ -3,7 +3,8 @@ import { ChevronDown, Plus } from 'lucide-react';
 import { useSessionStore } from '../../store/sessionStore';
 import { useAgentStore } from '../../store/agentStore';
 import { apiClient } from '../../services/apiClient';
-import type { ChatSession, Persona } from '@kalio/types';
+import type { ChatSession, Persona, Project } from '@kalio/types';
+import { useProjectStore } from '../../store/projectStore';
 import {
   activateConversationSession,
   hydrateActiveConversationSession,
@@ -195,7 +196,8 @@ export function SessionPanel({ onSelect }: { onSelect?: () => void } = {}) {
     }
   }, [getSessionMessages, sessions, setAgentTurns, setMessages, setSessionHistoryMeta]);
 
-  const createSession = async () => {
+  const createSession = async (project?: Project) => {
+    useProjectStore.getState().setPendingLaunchProjectId(project?.id ?? null);
     try {
       await startPendingSessionFromPanel({
         personaId: newPersonaId,
@@ -660,7 +662,7 @@ export function SessionPanel({ onSelect }: { onSelect?: () => void } = {}) {
       </div>
       {groupingMode === 'project' ? (
         <div className="flex-1 overflow-y-auto">
-          <ProjectSessionGroups groups={projectGroups}>
+          <ProjectSessionGroups groups={projectGroups} onNewChat={originFilter === 'agent' || originFilter === 'archived' ? undefined : (project) => void createSession(project)}>
             {(entries) => renderSessionList(entries)}
           </ProjectSessionGroups>
         </div>

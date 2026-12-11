@@ -84,8 +84,35 @@ beforeEach(() => {
 afterEach(async () => {
   children.splice(0).forEach(child => child.finish());
   for (const host of hosts.splice(0)) await host.close();
+  vi.unstubAllEnvs();
 });
 describe('ACP startup configuration guard', () => {
+  it('bounds initialize, cleans the failed process, and can start a fresh session afterwards', async () => {
+    vi.stubEnv('DEVIN_ACP_REQUEST_TIMEOUT_MS', '30');
+    mocks.initialize.mockImplementationOnce(() => new Promise(() => undefined));
+    mocks.spawn.mockImplementation(() => {
+      const child = childFixture(); children.push(child);
+      child.kill.mockImplementation(() => { child.finish(); return true; });
+      return child;
+    });
+    const host = hostFixture();
+    await expect(host.ensureSession(workspace)).rejects.toMatchObject({ phase: 'initialize', retryable: true });
+    expect(mocks.cleanup).toHaveBeenCalledOnce();
+    const fresh = await host.restartSession(workspace, []);
+    expect(fresh.sessionId).toBe('fixture'); expect(mocks.spawn).toHaveBeenCalledTimes(2);
+  });
+
+  it('Stop during config preparation never spawns the ACP process', async () => {
+    const config = deferred<DevinCliConfigHandle | undefined>(); const controller = new AbortController();
+    mocks.create.mockImplementationOnce(() => config.promise);
+    const host = hostFixture(); const result = host.ensureSession(workspace, undefined, [], undefined, controller.signal).catch(error => error);
+    await vi.waitFor(() => expect(mocks.create).toHaveBeenCalledOnce());
+    controller.abort(); config.resolve({ cwd: 'private', path: 'private/config', cleanup: mocks.cleanup, suppressMcpServers: vi.fn() });
+    expect(await result).toMatchObject({ name: 'AbortError' });
+    expect(mocks.spawn).not.toHaveBeenCalled(); expect(mocks.suppress).not.toHaveBeenCalled();
+    expect(mocks.cleanup).toHaveBeenCalledOnce();
+  });
+
   it('retains ownership when termination rejects after child close and recovers only through registry reset', async () => {
     const initializationError = new Error('initialize fixture failure');
     const termination = deferred<void>();

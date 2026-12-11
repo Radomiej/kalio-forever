@@ -3,6 +3,7 @@ import type { EmitFn } from './interfaces/stream-context.interface';
 import type { LLMSourceParams } from './interfaces/llm-source.interface';
 import type { NativeApprovalService } from '../agent-runtime/native-approval.service';
 import type { HitlRequestService } from '../hitl/hitl-request.service';
+import type { NativeApprovalPolicyService, NativeApprovalScope } from './native-approval-policy.service';
 
 export function createNativeApprovalCallback(
   nativeApprovals: NativeApprovalService | undefined,
@@ -13,6 +14,8 @@ export function createNativeApprovalCallback(
     emit: EmitFn;
     abortSignal?: AbortSignal;
     hitlRequests?: Pick<HitlRequestService, 'create' | 'resolve'>;
+    nativePolicy?: NativeApprovalPolicyService;
+    scope?: Pick<NativeApprovalScope, 'cwd' | 'toolMetas'>;
   },
 ): LLMSourceParams['onNativeApprovalRequested'] {
   if (!nativeApprovals) return undefined;
@@ -20,6 +23,9 @@ export function createNativeApprovalCallback(
     ...input,
     method,
     params,
+    evaluatePolicy: method.startsWith('item/') && input.nativePolicy ? request => input.nativePolicy!.evaluate({
+      ...input, ...input.scope, ...request,
+    }) : undefined,
     emit: (event, data) => input.emit(event, data),
     persistence: input.hitlRequests ? {
       create: async ({ id, sessionId, turnId, runId, toolCallId, payload }) => {

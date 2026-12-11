@@ -323,38 +323,3 @@ describe('JevDecisionsClient', () => {
     await expect(pending).rejects.toMatchObject({ name: 'AbortError' });
   });
 });
-
-describe('JevDecisionsClient chat protocol (OpenAI / local models)', () => {
-  afterEach(() => vi.unstubAllGlobals());
-
-  it('asks an OpenAI-compatible endpoint and maps the JSON reply to a typed noul result', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      model: 'gpt-4o-mini',
-      choices: [{ message: { content: '```json\n{"answers":{"q1":{"noul":0.9}}}\n```' } }],
-    })));
-    vi.stubGlobal('fetch', fetchMock);
-
-    const result = await new JevDecisionsClient().decideNoul({
-      endpoint: 'http://127.0.0.1:11434/v1/chat/completions', apiKey: '', model: 'llama3',
-      protocol: 'chat', questionId: 'q1', instructions: 'Allow?', state: {},
-    });
-
-    expect(result).toEqual({ probability: 0.9, model: 'gpt-4o-mini' });
-    const body = JSON.parse(String((fetchMock.mock.calls[0]?.[1] as RequestInit).body)) as Record<string, unknown>;
-    expect(body['response_format']).toEqual({ type: 'json_object' });
-    expect(body).not.toHaveProperty('questions');
-  });
-
-  it('maps a choice reply and rejects an unknown choice', async () => {
-    const reply = (choice: string) => new Response(JSON.stringify({
-      choices: [{ message: { content: JSON.stringify({ answers: { c: { choice, confidence: 0.7 } } }) } }],
-    }));
-    const client = new JevDecisionsClient();
-    const input = { endpoint: 'https://api.openai.com/v1/chat/completions', apiKey: 'k', model: 'm', protocol: 'chat' as const, questionId: 'c', instructions: 'Pick', criteria: { a: 'A', b: 'B' }, state: {} };
-
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply('a')));
-    await expect(client.decideChoice(input)).resolves.toMatchObject({ choice: 'a', confidence: 0.7 });
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(reply('zzz')));
-    await expect(client.decideChoice(input)).rejects.toThrow('invalid choice');
-  });
-});

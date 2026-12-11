@@ -17,6 +17,7 @@ const FILE_TOOL_NAMES = new Set([
   'fs_read',
   'fs_search',
   'fs_write',
+  'fs_edit',
   'grep_search',
 ]);
 

@@ -5,6 +5,137 @@ import { buildArchitectureSlotToolPolicy } from '../chat/architecture-slot-tool-
 import { ArchitectureRoleExecutorService } from './architecture-role-executor';
 import { ArchitectureRegistryService } from './architecture-registry.service';
 import { createGoalPacket, appendGoalSource } from './architecture-goal-source';
+import { DevinStructuredOutput } from '../agent-runtime/devin-structured-output';
+import { workflowFailureFromError } from '../../common/utils/workflow-error.util';
+import { ArchitectureRoleObjective } from './architecture-role-objective';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { AllowedPathsService } from '../allowed-paths/allowed-paths.service';
+import type { VFSService } from '../vfs/vfs.service';
+import { FsEditTool } from '../tool/tools/fs-edit.tool';
+import { FsReadTool } from '../tool/tools/fs-read.tool';
+
+it('bounds repeated QA visit context while retaining the latest report and handoff', () => {
+  const schema = new ArchitectureRegistryService().findOne('game-development-2');
+  const node = schema?.nodes?.find(row => row.id === 'loop-qa');
+  const slot = schema?.roleSlots.find(row => row.id === node?.roleSlotId);
+  if (!schema || !node || !slot) throw new Error('Expected Core Loop QA');
+  const reports: ArchitectureExecutionEvent[] = Array.from({ length: 110 }, (_, sequence) => ({
+    id: `qa-${sequence}`, runId: 'run', sequence, createdAt: sequence,
+    type: 'participant_output', nodeId: 'input-qa',
+    message: `QA visit ${sequence}: ${'Browser evidence. '.repeat(80)}`,
+  }));
+  const handoffs: ArchitectureExecutionEvent[] = reports.map(report => ({
+    ...report, id: `handoff-${report.sequence}`, nodeId: 'release', type: 'router_output',
+    data: { routerOutput: { mergedDecision: `Handoff ${report.sequence}`, targetNodeId: 'loop-qa', nextAction: 'route_to' } },
+  }));
+  const objective = new ArchitectureRoleObjective().buildObjective({
+    schema, slot, node, run: { ...createRun('subagent_execution'), schemaId: schema.id, prompt: 'Verify Prestige.' },
+    branchSessionId: 'loop-qa-branch', personaId: slot.defaultPersonaId, incomingEvents: [...reports, ...handoffs],
+  });
+  expect(objective.length).toBeLessThan(18_000);
+  expect(objective).toContain('Task: Verify Prestige.');
+  expect(objective).toContain('QA visit 109');
+  expect(objective).toContain('Handoff 109');
+  expect(objective).toContain('[event=qa-109, seq=109]');
+  expect(objective).toContain('[event=handoff-109, seq=109]');
+  expect(objective).not.toContain('QA visit 0:');
+  expect(reports).toHaveLength(110);
+});
+
+describe('TASK56 invalid structured routing containment', () => {
+  function fixture(slotId: 'orchestrator' | 'release_guard') {
+    const schema = new ArchitectureRegistryService().findOne('coding_review');
+    const slot = schema?.roleSlots.find((candidate) => candidate.id === slotId);
+    const node = schema?.nodes?.find((candidate) => candidate.roleSlotId === slotId);
+    if (!schema || !slot || !node) throw new Error('Expected Coding Review routing role');
+    const input = { schema, slot, node, run: { ...createRun('subagent_execution'), schemaId: schema.id },
+      branchSessionId: 'guard-branch', personaId: slot.defaultPersonaId,
+      outgoingNodeIds: ['implementer', 'finalizer'] };
+    return { input };
+  }
+
+  function emitReads(request: RunSubagentRequest): void {
+    for (let index = 0; index < 4; index++) {
+      const callId = `read-${index}`;
+      request.emit?.('tool:start', { callId, toolName: 'fs_read', args: { path: `file-${index}.ts` },
+        sessionId: 'guard-branch', agentRun: undefined as never });
+      request.emit?.('tool:result', { callId, toolName: 'fs_read', data: 'source evidence',
+        status: 'success', sessionId: 'guard-branch' });
+    }
+  }
+
+  it.each([
+    ['orchestrator', 'not JSON'], ['release_guard', 'not JSON'],
+    ['orchestrator', '{}'], ['release_guard', '{}'],
+  ] as const)('rejects actual invalid final output from %s after reads (%s) without synthesizing a route', async (slotId, text) => {
+    const { input } = fixture(slotId);
+    let original: unknown;
+    const runSubagent = vi.fn<SubagentRuntimePort['runSubagent']>(async request => {
+      emitReads(request);
+      if (!request.structuredOutput) throw new Error('Expected structured routing contract');
+      const validator = new DevinStructuredOutput(request.structuredOutput);
+      validator.onText(text);
+      try { validator.result(); } catch (error) { original = error; throw error; }
+      throw new Error('Expected invalid output');
+    });
+    const result = new ArchitectureRoleExecutorService({ runSubagent }).execute(input);
+    await expect(result).rejects.toMatchObject({ code: 'LLM_BAD_STRUCTURED_OUTPUT' });
+    await expect(result).rejects.toBe(original);
+    expect(workflowFailureFromError(original)).toMatchObject({ code: 'CONTRACT_VIOLATION', retryable: false });
+    expect(runSubagent).toHaveBeenCalledOnce();
+  });
+
+  it.each(['orchestrator', 'release_guard'] as const)('classifies invalid schema locally for %s while retaining original cause', async slotId => {
+    const { input } = fixture(slotId);
+    let original: unknown;
+    const runSubagent = vi.fn<SubagentRuntimePort['runSubagent']>(async request => {
+      emitReads(request);
+      try { new DevinStructuredOutput({ name: 'invalid', schema: { type: 'invalid-type' }, strict: true }); }
+      catch (error) { original = error; throw error; }
+      throw new Error('Expected invalid schema');
+    });
+    const result = new ArchitectureRoleExecutorService({ runSubagent }).execute(input);
+    await expect(result).rejects.toMatchObject({ code: 'CONTRACT_VIOLATION', retryable: false,
+      message: 'Devin structured output schema is invalid or unsupported.' });
+    await expect(result).rejects.toHaveProperty('cause', original);
+    expect(original).toHaveProperty('code', 'LLM_STRUCTURED_OUTPUT_SCHEMA_INVALID');
+    expect(runSubagent).toHaveBeenCalledOnce();
+  });
+
+  it.each(['finalize', 'route_to', 'run_more_research'] as const)('preserves valid guard decision %s after reads', async nextAction => {
+    const { input } = fixture('release_guard');
+    const decision = { ...routeOutput('implementer', 'Return actual evidence'), nextAction,
+      targetNodeId: nextAction === 'route_to' ? 'implementer' : null, response: 'Return actual evidence' };
+    const runSubagent = vi.fn<SubagentRuntimePort['runSubagent']>(async request => {
+      emitReads(request);
+      if (!request.structuredOutput) throw new Error('Expected structured routing contract');
+      const validator = new DevinStructuredOutput(request.structuredOutput);
+      validator.onText(JSON.stringify(decision));
+      return { result: 'Display-only prose', structuredOutput: validator.result(), taskId: 'task',
+        childSessionId: 'guard-branch', parentSessionId: 'root-1', vfsMode: 'shared',
+        vfsSessionId: 'root-1', copiedFiles: [], durationMs: 1 };
+    });
+    const result = await new ArchitectureRoleExecutorService({ runSubagent }).execute(input);
+    expect(result.data.routerOutput).toMatchObject({ nextAction });
+    if (nextAction === 'route_to') expect(result.data.route_to).toMatchObject({ targetNodeId: 'implementer' });
+    else expect(result.data.route_to).toBeUndefined();
+    expect(result.data.boundedToolLoopExhausted).toBe(false);
+    expect(runSubagent).toHaveBeenCalledOnce();
+  });
+
+  it('keeps unrelated typed failure recovery and does not classify error prose as a routing contract', async () => {
+    const { input } = fixture('orchestrator');
+    const runSubagent = vi.fn<SubagentRuntimePort['runSubagent']>(async request => {
+      emitReads(request);
+      throw Object.assign(new Error('Devin final answer must be one complete JSON value.'), { code: 'LLM_TIMEOUT' });
+    });
+    const result = await new ArchitectureRoleExecutorService({ runSubagent }).execute(input);
+    expect(result.data).toMatchObject({ errorCode: 'TIMEOUT', route_to: { targetNodeId: 'implementer' } });
+  });
+});
 
 describe('RoleExecutor host goal proposal purpose', () => {
   const packet = () => createGoalPacket({ messageId: 'prompt', sessionId: 'host', turnId: 'turn', content: 'Build feature', createdAt: 1 });
@@ -143,6 +274,51 @@ function finalizeOutput(response: string): ArchitectureRouterOutput {
 }
 
 describe('ArchitectureRoleExecutorService', () => {
+  it.each(['STALE_FILE', 'NO_MATCH'])('lets an implementer reread and recover a real fs_edit after %s with CLI disabled', async (failure) => {
+    const schema = getGoalMasterSchema();
+    const slot = schema.roleSlots.find((candidate) => candidate.id === 'implementer');
+    if (!slot) throw new Error('Expected implementer slot');
+    const directory = mkdtempSync(join(tmpdir(), 'kalio-implementer-recovery-'));
+    const file = join(directory, 'source.ts');
+    const allowed = { isAllowed: async (path: string) => path === file } as unknown as AllowedPathsService;
+    const vfs = { resolveFilesystemPath: async (_id: string, path: string) => ({ path }) } as unknown as VFSService;
+    const edit = new FsEditTool(allowed, vfs);
+    const read = new FsReadTool(allowed, vfs);
+    const subagentRuntime: SubagentRuntimePort = {
+      runSubagent: vi.fn(async (request: RunSubagentRequest) => {
+        const executeEdit = (args: Record<string, unknown>) => {
+          expect(request.slotPolicy?.allowedToolNames).toContain('fs_edit');
+          return edit.execute({ callId: 'edit', sessionId: 'branch', toolName: 'fs_edit', args: { path: file, ...args } });
+        };
+        await expect(executeEdit({ oldText: 'const value = 1;', newText: 'const value = 3;',
+          ...(failure === 'STALE_FILE' ? { expectedSha256: createHash('sha256').update('const value = 1;\n').digest('hex') } : {}),
+        })).rejects.toThrow(failure);
+        expect(request.slotPolicy?.allowedToolNames).toContain('fs_read');
+        expect(request.slotPolicy?.allowedToolNames).not.toContain('spawn_cli_agent');
+        const fresh = await read.execute({ callId: 'reread', sessionId: 'branch', toolName: 'fs_read', args: { path: file } });
+        await executeEdit({ oldText: fresh.content, newText: 'const value = 3;\n',
+          expectedSha256: createHash('sha256').update(fresh.content).digest('hex') });
+        return { result: 'Recovered edit', taskId: 'task', childSessionId: 'branch', parentSessionId: 'root-1',
+          vfsMode: 'shared' as const, vfsSessionId: 'root-1', copiedFiles: [], durationMs: 1,
+          toolEvidence: { toolCallCount: 3, toolResultCount: 3, toolNames: ['fs_edit', 'fs_read'],
+            successfulToolNames: ['fs_read', 'fs_edit'], targetPaths: [file] } };
+      }),
+    };
+    try {
+      writeFileSync(file, 'const value = 2;\n');
+      await new ArchitectureRoleExecutorService(subagentRuntime).execute({
+        schema, slot, branchSessionId: 'branch', personaId: slot.defaultPersonaId,
+        run: { ...createRun('subagent_execution'), context: { projectPath: directory, executionCwd: directory, architectureCliAgentsEnabled: false } },
+        incomingEvents: [{ id: 'upstream', runId: 'run-1', sequence: 1, type: 'participant_output', message: 'Unrelated listing',
+          createdAt: 1, data: { toolEvidence: { successfulToolNames: ['fs_list'] } } }],
+      });
+      expect(subagentRuntime.runSubagent).toHaveBeenCalledOnce();
+      expect(readFileSync(file, 'utf8')).toBe('const value = 3;\n');
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
   it('prepares branch sessions without invoking live subagents by default', async () => {
     const schema = getSchema();
     const slot = schema.roleSlots[0];
@@ -825,7 +1001,7 @@ describe('ArchitectureRoleExecutorService', () => {
         request.emit?.('tool:result', {
           callId: 'call-write',
           toolName: 'vfs_write',
-          status: 'running',
+          status: 'success',
           data: { filePath: 'project/proof.md' },
         } as never);
         return {
@@ -871,7 +1047,7 @@ describe('ArchitectureRoleExecutorService', () => {
     expect(call?.maxIterations).toBe(30);
     expect(call?.objective).toContain('Slot: Implementer (tool_executor)');
     expect(call?.objective).toContain('Act as an execution slot, not a planner.');
-    expect(call?.objective).toContain('create or update the required artifacts first with vfs_write, fs_write, or a durable CLI child agent');
+    expect(call?.objective).toContain('create or update the required artifacts first with vfs_write, fs_edit (surgical change to an existing host file), fs_write (new host file), or a durable CLI child agent');
     expect(call?.objective).toContain('An implementer cannot pass by only inspecting an existing artifact or running build/test commands');
     expect(call?.objective).toContain('build-only work belongs to verifier slots');
     expect(call?.objective).toContain('Do not spend early tool calls on environment probes');
@@ -890,7 +1066,7 @@ describe('ArchitectureRoleExecutorService', () => {
     });
   });
 
-  it('gates implementer read tools when upstream evidence already includes project reads', async () => {
+  it.each(['fs_list', 'fs_read'])('preserves implementer corrective reads after unrelated upstream %s evidence', async (upstreamTool) => {
     const schema = getGoalMasterSchema();
     const implementer = schema.roleSlots.find((slot) => slot.id === 'implementer');
     if (!implementer) throw new Error('Expected implementer slot');
@@ -932,9 +1108,9 @@ describe('ArchitectureRoleExecutorService', () => {
         toolEvidence: {
           toolCallCount: 1,
           toolResultCount: 1,
-          toolNames: ['fs_read'],
-          successfulToolNames: ['fs_read'],
-          targetPaths: ['C:\\Projekty\\TurboProject2\\src\\App.tsx'],
+          toolNames: [upstreamTool],
+          successfulToolNames: [upstreamTool],
+          targetPaths: ['C:\\Projekty\\TurboProject2\\unrelated.ts'],
         },
       },
       createdAt: Date.now(),
@@ -948,6 +1124,7 @@ describe('ArchitectureRoleExecutorService', () => {
         context: {
           projectPath: 'C:\\Projekty\\TurboProject2',
           executionCwd: 'C:\\Projekty\\TurboProject2',
+          architectureCliAgentsEnabled: false,
         },
       },
       slot: implementer,
@@ -960,11 +1137,13 @@ describe('ArchitectureRoleExecutorService', () => {
     const architectureContext = {
       projectPath: 'C:\\Projekty\\TurboProject2',
       executionCwd: 'C:\\Projekty\\TurboProject2',
+      architectureCliAgentsEnabled: false,
     };
     expectSlotPolicy(call, implementer, architectureContext, incomingEvents);
-    expect(slotToolNames(call)).not.toContain('fs_read');
-    expect(slotToolNames(call)).not.toContain('vfs_read');
-    expect(slotToolNames(call)).toContain('fs_write');
+    expect(slotToolNames(call)).toEqual(expect.arrayContaining([
+      'fs_read', 'fs_list', 'vfs_read', 'vfs_list', 'fs_edit', 'fs_write', 'terminal_output',
+    ]));
+    expect(slotToolNames(call)).not.toContain('spawn_cli_agent');
   });
 
   it('grants host project read tools to non-executor slots when a local project path is configured', async () => {
@@ -1104,7 +1283,7 @@ describe('ArchitectureRoleExecutorService', () => {
     });
 
     const call = vi.mocked(subagentRuntime.runSubagent).mock.calls[0]?.[0];
-    expect(call?.autoApproveTools).toEqual(['vfs_write', 'spawn_cli_agent', 'message_cli_agent', 'fs_write']);
+    expect(call?.autoApproveTools).toEqual(['vfs_write', 'spawn_cli_agent', 'message_cli_agent', 'fs_write', 'fs_edit']);
   });
 
   it('grants terminal tools to tool executor slots only when an execution cwd is configured', async () => {
@@ -1540,8 +1719,8 @@ describe('ArchitectureRoleExecutorService', () => {
       projectPath: 'C:\\Projekty\\TurboProject2',
       autoApproveArchitectureProjectWrites: true,
     });
-    expect(call?.autoApproveTools).toEqual(['vfs_write', 'spawn_cli_agent', 'message_cli_agent', 'fs_write']);
-    expect(call?.objective).toContain('use fs_write for host project files');
+    expect(call?.autoApproveTools).toEqual(['vfs_write', 'spawn_cli_agent', 'message_cli_agent', 'fs_write', 'fs_edit']);
+    expect(call?.objective).toContain('use fs_edit to change existing host project files and fs_write only to create new ones');
   });
 
   it('lets implementer slots own durable CLI child implementation and exposes child session evidence downstream', async () => {
@@ -2787,6 +2966,8 @@ describe('ArchitectureRoleExecutorService', () => {
     expect(objective).toContain('Do not invent previous passes, hidden work, files, tests, or approvals.');
     expect(objective).toContain('Route to the final artifact only when incoming graph outputs prove the goal is complete.');
     expect(objective).toContain('Available next nodes are final-artifact, implementer.');
+    expect(objective).toContain('partial delivery is not completion');
+    expect(objective).toContain('contradicts a documented contract');
     expect(objective).toContain('Tester says evidence is incomplete.');
   });
 

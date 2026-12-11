@@ -6,6 +6,7 @@ import { CodexAppServerLLMSource } from './codex-app-server.llm-source';
 import { ClaudeAgentSdkLLMSource } from './claude-agent-sdk.llm-source';
 import { DevinApiLLMSource } from './devin-api.llm-source';
 import { DevinCliAcpLLMSource } from './devin-cli-acp.llm-source';
+import { DevinCliPrintLLMSource } from './devin-cli-print.llm-source';
 
 @Injectable()
 export class ProfiledLLMSource implements ILLMSource {
@@ -15,6 +16,7 @@ export class ProfiledLLMSource implements ILLMSource {
     private readonly claude: ClaudeAgentSdkLLMSource,
     private readonly devin: DevinApiLLMSource,
     private readonly devinCli: DevinCliAcpLLMSource,
+    private readonly devinPrint: DevinCliPrintLLMSource,
   ) {}
 
   getConfig(): ReturnType<LLMServiceAdapter['getConfig']> {
@@ -36,6 +38,10 @@ export class ProfiledLLMSource implements ILLMSource {
     }
     if (params.executionProfile?.kind === 'devin-cli-acp') {
       yield* this.devinCli.stream(params);
+      return;
+    }
+    if (params.executionProfile?.kind === 'devin-cli-print') {
+      yield* this.devinPrint.stream(params);
       return;
     }
     yield* this.direct.stream(params);

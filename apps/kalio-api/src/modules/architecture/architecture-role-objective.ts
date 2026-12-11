@@ -1,10 +1,44 @@
-import type { ArchitectureContextPolicy } from '@kalio/types';
+import type { ArchitectureContextPolicy, ArchitectureExecutionEvent } from '@kalio/types';
 import type { ArchitectureRoleExecutionInput } from './architecture-role-executor';
 import { ArchitectureRoleExecutionPolicy } from './architecture-role-execution-policy';
 import { FINAL_ARTIFACT_CONTRACT_INSTRUCTION } from './architecture-final-artifact-contract';
 import { summarizeArchitectureIncomingEvent, summarizeArchitectureIncomingHandoffPacket } from './architecture-incoming-event-summary';
 import { incomingEventEvidenceSummary } from './architecture-role-evidence.utils';
 import type { ArchitectureRoleSlot } from '@kalio/types';
+
+const CONTRIBUTION_EVENTS = new Set<ArchitectureExecutionEvent['type']>([
+  'participant_output', 'router_output', 'router_decision', 'artifact_created',
+]);
+
+function boundedIncomingLines(
+  entries: Array<{ event: ArchitectureExecutionEvent; line: string }>,
+  budget: number,
+): string[] {
+  if (entries.reduce((size, entry) => size + entry.line.length + 1, 0) <= budget) {
+    return entries.map(({ line }) => line);
+  }
+
+  const selected: typeof entries = [];
+  const sources = new Set<string>();
+  for (const entry of [...entries].sort((a, b) => (
+    Number(CONTRIBUTION_EVENTS.has(b.event.type)) - Number(CONTRIBUTION_EVENTS.has(a.event.type))
+    || b.event.sequence - a.event.sequence
+  ))) {
+    const { event, line } = entry;
+    const source = `${event.nodeId ?? event.roleSlotId ?? event.id}:${event.type}`;
+    if (sources.has(source)) continue;
+    sources.add(source);
+    const referenced = `${line} [event=${event.id}, seq=${event.sequence}]`;
+    if (referenced.length + 1 > budget) continue;
+    budget -= referenced.length + 1;
+    selected.push({ event, line: referenced });
+  }
+
+  return [
+    ...selected.sort((a, b) => a.event.sequence - b.event.sequence).map(({ line }) => line),
+    `- ${entries.length - selected.length} earlier or oversized entries omitted from this prompt; full events remain in the workflow trace.`,
+  ];
+}
 
 type EffectiveContextPolicy = Required<Pick<
   ArchitectureContextPolicy,
@@ -40,17 +74,20 @@ export class ArchitectureRoleObjective extends ArchitectureRoleExecutionPolicy {
     ].filter((line): line is string => typeof line === 'string');
     if (incomingEvents.length > 0) {
       lines.push('', 'Incoming graph outputs:');
-      for (const event of incomingEvents) {
-        lines.push(`- ${event.roleSlotId ?? event.nodeId ?? event.type}: ${summarizeArchitectureIncomingEvent(event, input.slot.slotType)}${incomingEventEvidenceSummary(event)}`);
-      }
-      const handoffPackets = incomingEvents
-        .map((event) => summarizeArchitectureIncomingHandoffPacket(event))
-        .filter((packet): packet is string => packet !== undefined);
+      const isGameFinalizer = input.slot.slotType === 'finalizer'
+        && /^game-development-2(?:-variant-\d+)?$/.test(input.schema.id);
+      const outputLines = incomingEvents.map((event) => {
+        const preserveConclusion = isGameFinalizer && (event.nodeId === 'input-qa' || event.nodeId === 'loop-qa');
+        const line = `- ${event.roleSlotId ?? event.nodeId ?? event.type}: ${summarizeArchitectureIncomingEvent(event, input.slot.slotType, preserveConclusion)}${incomingEventEvidenceSummary(event)}`;
+        return { event, line };
+      });
+      lines.push(...boundedIncomingLines(outputLines, 12_000));
+      const handoffPackets = incomingEvents.flatMap((event) => {
+        const packet = summarizeArchitectureIncomingHandoffPacket(event);
+        return packet === undefined ? [] : [{ event, line: `- ${packet}` }];
+      });
       if (handoffPackets.length > 0) {
-        lines.push('', 'Incoming handoff packets:');
-        for (const packet of handoffPackets) {
-          lines.push(`- ${packet}`);
-        }
+        lines.push('', 'Incoming handoff packets:', ...boundedIncomingLines(handoffPackets, 4_000));
       }
     }
     if (outgoingNodeIds.length > 0) {
@@ -212,6 +249,8 @@ export class ArchitectureRoleObjective extends ArchitectureRoleExecutionPolicy {
         'Use only the incoming graph outputs and provided evidence. Do not invent previous passes, hidden work, files, tests, or approvals.',
         'You may delegate focused review checks with synchronous run_subagent and inspect CLI child-session status, but do not spawn background review agents from this judge slot. Final acceptance must cite visible evidence from incoming outputs or tool results.',
         'If you mention a previous rejection, loop, pass, test, or artifact, it must be visible in the incoming graph outputs.',
+        'Scope check: list every requirement, deliverable, and file the user task names and check each one against visible evidence; partial delivery is not completion, and every unproven or skipped item goes into unresolvedConflicts.',
+        'Contract check: passing tests prove only what they assert. A change that contradicts a documented contract, design note, or debt entry visible in the task or evidence is not acceptable, even when tests pass; record the conflict in unresolvedConflicts and risks instead of accepting it.',
         routeHint,
         'Return provider-native structured routerOutput with selectedStrategy, mergedDecision, acceptedInputs, rejectedInputs, unresolvedConflicts, risks, confidence, and nextAction.',
       ].join(' ');
@@ -249,7 +288,7 @@ export class ArchitectureRoleObjective extends ArchitectureRoleExecutionPolicy {
       return [
         'Act as an execution slot, not a planner.',
         'Use the available tools to implement or verify the incoming architecture step.',
-        'If this slot is an implementer, create or update the required artifacts first with vfs_write, fs_write, or a durable CLI child agent. An implementer cannot pass by only inspecting an existing artifact or running build/test commands; build-only work belongs to verifier slots. Do not spend early tool calls on environment probes such as node -v, npm -v, or git branch unless the incoming evidence says those probes are required before writing.',
+        'If this slot is an implementer, create or update the required artifacts first with vfs_write, fs_edit (surgical change to an existing host file), fs_write (new host file), or a durable CLI child agent. An implementer cannot pass by only inspecting an existing artifact or running build/test commands; build-only work belongs to verifier slots. Do not spend early tool calls on environment probes such as node -v, npm -v, or git branch unless the incoming evidence says those probes are required before writing.',
         'If this implementer delegates writes to a CLI child, use spawn_cli_agent with expectedChangedFiles and verificationCommands when possible, then poll get_cli_agent_status and report the childSessionId, status, changed paths, and weak points. Do not spawn a second implementation path when an existing CLI child already owns the same work; poll or message that child instead.',
         'After an implementer has visible write evidence, it may run install/build commands when terminal tools are available, then report exact paths written and command results.',
         'If this slot is a verifier, use VFS or host-project reads as evidence unless terminal tools are available with an explicit execution cwd in context; when incoming evidence references a CLI child session, inspect it with get_cli_agent_status before judging the delegated work.',
@@ -271,7 +310,7 @@ export class ArchitectureRoleObjective extends ArchitectureRoleExecutionPolicy {
       return null;
     }
     const projectWriteInstruction = this.canAutoApproveProjectWrites(input.run.context)
-      ? ' When a local project path is configured, use fs_write for host project files.'
+      ? ' When a local project path is configured, use fs_edit to change existing host project files and fs_write only to create new ones.'
       : '';
     return `Implementation proof mode: the Implementer must create or update at least one artifact with vfs_write before completing.${projectWriteInstruction} A read-only recommendation is incomplete evidence for Goal Guard.`;
   }
