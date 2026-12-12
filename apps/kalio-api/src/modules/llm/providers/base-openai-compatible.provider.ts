@@ -238,6 +238,11 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
     return 'max_tokens';
   }
 
+  /** Path appended to baseUrl for the streaming request. */
+  protected streamingEndpointPath(): string {
+    return '/chat/completions';
+  }
+
   protected buildThinkingParams(): Record<string, unknown> {
     return {};
   }
@@ -269,7 +274,7 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
     return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
   }
 
-  private parseStructuredOutput(
+  protected parseStructuredOutput(
     raw: string,
     structuredOutput: NonNullable<StreamChatOptions['structuredOutput']>,
   ): { value: unknown; mode: string } {
@@ -284,7 +289,7 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
     );
   }
 
-  private async fetchStreamingResponse(
+  protected async fetchStreamingResponse(
     body: string,
     abortSignal?: AbortSignal,
     requestTimeoutMs = PROVIDER_TIMEOUT_MS,
@@ -298,7 +303,7 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
         : timeoutSignal;
 
       try {
-        const response = await fetch(`${this.baseUrl}/chat/completions`, {
+        const response = await fetch(`${this.baseUrl}${this.streamingEndpointPath()}`, {
           method: 'POST',
           headers: this.buildHeaders(),
           body,
@@ -342,7 +347,7 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
     return err.code === 'LLM_RATE_LIMIT' || err.code === 'LLM_PROVIDER_DOWN' || err.code === 'LLM_TIMEOUT';
   }
 
-  private buildHttpError(status: number, statusText: string, errorText: string): LLMProviderError {
+  protected buildHttpError(status: number, statusText: string, errorText: string): LLMProviderError {
     const providerError = parseProviderErrorPayload(errorText);
     const message = `[${this.providerName}] LLM request failed: ${status} ${statusText} - ${errorText}`;
 
@@ -361,7 +366,7 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
     return new LLMProviderError('LLM_ERROR', message);
   }
 
-  private normalizeThrownError(err: unknown): LLMProviderError {
+  protected normalizeThrownError(err: unknown): LLMProviderError {
     if (err instanceof LLMProviderError) {
       return err;
     }
