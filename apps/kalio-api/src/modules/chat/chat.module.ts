@@ -1,5 +1,5 @@
 import { Module, OnModuleInit } from '@nestjs/common';
-import { CHAT_DURABLE_EVIDENCE_READER, CHAT_REMOTE_SUPERVISION_PORT } from '@kalio/types';
+import { CHAT_DURABLE_EVIDENCE_READER, CHAT_REMOTE_SUPERVISION_PORT, REMOTE_LAUNCH_CHAT_PORT } from '@kalio/types';
 import { TextDeltaHandler } from './handlers/text-delta.handler';
 import { ThinkingDeltaHandler } from './handlers/thinking-delta.handler';
 import { ToolCallHandler } from './handlers/tool-call.handler';
@@ -49,6 +49,7 @@ import { SessionRuntimeWatchlistService } from './session-runtime-watchlist.serv
 import { SessionRuntimeStopService } from './session-runtime-stop.service';
 import { ActiveSessionRegistry } from './active-session-registry.service';
 import { RemoteSupervisionChatAdapter } from './remote-supervision.chat-adapter';
+import { RemoteLaunchChatAdapter } from './remote-launch.chat-adapter';
 import { LLMModule } from '../llm/llm.module';
 import { PersonaModule } from '../persona/persona.module';
 import { ToolModule } from '../tool/tool.module';
@@ -122,6 +123,8 @@ import {
     ActiveSessionRegistry,
     RemoteSupervisionChatAdapter,
     { provide: CHAT_REMOTE_SUPERVISION_PORT, useExisting: RemoteSupervisionChatAdapter },
+    RemoteLaunchChatAdapter,
+    { provide: REMOTE_LAUNCH_CHAT_PORT, useExisting: RemoteLaunchChatAdapter },
     RuntimeExecutionScheduler,
     ProfiledLLMSource,
     SessionsService,
@@ -187,7 +190,7 @@ import {
       useExisting: DrizzleMessageRepository,
     },
   ],
-  exports: [CHAT_REMOTE_SUPERVISION_PORT, AuditModule, ChatService, ChatGateway, SessionEventsService, ToolDispatchService, SessionManagerService, ContextAssemblyService, ContextPreviewService, LLMTurnRuntimeService, SessionsService, PersistedGoalSourceReader, CHAT_DURABLE_EVIDENCE_READER, ProjectsService, RunJournalService, RuntimeAuditLogger, SubagentRuntimeService, SessionRuntimeStopService, SUBAGENT_RUNTIME],
+  exports: [CHAT_REMOTE_SUPERVISION_PORT, REMOTE_LAUNCH_CHAT_PORT, AuditModule, ChatService, ChatGateway, SessionEventsService, ToolDispatchService, SessionManagerService, ContextAssemblyService, ContextPreviewService, LLMTurnRuntimeService, SessionsService, PersistedGoalSourceReader, CHAT_DURABLE_EVIDENCE_READER, ProjectsService, RunJournalService, RuntimeAuditLogger, SubagentRuntimeService, SessionRuntimeStopService, SUBAGENT_RUNTIME],
 })
 export class ChatModule implements OnModuleInit {
   constructor(

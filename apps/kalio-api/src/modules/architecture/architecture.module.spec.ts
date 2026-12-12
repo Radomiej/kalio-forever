@@ -22,7 +22,7 @@ import { ProjectsService } from '../chat/projects.service';
 import { AuditService } from '../chat/audit.service';
 import { PersistedGoalSourceReader } from '../chat/persisted-goal-source-reader';
 import { VFSService } from '../vfs/vfs.service';
-import { ARCHITECTURE_REMOTE_GRAPH_PORT, CHAT_DURABLE_EVIDENCE_READER } from '@kalio/types';
+import { ARCHITECTURE_REMOTE_GRAPH_PORT, REMOTE_LAUNCH_WORKFLOW_PORT, CHAT_DURABLE_EVIDENCE_READER } from '@kalio/types';
 
 describe('ArchitectureModule', () => {
   it('registers receipt production with actual exported authority dependencies', () => {
@@ -56,6 +56,7 @@ describe('ArchitectureModule', () => {
       ArchitectureRegistryModule,
       ArchitectureRuntimeService,
       ARCHITECTURE_REMOTE_GRAPH_PORT,
+      REMOTE_LAUNCH_WORKFLOW_PORT,
     ]);
     expect(Reflect.getMetadata(MODULE_METADATA.PROVIDERS, ArchitectureModule)).toContainEqual({
       provide: ARCHITECTURE_ROLE_EXECUTOR,

@@ -2209,3 +2209,4 @@ export { PROJECT_CONTEXT_PORT } from './embedding-resources';
 export type { ProjectContextSettings, ProjectContextPort } from './embedding-resources';
 
 export * from './remote-supervision';
+export * from './app-data-directory';

@@ -1,7 +1,5 @@
-import { Injectable } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
-import { mkdir } from 'node:fs/promises';
-import { dirname, join, resolve } from 'node:path';
+import { Inject, Injectable } from '@nestjs/common';
+import { APP_DATA_DIRECTORY, type AppDataDirectoryPort } from '@kalio/types';
 import { AppSettingsService } from '../../database/app-settings.service';
 import { CredentialsService } from './credentials.service';
 import {
@@ -16,13 +14,14 @@ import {
 } from './claude-auth-env';
 
 export type ClaudeRuntimeKind = 'agent-sdk' | 'cli';
+const CLAUDE_CONFIG_DIR_NAME = 'claude-config';
 
 @Injectable()
 export class ClaudeAuthService {
   constructor(
     private readonly appSettings: AppSettingsService,
     private readonly credentials: CredentialsService,
-    private readonly config: ConfigService,
+    @Inject(APP_DATA_DIRECTORY) private readonly appData: AppDataDirectoryPort,
   ) {}
 
   async getMode(): Promise<ClaudeAuthMode> {
@@ -50,15 +49,9 @@ export class ClaudeAuthService {
     const id = await this.findAnthropicCredentialId();
     const provider = id ? await this.credentials.getProviderConfigForCredential(id) : null;
     if (!provider?.apiKey) throw new ClaudeApiKeyMissingError();
-    const configDir = this.configDir();
-    await mkdir(configDir, { recursive: true });
+    // Isolated Claude config dir next to the Kalio database (VFS-owned), never the user's ~/.claude.
+    const configDir = await this.appData.ensure(CLAUDE_CONFIG_DIR_NAME);
     return buildClaudeApiKeyEnvironment(base, { apiKey: provider.apiKey, baseUrl: provider.baseUrl }, configDir);
-  }
-
-  /** Isolated Claude config dir next to the Kalio database, never the user's ~/.claude. */
-  configDir(): string {
-    const databasePath = this.config.get<string>('DATABASE_PATH', './data/kalio.db');
-    return join(dirname(resolve(databasePath)), 'claude-config');
   }
 
   /** The active credential when it is Anthropic, otherwise the newest saved Anthropic credential. */

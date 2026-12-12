@@ -3,17 +3,14 @@ import type {
   ChatSession, ExecutionProfile, RemoteLaunchOption, RemoteSessionCommandRejection, RemoteSessionCreateInput,
   RemoteSessionCreateOptions, RemoteSessionCreateResult, SessionRuntimeContext,
 } from '@kalio/types';
-import { CHAT_REMOTE_SUPERVISION_PORT } from '@kalio/types';
-import type { ChatRemoteSupervisionPort } from '@kalio/types';
-import { SessionsService } from '../chat/sessions.service';
-import { ProjectsService, SYSTEM_PROJECT_IDS } from '../chat/projects.service';
-import { PersonaService } from '../persona/persona.service';
-import { ExecutionProfileService } from '../agent-runtime/execution-profile.service';
-import { DefaultExecutionProfileService } from '../agent-runtime/default-execution-profile.service';
-import { CredentialsService } from '../credentials/credentials.service';
-import { ArchitectureRegistryService } from '../architecture/architecture-registry.service';
-import { ArchitectureRuntimeService } from '../architecture/architecture-runtime.service';
-import { AGENT_FLOW_RUNTIME, type AgentFlowRuntimePort } from '../agent-flow/agent-flow-runtime.port';
+import {
+  CHAT_REMOTE_SUPERVISION_PORT, REMOTE_LAUNCH_CHAT_PORT, REMOTE_LAUNCH_CREDENTIAL_PORT, REMOTE_LAUNCH_GOAL_FLOW_PORT,
+  REMOTE_LAUNCH_NO_PROJECT_ID, REMOTE_LAUNCH_PERSONA_PORT, REMOTE_LAUNCH_PROFILE_PORT, REMOTE_LAUNCH_WORKFLOW_PORT,
+} from '@kalio/types';
+import type {
+  ChatRemoteSupervisionPort, RemoteLaunchChatPort, RemoteLaunchCredentialPort, RemoteLaunchGoalFlowPort,
+  RemoteLaunchPersonaPort, RemoteLaunchProfilePort, RemoteLaunchWorkflowPort,
+} from '@kalio/types';
 
 export const API_PROFILE_PREFIX = 'api:';
 const GOAL_MASTER_SCHEMA_ID = 'goal-master-delivery-loop';
@@ -60,44 +57,38 @@ export class RemoteSessionLaunchService {
   private readonly logger = new Logger(RemoteSessionLaunchService.name);
 
   constructor(
-    private readonly sessions: SessionsService,
-    private readonly projects: ProjectsService,
-    private readonly personas: PersonaService,
-    private readonly profiles: ExecutionProfileService,
-    private readonly defaultProfile: DefaultExecutionProfileService,
-    private readonly credentials: CredentialsService,
-    private readonly registry: ArchitectureRegistryService,
-    private readonly architecture: ArchitectureRuntimeService,
+    @Inject(REMOTE_LAUNCH_CHAT_PORT) private readonly launchChat: RemoteLaunchChatPort,
+    @Inject(REMOTE_LAUNCH_PERSONA_PORT) private readonly personas: RemoteLaunchPersonaPort,
+    @Inject(REMOTE_LAUNCH_PROFILE_PORT) private readonly profiles: RemoteLaunchProfilePort,
+    @Inject(REMOTE_LAUNCH_CREDENTIAL_PORT) private readonly credentials: RemoteLaunchCredentialPort,
+    @Inject(REMOTE_LAUNCH_WORKFLOW_PORT) private readonly workflows: RemoteLaunchWorkflowPort,
     @Inject(CHAT_REMOTE_SUPERVISION_PORT) private readonly chat: ChatRemoteSupervisionPort,
-    @Optional() @Inject(AGENT_FLOW_RUNTIME) private readonly agentFlows?: AgentFlowRuntimePort,
+    @Optional() @Inject(REMOTE_LAUNCH_GOAL_FLOW_PORT) private readonly goalFlow?: RemoteLaunchGoalFlowPort,
   ) {}
 
   async options(): Promise<RemoteSessionCreateOptions> {
-    const [personas, projects, profiles, credentials, defaultId, sessions] = await Promise.all([
-      this.personas.findAll(), this.projects.list(), this.profiles.list(), this.credentials.findAll(),
-      this.defaultProfile.getId(), this.sessions.list({ limit: 500 }),
+    const [personaOptions, projects, profiles, credentials, defaultId, sessions] = await Promise.all([
+      this.personas.list(), this.launchChat.listProjects(), this.profiles.list(), this.credentials.listApiCredentials(),
+      this.profiles.defaultId(), this.launchChat.listSessions(500),
     ]);
     const usable = profiles.filter(selectable);
     const apiChoices = credentials
-      .filter((credential) => credential.model && credential.provider !== 'mock')
       .filter((credential) => !usable.some((profile) => profile.kind === 'direct-llm'
         && profile.authProfileId === credential.id && profile.model === credential.model))
-      .map((credential): RemoteLaunchOption => ({ id: `${API_PROFILE_PREFIX}${credential.id}`, label: `${credential.provider} · ${credential.model ?? ''}` }));
+      .map((credential): RemoteLaunchOption => ({ id: `${API_PROFILE_PREFIX}${credential.id}`, label: `${credential.provider} · ${credential.model}` }));
     const counts = workflowUse(sessions);
-    const personaOptions = personas.length
-      ? personas.map((persona) => ({ id: persona.id, label: persona.name, ...(persona.executionProfileId ? { executionProfileId: persona.executionProfileId } : {}) }))
-      : [{ id: DEFAULT_PERSONA_ID, label: 'Default' }];
+    if (!personaOptions.length) personaOptions.push({ id: DEFAULT_PERSONA_ID, label: 'Default' });
     const recommended = personaOptions.find((persona) => persona.id === DEFAULT_PERSONA_ID)?.executionProfileId;
     const defaultProfileId = usable.find((profile) => profile.id === defaultId)?.id
       ?? usable.find((profile) => profile.id === recommended)?.id ?? null;
     return {
       personas: personaOptions,
-      workflows: this.registry.findAll().map((schema) => ({ id: schema.id, label: schema.name }))
+      workflows: this.workflows.list().map((schema) => ({ id: schema.id, label: schema.name }))
         .sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0)),
-      projects: projects.map((project) => ({ id: project.id, label: project.name })),
+      projects,
       executionProfiles: [...usable.map((profile) => ({ id: profile.id, label: profileLabel(profile) })), ...apiChoices],
       defaults: { personaId: personaOptions.some((persona) => persona.id === DEFAULT_PERSONA_ID) ? DEFAULT_PERSONA_ID : personaOptions[0]?.id ?? DEFAULT_PERSONA_ID,
-        projectId: SYSTEM_PROJECT_IDS.none, executionProfileId: defaultProfileId },
+        projectId: REMOTE_LAUNCH_NO_PROJECT_ID, executionProfileId: defaultProfileId },
     };
   }
 
@@ -108,8 +99,8 @@ export class RemoteSessionLaunchService {
       const personaId = input.personaId ?? options.defaults.personaId;
       if (!options.personas.some((persona) => persona.id === personaId)) throw new Rejected('unknown_persona');
       const projectId = input.projectId ?? options.defaults.projectId;
-      if (!options.projects.some((project) => project.id === projectId) && projectId !== SYSTEM_PROJECT_IDS.none) throw new Rejected('unknown_project');
-      const schema = input.mode === 'workflow' ? this.registry.findOne(input.workflowId ?? options.workflows[0]?.id ?? '') : null;
+      if (!options.projects.some((project) => project.id === projectId) && projectId !== REMOTE_LAUNCH_NO_PROJECT_ID) throw new Rejected('unknown_project');
+      const schema = input.mode === 'workflow' ? this.workflows.find(input.workflowId ?? options.workflows[0]?.id ?? '') : null;
       if (input.mode === 'workflow' && (!schema || !options.workflows.some((workflow) => workflow.id === schema.id))) throw new Rejected('unknown_workflow');
       const personaProfile = options.personas.find((persona) => persona.id === personaId)?.executionProfileId;
       const profileChoice = input.executionProfileId ?? options.defaults.executionProfileId
@@ -117,19 +108,19 @@ export class RemoteSessionLaunchService {
       if (!profileChoice) throw new Rejected('profile_required');
       if (!options.executionProfiles.some((profile) => profile.id === profileChoice)) throw new Rejected('unknown_profile');
       const executionProfileId = await this.resolveProfile(profileChoice);
-      const project = projectId === SYSTEM_PROJECT_IDS.none ? null : await this.projects.assertAssignable(projectId);
+      const project = projectId === REMOTE_LAUNCH_NO_PROJECT_ID ? null : await this.launchChat.assertProjectAssignable(projectId);
       const projectPath = project?.path?.trim() ?? '';
       const projectScope: Record<string, string> = projectPath ? { projectPath, executionCwd: projectPath } : {};
       const architectureContext = schema ? { schemaId: schema.id, schemaName: schema.name, displayLabel: schema.name } : undefined;
 
-      const session = await this.sessions.create({
+      const session = await this.launchChat.createSession({
         personaId, title: input.title ?? promptTitle(input.prompt), projectId, projectPathOverride: projectPath || undefined,
         ...(schema ? { runtimeContext: { runtimeKind: 'chat', architectureContext: { schemaId: schema.id } } } : {}),
       });
-      await this.sessions.update(session.id, { personaId, executionProfileId });
+      await this.launchChat.updateSession(session.id, { personaId, executionProfileId });
       const runtimeContext: SessionRuntimeContext = { runtimeKind: 'chat',
         ...(architectureContext || projectPath ? { architectureContext: { ...architectureContext, ...projectScope } } : {}) };
-      if (runtimeContext.architectureContext) await this.sessions.update(session.id, { runtimeContext });
+      if (runtimeContext.architectureContext) await this.launchChat.updateSession(session.id, { runtimeContext });
       if (schema) await this.startWorkflow(session.id, schema.id, input.prompt, projectScope);
       else if (await this.chat.submitPrompt({ sessionId: session.id, content: input.prompt }) !== 'accepted') throw new Rejected('launch_failed');
       this.logger.log(`Remote session created id=${session.id} mode=${input.mode}`);
@@ -144,9 +135,9 @@ export class RemoteSessionLaunchService {
   private async resolveProfile(choice: string): Promise<string> {
     if (!choice.startsWith(API_PROFILE_PREFIX)) return choice;
     const credentialId = choice.slice(API_PROFILE_PREFIX.length);
-    const credential = (await this.credentials.findAll()).find((item) => item.id === credentialId);
-    if (!credential?.model) throw new Rejected('unknown_profile');
-    return (await this.profiles.resolveDirect({ credentialId, model: credential.model })).id;
+    const credential = (await this.credentials.listApiCredentials()).find((item) => item.id === credentialId);
+    if (!credential) throw new Rejected('unknown_profile');
+    return (await this.profiles.resolveDirect(credentialId, credential.model)).id;
   }
 
   private async startWorkflow(sessionId: string, schemaId: string, prompt: string, projectScope: Record<string, string>): Promise<void> {
@@ -154,12 +145,10 @@ export class RemoteSessionLaunchService {
     const context: Record<string, unknown> = { ...RUN_LIMITS, parentSessionId: sessionId, hostSessionId: sessionId,
       historySessionId: sessionId, sessionSurface: 'host-envelope', ...projectScope };
     if (schemaId === GOAL_MASTER_SCHEMA_ID) {
-      if (!this.agentFlows?.start) throw new Rejected('launch_failed');
-      await this.agentFlows.start({ flowId: 'goal_guard_delivery_loop', goal: prompt, parentSessionId: sessionId,
-        startMode: 'durable', returnMode: 'summary', maxSteps: RUN_LIMITS.maxArchitectureSteps,
-        context: { ...context, requireGoalMasterLoopProof: true, requireImplementerWriteProof: true } });
+      if (!this.goalFlow) throw new Rejected('launch_failed');
+      await this.goalFlow.startGoalMaster({ goal: prompt, parentSessionId: sessionId, maxSteps: RUN_LIMITS.maxArchitectureSteps, context });
       return;
     }
-    await this.architecture.createRunAsync({ schemaId, prompt, slotOverrides: {}, executionMode: 'subagent_execution', context });
+    await this.workflows.startRun({ schemaId, prompt, context });
   }
 }

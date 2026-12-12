@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ClaudeAuthService } from './claude-auth.service';
 import { ClaudeApiKeyMissingError } from './claude-auth-env';
-import { mkdtempSync, existsSync, rmSync } from 'node:fs';
+import { mkdtempSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 interface Cred { id: string; provider: string; createdAt: number }
 
@@ -18,9 +18,14 @@ function setup(options: { mode?: string; creds?: Cred[]; activeId?: string | nul
     getActiveCredentialId: vi.fn(async () => options.activeId ?? null),
     getProviderConfigForCredential: vi.fn(async () => options.secret ? { provider: 'anthropic', model: '', ...options.secret } : null),
   };
-  const config = { get: vi.fn(() => options.dbPath ?? './data/kalio.db') };
-  const service = new ClaudeAuthService(appSettings as never, credentials as never, config as never);
-  return { service, credentials, appSettings };
+  // Stand-in for the VFS-owned APP_DATA_DIRECTORY port: <database dir>/<name>, created on demand.
+  const appData = { ensure: vi.fn(async (name: string) => {
+    const path = join(dirname(options.dbPath ?? './data/kalio.db'), name);
+    mkdirSync(path, { recursive: true });
+    return path;
+  }) };
+  const service = new ClaudeAuthService(appSettings as never, credentials as never, appData);
+  return { service, credentials, appSettings, appData };
 }
 
 describe('ClaudeAuthService', () => {
@@ -35,7 +40,7 @@ describe('ClaudeAuthService', () => {
   it('apiKey mode uses the saved Anthropic credential, preferring the active one, with an isolated config dir', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'claude-auth-'));
     try {
-      const { service, credentials } = setup({
+      const { service, credentials, appData } = setup({
         mode: 'apiKey',
         creds: [
           { id: 'old', provider: 'anthropic', createdAt: 1 },
@@ -52,6 +57,7 @@ describe('ClaudeAuthService', () => {
       expect(env['ANTHROPIC_BASE_URL']).toBe('https://api.anthropic.com');
       expect(env['CLAUDE_CONFIG_DIR']).toBe(join(dir, 'claude-config'));
       expect(existsSync(join(dir, 'claude-config'))).toBe(true);
+      expect(appData.ensure).toHaveBeenCalledWith('claude-config');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
