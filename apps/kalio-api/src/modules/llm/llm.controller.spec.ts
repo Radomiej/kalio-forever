@@ -226,6 +226,27 @@ describe('LLMController', () => {
       }
     });
 
+    it('returns models newest-first without altering the response shape', async () => {
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({
+          object: 'list',
+          data: [{ id: 'old', created: 1 }, { id: 'undated' }, { id: 'new', created: 3 }],
+        }),
+      });
+
+      try {
+        const result = await controller.getModels('openai', 'sk-test-key', undefined);
+        expect(result).toEqual({
+          object: 'list',
+          data: [{ id: 'new', created: 3 }, { id: 'old', created: 1 }, { id: 'undated' }],
+        });
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+
     it('throws HttpException on non-ok response', async () => {
       mockTimeoutSettings.getProviderTimeoutMs.mockResolvedValue(15_000);
       const originalFetch = globalThis.fetch;

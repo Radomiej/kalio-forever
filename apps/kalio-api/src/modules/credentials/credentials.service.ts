@@ -7,6 +7,7 @@ import { DrizzleService } from '../../database/drizzle.service';
 import { credentials, appSettings } from '../../database/schema';
 import { eq } from 'drizzle-orm';
 import type { ProviderConfig } from '../llm/llm.types';
+import { sortModelsNewestFirst } from '../../common/utils/model-list-sort.util';
 import { TimeoutSettingsService } from './timeout-settings.service';
 import { isLocalLlmProvider } from '../../common/utils/local-llm-provider.util';
 import {
@@ -262,11 +263,8 @@ export class CredentialsService {
       if (!res.ok) return [];
       const json = await res.json() as { data?: ProviderModelItem[]; models?: ProviderModelItem[] };
       const items = json.data ?? json.models ?? [];
-      // Newest first when the provider reports `created` (OpenAI, OpenRouter); otherwise keep provider order.
-      const sorted = items
-        .map((m, index) => ({ m, index }))
-        .sort((a, b) => modelCreated(b.m) - modelCreated(a.m) || a.index - b.index)
-        .map(({ m }) => m);
+      // Newest first by `created` / `created_at`; undated models keep provider order.
+      const sorted = sortModelsNewestFirst(items);
       return sorted.map((m) => (typeof m === 'string' ? m : m.id)).filter(Boolean);
     } catch (err) {
       this.logger.error(
@@ -415,12 +413,4 @@ export class CredentialsService {
   }
 }
 
-type ProviderModelItem = string | { id: string; created?: number; created_at?: string };
-
-function modelCreated(item: ProviderModelItem): number {
-  if (typeof item !== 'object') return 0;
-  if (typeof item.created === 'number') return item.created;
-  // Anthropic reports an ISO `created_at`; normalise to epoch seconds like OpenAI's `created`.
-  const iso = typeof item.created_at === 'string' ? Date.parse(item.created_at) : Number.NaN;
-  return Number.isFinite(iso) ? Math.floor(iso / 1000) : 0;
-}
+type ProviderModelItem = string | { id: string };

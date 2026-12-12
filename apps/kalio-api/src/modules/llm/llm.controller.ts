@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpException, HttpStatus, Logger, Put, Query } 
 import { LLMService } from './llm.service';
 import { CredentialsService } from '../credentials/credentials.service';
 import { TimeoutSettingsService } from '../credentials/timeout-settings.service';
+import { sortModelsNewestFirst } from '../../common/utils/model-list-sort.util';
 import type { LLMConfig } from '@kalio/types';
 import { isLocalLlmProvider } from '../../common/utils/local-llm-provider.util';
 import {
@@ -104,7 +105,7 @@ export class LLMController {
         throw new HttpException({ error: errorMessage, detail: text.slice(0, 500) }, upstream.status);
       }
 
-      return upstream.json();
+      return sortModelsNewestFirst(await upstream.json());
     } catch (err) {
       if (err instanceof HttpException) throw err;
       const msg = err instanceof Error ? err.message : String(err);
