@@ -19,6 +19,28 @@ function loadMermaid() {
   return mermaidReady;
 }
 
+// mermaid.render uses shared DOM scratch nodes, so overlapping renders (e.g. streaming updates) corrupt each other.
+let renderQueue: Promise<unknown> = Promise.resolve();
+let renderAttempt = 0;
+const RENDER_DEBOUNCE_MS = 200;
+
+function renderSerialized(baseId: string, code: string): Promise<{ svg: string }> {
+  const attemptId = `${baseId}-${++renderAttempt}`;
+  const run = renderQueue.then(async () => {
+    const mermaid = await loadMermaid();
+    try {
+      return await mermaid.render(attemptId, code);
+    } finally {
+      // On failure mermaid leaves its temporary error node behind; remove only this attempt's node.
+      document.getElementById(`d${attemptId}`)?.remove();
+    }
+  });
+  renderQueue = run.catch((error: unknown) => {
+    console.debug('[MermaidDiagram] queued render settled with error', { attemptId, error });
+  });
+  return run;
+}
+
 interface MermaidDiagramProps {
   code: string;
 }
@@ -30,21 +52,22 @@ export function MermaidDiagram({ code }: MermaidDiagramProps) {
 
   useEffect(() => {
     let cancelled = false;
-    loadMermaid()
-      .then((mermaid) => mermaid.render(diagramId, code))
-      .then(({ svg }) => {
-        if (!cancelled) setState({ status: 'ready', svg });
-      })
-      .catch((error: unknown) => {
-        // Expected while a reply is still streaming (incomplete diagram) or for invalid syntax.
-        console.warn('[MermaidDiagram] render failed', { diagramId, error });
-        document.getElementById(`d${diagramId}`)?.remove();
-        if (!cancelled) {
+    // Debounce so a streaming reply renders once it stops changing, not on every chunk.
+    const timer = setTimeout(() => {
+      renderSerialized(diagramId, code)
+        .then(({ svg }) => {
+          if (!cancelled) setState({ status: 'ready', svg });
+        })
+        .catch((error: unknown) => {
+          if (cancelled) return;
+          // Expected for invalid syntax (or a reply that ended mid-diagram).
+          console.warn('[MermaidDiagram] render failed', { diagramId, error });
           setState({ status: 'error', message: error instanceof Error ? error.message : String(error) });
-        }
-      });
+        });
+    }, RENDER_DEBOUNCE_MS);
     return () => {
       cancelled = true;
+      clearTimeout(timer);
     };
   }, [code, diagramId]);
 

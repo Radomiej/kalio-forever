@@ -37,6 +37,30 @@ describe('MermaidDiagram via MarkdownViewer', () => {
     await waitFor(() => expect(console.warn).toHaveBeenCalled());
   });
 
+  it('ends as a diagram after streaming updates, never rendering concurrently', async () => {
+    let inFlight = 0;
+    let maxInFlight = 0;
+    mermaidMock.render.mockImplementation(async (_id: string, code: string) => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      inFlight -= 1;
+      if (!code.includes('Test')) throw new Error('UnknownDiagramError');
+      return { svg: '<svg data-x="final"></svg>' };
+    });
+    const { rerender } = render(<MarkdownViewer content={'```mermaid\nflow\n```'} />);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    rerender(<MarkdownViewer content={'```mermaid\nflowchart LR\n```'} />);
+    rerender(<MarkdownViewer content={'```mermaid\nflowchart LR; Start-->Build-->Test\n```'} />);
+
+    const container = await screen.findByTestId('mermaid-diagram', {}, { timeout: 2000 });
+    expect(container.querySelector('svg[data-x="final"]')).not.toBeNull();
+    expect(screen.queryByTestId('mermaid-error')).toBeNull();
+    expect(maxInFlight).toBe(1);
+    const ids = mermaidMock.render.mock.calls.map(([id]) => id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
   it('leaves non-mermaid code blocks unaffected', async () => {
     render(<MarkdownViewer content={'```ts\nconst a = 1;\n```'} />);
 
