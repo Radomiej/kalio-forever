@@ -1,0 +1,95 @@
+# Agent testing guide (fast start)
+
+Orientation for coding agents: how Kalio fits together and how to test a change. It links to canonical docs instead of copying them. Repo rules live in `AGENTS.md` (sections 10-11); commands and stacks in [local-dev-guide.md](local-dev-guide.md); the general manual-testing flow in [../testing-kalio.md](../testing-kalio.md).
+
+## 1. Architecture at a glance
+
+- Monorepo: pnpm + Turborepo. `apps/kalio-api` (NestJS), `apps/kalio-web` (React/Vite), `apps/e2e` (Playwright), `packages/@kalio/types` (shared contracts), `packages/@kalio/sdk`.
+- API modules live in `apps/kalio-api/src/modules/` (`chat`, `llm`, `tool`, `agent-flow`, `architecture`, `raapp`, `image`, `mcp`, `memory`, `hitl`, `vfs`, `cli-agent`, `credentials`, ...).
+- Backend is the durable source of truth; FE chat/appflow state must be rebuildable from backend snapshots after F5/reconnect (`AGENTS.md`). All LLM traffic goes through the Socket.IO gateway, never from the frontend.
+- LLM providers: `apps/kalio-api/src/modules/llm/providers/provider-factory.ts` (`createLLMProvider` switches on `openrouter`, `cometapi`, `xiaomimimo`, `openai`, `anthropic`, `ollama`, `custom`, `deepseek`, `bitnet`, plus `mock`). Mock: `providers/mock.provider.ts`.
+- Config endpoint: `GET /api/llm/config` (`llm.controller.ts:29`). It reports the effective provider and its `source`.
+- Native tools: `apps/kalio-api/src/modules/tool/tools/` (`*.tool.ts` / `*.tools.ts`, specs alongside). Handlers stay thin; logic goes in services.
+- Settings UI: `apps/kalio-web/src/features/settings/` (`LLMPanel.tsx`, `ProviderSettingsSection.tsx`, `ModelSettingsSection.tsx`, `ImageSettingsPanel.tsx`, ...).
+- Nav rail: `apps/kalio-web/src/AppNavRail.tsx` renders `data-testid="nav-<id>"` (ids include `talk`; `nav-settings` is separate, line 98).
+- More depth: [application-architecture-current.md](application-architecture-current.md), [tool-architecture.md](tool-architecture.md), [chat-streaming-tools-architecture.md](chat-streaming-tools-architecture.md), [agentflow-architecture-and-workflow.md](agentflow-architecture-and-workflow.md).
+
+## 2. Linux / cloud quick start
+
+The repo docs are Windows-first (`.ps1` launchers, `pnpm dev/qa` call PowerShell, `package.json:6-9`). On Linux call the Node scripts directly.
+
+| Step | Command | Notes |
+|---|---|---|
+| Install | `pnpm install` | Do NOT pass `--ignore-scripts`: `better-sqlite3` then has no native binding ("Could not locate the bindings file"). Recover with `pnpm rebuild`. |
+| Build | `pnpm turbo run build` | Observed 7 tasks succeeding in a Linux session. |
+| Live-LLM QA stack | see below | Random ports, isolated DB. |
+| Status / stop | `node scripts/stack-manager.mjs status` / `stop` | `status` and `stop` are actions in `scripts/stack-manager.mjs:48-56`. |
+
+Prerequisites: Node >= 22, pnpm >= 9 (`local-dev-guide.md`, "Prerequisites").
+
+Live-LLM stack (pass the key through the environment, never as a CLI arg, and never print it):
+
+```bash
+LLM_PROVIDER=openai LLM_API_KEY="$OPENAI_KEY_FROM_ENV" LLM_MODEL=<model> \
+LLM_BASE_URL=https://api.openai.com/v1 \
+node scripts/stack-manager.mjs start --use-env-llm --force-env-llm
+```
+
+- `--use-env-llm` makes `LLM_*` from the environment win instead of defaulting to `mock`; `--force-env-llm` sets `KALIO_FORCE_ENV_LLM=1` (`scripts/stack-qa-env.mjs:12-27`). Without `--use-env-llm` the stack runs the mock provider.
+- Ports default to `0` (random) outside the `prod` profile and are printed on start (`stack-manager.mjs:26-27`). Run `status` to see them again.
+- `--skip-build` requires explicit `--backend-port` and `--frontend-port`, otherwise start throws (`stack-manager.mjs:390-391`).
+- Verify: `curl <api>/api/llm/config` must show `source: "env"` and a masked `apiKey`. Data goes to `data/kalio-qa.db` and `data/workspaces-qa` unless `--data-root` / `--database-path` are given.
+- Why CLI args are unsafe: `--provider/--model/--base-url` flags exist, but argv is visible in the process list; keep secrets in env vars.
+- Stop only the stack you started: `node scripts/stack-manager.mjs stop`.
+
+## 3. Where to look
+
+Spec files are in `apps/e2e/tests/`. Unit specs sit next to the source.
+
+| Feature | Source | Existing e2e | Key test ids / hooks |
+|---|---|---|---|
+| LLM provider settings | `apps/kalio-web/src/features/settings/ProviderSettingsSection.tsx`, `LLMPanel.tsx`, `ProviderCard.tsx`; backend `modules/llm/llm.controller.ts`, `credentials/` | `llm-panel.spec.ts`, `home-settings-dialog.spec.ts` | `add-provider-btn`, `add-provider-form`, `add-provider-apikey`, `add-provider-model`, `add-provider-test`, `add-provider-submit`, `provider-row-env`, `provider-activate-env`, `provider-edit-env` |
+| Model list | `GET /api/llm/models` and `GET /api/llm/active/models` (`llm.controller.ts:39,60`); UI `ModelSettingsSection.tsx` (fetches `/llm/active/models`, line 122, passes `options={models}` to `ModelCombobox.tsx`) | `llm-panel.spec.ts` | No client-side sort exists today (no `sort` in `ModelSettingsSection.tsx`); order is whatever the API returns. |
+| Chat / Talk | `apps/kalio-web/src/features/chat/`, `modules/chat/` | `ac-01-streaming.spec.ts`, `ac-12-reload-history.spec.ts`, `chat-reconnect-hydration.spec.ts` | `nav-talk`; helper `sendMessageFromComposer` in `apps/e2e/tests/helpers/test-config.ts:225` |
+| AgentFlow / Architect | `modules/agent-flow/`, `modules/architecture/`, `tool/tools/run-sub-agentflow.tool.ts`; FE architect features | `agentflow-goal-guard.spec.ts`, `architecture-chat-subagent-turn.spec.ts` | `architect-*` ids (e.g. `architect-chat-message`, `architect-executed-route`), `tool-call-bubble` with `data-tool-name="run_sub_agentflow"`. Mock directive in the prompt: `[[mock:tool:run_sub_agentflow]]` (used at `agentflow-goal-guard.spec.ts:493`). |
+| Image generation | `tool/tools/image-generate.tool.ts`, `modules/image/image-generation.service.ts`, `image-config.service.ts`; UI `ImageSettingsPanel.tsx` | `image-settings-integrations.spec.ts` | `settings-tab-image`, `settings-modal`. Default model `flux-schnell` (`image-config.service.ts:15`); `gpt-image-*` handled in `image-generation.service.ts:81,326`. |
+| RAApp | `tool/tools/raapp-create.*`, `raapp-draft.tools.ts`, `raapp-crud.tools.ts`, `modules/raapp/`; spec [raapp-design-current.md](raapp-design-current.md) | `ac-10-raapp-rendering.spec.ts`, `raapp-qa-interactive-session-fallback.spec.ts`, `ac-raapp-ecs-live.spec.ts` | - |
+| Mermaid | No renderer in `apps/kalio-api/src` or `apps/kalio-web/src` (case-insensitive grep, 0 hits). | none | Do not write tests that expect rendered diagrams. |
+
+Env-provider row rule: `LLMPanel.tsx:440` passes `showEnvFallback={runtimeConfig !== null && !activeId}`, i.e. the env row (`provider-row-env`) appears only when runtime config loaded and no credential is active. `envFallbackActive` additionally requires `runtimeConfig?.source === 'env'` (line 441).
+
+## 4. Test ladder
+
+Run the cheapest rung that proves the change, then climb. Prefer single files during iteration (`AGENTS.md`).
+
+| Rung | Command | Source |
+|---|---|---|
+| Unit, one file | `cd apps/kalio-api && npx vitest run <path>` (same in `apps/kalio-web`) | each app has `"test": "vitest run"` |
+| Typecheck | `pnpm turbo run typecheck` | `AGENTS.md` section 10 |
+| Lint | `pnpm turbo run lint` | `AGENTS.md` section 10 |
+| Build | `pnpm turbo run build` | `AGENTS.md` section 10 |
+| Local gate | `pnpm test` (`scripts/run-test-gate.mjs`) | builds `@kalio/types`/`@kalio/sdk`, then preflight and workspace tests |
+| Mock E2E | `pnpm test:e2e` | `apps/e2e/scripts/run-playwright-with-stack.mjs`; self-contained, random ports, mock LLM |
+| Live-LLM manual QA | stack from section 2 + Playwright screenshots | `docs/agent-skills/kalio-manual-qa.md` |
+
+Notes:
+- Mock E2E proves UI/runtime wiring only, not model quality (`../testing-kalio.md`).
+- Playwright env knobs (from `apps/e2e/playwright.config.ts`): `KALIO_PLAYWRIGHT_EXTERNAL_SERVER=1` skips the built-in `webServer`; `KALIO_PLAYWRIGHT_REUSE_SERVER=1` reuses one; `PLAYWRIGHT_BASE_URL` / `PLAYWRIGHT_API_ORIGIN` / `TEST_API_URL` must agree; `KALIO_PLAYWRIGHT_BROWSER_EXECUTABLE_PATH` / `KALIO_PLAYWRIGHT_BROWSER_CHANNEL` pick the browser; workers default to 1.
+- Fixed ports 3016/5188/3316/5288 are rejected by the Playwright launcher unless `KALIO_PLAYWRIGHT_ALLOW_LEGACY_PORTS=1` (`start-playwright-stack.mjs:13,44-62`).
+- Before any paid/live AgentFlow run complete [agentflow-paid-run-readiness-checklist.md](agentflow-paid-run-readiness-checklist.md); mock E2E and the local gate come first (`AGENTS.md` section 11).
+- Chat/appflow changes: verify from the FE (Talk, Session Panel, Execution Graph), not only API polling; include an F5/reconnect check.
+
+## 5. Provider API facts for tests (dated 2026-12-12)
+
+| Fact | Repo evidence |
+|---|---|
+| OpenAI rejects `max_tokens` on newer models; use `max_completion_tokens`. | `openai.provider.ts:8-10` switches on hostname `api.openai.com`; regression test `openai.provider.spec.ts:22-26`. Custom base URLs keep `max_tokens` (spec line 28). |
+| Anthropic offers no embeddings endpoint and no image generation. | External fact, not verifiable from the repo. Only observation: neither `memory/embedding.providers.ts` nor `modules/image/*.ts` mentions Anthropic. |
+
+## 6. Playwright tips
+
+- Inspect the live accessibility tree first and derive selectors from observed controls; do not guess.
+- Close the browser in `finally` so a failed locator does not leave capture processes running.
+- For screenshots meant for humans, use `deviceScaleFactor: 2`.
+- When saving failure artifacts, copy with absolute paths and verify the copy before the next run (which clears `test-results`).
+- On Windows, do not launch `vite dev` with piped output; build the frontend and use `vite preview` (`AGENTS.md` section 11).
