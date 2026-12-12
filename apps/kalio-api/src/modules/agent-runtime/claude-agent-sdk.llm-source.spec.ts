@@ -79,6 +79,27 @@ describe('ClaudeAgentSdkLLMSource', () => {
     expect(bound).toHaveBeenCalledWith('claude-session-1', { processEpoch: '2.1.220:claude-session-1' });
   });
 
+  it('passes the environment resolved by ClaudeAuthService to the SDK and surfaces a missing-key error', async () => {
+    sdk.query.mockReset();
+    sdk.query.mockReturnValue((async function* () {
+      yield { type: 'result', subtype: 'success', result: 'ok', errors: [] };
+    })());
+    const env = { ANTHROPIC_API_KEY: 'sk-saved', ANTHROPIC_BASE_URL: 'https://api.anthropic.com' };
+    const resolveEnvironment = vi.fn(async () => env);
+    await collect(new ClaudeAgentSdkLLMSource({ resolveEnvironment } as never).stream({
+      messages: messages() as never, tools: [], sessionId: 's', messageId: 'm', executionProfile: profile,
+    }));
+    expect(resolveEnvironment).toHaveBeenCalledWith('agent-sdk');
+    expect((sdk.query.mock.calls[0]?.[0] as { options: { env: unknown } }).options.env).toBe(env);
+
+    sdk.query.mockClear();
+    const failing = new ClaudeAgentSdkLLMSource({ resolveEnvironment: vi.fn(async () => { throw new Error('no Anthropic credential is saved'); }) } as never);
+    await expect(collect(failing.stream({
+      messages: messages() as never, tools: [], sessionId: 's', messageId: 'm', executionProfile: profile,
+    }))).rejects.toThrow('no Anthropic credential is saved');
+    expect(sdk.query).not.toHaveBeenCalled();
+  });
+
   it('routes an in-process Kalio tool call through the existing result channel', async () => {
     let resultHandler: ((callId: string, result: ToolResult) => void) | undefined;
     sdk.query.mockReturnValue((async function* () {
