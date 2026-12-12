@@ -256,4 +256,27 @@ describe('RemoteRelayService protocol lifecycle', () => {
     expect(newSocket.sent.map((frame) => (JSON.parse(frame) as { type: string }).type)).toEqual(['snapshot']);
   });
 
+  it('survives a failed connect while the relay is down and schedules a reconnect', async () => {
+    vi.useFakeTimers();
+    vi.stubEnv('KALIO_REMOTE_RELAY_ENABLED', 'true');
+    vi.stubEnv('KALIO_REMOTE_RELAY_INSTANCE_ID', 'instance-1');
+    vi.stubEnv('KALIO_REMOTE_RELAY_INSTANCE_NAME', 'Kalio');
+    vi.stubEnv('KALIO_REMOTE_RELAY_TOKEN', 'a'.repeat(64));
+    vi.stubEnv('KALIO_REMOTE_RELAY_URL', 'ws://127.0.0.1:1/v1/agent/instance-1');
+    const sockets: FakeWebSocket[] = [];
+    // Mirrors Node/undici: a refused connect fires only 'error' (no 'close'), and close() while
+    // CONNECTING fires 'error' again.
+    vi.stubGlobal('WebSocket', class extends FakeWebSocket {
+      override readyState = 0;
+      constructor() { super(); sockets.push(this); }
+      override close(): void { if (this.readyState === 0) this.emit('error'); this.readyState = 3; }
+    });
+    const { service } = createService();
+    service.onModuleInit();
+    expect(() => sockets[0]!.emit('error')).not.toThrow();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(sockets).toHaveLength(2);
+    expect(() => sockets[1]!.emit('error')).not.toThrow();
+    service.onModuleDestroy();
+  });
 });

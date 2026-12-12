@@ -122,7 +122,11 @@ export class RemoteRelayService implements OnModuleInit, OnModuleDestroy, Remote
         if (this.isCurrentConnection(socket, generation)) this.disconnected(socket, generation);
       });
       socket.addEventListener('error', () => {
-        if (this.isCurrentConnection(socket, generation)) socket.close();
+        if (!this.isCurrentConnection(socket, generation)) return;
+        // A refused connect fires only 'error' in Node; calling close() while CONNECTING re-fires 'error'
+        // and recursed until the stack overflowed, crashing the API whenever the relay stayed down.
+        if (socket.readyState === WebSocket.OPEN) socket.close();
+        else this.disconnected(socket, generation);
       });
     } catch {
       this.disconnected();
