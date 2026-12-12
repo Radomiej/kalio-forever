@@ -1,8 +1,10 @@
+import { ServiceUnavailableException } from '@nestjs/common';
 import { describe, expect, it } from 'vitest';
 import {
   buildCodexAppServerArgs,
   buildCodexSpawnSpec,
   parseConfiguredCodexMcpServers,
+  toCodexLaunchError,
 } from './codex-app-server-process';
 
 describe('Codex App Server process configuration', () => {
@@ -88,5 +90,19 @@ describe('Codex App Server process configuration', () => {
     expect(() => buildCodexAppServerArgs([], false, [
       { id: 'quoted"server', transport: { type: 'stdio', command: 'node' } },
     ])).toThrow('cannot safely disable');
+  });
+});
+
+describe('toCodexLaunchError', () => {
+  it('reports a missing Codex CLI as 503 instead of a raw spawn ENOENT', () => {
+    const enoent = Object.assign(new Error('spawn codex ENOENT'), { code: 'ENOENT' });
+    const mapped = toCodexLaunchError(enoent, 'codex');
+    expect(mapped).toBeInstanceOf(ServiceUnavailableException);
+    expect((mapped as ServiceUnavailableException).message).toContain('Codex CLI is not installed');
+  });
+
+  it('passes other launch failures through unchanged', () => {
+    const other = new Error('Codex App Server exited (1/none).');
+    expect(toCodexLaunchError(other, 'codex')).toBe(other);
   });
 });
