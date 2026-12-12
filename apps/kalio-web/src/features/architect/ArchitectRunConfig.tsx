@@ -182,8 +182,8 @@ export function ArchitectRunConfig({
         </div>
       )}
       <div className={showRunModal ? 'modal modal-open items-start pt-14' : 'hidden'} data-testid="architect-run-modal">
-        <div className="modal-box max-w-3xl rounded-lg border border-base-300 bg-base-100 p-0">
-          <div className="flex items-center justify-between gap-3 border-b border-base-300 px-4 py-3">
+        <div className="modal-box flex max-h-[90vh] max-w-3xl flex-col rounded-lg border border-base-300 bg-base-100 p-0" data-testid="architect-run-modal-box">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-base-300 px-4 py-3">
             <div>
               <h3 className="text-base font-bold text-base-content">Run configuration</h3>
               <p className="text-xs text-base-content/65">Choose runtime mode, sandbox scope and execution guards before starting.</p>
@@ -198,7 +198,7 @@ export function ArchitectRunConfig({
             </button>
           </div>
 
-          <div className="grid gap-4 p-4 lg:grid-cols-2">
+          <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto p-4 lg:grid-cols-2" data-testid="architect-run-modal-body">
             <div className="lg:col-span-2 space-y-2">
               <p className="text-xs font-semibold">Provider / model</p>
               <button type="button" className="btn btn-sm btn-ghost" aria-pressed={!executionProfileId}
@@ -333,7 +333,7 @@ export function ArchitectRunConfig({
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-2 border-t border-base-300 px-4 py-3">
+          <div className="flex shrink-0 items-center justify-end gap-2 border-t border-base-300 px-4 py-3" data-testid="architect-run-modal-footer">
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowRunModal(false)}>
               Cancel
             </button>
