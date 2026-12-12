@@ -241,6 +241,10 @@ Two practical rules follow from this split:
 - If a piece of state must survive reload or reconnect, it should exist as message history or be rebuildable from history.
 - If a piece of state is purely live-progress UI, it belongs in `agentStore` and can be cleared when the turn finishes.
 
+## Markdown rendering: Mermaid diagrams
+
+Assistant chat text is rendered by `MarkdownViewer` (`apps/kalio-web/src/components/markdown/`). A fenced block with language `mermaid` is routed to `MermaidDiagram`, which lazy-loads `mermaid` via dynamic `import()` (separate Vite chunk, not in the main bundle), initializes it once with `securityLevel: 'strict'` and the dark theme, and renders the SVG with a per-instance `useId`-based id (`data-testid="mermaid-diagram"`, source behind "Show source"). While a reply is still streaming or the syntax is invalid, the raw code block is shown with a non-blocking note (`data-testid="mermaid-error"`) and the failure is logged via `console.warn`; the diagram re-renders as `code` changes.
+
 ## Session-scoped fan-out for child sessions and canvas
 
 The child-session experience does not use a second protocol.
