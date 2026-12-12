@@ -3,7 +3,7 @@ import type { Credential, CreateCredentialDto } from '@kalio/types';
 import { useSettingsStore } from './settingsStore';
 import { LLMPanelErrorAlert, LLMPanelHeader } from './LLMPanel.Chrome';
 import { ProviderSettingsSection } from './ProviderSettingsSection';
-import { LLMProviderHealthCard } from './LLMPanel.ProviderHealth';
+import { LLMInUseStatus, isSelectionNotInUse } from './LLMPanel.InUseStatus';
 import { LLMRuntimeSettingsSection } from './LLMPanel.RuntimeSettings';
 import { buildLLMPanelDerivedState } from './LLMPanel.derived';
 import {
@@ -21,6 +21,7 @@ import {
   apiFetch,
   buildActiveRuntimeConfig,
   emptyForm,
+  normalizeMaxToolAttempts,
   normalizeOptionalText,
   normalizeProviderName,
 } from './llm-panel.utils';
@@ -33,13 +34,7 @@ import {
 
 type MaxToolAttemptsSaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
-const MIN_MAX_TOOL_ATTEMPTS = 1;
-const MAX_MAX_TOOL_ATTEMPTS = 100;
 const MAX_TOOL_ATTEMPTS_SAVED_RESET_MS = 2_000;
-
-function normalizeMaxToolAttempts(size: number): number {
-  return Math.max(MIN_MAX_TOOL_ATTEMPTS, Math.min(MAX_MAX_TOOL_ATTEMPTS, Math.round(size)));
-}
 
 export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'runtime' } = {}) {
   const [credentials, setCredentials] = useState<Credential[]>([]);
@@ -97,7 +92,10 @@ export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'run
     lastEnvRuntimeConfig,
     showForm,
     allowsKeylessAuth,
+    activeId,
   });
+  const selectionNotInUse = isSelectionNotInUse(activeCredential, runtimeConfig);
+  const envIsEffective = runtimeConfig?.source === 'env';
   const reportUpdateError = useCallback((message: string, err: unknown) => {
     const error = err instanceof Error ? err : new Error(String(err));
     console.error(`[LLMPanel] ${message}`, error);
@@ -194,8 +192,8 @@ export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'run
     }
   };
 
-  const handleAdd = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleAdd = async (e: React.FormEvent | undefined, activate: boolean) => {
+    e?.preventDefault();
     setError(null);
     try {
       const dto: CreateCredentialDto = {
@@ -213,6 +211,7 @@ export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'run
       setForm(emptyForm());
       setShowForm(false);
       setTestState('idle');
+      if (activate) await handleActivate(created.id);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to add');
     }
@@ -424,9 +423,9 @@ export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'run
       {error && <LLMPanelErrorAlert error={error} onClear={() => setError(null)} />}
 
       {mode !== 'runtime' ? (
-        <LLMProviderHealthCard
-          testState={testState}
-          testError={testError}
+        <LLMInUseStatus
+          effective={runtimeConfig}
+          selected={activeCredential}
           showWindowsLocalHint={derived.showWindowsLocalHint}
         />
       ) : null}
@@ -435,10 +434,11 @@ export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'run
         <ProviderSettingsSection
           credentials={credentials}
           activeId={activeId}
+          inUseCredentialId={selectionNotInUse ? null : activeId}
           syncing={syncing}
           loading={loading}
-          showEnvFallback={runtimeConfig !== null && !activeId}
-          envFallbackActive={!activeId && runtimeConfig?.source === 'env'}
+          showEnvFallback={derived.showEnvFallback}
+          envFallbackActive={envIsEffective}
           envFallbackProviderId={derived.envFallbackProviderId}
           envFallbackProviderLabel={derived.envFallbackProviderLabel}
           envFallbackModel={derived.envFallbackModel}
@@ -455,7 +455,8 @@ export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'run
           onUseEnvFallback={() => void handleUseEnvFallback()}
           onShowAdd={() => setShowForm(true)}
           onCancelAdd={handleCancelAdd}
-          onSubmit={(event) => void handleAdd(event)}
+          onSubmit={(event) => void handleAdd(event, true)}
+          onSaveOnly={() => void handleAdd(undefined, false)}
           onProviderTypeChange={handleProviderChange}
           onNameChange={(value) => setForm((current) => ({ ...current, name: value, nameEdited: true }))}
           onApiKeyChange={(value) => setForm((current) => ({ ...current, apiKey: value }))}

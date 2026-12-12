@@ -7,15 +7,22 @@ export function buildLLMPanelDerivedState({
   lastEnvRuntimeConfig,
   showForm,
   allowsKeylessAuth,
+  activeId,
 }: {
   activeRuntimeConfig: ActiveRuntimeConfig | null;
   runtimeConfig: LLMConfigWithSource | null;
   lastEnvRuntimeConfig: LLMConfigWithSource | null;
   showForm: boolean;
   allowsKeylessAuth: boolean;
+  activeId: string | null;
 }) {
   const envRuntimeSnapshot = runtimeConfig?.source === 'env' ? runtimeConfig : lastEnvRuntimeConfig;
+  // The env provider is only known once GET /llm/config reported source=env in this session (no endpoint
+  // exposes it while a saved provider is in use). Never offer the test-only mock as a choice.
+  const showEnvFallback = runtimeConfig !== null
+    && (!activeId || (lastEnvRuntimeConfig !== null && envRuntimeSnapshot?.provider.toLowerCase() !== 'mock'));
   return {
+    showEnvFallback,
     envFallbackProviderId: envRuntimeSnapshot?.provider ?? 'env',
     envFallbackProviderLabel: envRuntimeSnapshot
       ? (PROVIDER_LABELS[envRuntimeSnapshot.provider] ?? envRuntimeSnapshot.provider)

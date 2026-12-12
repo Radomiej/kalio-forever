@@ -98,3 +98,10 @@ export function buildActiveRuntimeConfig(
     displayName: PROVIDER_LABELS[runtimeConfig.provider] ?? runtimeConfig.provider,
   };
 }
+
+const MIN_MAX_TOOL_ATTEMPTS = 1;
+const MAX_MAX_TOOL_ATTEMPTS = 100;
+
+export function normalizeMaxToolAttempts(size: number): number {
+  return Math.max(MIN_MAX_TOOL_ATTEMPTS, Math.min(MAX_MAX_TOOL_ATTEMPTS, Math.round(size)));
+}

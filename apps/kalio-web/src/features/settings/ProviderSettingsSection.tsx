@@ -43,8 +43,8 @@ function EnvProviderCard({
             event.stopPropagation();
             onActivate();
           }}
-          title={isActive ? 'Active provider' : 'Set as active'}
-          aria-label={isActive ? 'Environment fallback provider active' : 'Activate environment fallback provider'}
+          title={isActive ? 'In use' : 'Use server default'}
+          aria-label={isActive ? 'Server default provider in use' : 'Use server default provider'}
           disabled={isSyncing}
           data-testid="provider-activate-env"
         >
@@ -59,11 +59,12 @@ function EnvProviderCard({
 
         <div className="flex-1 flex items-center gap-2 min-w-0">
           <span className="badge badge-sm badge-outline font-mono shrink-0">{providerId}</span>
-          <span className="font-medium text-sm truncate">Environment fallback</span>
+          <span className="font-medium text-sm truncate">Server default (from environment)</span>
           {model ? (
             <span className="text-xs text-base-content/50 font-mono truncate hidden sm:block">{model}</span>
           ) : null}
-          {isActive ? <span className="badge badge-xs badge-info shrink-0">active</span> : null}
+          {isActive ? <span className="badge badge-xs badge-info shrink-0" data-testid="provider-badge-in-use-env">In use</span> : null}
+          {!isActive ? <span className="badge badge-xs badge-ghost shrink-0">Available</span> : null}
         </div>
 
         {collapsed ? <ChevronDown size={16} className="shrink-0" /> : <ChevronUp size={16} className="shrink-0" />}
@@ -97,8 +98,19 @@ function EnvProviderCard({
               </div>
             ) : null}
             <div className="text-xs text-base-content/60 italic">
-              Runtime falls back to the backend environment when no saved credential is active.
+              Used when none of your own providers is selected. The key is read-only and managed by the server.
             </div>
+            {!isActive ? (
+              <button
+                type="button"
+                className="btn btn-xs btn-primary mt-1"
+                onClick={(event) => { event.stopPropagation(); onActivate(); }}
+                disabled={isSyncing}
+                data-testid="provider-use-env"
+              >
+                Use server default
+              </button>
+            ) : null}
           </div>
         </div>
       ) : null}
@@ -109,6 +121,8 @@ function EnvProviderCard({
 interface ProviderSettingsSectionProps {
   credentials: Credential[];
   activeId: string | null;
+  /** Credential id the server really uses (GET /llm/config source=db); defaults to activeId. */
+  inUseCredentialId?: string | null;
   syncing: string | null;
   loading: boolean;
   showEnvFallback: boolean;
@@ -129,7 +143,10 @@ interface ProviderSettingsSectionProps {
   onUseEnvFallback: () => void;
   onShowAdd: () => void;
   onCancelAdd: () => void;
+  /** Primary form action (Enter or "Save and use"): save and make the provider selected. */
   onSubmit: (event: React.FormEvent) => void;
+  /** Secondary form action: save the provider without selecting it. */
+  onSaveOnly: () => void;
   onProviderTypeChange: (provider: string) => void;
   onNameChange: (value: string) => void;
   onApiKeyChange: (value: string) => void;
@@ -141,6 +158,7 @@ interface ProviderSettingsSectionProps {
 export function ProviderSettingsSection({
   credentials,
   activeId,
+  inUseCredentialId = activeId,
   syncing,
   loading,
   showEnvFallback,
@@ -162,6 +180,7 @@ export function ProviderSettingsSection({
   onShowAdd,
   onCancelAdd,
   onSubmit,
+  onSaveOnly,
   onProviderTypeChange,
   onNameChange,
   onApiKeyChange,
@@ -211,6 +230,7 @@ export function ProviderSettingsSection({
                   key={credential.id}
                   credential={credential}
                   isActive={credential.id === activeId}
+                  inUse={credential.id === inUseCredentialId}
                   isSyncing={syncing === credential.id}
                   onActivate={onActivate}
                   onRemove={onRemove}
@@ -309,8 +329,10 @@ export function ProviderSettingsSection({
                 </button>
 
                 <div className="flex gap-2">
-                  <button type="button" className="btn btn-outline btn-error btn-sm" onClick={onCancelAdd}>Cancel</button>
-                  <button type="submit" className="btn btn-primary btn-sm" data-testid="add-provider-submit">Add Provider</button>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={onCancelAdd}>Cancel</button>
+                  {/* data-testid="add-provider-submit" stays on the non-activating "Save only" action so legacy specs never change the active provider. */}
+                  <button type="button" className="btn btn-outline btn-sm" onClick={onSaveOnly} data-testid="add-provider-submit">Save only</button>
+                  <button type="submit" className="btn btn-primary btn-sm" data-testid="add-provider-submit-use">Save and use</button>
                 </div>
               </div>
             </form>

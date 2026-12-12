@@ -88,7 +88,7 @@ test.describe('LLMPanel E2E', () => {
 
       // Click the activate button (first button in row = circle/checkmark)
       await row.locator('button').first().click();
-      await expect(row.getByText('active')).toBeVisible({ timeout: 5000 });
+      await expect(row.getByText('In use', { exact: true })).toBeVisible({ timeout: 5000 });
     } finally {
       await deleteCredential(page, cred.id);
     }
@@ -125,7 +125,7 @@ test.describe('LLMPanel E2E', () => {
       await expect(row).toBeVisible();
 
       await row.locator('button').first().click();
-      await expect(row.getByText('active')).toBeVisible({ timeout: 5000 });
+      await expect(row.getByText('In use', { exact: true })).toBeVisible({ timeout: 5000 });
       await page.getByTestId('settings-tab-runtime').click();
       await expect(page.getByTestId('model-selector')).toHaveValue('e2e-saved-model-switch-check');
 
@@ -135,7 +135,7 @@ test.describe('LLMPanel E2E', () => {
       await expect(page.getByTestId('provider-activate-env')).toHaveCount(0);
       await page.reload();
       await openLLMPanel(page);
-      await expect(row.getByText('active', { exact: true })).toBeVisible();
+      await expect(row.getByText('In use', { exact: true })).toBeVisible();
       expect(await getActiveCredentialId(page.request)).toBe(cred.id);
       await expect(page.getByTestId('provider-row-env')).toHaveCount(0);
       await expect(page.getByTestId('provider-activate-env')).toHaveCount(0);

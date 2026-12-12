@@ -42,7 +42,7 @@ describe('ProviderCard', () => {
       />,
     );
 
-    expect(screen.getByText('active')).toBeInTheDocument();
+    expect(screen.getByText('In use')).toBeInTheDocument();
     expect(screen.getByText('http://localhost:11434')).toBeInTheDocument();
     expect(screen.getByTestId('provider-edit-cred-1')).toBeInTheDocument();
 
