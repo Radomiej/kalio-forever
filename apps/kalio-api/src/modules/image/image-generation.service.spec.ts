@@ -198,7 +198,7 @@ describe('ImageGenerationService — OpenAI standard models', () => {
   });
   afterEach(() => { vi.unstubAllGlobals(); });
 
-  it('dall-e-3 uses /v1/images/generations without response_format', async () => {
+  it('dall-e-3 uses /v1/images/generations with response_format b64_json (no authenticated URL download)', async () => {
     const b64 = Buffer.from('fake').toString('base64');
     fetchMock.mockResolvedValueOnce(makeJsonResponse({ data: [{ b64_json: b64 }] }));
 
@@ -207,7 +207,7 @@ describe('ImageGenerationService — OpenAI standard models', () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toContain('api.openai.com/v1/images/generations');
     const body = JSON.parse(init.body as string) as Record<string, unknown>;
-    expect(body).not.toHaveProperty('response_format');
+    expect(body).toHaveProperty('response_format', 'b64_json');
   });
 
   it('gpt-image-2.6-flare maps size/quality and sends no width/height/response_format', async () => {

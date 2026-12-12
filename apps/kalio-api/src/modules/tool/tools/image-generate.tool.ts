@@ -49,7 +49,9 @@ export class ImageGenerateTool {
     const cfg = await this.imageConfig.getConfig();
     const requestedModel = (request.args['model'] as string | undefined) ?? cfg.model ?? 'flux-schnell';
     // openai provider: never forward flux-*/kling-* to OpenAI; use the configured (or default) OpenAI image model.
-    const openAiRouting = cfg.provider === 'openai' ? resolveOpenAiImageModel(requestedModel, cfg.model) : undefined;
+    // mock-stock is the free placeholder: it must reach the stock branch, never be rewritten to a paid model.
+    const openAiRouting = cfg.provider === 'openai' && !requestedModel.trim().toLowerCase().startsWith('mock-stock')
+      ? resolveOpenAiImageModel(requestedModel, cfg.model) : undefined;
     const model = openAiRouting?.model ?? requestedModel;
     if (openAiRouting?.substitutedFrom) {
       this.logger.warn(`[image_generate] Model "${openAiRouting.substitutedFrom}" is not an OpenAI image model; using "${model}" for provider openai`);

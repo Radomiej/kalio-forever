@@ -177,6 +177,14 @@ describe('AnthropicProvider', () => {
       expect(onOut).not.toHaveBeenCalled();
     });
 
+    it('treats stop_reason stop_sequence as invalid structured output even when the JSON is schema-valid', async () => {
+      mockFetch(sse([start(), ...textBlock('{"n":0.5}'), ...end('stop_sequence')]));
+      const onOut = vi.fn();
+      await expect(new AnthropicProvider('k', 'm').streamChat([{ role: 'user', content: 'x' }], [], opts({ structuredOutput: request, onStructuredOutput: onOut }).options))
+        .rejects.toMatchObject({ code: 'LLM_BAD_STRUCTURED_OUTPUT', message: expect.stringContaining('stop_sequence') });
+      expect(onOut).not.toHaveBeenCalled();
+    });
+
     it('rejects values that violate constraints dropped from the sanitized schema', async () => {
       mockFetch(sse([start(), ...textBlock('{"n":5}'), ...end('end_turn')]));
       await expect(new AnthropicProvider('k', 'm').streamChat([{ role: 'user', content: 'x' }], [], opts({ structuredOutput: request }).options))

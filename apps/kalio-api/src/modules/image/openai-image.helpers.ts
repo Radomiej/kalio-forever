@@ -73,7 +73,7 @@ export function mapGptImageQuality(quality: string): ImageQuality {
 /**
  * Builds the body for POST /v1/images/generations on OpenAI.
  * gpt-image-*: size/quality/output_format only; never width/height/response_format (rejected as unknown params).
- * dall-e-*: size + hd/standard quality; no response_format (response may be a URL or b64_json).
+ * dall-e-*: size + hd/standard quality + response_format b64_json.
  */
 export function buildOpenAiImagePayload(
   model: string,
@@ -85,7 +85,8 @@ export function buildOpenAiImagePayload(
   if (isGptImageModel(model)) {
     return { model, prompt, n: 1, size: mapGptImageSize(size), quality: mapGptImageQuality(quality), output_format: outputFormat };
   }
-  const payload: Record<string, unknown> = { model, prompt, n: 1, size: mapDallESize(size) };
+  // b64_json keeps the image in the response: a URL response would be downloaded with the provider's auth headers.
+  const payload: Record<string, unknown> = { model, prompt, n: 1, size: mapDallESize(size), response_format: 'b64_json' };
   if (/dall-e-3/i.test(model)) payload['quality'] = ['high', 'xhigh', 'max'].includes(quality) ? 'hd' : 'standard';
   return payload;
 }

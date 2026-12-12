@@ -67,6 +67,13 @@ describe('ImageGenerateTool', () => {
     expect(mockGenerate).toHaveBeenCalledWith(expect.objectContaining({ model: 'gpt-image-2.6-flare' }));
   });
 
+  it('provider openai: an explicit mock-stock request keeps the free placeholder model', async () => {
+    mockGetConfig.mockResolvedValue({ provider: 'openai', model: 'gpt-image-2.6-flare' });
+    const result = await tool.execute(makeRequest({ model: 'mock-stock' }));
+    expect(mockGenerate).toHaveBeenCalledWith(expect.objectContaining({ model: 'mock-stock' }));
+    expect(result).not.toHaveProperty('notice');
+  });
+
   it('provider openai: an explicit OpenAI model is used unchanged', async () => {
     mockGetConfig.mockResolvedValue({ provider: 'openai', model: 'flux-schnell' });
     const result = await tool.execute(makeRequest({ model: 'gpt-image-2', quality: 'high' }));

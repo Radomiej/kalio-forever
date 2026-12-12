@@ -39,9 +39,9 @@ describe('openai-image.helpers', () => {
     },
   );
 
-  it('builds a dall-e-3 payload without response_format', () => {
+  it('builds a dall-e-3 payload with response_format b64_json so no image URL is fetched with provider auth', () => {
     const payload = buildOpenAiImagePayload('dall-e-3', 'p', '1536x1024', 'high', 'png');
-    expect(payload).toEqual({ model: 'dall-e-3', prompt: 'p', n: 1, size: '1792x1024', quality: 'hd' });
+    expect(payload).toEqual({ model: 'dall-e-3', prompt: 'p', n: 1, size: '1792x1024', quality: 'hd', response_format: 'b64_json' });
   });
 
   it('detects direct OpenAI endpoints only', () => {

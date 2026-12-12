@@ -49,7 +49,7 @@ export type RemoteSessionMessageResult = { status: 'accepted'; sessionId: string
   | { status: 'rejected'; reason: RemoteSessionCommandRejection };
 export interface ChatRemoteSupervisionPort {
   /** Starts a normal chat turn for an existing session; resolves once the turn is admitted, not completed. */
-  submitPrompt(input: { sessionId: string; content: string }): Promise<'accepted' | 'session_not_found'>;
+  submitPrompt(input: { sessionId: string; content: string }): Promise<'accepted' | 'session_not_found' | 'session_busy'>;
   snapshot(): Promise<{ sessions: RemoteSupervisionSessionSummary[]; approvals: RemoteSupervisionApproval[] }>;
   session(sessionId: string): Promise<ChatRemoteSupervisionSession | null>;
   decide(input: RemoteSupervisionDecision): Promise<RemoteSupervisionDecisionResult>;

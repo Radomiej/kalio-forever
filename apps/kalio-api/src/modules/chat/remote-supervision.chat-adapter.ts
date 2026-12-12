@@ -11,6 +11,10 @@ import { ToolDispatchService } from './tool-dispatch.service';
 import { HitlRequestService } from '../hitl/hitl-request.service';
 import { NativeApprovalService } from '../agent-runtime/native-approval.service';
 import { SessionPipelineService } from './session-pipeline.service';
+import type { EmitFn } from './interfaces/stream-context.interface';
+
+/** chat:error codes the pipeline emits when it refuses a prompt at admission (see SessionPipelineService.submit). */
+const ADMISSION_REJECTION_CODES = new Set(['QUEUE_FULL', 'QUEUE_DROPPED', 'RUNTIME_PERSISTENCE_FAILED']);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -68,18 +72,29 @@ export class RemoteSupervisionChatAdapter implements ChatRemoteSupervisionPort {
     private readonly pipeline: SessionPipelineService,
   ) {}
 
-  /** Same admission path as the web gateway's chat:send (queueing, HITL and persistence unchanged); no socket emits. */
-  async submitPrompt(input: { sessionId: string; content: string }): Promise<'accepted' | 'session_not_found'> {
+  /**
+   * Same admission path as the web gateway's chat:send (queueing, HITL and persistence unchanged); no socket emits.
+   * Resolves once the pipeline admits or refuses the prompt (its first emit), never after the whole turn.
+   */
+  async submitPrompt(input: { sessionId: string; content: string }): Promise<'accepted' | 'session_not_found' | 'session_busy'> {
     const session = await this.sessions.get(input.sessionId).catch((error: unknown) => {
       if (error instanceof Error && 'status' in error && error.status === 404) return null;
       throw error;
     });
     if (!session) return 'session_not_found';
-    void this.pipeline.submit({ sessionId: session.id, content: input.content, personaId: session.personaId,
-      clientMessageId: nanoid() }, () => undefined).catch((error: unknown) => {
-      this.logger.error(`Remote prompt submission failed session=${session.id}: ${error instanceof Error ? error.message : 'unknown error'}`);
+    return new Promise((resolve) => {
+      let settled = false;
+      const settle = (result: 'accepted' | 'session_busy') => { if (!settled) { settled = true; resolve(result); } };
+      const send: EmitFn = (event, data) => {
+        const code = typeof data === 'object' && data !== null && 'code' in data ? String(data.code) : '';
+        settle(event === 'chat:error' && ADMISSION_REJECTION_CODES.has(code) ? 'session_busy' : 'accepted');
+      };
+      this.pipeline.submit({ sessionId: session.id, content: input.content, personaId: session.personaId,
+        clientMessageId: nanoid() }, send).then(() => settle('accepted'), (error: unknown) => {
+        this.logger.error(`Remote prompt submission failed session=${session.id}: ${error instanceof Error ? error.message : 'unknown error'}`);
+        settle('session_busy');
+      });
     });
-    return 'accepted';
   }
 
   async snapshot(): Promise<{ sessions: RemoteSupervisionSessionSummary[]; approvals: RemoteSupervisionApproval[] }> {

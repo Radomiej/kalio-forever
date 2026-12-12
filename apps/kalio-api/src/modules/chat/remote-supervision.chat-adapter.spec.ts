@@ -86,10 +86,33 @@ describe('RemoteSupervisionChatAdapter', () => {
     await expect(adapter.submitPrompt({ sessionId: 'missing', content: 'x' })).resolves.toBe('session_not_found');
     expect(pipeline.submit).toHaveBeenCalledTimes(1);
   });
-  it('logs and swallows a failed background submission', async () => {
+  it('reports a failed submission as session_busy instead of acknowledging it', async () => {
     const { adapter, pipeline } = harness();
     pipeline.submit.mockRejectedValueOnce(new Error('boom'));
+    await expect(adapter.submitPrompt({ sessionId: 'session-1', content: 'hello' })).resolves.toBe('session_busy');
+  });
+  it.each(['QUEUE_FULL', 'QUEUE_DROPPED', 'RUNTIME_PERSISTENCE_FAILED'])('rejects when admission emits %s', async (code) => {
+    const { adapter, pipeline } = harness();
+    pipeline.submit.mockImplementationOnce(async (_payload: unknown, send: (event: string, data: unknown) => void) => {
+      send('chat:error', { sessionId: 'session-1', code, message: 'refused', hadContent: false });
+    });
+    await expect(adapter.submitPrompt({ sessionId: 'session-1', content: 'hello' })).resolves.toBe('session_busy');
+  });
+  it('acknowledges on the first admission emit without waiting for the turn to finish', async () => {
+    const { adapter, pipeline } = harness();
+    let finishTurn: () => void = () => undefined;
+    pipeline.submit.mockImplementationOnce((_payload: unknown, send: (event: string, data: unknown) => void) => {
+      send('chat:queued', { sessionId: 'session-1', queueLength: 1, position: 1 });
+      return new Promise<void>((resolve) => { finishTurn = resolve; });
+    });
     await expect(adapter.submitPrompt({ sessionId: 'session-1', content: 'hello' })).resolves.toBe('accepted');
-    await Promise.resolve();
+    finishTurn();
+  });
+  it('treats an in-turn LLM error as an admitted prompt', async () => {
+    const { adapter, pipeline } = harness();
+    pipeline.submit.mockImplementationOnce(async (_payload: unknown, send: (event: string, data: unknown) => void) => {
+      send('chat:error', { sessionId: 'session-1', code: 'LLM_ERROR', message: 'provider down', hadContent: false });
+    });
+    await expect(adapter.submitPrompt({ sessionId: 'session-1', content: 'hello' })).resolves.toBe('accepted');
   });
 });

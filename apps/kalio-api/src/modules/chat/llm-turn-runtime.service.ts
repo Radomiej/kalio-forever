@@ -51,7 +51,6 @@ export class LLMTurnRuntimeService {
     }
     if (request.hostRuntimeReceiptObserver) hostReceiptIdentity(request);
     const maxEmptyNoToolRetries = request.maxEmptyNoToolRetries ?? 0;
-    const attribution = await resolveResponseAttribution(request, this.llmSource);
     let iteration = request.resumeState?.iteration ?? 0;
     let currentLimit = request.resumeState?.currentLimit ?? request.maxIterations;
     let emptyNoToolRetries = 0;
@@ -90,6 +89,8 @@ export class LLMTurnRuntimeService {
 
       const lane = new TurnExecutionLane();
       const turnFailure = new AbortController();
+      // Per generation: the active config is re-read for every request, so the label must be too.
+      const attribution = await resolveResponseAttribution(request, this.llmSource);
       let state = new TurnState(attribution);
       let ctx: StreamContext = {
         sessionId: request.sessionId,

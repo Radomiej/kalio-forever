@@ -150,7 +150,8 @@ export class AnthropicProvider implements ILLMProvider {
     request: LLMStructuredOutputRequest,
     options: StreamChatOptions,
   ): void {
-    if (stopReason !== 'end_turn' && stopReason !== 'stop_sequence') {
+    // Any stop other than end_turn (stop_sequence, max_tokens, refusal, tool_use) can cut the JSON short or skip it.
+    if (stopReason !== 'end_turn') {
       throw new LLMProviderError(
         'LLM_BAD_STRUCTURED_OUTPUT',
         `[${PROVIDER_NAME}] Structured output is incomplete or refused (stop_reason=${stopReason ?? 'none'}). Preview: ${raw.replace(/\s+/g, ' ').trim().slice(0, 200)}`,
