@@ -1,14 +1,15 @@
 import { Body, Controller, Param, Post } from '@nestjs/common';
 import { CredentialsService } from '../credentials/credentials.service';
 import { isLocalLlmProvider } from '../../common/utils/local-llm-provider.util';
-import { requiresExplicitLlmProviderBaseUrl } from '../../common/utils/llm-provider-http.util';
 import { LLMService, type LLMToolDef } from './llm.service';
+import { ProviderAgentCheckService, type AgentCheckItem, type ProviderAgentCheckResult } from './provider-agent-check.service';
 
 @Controller('credentials')
 export class CredentialsRuntimeController {
   constructor(
     private readonly credentialsService: CredentialsService,
     private readonly llm: LLMService,
+    private readonly agentCheck: ProviderAgentCheckService,
   ) {}
 
   private runtimeSmokeMessages(): Array<{ role: 'system' | 'user'; content: string }> {
@@ -49,35 +50,34 @@ export class CredentialsRuntimeController {
     ];
   }
 
+  /** Draft test (key in body): key, model, chat and tool-calling checklist through the real runtime provider. */
   @Post('test')
   async testConnection(
     @Body() body: { provider: string; apiKey: string; model: string; baseUrl?: string },
-  ): Promise<{ ok: boolean; latencyMs: number; error?: string }> {
-    const start = Date.now();
-    const explicitBaseUrl = body.baseUrl?.trim();
-    if (requiresExplicitLlmProviderBaseUrl(body.provider) && !explicitBaseUrl) {
+  ): Promise<ProviderAgentCheckResult> {
+    return this.agentCheck.run({
+      provider: body.provider,
+      apiKey: body.apiKey ?? '',
+      model: body.model,
+      ...(body.baseUrl ? { baseUrl: body.baseUrl.trim() } : {}),
+    });
+  }
+
+  /** Saved-credential test (key looked up server-side), same checklist as the draft test. */
+  @Post(':id/test-agent')
+  async testAgentById(@Param('id') id: string): Promise<ProviderAgentCheckResult> {
+    const config = await this.credentialsService.getProviderConfigForCredential(id);
+    if (!config) {
+      const failed: AgentCheckItem = { ok: false, error: 'Credential not found or API key not available' };
+      const skip: AgentCheckItem = { ok: false, skipped: true };
       return {
         ok: false,
-        latencyMs: Date.now() - start,
-        error: 'baseUrl is required for custom or unrecognized providers',
+        latencyMs: 0,
+        error: failed.error,
+        checks: { keyValid: failed, modelAvailable: skip, chat: skip, toolCalling: skip },
       };
     }
-    try {
-      await this.llm.streamChatWithConfig(
-        {
-          provider: body.provider,
-          apiKey: body.apiKey,
-          model: body.model,
-          ...(body.baseUrl ? { baseUrl: body.baseUrl } : {}),
-        },
-        [{ role: 'user', content: 'ping' }],
-        [],
-        { sessionId: 'test-session', messageId: 'test-msg', onChunk: () => { /* drain chunks */ } },
-      );
-      return { ok: true, latencyMs: Date.now() - start };
-    } catch (err) {
-      return { ok: false, latencyMs: Date.now() - start, error: err instanceof Error ? err.message : String(err) };
-    }
+    return this.agentCheck.run(config);
   }
 
   @Post(':id/test-completion')

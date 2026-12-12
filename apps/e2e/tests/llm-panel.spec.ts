@@ -94,7 +94,7 @@ test.describe('LLMPanel E2E', () => {
     }
   });
 
-  test('saved provider stays active after F5 without offering the test-only mock fallback', async ({ page }) => {
+  test('saved provider stays active after F5 and the test-only mock default is a notice, never a choice', async ({ page }) => {
     if (!process.env['DATABASE_PATH']?.replaceAll('\\', '/').includes('playwright-stack/')) {
       throw new Error('Provider persistence fixture requires isolated Playwright storage');
     }
@@ -130,13 +130,17 @@ test.describe('LLMPanel E2E', () => {
       await expect(page.getByTestId('model-selector')).toHaveValue('e2e-saved-model-switch-check');
 
       await page.getByTestId('settings-tab-llm').click();
-      await expect(page.getByTestId('provider-env-mock')).toHaveCount(0);
+      // GET /api/llm/env-default reports the (test-only mock) environment provider independently of the saved
+      // provider in use, so the server-default slot is always populated: for mock it is the non-selectable notice.
+      await expect(page.getByTestId('provider-env-mock')).toBeVisible();
       await expect(page.getByTestId('provider-row-env')).toHaveCount(0);
       await expect(page.getByTestId('provider-activate-env')).toHaveCount(0);
       await page.reload();
       await openLLMPanel(page);
       await expect(row.getByText('In use', { exact: true })).toBeVisible();
       expect(await getActiveCredentialId(page.request)).toBe(cred.id);
+      // After F5 the env default is still known (no session history needed): notice stays, mock is never selectable.
+      await expect(page.getByTestId('provider-env-mock')).toBeVisible();
       await expect(page.getByTestId('provider-row-env')).toHaveCount(0);
       await expect(page.getByTestId('provider-activate-env')).toHaveCount(0);
       await page.getByTestId('settings-tab-runtime').click();

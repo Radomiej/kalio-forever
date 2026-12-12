@@ -4,7 +4,7 @@ import {
   PROVIDER_DEFAULT_MODELS,
   PROVIDER_LABELS,
 } from './llm-provider-settings';
-import type { ActiveRuntimeConfig, AddForm, LLMConfigWithSource } from './llm-panel.types';
+import type { ActiveRuntimeConfig, AddForm, EnvDefaultProvider, LLMConfigWithSource } from './llm-panel.types';
 
 export async function readResponseErrorMessage(res: Response, context: string): Promise<string> {
   const body = await res.text();
@@ -71,11 +71,27 @@ export function normalizeProviderName(name: string, provider: string): string {
   return normalizeOptionalText(name) ?? PROVIDER_LABELS[provider] ?? provider;
 }
 
+/** Environment default provider; null when the endpoint is unavailable (older server). */
+export async function fetchEnvDefault(): Promise<EnvDefaultProvider | null> {
+  try {
+    const result = await apiFetch<EnvDefaultProvider>('/llm/env-default');
+    return result && typeof result.provider === 'string' ? result : null;
+  } catch (err) {
+    console.error('[LLMPanel] Failed to load env default provider', err instanceof Error ? err : new Error(String(err)));
+    return null;
+  }
+}
+
+/**
+ * The provider/model the runtime really uses. A selected credential only counts while it is in use; when the
+ * server runs something else (`selectionNotInUse`), describe the effective config so model lists and labels agree.
+ */
 export function buildActiveRuntimeConfig(
   activeCredential: Credential | null,
   runtimeConfig: LLMConfigWithSource | null,
+  selectionNotInUse = false,
 ): ActiveRuntimeConfig | null {
-  if (activeCredential) {
+  if (activeCredential && !(selectionNotInUse && runtimeConfig)) {
     return {
       source: 'db',
       provider: activeCredential.provider,

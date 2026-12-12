@@ -4,6 +4,9 @@ import {
   ChevronDown, ChevronUp, CheckCircle2, Circle, Loader2, AlertTriangle,
 } from 'lucide-react';
 import type { Credential } from '@kalio/types';
+import type { ProviderAgentCheckResult, ProviderAgentChecks } from './llm-panel.types';
+import { ProviderCheckList } from './ProviderCheckList';
+import { ProviderModelEditor } from './ProviderModelEditor';
 
 interface ProviderCardProps {
   credential: Credential;
@@ -14,10 +17,11 @@ interface ProviderCardProps {
   isSyncing: boolean;
   onActivate: (id: string) => void;
   onRemove: (id: string) => void;
-  onEdit?: () => void;
+  /** Persists the per-card default model; resolves true on success. */
+  onModelSave?: (id: string, model: string) => Promise<boolean>;
 }
 
-export function ProviderCard({ credential, isActive, inUse = isActive, isSyncing, onActivate, onRemove, onEdit }: ProviderCardProps) {
+export function ProviderCard({ credential, isActive, inUse = isActive, isSyncing, onActivate, onRemove, onModelSave }: ProviderCardProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testSuccess, setTestSuccess] = useState<boolean | null>(null);
@@ -26,21 +30,23 @@ export function ProviderCard({ credential, isActive, inUse = isActive, isSyncing
   const [confirmRemove, setConfirmRemove] = useState(false);
   const selectedNotInUse = isActive && !inUse;
   const [testedAt, setTestedAt] = useState<Date | null>(null);
-  const canEditModel = isActive && typeof onEdit === 'function';
+  const [checks, setChecks] = useState<ProviderAgentChecks | null>(null);
 
   const testConnection = useCallback(async () => {
     setTesting(true);
     setStatus(null);
     setTestSuccess(null);
+    setChecks(null);
 
     try {
-      const res = await fetch(`/api/credentials/${credential.id}/test`, { method: 'POST' });
-      const json = await res.json() as { ok: boolean; modelCount?: number; error?: string };
+      const res = await fetch(`/api/credentials/${credential.id}/test-agent`, { method: 'POST' });
+      const json = await res.json() as ProviderAgentCheckResult;
+      setChecks(json.checks ?? null);
 
       if (json.ok) {
         setTestSuccess(true);
         setModelCount(json.modelCount ?? null);
-        setStatus(json.modelCount !== undefined ? `Connected — ${json.modelCount} models available` : 'Connected');
+        setStatus(json.modelCount !== undefined ? `Agent path verified — ${json.modelCount} models available` : 'Agent path verified');
       } else {
         setTestSuccess(false);
         setStatus(`Failed: ${json.error ?? 'unknown error'}`);
@@ -119,26 +125,6 @@ export function ProviderCard({ credential, isActive, inUse = isActive, isSyncing
               <span className="font-medium">Provider:</span>{' '}
               <span className="font-mono">{credential.provider}</span>
             </div>
-            {(credential.model || canEditModel) && (
-              <div className="flex flex-wrap items-center gap-2 text-xs text-base-content/50">
-                <span className="font-medium">Default model:</span>
-                <span className="font-mono">{credential.model || 'not set'}</span>
-                {canEditModel ? (
-                  <button
-                    type="button"
-                    className="link link-primary link-hover inline-flex min-h-8 items-center px-1.5 text-xs font-medium"
-                    onClick={(event) => {
-                      event.stopPropagation();
-                      onEdit?.();
-                    }}
-                    aria-label={`Edit model for ${credential.name}`}
-                    data-testid={`provider-edit-${credential.id}`}
-                  >
-                    Edit
-                  </button>
-                ) : null}
-              </div>
-            )}
             {showBaseUrl && (
               <div className="text-xs text-base-content/50">
                 <span className="font-medium">Base URL:</span>{' '}
@@ -148,12 +134,21 @@ export function ProviderCard({ credential, isActive, inUse = isActive, isSyncing
             <div className="text-xs text-base-content/60 italic">API key stored securely — never exposed</div>
           </div>
 
+          {onModelSave ? (
+            <ProviderModelEditor credentialId={credential.id} model={credential.model} onSave={onModelSave} />
+          ) : credential.model ? (
+            <div className="text-xs text-base-content/50">
+              <span className="font-medium">Default model:</span> <span className="font-mono">{credential.model}</span>
+            </div>
+          ) : null}
+
           {/* Status */}
           {status && (
-            <div className={`text-xs ${testSuccess ? 'text-success' : 'text-error'}`}>
+            <div className={`text-xs ${testSuccess ? 'text-success' : 'text-error'}`} data-testid={`provider-test-status-${credential.id}`}>
               {status}
             </div>
           )}
+          {checks ? <ProviderCheckList checks={checks} testIdPrefix={`provider-check-${credential.id}`} /> : null}
 
           {/* Actions */}
           <div className="flex items-center justify-between pt-2">

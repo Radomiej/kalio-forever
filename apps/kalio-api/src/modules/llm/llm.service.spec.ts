@@ -546,6 +546,81 @@ describe('LLMService - DB credential overrides env', () => {
     });
   });
 
+  describe('getActiveModelsWithProvider() provider scoping', () => {
+    it('lists the selected credential provider models, never the env provider, when a credential is in use', async () => {
+      credentialsService.getActiveProviderConfig.mockResolvedValue({
+        provider: 'anthropic',
+        apiKey: 'ant-key',
+        model: 'claude-haiku-5-5',
+        baseUrl: 'https://api.anthropic.com/v1',
+      });
+      credentialsService.getModelsForProviderConfig.mockResolvedValue(['claude-haiku-5-5']);
+
+      await expect(service.getActiveModelsWithProvider()).resolves.toEqual({
+        models: ['claude-haiku-5-5'],
+        provider: 'anthropic',
+        source: 'db',
+      });
+      expect(credentialsService.getModelsForProviderConfig).toHaveBeenCalledWith(
+        expect.objectContaining({ provider: 'anthropic', apiKey: 'ant-key' }),
+      );
+    });
+
+    it('reports the env provider (and source=env) when the saved credential cannot be resolved, matching /llm/config', async () => {
+      credentialsService.getActiveProviderConfig.mockResolvedValue(null);
+      credentialsService.getModelsForProviderConfig.mockResolvedValue(['env-gpt-4']);
+
+      const result = await service.getActiveModelsWithProvider();
+      const config = await service.getConfig();
+
+      expect(result).toMatchObject({ provider: 'openai', source: 'env' });
+      expect(result.provider).toBe(config.provider);
+      expect(result.source).toBe(config.source);
+    });
+  });
+
+  describe('getEnvDefault()', () => {
+    it('exposes the env provider independently of an active credential and never returns the key', async () => {
+      credentialsService.getActiveProviderConfig.mockResolvedValue({
+        provider: 'anthropic',
+        apiKey: 'ant-key',
+        model: 'claude-haiku-5-5',
+      });
+
+      const result = await service.getEnvDefault();
+
+      expect(result).toEqual({
+        provider: 'openai',
+        model: 'env-gpt-4',
+        baseUrl: 'https://env.openai.com/v1',
+        available: true,
+      });
+      expect(JSON.stringify(result)).not.toContain('env-api-key');
+    });
+
+    it('is unavailable when the env provider has no model or no key', async () => {
+      const build = async (vars: Record<string, string>) => {
+        const m = await Test.createTestingModule({
+          providers: [
+            LLMService,
+            { provide: ConfigService, useValue: buildConfigMock(vars) },
+            { provide: CredentialsService, useValue: buildCredentialsMock() },
+            { provide: TimeoutSettingsService, useValue: buildTimeoutSettingsMock() },
+            ProviderStreamLimiterService,
+          ],
+        }).compile();
+        return m.get<LLMService>(LLMService);
+      };
+
+      await expect((await build({ LLM_MODEL: '' })).getEnvDefault()).resolves.toMatchObject({ available: false });
+      await expect((await build({ LLM_API_KEY: '' })).getEnvDefault()).resolves.toMatchObject({ available: false });
+      await expect((await build({ LLM_PROVIDER: 'ollama', LLM_API_KEY: '' })).getEnvDefault())
+        .resolves.toMatchObject({ provider: 'ollama', available: true });
+      await expect((await build({ LLM_PROVIDER: 'mock', LLM_MODEL: 'mock', LLM_BASE_URL: 'mock', LLM_API_KEY: '' })).getEnvDefault())
+        .resolves.toMatchObject({ provider: 'mock', baseUrl: '', available: true });
+    });
+  });
+
   describe('updateActiveModel()', () => {
     it('updates the active DB credential when one is selected', async () => {
       credentialsService.getActiveCredentialId.mockResolvedValue('cred-1');

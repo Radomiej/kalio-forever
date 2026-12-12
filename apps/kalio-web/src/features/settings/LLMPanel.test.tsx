@@ -71,6 +71,7 @@ function defaultMap(opts: {
   llmModel?: string;
   llmBaseUrl?: string;
   llmSource?: 'db' | 'env';
+  envDefault?: { provider: string; model: string; baseUrl: string; available: boolean };
 } = {}): FetchMap {
   const runtimeSource = opts.llmSource ?? (opts.activeId ? 'db' : 'env');
 
@@ -86,6 +87,7 @@ function defaultMap(opts: {
       providerMaxConcurrentStreams: opts.providerMaxConcurrentStreams ?? 2,
     },
     'GET /api/llm/active/models': { models: [] },
+    ...(opts.envDefault ? { 'GET /api/llm/env-default': opts.envDefault } : {}),
     'GET /api/llm/config': {
       provider: opts.llmProvider ?? 'openai',
       model: opts.llmModel ?? 'gpt-4o-mini',
@@ -215,7 +217,13 @@ describe('LLMPanel', () => {
       createdAt: 1704067200000,
     };
 
-    mockFetch(defaultMap({ credentials: [localCredential], activeId: localCredential.id }));
+    mockFetch(defaultMap({
+      credentials: [localCredential],
+      activeId: localCredential.id,
+      llmProvider: 'bitnet',
+      llmModel: 'bitnet-b1.58-2b-4t',
+      llmBaseUrl: 'http://localhost:8080/v1',
+    }));
     render(<LLMPanel />);
 
     await waitFor(() => expect(screen.getByTestId('provider-in-use-status')).toBeInTheDocument());
@@ -228,24 +236,26 @@ describe('LLMPanel', () => {
     await waitFor(() => expect(screen.getByText('In use')).toBeInTheDocument());
   });
 
-  it('requests the runtime settings tab and model focus when edit is clicked on the active provider', async () => {
-    mockFetch(defaultMap({ credentials: [CRED], activeId: CRED.id }));
+  const ENV_DEFAULT = { provider: 'openai', model: 'env-gpt-4', baseUrl: 'https://api.openai.com/v1', available: true };
+
+  it('requests the runtime settings tab and model focus when edit is clicked on the in-use server default', async () => {
+    mockFetch(defaultMap({ llmSource: 'env', llmModel: 'env-gpt-4', envDefault: ENV_DEFAULT }));
     const user = userEvent.setup();
     render(<LLMPanel />);
 
-    const editButton = await screen.findByTestId(`provider-edit-${CRED.id}`);
+    const editButton = await screen.findByTestId('provider-edit-env');
     await user.click(editButton);
 
     expect(useSettingsStore.getState().requestedSettingsTab).toBe('runtime');
     await waitFor(() => expect(screen.getByTestId('model-selector')).toHaveFocus());
   });
 
-  it('switches SettingsModal to runtime mode and focuses the model selector from provider edit', async () => {
-    mockFetch(defaultMap({ credentials: [CRED], activeId: CRED.id }));
+  it('switches SettingsModal to runtime mode and focuses the model selector from the server default edit', async () => {
+    mockFetch(defaultMap({ llmSource: 'env', llmModel: 'env-gpt-4', envDefault: ENV_DEFAULT }));
     const user = userEvent.setup();
     render(<SettingsModal onClose={() => undefined} initialTab="llm" />);
 
-    const editButton = await screen.findByTestId(`provider-edit-${CRED.id}`);
+    const editButton = await screen.findByTestId('provider-edit-env');
     await user.click(editButton);
 
     expect(await screen.findByRole('heading', { name: 'Runtime Settings', level: 2 })).toBeInTheDocument();
@@ -1329,6 +1339,162 @@ describe('LLMPanel', () => {
       await user.click(screen.getByTestId('model-show-all'));
       if (!screen.queryByRole('listbox')) await open();
       expect(options()).toEqual(['gpt-6.3', 'gpt-image-1', 'gpt-realtime-1.5', 'whisper-1', 'gpt-5']);
+    });
+  });
+
+  describe('fluent provider settings (T-20261212-19)', () => {
+    const ENV = { provider: 'openai', model: 'env-gpt-4', baseUrl: 'https://api.openai.com/v1', available: true };
+    const CHECKS_OK = {
+      keyValid: { ok: true }, modelAvailable: { ok: true }, chat: { ok: true }, toolCalling: { ok: true },
+    };
+
+    it('always shows the server default row from GET /api/llm/env-default, even right after load with a saved provider in use', async () => {
+      mockFetch({ ...defaultMap({ credentials: [CRED], activeId: CRED.id, envDefault: ENV }) });
+      render(<LLMPanel />);
+      const row = await screen.findByTestId('provider-row-env');
+      expect(row).toHaveTextContent('Server default (from environment)');
+      expect(row).toHaveTextContent('env-gpt-4');
+      expect(screen.getByTestId('provider-badge-available-env')).toHaveTextContent('Available');
+      expect(screen.queryByTestId('provider-badge-in-use-env')).not.toBeInTheDocument();
+    });
+
+    it('shows the In use badge on the server default row when the environment provider is effective', async () => {
+      mockFetch({ ...defaultMap({ credentials: [CRED], activeId: null, llmSource: 'env', envDefault: ENV }) });
+      render(<LLMPanel />);
+      await screen.findByTestId('provider-row-env');
+      expect(screen.getByTestId('provider-badge-in-use-env')).toBeInTheDocument();
+    });
+
+    it('hides the server default row when the env provider is not usable (no key/model)', async () => {
+      mockFetch({ ...defaultMap({ credentials: [CRED], activeId: CRED.id, envDefault: { ...ENV, available: false } }) });
+      render(<LLMPanel />);
+      await screen.findByTestId(`provider-row-${CRED.id}`);
+      expect(screen.queryByTestId('provider-row-env')).not.toBeInTheDocument();
+    });
+
+    it('shows the test-only mock notice (not a selectable row) whenever the env default is mock', async () => {
+      mockFetch({ ...defaultMap({ credentials: [CRED], activeId: CRED.id, envDefault: { provider: 'mock', model: '', baseUrl: '', available: true } }) });
+      render(<LLMPanel />);
+      expect(await screen.findByTestId('provider-env-mock')).toBeInTheDocument();
+      expect(screen.queryByTestId('provider-row-env')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('provider-activate-env')).not.toBeInTheDocument();
+    });
+
+    it('labels the model list with the provider the backend really listed, and describes the effective provider when the selection is not in use', async () => {
+      mockFetch({
+        ...defaultMap({ credentials: [CRED], activeId: CRED.id, llmSource: 'env', llmProvider: 'anthropic', llmModel: 'claude-haiku-5-5' }),
+        'GET /api/llm/active/models': { models: ['claude-haiku-5-5'], provider: 'anthropic', source: 'env' },
+      });
+      render(<LLMPanel />);
+      await waitFor(() => expect(screen.getByTestId('model-source-provider')).toHaveTextContent('Models from: Anthropic (Claude)'));
+      await waitFor(() => expect(screen.getByTestId('model-selector')).toHaveValue('claude-haiku-5-5'));
+    });
+
+    it('add-form test shows the four-line checklist with the provider error on failure', async () => {
+      mockFetch({
+        ...defaultMap(),
+        'POST /api/credentials/test': {
+          ok: false,
+          latencyMs: 12,
+          error: 'tools are not supported',
+          checks: { ...CHECKS_OK, toolCalling: { ok: false, error: 'tools are not supported' } },
+        },
+      });
+      const user = userEvent.setup();
+      render(<LLMPanel />);
+      await user.click(await screen.findByTestId('add-provider-btn'));
+      await user.type(screen.getByTestId('add-provider-apikey'), 'sk-test');
+      await user.click(screen.getByTestId('add-provider-test'));
+
+      await waitFor(() => expect(screen.getByTestId('add-provider-check-toolCalling')).toHaveAttribute('data-status', 'failed'));
+      expect(screen.getByTestId('add-provider-check-toolCalling')).toHaveTextContent('tools are not supported');
+      expect(screen.getByTestId('add-provider-check-keyValid')).toHaveAttribute('data-status', 'ok');
+      expect(screen.getByTestId('add-provider-check-modelAvailable')).toHaveAttribute('data-status', 'ok');
+      expect(screen.getByTestId('add-provider-check-chat')).toHaveAttribute('data-status', 'ok');
+      expect(screen.getByTestId('add-provider-test')).toHaveTextContent('Failed');
+    });
+
+    it('focuses the API key field when the add form opens and closes it on Escape', async () => {
+      mockFetch(defaultMap());
+      const user = userEvent.setup();
+      render(<LLMPanel />);
+      await user.click(await screen.findByTestId('add-provider-btn'));
+      expect(screen.getByTestId('add-provider-apikey')).toHaveFocus();
+      await user.keyboard('{Escape}');
+      expect(screen.queryByTestId('add-provider-form')).not.toBeInTheDocument();
+    });
+
+    it('saves a per-card default model for a provider that is not in use and toasts', async () => {
+      const other: Credential = { ...CRED, id: 'c2', name: 'Second', model: 'gpt-4o-mini' };
+      mockFetch({
+        ...defaultMap({ credentials: [CRED, other], activeId: CRED.id }),
+        'GET /api/credentials/c2/models': { models: ['gpt-6.3', 'gpt-image-1', 'gpt-4o-mini'] },
+        'GET /api/credentials/c1/models': { models: ['gpt-4o-mini'] },
+        'PATCH /api/credentials/c2/model': { ...other, model: 'gpt-6.3' },
+      });
+      const user = userEvent.setup();
+      render(<LLMPanel />);
+
+      const input = await screen.findByTestId('provider-model-select-c2');
+      await waitFor(() => expect(screen.getByTestId('provider-model-show-all-c2').closest('label')).toHaveTextContent('1 hidden'));
+      await user.clear(input);
+      await user.type(input, 'gpt-6.3');
+      await user.click(screen.getByTestId('provider-model-save-c2'));
+
+      await waitFor(() => expect(getRequestBody<{ model: string }>('PATCH', '/api/credentials/c2/model')).toEqual({ model: 'gpt-6.3' }));
+      await waitFor(() => expect(screen.getByTestId('llm-panel-toast')).toHaveTextContent('Model set to gpt-6.3'));
+      expect(screen.getByTestId('provider-row-c2')).toHaveTextContent('gpt-6.3');
+    });
+
+    it('rolls the per-card model back and shows an error toast when saving fails', async () => {
+      mockFetch({
+        ...defaultMap({ credentials: [CRED], activeId: CRED.id }),
+        'GET /api/credentials/c1/models': { models: ['gpt-4o-mini', 'gpt-6.3'] },
+        'PATCH /api/credentials/c1/model': new Response(JSON.stringify({ message: 'nope' }), {
+          status: 500, headers: { 'Content-Type': 'application/json' },
+        }),
+      });
+      const user = userEvent.setup();
+      render(<LLMPanel />);
+      const input = await screen.findByTestId('provider-model-select-c1');
+      await user.clear(input);
+      await user.type(input, 'gpt-6.3');
+      await user.click(screen.getByTestId('provider-model-save-c1'));
+
+      await waitFor(() => expect(screen.getByTestId('llm-panel-toast')).toHaveTextContent('Could not save model'));
+      expect(within(screen.getByTestId('provider-row-c1')).getAllByText('gpt-4o-mini').length).toBeGreaterThan(0);
+    });
+
+    it('optimistically marks the provider in use on activation and rolls back with an error toast on failure', async () => {
+      mockFetch({
+        ...defaultMap({ credentials: [CRED], activeId: null, llmSource: 'env', llmProvider: 'anthropic', llmModel: 'claude-haiku-5-5' }),
+        'PUT /api/credentials/active/c1': new Response(JSON.stringify({ message: 'boom' }), {
+          status: 500, headers: { 'Content-Type': 'application/json' },
+        }),
+      });
+      const user = userEvent.setup();
+      render(<LLMPanel />);
+      await user.click(await screen.findByTestId(`provider-use-${CRED.id}`));
+      await waitFor(() => expect(screen.getByTestId('llm-panel-toast')).toHaveTextContent('Could not switch provider'));
+      expect(screen.queryByTestId(`provider-badge-in-use-${CRED.id}`)).not.toBeInTheDocument();
+    });
+
+    it('toasts after a successful activation', async () => {
+      mockFetchSwitchingOnActivate({
+        ...defaultMap({ credentials: [CRED], activeId: null, llmSource: 'env', llmProvider: 'anthropic', llmModel: 'claude-haiku-5-5' }),
+        [`PUT /api/credentials/active/${CRED.id}`]: 204 as const,
+      }, { provider: 'openai', model: 'gpt-4o-mini', baseUrl: '', contextWindowSize: 32000, maxToolAttempts: 30, source: 'db' });
+      const user = userEvent.setup();
+      render(<LLMPanel />);
+      await user.click(await screen.findByTestId(`provider-use-${CRED.id}`));
+      await waitFor(() => expect(screen.getByTestId('llm-panel-toast')).toHaveTextContent('My OpenAI is now in use'));
+    });
+
+    it('shows loading skeletons instead of an empty layout while the panel loads', async () => {
+      vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => undefined)));
+      render(<LLMPanel mode="providers" />);
+      expect(screen.getByTestId('provider-list-skeleton')).toBeInTheDocument();
+      expect(screen.getByTestId('provider-in-use-skeleton')).toBeInTheDocument();
     });
   });
 });

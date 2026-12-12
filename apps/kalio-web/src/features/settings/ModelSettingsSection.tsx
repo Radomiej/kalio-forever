@@ -72,6 +72,8 @@ export function ModelSettingsSection({
   focusModelInputSignal = 0,
 }: Props) {
   const [models, setModels] = useState<string[]>([]);
+  /** Provider the list really came from (GET /llm/active/models), so the label never disagrees with the options. */
+  const [modelsProvider, setModelsProvider] = useState<string | null>(null);
   const [modelsLoading, setModelsLoading] = useState(false);
   const [modelsError, setModelsError] = useState<string | null>(null);
   const [showAllModels, setShowAllModels] = useState(false);
@@ -121,8 +123,9 @@ export function ModelSettingsSection({
     setModelsLoading(true);
     setModelsError(null);
     try {
-      const { models: list } = await apiFetch<{ models: string[] }>('/llm/active/models');
+      const { models: list, provider } = await apiFetch<{ models: string[]; provider?: string }>('/llm/active/models');
       setModels(list);
+      setModelsProvider(provider ?? null);
     } catch (e) {
       setModelsError(e instanceof Error ? e.message : 'Failed to load models');
     } finally {
@@ -316,7 +319,7 @@ export function ModelSettingsSection({
                 />
                 <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-base-content/60">
                   <span data-testid="model-source-provider">
-                    Models from: {PROVIDER_LABELS[activeRuntimeConfig.provider] ?? activeRuntimeConfig.provider}
+                    Models from: {PROVIDER_LABELS[modelsProvider ?? activeRuntimeConfig.provider] ?? modelsProvider ?? activeRuntimeConfig.provider}
                   </span>
                   <label className="flex cursor-pointer items-center gap-1.5">
                     <input

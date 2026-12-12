@@ -16,10 +16,12 @@ export function LLMInUseStatus({
   effective,
   selected,
   showWindowsLocalHint,
+  loading = false,
 }: {
   effective: LLMConfigWithSource | null;
   selected: Credential | null;
   showWindowsLocalHint: boolean;
+  loading?: boolean;
 }) {
   const notInUse = isSelectionNotInUse(selected, effective);
   const providerLabel = effective ? (PROVIDER_LABELS[effective.provider] ?? effective.provider) : null;
@@ -27,6 +29,9 @@ export function LLMInUseStatus({
 
   return (
     <section className="flex flex-col gap-2" data-testid="provider-in-use-status">
+      {!effective && loading ? (
+        <div className="skeleton h-5 w-72" role="status" aria-label="Loading active provider" data-testid="provider-in-use-skeleton" />
+      ) : null}
       {effective ? (
         <p className="flex items-center gap-2 text-sm" data-testid="provider-in-use-line">
           <CheckCircle2 size={14} className="shrink-0 text-sky-400" />

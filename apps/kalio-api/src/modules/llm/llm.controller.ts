@@ -38,9 +38,14 @@ export class LLMController {
   }
 
   @Get('active/models')
-  async getActiveModels(): Promise<{ models: string[] }> {
-    const models = await this.llm.getActiveModels();
-    return { models };
+  async getActiveModels(): Promise<{ models: string[]; provider: string; source: 'db' | 'env' }> {
+    return this.llm.getActiveModelsWithProvider();
+  }
+
+  /** Environment default provider, independent of the effective one. Never includes the key. */
+  @Get('env-default')
+  async getEnvDefault(): Promise<{ provider: string; model: string; baseUrl: string; available: boolean }> {
+    return this.llm.getEnvDefault();
   }
 
   @Put('active/model')
