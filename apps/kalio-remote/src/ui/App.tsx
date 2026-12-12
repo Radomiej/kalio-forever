@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Activity, ArrowLeft, CircleHelp, Layers, Link2, Menu, Moon, Pencil, RefreshCw, Search, ShieldAlert, SlidersHorizontal, Sun, Trash2, X } from 'lucide-react';
+import { Activity, ArrowLeft, CircleHelp, Layers, Link2, Menu, Moon, Pencil, Plus, RefreshCw, Search, ShieldAlert, SlidersHorizontal, Sun, Trash2, X } from 'lucide-react';
 import { Approval, SessionSnapshot, Snapshot } from '../protocol';
 import { formatSessionActivity } from './sessionActivity';
 import { SessionPanel } from './SessionPanel';
+import { NewChatForm } from './NewChatForm';
 import { ApprovalCard, GraphPanel as GraphSteps } from './RunDetails';
 import { pairRelay, RelayClient } from '../client/RelayClient';
 import { canSaveHosts, readSavedHosts, saveHosts, type SavedHost } from '../client/deviceVault';
@@ -32,7 +33,7 @@ export function App() {
  useEffect(() => () => { subscriptions.current.forEach(unsubscribe => unsubscribe()); subscriptions.current.clear(); clients.current.forEach(client => client.disconnect()); clients.current.clear(); }, []);
  const [selected, setSelected] = useState<string>('');
  const [view, setView] = useState<View>('sessions');
- const [sheet, setSheet] = useState<'instances'|'pair'|'filters'|'rename'|'forget'|null>(null);
+ const [sheet, setSheet] = useState<'instances'|'pair'|'filters'|'rename'|'forget'|'newchat'|null>(null);
  const [forgetting, setForgetting] = useState(false);
  const [forgetError, setForgetError] = useState('');
  const [aliasDraft, setAliasDraft] = useState('');
@@ -74,6 +75,7 @@ export function App() {
   const timer = window.setInterval(refresh, 1000);
   return () => window.clearInterval(timer);
  }, [active]);
+ const canCreate = !preview && active?.status === 'online' && active.client.canCommand();
  const canDecide = !preview && active?.status === 'online' && approvalSnapshotFresh && active.client.canDecide();
  useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
  const sessions = data?.sessions ?? [];
@@ -296,8 +298,12 @@ export function App() {
     {view==='sessions'&&<>
      <div className="page-heading session-heading">
       <div><h1>Sesje</h1><p>{activeCount ? 'W toku: '+activeCount : 'Brak aktywnych sesji'}</p></div>
-      <button className="icon-button filter-button" aria-label="Filtry sesji" aria-haspopup="dialog" onClick={()=>setSheet('filters')}><SlidersHorizontal size={20}/></button>
+      <div className="heading-actions">
+       <button className="primary-button new-chat-button" onClick={()=>{setNotice('');setSheet('newchat')}} disabled={!canCreate} title={canCreate?undefined:'Nowy czat wymaga połączenia z Kalio'} data-testid="new-chat-button"><Plus size={16}/> Nowy czat</button>
+       <button className="icon-button filter-button" aria-label="Filtry sesji" aria-haspopup="dialog" onClick={()=>setSheet('filters')}><SlidersHorizontal size={20}/></button>
+      </div>
      </div>
+     {!canCreate&&<p className="form-hint new-chat-hint" role="status">{preview?'Nowy czat nie jest dostępny w trybie demo.':'Nowy czat wymaga połączenia z Kalio.'}</p>}
      <div className={'split'+(selectedSessionId?' has-session':'')}>
       <div className="session-list">
        {filtered.map(s => {
@@ -353,6 +359,9 @@ export function App() {
      <button type="button" className="deny-button" disabled={forgetting} onClick={forgetActiveHost}>{forgetting?'Usuwanie…':'Usuń z urządzenia'}</button>
     </div>
    </div>
+  </RemoteSheet>}
+  {sheet==='newchat'&&active&&<RemoteSheet title="Nowy czat" onClose={()=>setSheet(null)}>
+   <NewChatForm client={active.client} onError={setNotice} onCreated={sessionId=>{setSheet(null);setNotice('');watchSession(sessionId)}}/>
   </RemoteSheet>}
   {sheet==='pair'&&<RemoteSheet title="Połącz instancję" onClose={()=>setSheet(null)}>
    <form className="pair-form" onSubmit={event=>{event.preventDefault();void doPair()}}>

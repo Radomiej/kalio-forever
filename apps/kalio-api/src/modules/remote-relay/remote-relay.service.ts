@@ -4,6 +4,11 @@ import { ARCHITECTURE_REMOTE_GRAPH_PORT, CHAT_REMOTE_SUPERVISION_PORT } from '@k
 import { nanoid } from 'nanoid';
 import { createHash } from 'node:crypto';
 import { hostname } from 'node:os';
+import { RemoteSessionLaunchService } from './remote-session-launch.service';
+import {
+  CREATE_LIMIT_PER_MINUTE, DeviceRateLimiter, MAX_CONCURRENT_CREATES, MESSAGE_LIMIT_PER_MINUTE,
+  OPTIONS_LIMIT_PER_MINUTE, isDeviceId, parseCreate, parseMessage,
+} from './remote-relay-commands';
 
 interface Envelope { v: 1; type: string; instanceId: string; requestId?: string; sequence?: number; payload?: Record<string, unknown> }
 interface SessionWatch {
@@ -32,7 +37,9 @@ export class RemoteRelayService implements OnModuleInit, OnModuleDestroy, Remote
   private refreshInFlight: { generation: number; promise: Promise<void> } | undefined;
   private lastSnapshotHash = '';
   private lastSnapshotSentAt = 0;
-  private readonly enabled = process.env['KALIO_REMOTE_RELAY_ENABLED'] === 'true';
+  private readonly enabled = ['true', '1'].includes(process.env['KALIO_REMOTE_RELAY_ENABLED']?.trim().toLowerCase() ?? '');
+  private readonly limiter = new DeviceRateLimiter();
+  private activeCreates = 0;
   private readonly instanceId = process.env['KALIO_REMOTE_RELAY_INSTANCE_ID'] ?? '';
   private readonly instanceName = process.env['KALIO_REMOTE_RELAY_INSTANCE_NAME']?.trim() || hostname();
   private readonly token = process.env['KALIO_REMOTE_RELAY_TOKEN'] ?? '';
@@ -41,6 +48,7 @@ export class RemoteRelayService implements OnModuleInit, OnModuleDestroy, Remote
   constructor(
     @Inject(CHAT_REMOTE_SUPERVISION_PORT) private readonly chat: ChatRemoteSupervisionPort,
     @Inject(ARCHITECTURE_REMOTE_GRAPH_PORT) private readonly architecture: ArchitectureRemoteGraphPort,
+    private readonly launch: RemoteSessionLaunchService,
   ) {}
 
   onModuleInit(): void {
@@ -145,6 +153,7 @@ export class RemoteRelayService implements OnModuleInit, OnModuleDestroy, Remote
       if (this.authenticated) return;
       this.authenticated = true;
       this.retry = 0;
+      this.logger.log('Remote relay connected and authenticated');
       if (this.refreshTimer) clearInterval(this.refreshTimer);
       this.refreshTimer = setInterval(() => { void this.refreshProjection(false).catch(() => this.logger.warn('Remote projection refresh failed')); }, 2_000);
       this.refreshTimer.unref?.();
@@ -181,6 +190,11 @@ export class RemoteRelayService implements OnModuleInit, OnModuleDestroy, Remote
       if (socket) await this.refreshWatch(watch, socket, generation, true);
       return;
     }
+    if (message.requestId && message.payload && isDeviceId(message.payload['deviceId'])
+      && ['session.createOptions.get', 'session.create', 'session.message'].includes(message.type)) {
+      await this.handleSessionCommand(message.type, message.requestId, message.payload, message.payload['deviceId'], sourceSocket, sourceGeneration);
+      return;
+    }
     if (message.type === 'approval.decide' && message.requestId && message.payload) {
       const { approvalId, revision, argsSha256, decision, deviceId } = message.payload;
       const result = typeof approvalId === 'string' && typeof revision === 'string'
@@ -191,6 +205,43 @@ export class RemoteRelayService implements OnModuleInit, OnModuleDestroy, Remote
       if (sourceSocket && sourceGeneration !== undefined && !this.isCurrentConnection(sourceSocket, sourceGeneration)) return;
       this.send('approval.result', { requestId: message.requestId, approvalId, ...result, deviceId });
       await this.refreshProjection(false);
+    }
+  }
+
+  private async handleSessionCommand(type: string, requestId: string, payload: Record<string, unknown>, deviceId: string,
+    sourceSocket?: WebSocket, sourceGeneration?: number): Promise<void> {
+    const stale = () => !!sourceSocket && sourceGeneration !== undefined && !this.isCurrentConnection(sourceSocket, sourceGeneration);
+    const reject = (reason: string) => { if (!stale()) this.send('session.rejected', { requestId, deviceId, command: type, reason }); };
+    this.limiter.prune();
+    const limit = type === 'session.create' ? CREATE_LIMIT_PER_MINUTE : type === 'session.message' ? MESSAGE_LIMIT_PER_MINUTE : OPTIONS_LIMIT_PER_MINUTE;
+    if (!this.limiter.allow(deviceId, type, limit)) return reject('rate_limited');
+    try {
+      if (type === 'session.createOptions.get') {
+        const options = await this.launch.options();
+        if (!stale()) this.send('session.createOptions', { requestId, deviceId, ...options });
+        return;
+      }
+      if (type === 'session.message') {
+        const parsed = parseMessage(payload, deviceId);
+        if (!parsed.ok) return reject(parsed.reason);
+        const status = await this.chat.submitPrompt({ sessionId: parsed.value.sessionId, content: parsed.value.content });
+        if (status !== 'accepted') return reject(status);
+        this.logger.log(`Remote message accepted session=${parsed.value.sessionId}`);
+        if (!stale()) this.send('session.message.accepted', { requestId, deviceId, sessionId: parsed.value.sessionId });
+        return;
+      }
+      const parsed = parseCreate(payload, deviceId);
+      if (!parsed.ok) return reject(parsed.reason);
+      if (this.activeCreates >= MAX_CONCURRENT_CREATES) return reject('rate_limited');
+      this.activeCreates += 1;
+      let result: Awaited<ReturnType<RemoteSessionLaunchService['create']>>;
+      try { result = await this.launch.create(parsed.value); } finally { this.activeCreates -= 1; }
+      if (result.status !== 'created') return reject(result.reason);
+      if (!stale()) this.send('session.created', { requestId, deviceId, sessionId: result.sessionId });
+      await this.refreshProjection(false);
+    } catch (error) {
+      this.logger.error(`Remote ${type} failed: ${error instanceof Error ? error.message : 'unknown error'}`);
+      reject('launch_failed');
     }
   }
 
@@ -277,6 +328,7 @@ export class RemoteRelayService implements OnModuleInit, OnModuleDestroy, Remote
     }
     if (this.stopped || !this.enabled || this.reconnectTimer) return;
     const delay = Math.min(30_000, 500 * (2 ** Math.min(this.retry++, 6))) + Math.floor(Math.random() * 250);
+    this.logger.warn(`Remote relay disconnected, retrying in ${Math.round(delay / 1000)}s`);
     this.reconnectTimer = setTimeout(() => { this.reconnectTimer = undefined; this.connect(); }, delay);
     this.reconnectTimer.unref?.();
   }

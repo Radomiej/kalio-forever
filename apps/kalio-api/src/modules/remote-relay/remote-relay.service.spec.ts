@@ -15,9 +15,10 @@ class FakeWebSocket {
   emit(type: string, event: { data?: unknown } = {}): void { this.listeners.get(type)?.(event); }
 }
 function createService() {
-  const chat = { snapshot: vi.fn().mockResolvedValue({ sessions: [], approvals: [] }), session: vi.fn().mockResolvedValue(null), decide: vi.fn() };
+  const chat = { snapshot: vi.fn().mockResolvedValue({ sessions: [], approvals: [] }), session: vi.fn().mockResolvedValue(null), decide: vi.fn(), submitPrompt: vi.fn() };
   const architecture = { getGraph: vi.fn().mockResolvedValue(null) };
-  return { service: new RemoteRelayService(chat as never, architecture as never), chat };
+  const launch = { options: vi.fn(), create: vi.fn() };
+  return { service: new RemoteRelayService(chat as never, architecture as never, launch as never), chat };
 }
 function internal(service: RemoteRelayService): {
   receive(data: unknown): Promise<void>;
@@ -58,6 +59,23 @@ describe('RemoteRelayService protocol lifecycle', () => {
     vi.stubEnv('KALIO_REMOTE_RELAY_INSTANCE_ID', 'qa-host');
     const { service } = createService();
     await expect(service.snapshot()).resolves.toMatchObject({ instance: { id: 'qa-host', name: hostname() } });
+  });
+
+  it('accepts 1 or true (case-insensitive) as the enabled flag and rejects other values', () => {
+    vi.stubEnv('KALIO_REMOTE_RELAY_ENABLED', 'true');
+    vi.stubEnv('KALIO_REMOTE_RELAY_INSTANCE_ID', 'instance-1');
+    vi.stubEnv('KALIO_REMOTE_RELAY_TOKEN', 'a'.repeat(64));
+    vi.stubEnv('KALIO_REMOTE_RELAY_URL', 'ws://127.0.0.1:1/v1/agent/instance-1');
+    const sockets: FakeWebSocket[] = [];
+    vi.stubGlobal('WebSocket', class extends FakeWebSocket { constructor() { super(); sockets.push(this); } });
+    for (const [value, connects] of [['1', true], [' TRUE ', true], ['yes', false], ['0', false], ['', false]] as const) {
+      sockets.length = 0;
+      vi.stubEnv('KALIO_REMOTE_RELAY_ENABLED', value);
+      const { service } = createService();
+      service.onModuleInit();
+      expect(sockets.length > 0, value).toBe(connects);
+      service.onModuleDestroy();
+    }
   });
 
   it('stays disconnected when the feature flag is disabled', () => {

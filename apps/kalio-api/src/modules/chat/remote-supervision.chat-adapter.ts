@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { nanoid } from 'nanoid';
 import type {
   ChatRemoteSupervisionPort, RemoteSupervisionApproval, RemoteSupervisionDecision,
   RemoteSupervisionDecisionResult, RemoteSupervisionSessionSummary, ChatRemoteSupervisionSession,
@@ -9,6 +10,7 @@ import { ActiveSessionRegistry } from './active-session-registry.service';
 import { ToolDispatchService } from './tool-dispatch.service';
 import { HitlRequestService } from '../hitl/hitl-request.service';
 import { NativeApprovalService } from '../agent-runtime/native-approval.service';
+import { SessionPipelineService } from './session-pipeline.service';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -55,13 +57,30 @@ function architectureRunIds(value: unknown): string[] {
 
 @Injectable()
 export class RemoteSupervisionChatAdapter implements ChatRemoteSupervisionPort {
+  private readonly logger = new Logger(RemoteSupervisionChatAdapter.name);
+
   constructor(
     private readonly sessions: SessionsService,
     private readonly active: ActiveSessionRegistry,
     private readonly hitl: HitlRequestService,
     private readonly dispatch: ToolDispatchService,
     private readonly nativeApprovals: NativeApprovalService,
+    private readonly pipeline: SessionPipelineService,
   ) {}
+
+  /** Same admission path as the web gateway's chat:send (queueing, HITL and persistence unchanged); no socket emits. */
+  async submitPrompt(input: { sessionId: string; content: string }): Promise<'accepted' | 'session_not_found'> {
+    const session = await this.sessions.get(input.sessionId).catch((error: unknown) => {
+      if (error instanceof Error && 'status' in error && error.status === 404) return null;
+      throw error;
+    });
+    if (!session) return 'session_not_found';
+    void this.pipeline.submit({ sessionId: session.id, content: input.content, personaId: session.personaId,
+      clientMessageId: nanoid() }, () => undefined).catch((error: unknown) => {
+      this.logger.error(`Remote prompt submission failed session=${session.id}: ${error instanceof Error ? error.message : 'unknown error'}`);
+    });
+    return 'accepted';
+  }
 
   async snapshot(): Promise<{ sessions: RemoteSupervisionSessionSummary[]; approvals: RemoteSupervisionApproval[] }> {
     const sessions = await this.sessions.list({ limit: 500 });

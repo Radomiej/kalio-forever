@@ -17,8 +17,9 @@ function harness() {
   const hitl = { listPendingForSessions: vi.fn().mockResolvedValue([row]), getById: vi.fn().mockImplementation(async () => row) };
   const dispatch = { resolveConfirmation: vi.fn().mockResolvedValue('resolved'), cancelConfirmation: vi.fn().mockResolvedValue('rejected') };
   const native = { resolve: vi.fn().mockResolvedValue(true) };
-  const adapter = new RemoteSupervisionChatAdapter(sessions as never, active as never, hitl as never, dispatch as never, native as never);
-  return { adapter, row, hitl, dispatch, native };
+  const pipeline = { submit: vi.fn().mockResolvedValue(undefined) };
+  const adapter = new RemoteSupervisionChatAdapter(sessions as never, active as never, hitl as never, dispatch as never, native as never, pipeline as never);
+  return { adapter, row, hitl, dispatch, native, pipeline, sessions };
 }
 
 describe('RemoteSupervisionChatAdapter', () => {
@@ -77,4 +78,18 @@ describe('RemoteSupervisionChatAdapter', () => {
     expect(native.resolve).not.toHaveBeenCalled();
   });
 
+  it('submits a prompt through the pipeline with the session persona and reports unknown sessions', async () => {
+    const { adapter, pipeline, sessions } = harness();
+    await expect(adapter.submitPrompt({ sessionId: 'session-1', content: 'hello' })).resolves.toBe('accepted');
+    expect(pipeline.submit).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 'session-1', content: 'hello', personaId: 'persona-1' }), expect.any(Function));
+    sessions.get.mockRejectedValueOnce(Object.assign(new Error('nf'), { status: 404 }));
+    await expect(adapter.submitPrompt({ sessionId: 'missing', content: 'x' })).resolves.toBe('session_not_found');
+    expect(pipeline.submit).toHaveBeenCalledTimes(1);
+  });
+  it('logs and swallows a failed background submission', async () => {
+    const { adapter, pipeline } = harness();
+    pipeline.submit.mockRejectedValueOnce(new Error('boom'));
+    await expect(adapter.submitPrompt({ sessionId: 'session-1', content: 'hello' })).resolves.toBe('accepted');
+    await Promise.resolve();
+  });
 });

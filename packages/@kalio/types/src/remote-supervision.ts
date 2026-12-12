@@ -24,7 +24,32 @@ export interface ChatRemoteSupervisionSession {
   messages: Array<Pick<ChatMessage, 'id' | 'sessionId' | 'role' | 'content' | 'createdAt' | 'turnId'>>;
   architectureRunIds: string[];
 }
+/** Id plus display label only; never prompts, credentials or paths. */
+export interface RemoteLaunchOption { id: string; label: string }
+export interface RemoteLaunchPersonaOption extends RemoteLaunchOption { executionProfileId?: string }
+export interface RemoteSessionCreateOptions {
+  personas: RemoteLaunchPersonaOption[];
+  workflows: RemoteLaunchOption[];
+  projects: RemoteLaunchOption[];
+  /** Selectable execution profiles plus saved API providers (ids prefixed `api:`; resolved on create). */
+  executionProfiles: RemoteLaunchOption[];
+  defaults: { personaId: string; projectId: string; executionProfileId: string | null };
+}
+export interface RemoteSessionCreateInput {
+  mode: 'chat' | 'workflow'; prompt: string; deviceId: string;
+  personaId?: string; workflowId?: string; projectId?: string; executionProfileId?: string; title?: string;
+}
+export interface RemoteSessionMessageInput { sessionId: string; content: string; deviceId: string }
+export type RemoteSessionCommandRejection = 'invalid_prompt' | 'prompt_too_long' | 'invalid_title' | 'invalid_session'
+  | 'invalid_mode' | 'unknown_persona' | 'unknown_workflow' | 'unknown_project' | 'unknown_profile'
+  | 'profile_required' | 'invalid_option' | 'instance_offline' | 'relay_busy' | 'rate_limited' | 'session_not_found' | 'session_busy' | 'launch_failed';
+export type RemoteSessionCreateResult = { status: 'created'; sessionId: string }
+  | { status: 'rejected'; reason: RemoteSessionCommandRejection };
+export type RemoteSessionMessageResult = { status: 'accepted'; sessionId: string }
+  | { status: 'rejected'; reason: RemoteSessionCommandRejection };
 export interface ChatRemoteSupervisionPort {
+  /** Starts a normal chat turn for an existing session; resolves once the turn is admitted, not completed. */
+  submitPrompt(input: { sessionId: string; content: string }): Promise<'accepted' | 'session_not_found'>;
   snapshot(): Promise<{ sessions: RemoteSupervisionSessionSummary[]; approvals: RemoteSupervisionApproval[] }>;
   session(sessionId: string): Promise<ChatRemoteSupervisionSession | null>;
   decide(input: RemoteSupervisionDecision): Promise<RemoteSupervisionDecisionResult>;
