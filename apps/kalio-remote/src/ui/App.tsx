@@ -4,6 +4,8 @@ import { Approval, SessionSnapshot, Snapshot } from '../protocol';
 import { formatSessionActivity } from './sessionActivity';
 import { SessionPanel } from './SessionPanel';
 import { NewChatForm } from './NewChatForm';
+import { ThreadComposer } from './ThreadComposer';
+import { FOLLOW_UP_DEMO_HINT, FOLLOW_UP_OFFLINE_HINT } from './threadComposerModel';
 import { ApprovalCard, GraphPanel as GraphSteps } from './RunDetails';
 import { pairRelay, RelayClient } from '../client/RelayClient';
 import { canSaveHosts, readSavedHosts, saveHosts, type SavedHost } from '../client/deviceVault';
@@ -12,6 +14,7 @@ type View = 'sessions' | 'approvals' | 'graph';
 type Connection = { id: string; name: string; alias?: string; client: RelayClient; snapshot: Snapshot | null; status: 'connecting'|'online'|'offline' };
 const connectionLabels = { connecting: 'Łączenie…', online: 'Online', offline: 'Offline' } as const;
 const awaitingDecisionNotice = 'Wysłano decyzję. Oczekiwanie na potwierdzenie Kalio.';
+const previewClient = { sendMessage: () => Promise.reject(new Error(FOLLOW_UP_DEMO_HINT)) };
 const fixture: Snapshot = { instance: { id: 'preview-instance', name: 'Studio workstation' }, sessions: [
  { id: 's1', title: 'Review authentication flow', active: true, project: 'kalio-web', persona: 'Architect', updatedAt: '2026-11-08T12:22:00Z' },
  { id: 's2', title: 'Mobile relay design', active: false, project: 'remote-client', persona: 'Developer', updatedAt: '2026-11-08T11:41:00Z' },
@@ -323,7 +326,7 @@ export function App() {
        })}
        {filtered.length===0&&<div className="empty-list">{sessions.length?'Brak wyników dla wybranych filtrów.':'Nie ma jeszcze sesji.'}</div>}
       </div>
-      {selectedSessionId&&<div className="session-detail"><button className="subtle-button back-button" onClick={resetSession}><ArrowLeft size={16}/> Wróć do sesji</button><SessionPanel session={session} error={detailError} onGraph={()=>setView('graph')}/></div>}
+      {selectedSessionId&&<div className="session-detail"><button className="subtle-button back-button" onClick={resetSession}><ArrowLeft size={16}/> Wróć do sesji</button><SessionPanel session={session} error={detailError} onGraph={()=>setView('graph')}/>{(preview||active)&&<ThreadComposer key={(preview?'preview':active?.id)+'|'+selectedSessionId} client={active?.client ?? previewClient} sessionId={selectedSessionId} online={Boolean(canCreate)} hint={preview?FOLLOW_UP_DEMO_HINT:FOLLOW_UP_OFFLINE_HINT}/>}</div>}
      </div>
     </>}
     {view==='approvals'&&<><div className="page-heading"><div><h1>Zgody</h1><p>{approvalCount ? 'Oczekujące: '+approvalCount : 'Nic nie czeka na Twoją decyzję'}</p></div></div><div className="approval-list">{approvals.map(a=><ApprovalCard key={a.id} approval={a} disabled={!canDecide||a.decisionAvailable!==true||Boolean(pending[active?.id+'|'+a.id])} pending={pending[active?.id+'|'+a.id]} result={results[active?.id+'|'+a.id]} onDecide={choice=>decide(a,choice)}/>)}</div></>}
