@@ -128,10 +128,10 @@ describe('ImageSettingsPanel', () => {
 
     fireEvent.change(providerSelect, { target: { value: 'openai' } });
     expect(baseUrlInput).toHaveValue('https://api.openai.com/v1');
-    expect(modelInput).toHaveValue('dall-e-3');
+    expect(modelInput).toHaveValue('gpt-image-2.6-flare');
 
-    fireEvent.click(screen.getByRole('button', { name: 'gpt-image-1' }));
-    expect(modelInput).toHaveValue('gpt-image-1');
+    fireEvent.click(screen.getByRole('button', { name: 'gpt-image-2' }));
+    expect(modelInput).toHaveValue('gpt-image-2');
 
     fireEvent.click(screen.getByRole('checkbox'));
     fireEvent.click(screen.getByRole('button', { name: 'Quality' }));
@@ -163,7 +163,7 @@ describe('ImageSettingsPanel', () => {
 
     expect(body).toEqual({
       provider: 'openai',
-      model: 'gpt-image-1',
+      model: 'gpt-image-2',
       baseUrl: 'https://api.openai.com/v1',
       apiKey: 'sk-test',
       executionProfileId: '',

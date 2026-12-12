@@ -54,6 +54,26 @@ describe('ImageGenerateTool', () => {
     });
   });
 
+  it('provider openai: flux model is replaced by the configured OpenAI model with a notice', async () => {
+    mockGetConfig.mockResolvedValue({ provider: 'openai', model: 'gpt-image-2.5-flare' });
+    const result = await tool.execute(makeRequest({ model: 'flux-schnell' }));
+    expect(mockGenerate).toHaveBeenCalledWith(expect.objectContaining({ model: 'gpt-image-2.5-flare', provider: 'openai' }));
+    expect(result).toMatchObject({ notice: expect.stringContaining('flux-schnell') });
+  });
+
+  it('provider openai: legacy flux default setting falls back to gpt-image-2.6-flare', async () => {
+    mockGetConfig.mockResolvedValue({ provider: 'openai', model: 'flux-schnell' });
+    await tool.execute(makeRequest());
+    expect(mockGenerate).toHaveBeenCalledWith(expect.objectContaining({ model: 'gpt-image-2.6-flare' }));
+  });
+
+  it('provider openai: an explicit OpenAI model is used unchanged', async () => {
+    mockGetConfig.mockResolvedValue({ provider: 'openai', model: 'flux-schnell' });
+    const result = await tool.execute(makeRequest({ model: 'gpt-image-2', quality: 'high' }));
+    expect(mockGenerate).toHaveBeenCalledWith(expect.objectContaining({ model: 'gpt-image-2', quality: 'high' }));
+    expect(result).not.toHaveProperty('notice');
+  });
+
   it('uses ChatGPT without reading an API key and saves actual image metadata', async () => {
     mockGetConfig.mockResolvedValue({ provider: 'chatgpt', executionProfileId: 'native' });
     const generate = vi.fn().mockResolvedValue({ bytes: Buffer.from('native-image'), mimeType: 'image/png', format: 'png', model: 'native-model', width: 1536, height: 1024 });

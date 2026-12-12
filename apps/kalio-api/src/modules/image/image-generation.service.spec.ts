@@ -198,7 +198,7 @@ describe('ImageGenerationService — OpenAI standard models', () => {
   });
   afterEach(() => { vi.unstubAllGlobals(); });
 
-  it('dall-e-3 uses /v1/images/generations with response_format=b64_json', async () => {
+  it('dall-e-3 uses /v1/images/generations without response_format', async () => {
     const b64 = Buffer.from('fake').toString('base64');
     fetchMock.mockResolvedValueOnce(makeJsonResponse({ data: [{ b64_json: b64 }] }));
 
@@ -207,7 +207,20 @@ describe('ImageGenerationService — OpenAI standard models', () => {
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(url).toContain('api.openai.com/v1/images/generations');
     const body = JSON.parse(init.body as string) as Record<string, unknown>;
-    expect(body['response_format']).toBe('b64_json');
+    expect(body).not.toHaveProperty('response_format');
+  });
+
+  it('gpt-image-2.6-flare maps size/quality and sends no width/height/response_format', async () => {
+    fetchMock.mockResolvedValueOnce(makeJsonResponse({ data: [{ b64_json: Buffer.from('x').toString('base64') }] }));
+    await service.generate({ prompt: 'p', model: 'gpt-image-2.6-flare', provider: 'openai', size: '1792x1024', quality: 'xhigh', apiKey: 'k' });
+    const body = JSON.parse((fetchMock.mock.calls[0] as [string, RequestInit])[1].body as string) as Record<string, unknown>;
+    expect(body).toEqual({ model: 'gpt-image-2.6-flare', prompt: 'p', n: 1, size: '1536x1024', quality: 'xhigh', output_format: 'png' });
+  });
+
+  it('rejects a non-OpenAI model on the direct OpenAI endpoint without calling the API', async () => {
+    await expect(service.generate({ prompt: 'p', model: 'flux-schnell', provider: 'openai', apiKey: 'k' }))
+      .rejects.toThrow('not an OpenAI image model');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('gpt-image-1 sends output_format and quality params (not response_format)', async () => {

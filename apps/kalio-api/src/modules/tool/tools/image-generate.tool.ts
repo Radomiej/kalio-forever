@@ -3,6 +3,7 @@ import { IMAGE_PROVIDER_CAPABILITIES, NATIVE_IMAGE_GENERATOR, type NativeImageGe
 import { Tool } from '../../../common/decorators/tool.decorator';
 import { ImageGenerationService } from '../../image/image-generation.service';
 import { ImageConfigService } from '../../image/image-config.service';
+import { resolveOpenAiImageModel, type ImageQuality } from '../../image/openai-image.helpers';
 import { VFSService } from '../../vfs/vfs.service';
 
 @Injectable()
@@ -12,8 +13,8 @@ import { VFSService } from '../../vfs/vfs.service';
   description: `Generate an image using the provider selected in Settings → Image Generation, including ChatGPT / Codex.
 The image is saved to the session VFS under the images/ folder and returned inline.
 
-Supported models: flux-schnell (default, fast/cheap), flux-pro, gpt-image-1, dall-e-3, kling-image, mock-stock (free stock placeholder, no API key).
-Quality: low (fast/cheap), medium, high (slow/expensive).
+Supported models: with provider OpenAI use gpt-image-2.6-flare (default, fast), gpt-image-2.6-sunburst (detail), gpt-image-2.5-flare/sunburst, gpt-image-2 (gpt-image-1 and dall-e-3 only if the account still lists them); with other providers flux-schnell (default, fast/cheap), flux-pro, kling-image; mock-stock (free stock placeholder, no API key). Omit "model" to use the model selected in Settings.
+Quality: low (fast/cheap), medium, high (slow/expensive); gpt-image models also accept xhigh, max, auto. OpenAI gpt-image models support sizes 1024x1024, 1536x1024, 1024x1536; other sizes are mapped to the nearest.
 
 Use image_edit when the user provides existing reference images from the VFS for character/style consistency. ChatGPT uses the selected execution profile's model.`,
   parameters: {
@@ -21,9 +22,9 @@ Use image_edit when the user provides existing reference images from the VFS for
     required: ['prompt'],
     properties: {
       prompt:        { type: 'string',  description: 'Detailed description of the image to generate' },
-      model:         { type: 'string',  description: 'Image model name (e.g. "flux-schnell", "gpt-image-1", "dall-e-3"). Default: flux-schnell' },
+      model:         { type: 'string',  description: 'Image model name (e.g. "gpt-image-2.6-flare", "flux-schnell"). Default: the model selected in Settings. Non-OpenAI models are not sent to the OpenAI provider.' },
       size:          { type: 'string',  description: 'Image size (e.g. "1024x1024", "1024x1536", "512x512"). Default: 1024x1024' },
-      quality:       { type: 'string',  description: 'Quality level: "low" (fast), "medium", "high" (slow). Default: low' },
+      quality:       { type: 'string',  description: 'Quality level: "low" (fast), "medium", "high" (slow); gpt-image also "xhigh", "max", "auto". Default: low' },
       output_format: { type: 'string',  description: 'Output format: "png", "jpeg", "webp". Default: png' },
       filename:      { type: 'string',  description: 'Optional filename (e.g. "dragon.png"). Auto-generated if omitted.' },
     },
@@ -46,9 +47,15 @@ export class ImageGenerateTool {
 
     const prompt = request.args['prompt'] as string;
     const cfg = await this.imageConfig.getConfig();
-    const model = (request.args['model'] as string | undefined) ?? cfg.model ?? 'flux-schnell';
+    const requestedModel = (request.args['model'] as string | undefined) ?? cfg.model ?? 'flux-schnell';
+    // openai provider: never forward flux-*/kling-* to OpenAI; use the configured (or default) OpenAI image model.
+    const openAiRouting = cfg.provider === 'openai' ? resolveOpenAiImageModel(requestedModel, cfg.model) : undefined;
+    const model = openAiRouting?.model ?? requestedModel;
+    if (openAiRouting?.substitutedFrom) {
+      this.logger.warn(`[image_generate] Model "${openAiRouting.substitutedFrom}" is not an OpenAI image model; using "${model}" for provider openai`);
+    }
     const size = (request.args['size'] as string | undefined) ?? '1024x1024';
-    const quality = (request.args['quality'] as 'low' | 'medium' | 'high' | undefined) ?? 'low';
+    const quality = (request.args['quality'] as ImageQuality | undefined) ?? 'low';
     const output_format = (request.args['output_format'] as 'png' | 'jpeg' | 'webp' | undefined) ?? 'png';
 
     const native = cfg.provider === 'chatgpt';
@@ -66,7 +73,7 @@ export class ImageGenerateTool {
     }
 
     try {
-      const nativeResult = native ? await this.generateNative(cfg.executionProfileId, prompt, size, quality, output_format, request.abortSignal) : undefined;
+      const nativeResult = native ? await this.generateNative(cfg.executionProfileId, prompt, size, quality === 'low' || quality === 'medium' ? quality : 'high', output_format, request.abortSignal) : undefined;
       const result = nativeResult ? {
         buffer: Buffer.from(nativeResult.bytes),
         dataUrl: `data:${nativeResult.mimeType};base64,${Buffer.from(nativeResult.bytes).toString('base64')}`,
@@ -109,6 +116,7 @@ export class ImageGenerateTool {
         format: result.format,
         download_url: `/api/sessions/${vfsSessionId}/vfs/download?path=${encodeURIComponent(vfsPath)}`,
         ...(parentDownloadUrl ? { parent_download_url: parentDownloadUrl } : {}),
+        ...(openAiRouting?.substitutedFrom ? { notice: `Model "${openAiRouting.substitutedFrom}" is not an OpenAI image model; generated with "${model}" instead.` } : {}),
         message: parentDownloadUrl
           ? `Image generated and saved to ${vfsPath}. Use parent_download_url for embedding in the final page.`
           : `Image generated and saved to ${vfsPath}.`,
