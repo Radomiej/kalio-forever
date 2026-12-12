@@ -15,6 +15,7 @@ import {
   type ChatSession,
 } from '@kalio/types';
 import { compactArchitectureTraceContent } from './architectureChatSummary';
+import { BranchTranscriptPreview } from './CanvasPanel.BranchTranscript';
 import {
   buildTimelineStages,
   graphStepCount,
@@ -227,22 +228,7 @@ function ArchitectureTraceCard({
       <p className="text-base-content/65 leading-relaxed line-clamp-4">
         {compact(compactArchitectureTraceContent(step.content, step.speaker))}
       </p>
-      {openableBranchSessionId && (
-        <div className="space-y-1" data-testid={`architecture-run-branch-transcript-${openableBranchSessionId}`}>
-          {visibleMessages.length > 0 ? (
-            visibleMessages.map((message) => (
-              <div key={message.id} className="rounded bg-base-200/65 px-2 py-1">
-                <span className="text-base-content/35 mr-1">{message.role === 'user' ? 'User:' : 'Agent:'}</span>
-                <span className="text-base-content/70 whitespace-pre-wrap break-words">{message.content}</span>
-              </div>
-            ))
-          ) : (
-            <p className="rounded bg-base-200/65 px-2 py-1 text-base-content/45">
-              Branch transcript is loading.
-            </p>
-          )}
-        </div>
-      )}
+      {openableBranchSessionId && <BranchTranscriptPreview sessionId={openableBranchSessionId} messages={visibleMessages} />}
       {step.stream && (
         <div className="flex gap-2 text-[10px] font-mono text-base-content/45">
           <span>{step.stream.status}</span>

@@ -200,6 +200,11 @@ classDiagram
 - A later successful turn must never answer unresolved prompts from terminal failed turns or attach those answers to the new turn's `promptMessageId`.
 - Persona/slot model selection is a request-scoped override of the active credential model. Paid readiness must prove the effective model used by the tested persona/slot, not only the global credential model.
 
+## Response Attribution
+
+- Each persisted assistant message may carry `attribution { runtimeKind, provider?, model? }` (`messages.attribution`, migration `0040`), recorded by the backend at generation time from the effective execution profile / provider config, never from current settings. Absent on legacy rows and on synthetic assistant rows.
+- `chat:chunk` may carry the same attribution so a streaming reply is badged before persistence; F5/reconnect rebuilds it from history. The FE renders it only through the shared `ResponseModelBadge` and never infers it from persona or settings. Details: `docs/spec/chat-streaming-tools-architecture.md`.
+
 ## Durable Chat Queue
 
 - A queued chat turn is persisted before `chat:queued` is emitted.

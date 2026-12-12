@@ -1,4 +1,4 @@
-import type { LLMToolCall } from '@kalio/types';
+import type { LLMToolCall, ResponseAttribution } from '@kalio/types';
 
 /**
  * Mutable per-turn accumulator for the assistant response.
@@ -10,6 +10,9 @@ export class TurnState {
   hadContent = false;
   readonly toolCalls: LLMToolCall[] = [];
   private seq = 0;
+
+  /** Effective runtime/provider/model captured when this response started generating. */
+  constructor(readonly attribution?: ResponseAttribution) {}
 
   appendText(delta: string): void {
     this.text += delta;

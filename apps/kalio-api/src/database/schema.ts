@@ -22,6 +22,7 @@ import type {
   LLMToolCall,
   MCPPolicy,
   ProjectKind,
+  ResponseAttribution,
   SessionRuntimeContext,
   SessionRuntimeKind,
   SubAgentFlowResult,
@@ -111,6 +112,7 @@ export const messages = sqliteTable('messages', {
   toolCalls:  text('tool_calls', { mode: 'json' }).$type<LLMToolCall[] | null>(),
   toolCallId: text('tool_call_id'),  // for role='tool_result'
   attachments: text('attachments', { mode: 'json' }).$type<ChatAttachment[] | null>(),
+  attribution: text('attribution', { mode: 'json' }).$type<ResponseAttribution | null>(), // effective runtime/provider/model; null on legacy rows
   createdAt:  integer('created_at', { mode: 'timestamp_ms' }).notNull(),
 });
 

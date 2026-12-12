@@ -191,6 +191,8 @@ export interface LLMStreamChunk {
   thinking?: boolean;
   /** Provider-reported usage when available from a terminal stream chunk. */
   usage?: { promptTokens: number; completionTokens: number; totalTokens?: number };
+  /** Effective generator of this message; lets the FE badge a streaming reply before persistence. */
+  attribution?: ResponseAttribution;
 }
 
 export interface LLMStructuredOutputRequest {
@@ -410,6 +412,17 @@ export interface ArchitectureChatRunSummary {
   graphChildAgents?: ArchitectureGraphProjection['childAgents'];
 }
 
+/**
+ * Effective generator of an assistant response, captured at generation time.
+ * `runtimeKind` is the execution profile kind actually used (direct LLM vs CLI agent runtime),
+ * not the session runtime kind. Absent on legacy rows.
+ */
+export interface ResponseAttribution {
+  runtimeKind: ExecutionProfileKind;
+  provider?: string;
+  model?: string;
+}
+
 export interface ChatMessage {
   id: ID;
   sessionId: ID;
@@ -422,6 +435,8 @@ export interface ChatMessage {
   toolCallId?: string;        // populated for role='tool_result'
   attachments?: ChatAttachment[];  // image / file attachments on user messages
   architectureRun?: ArchitectureChatRunSummary; // FE projection for architecture graph runs
+  /** Effective provider/model/runtime that generated this assistant message (assistant role only). */
+  attribution?: ResponseAttribution;
   streaming?: boolean;        // FE only — true while chunk stream is open
   createdAt: Timestamp;
 }

@@ -4,6 +4,7 @@ import type { ToolActivity } from '../../store/agentStore';
 import { SubAgentFlowResultBlock } from './ToolCallBubble.ResultBlocks';
 import { extractSubAgentFlowResult } from './ToolCallBubble.parsers';
 import { AgentFlowResumeAction, isResumableAgentFlowStatus } from '../agent-flow/AgentFlowResumeAction';
+import { SessionResponseBadges } from '../../components/SessionResponseBadges';
 
 export interface AgentFlowCanvasPreview {
   flowRunId: string;
@@ -113,6 +114,7 @@ export function AgentFlowConversationCard({
         <div className="min-w-0 flex-1">
           <p className="text-violet-200 truncate">{preview.label}</p>
           <p className="text-base-content/55 truncate">{preview.title}</p>
+          <SessionResponseBadges sessionId={preview.sessionId} latestOnly />
         </div>
         <span
           className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] ${

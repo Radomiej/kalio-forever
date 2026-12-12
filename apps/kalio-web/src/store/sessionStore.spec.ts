@@ -337,3 +337,16 @@ describe('sessionStore — session-isolated streaming (REGRESSION)', () => {
     });
   });
 });
+
+describe('sessionStore.appendChunk - response attribution', () => {
+  it('attaches the streamed attribution to the live assistant message and keeps the first value', () => {
+    useSessionStore.setState({ activeSessionId: 'attr-session', sessionMessages: {}, messages: [], streamingChunks: {}, thinkingChunks: {}, chunkSessionIds: {} });
+    const haiku = { runtimeKind: 'direct-llm' as const, provider: 'anthropic', model: 'claude-haiku-5-5' };
+    useSessionStore.getState().appendChunk('m1', 'Hel', false, 'attr-session', haiku);
+    useSessionStore.getState().appendChunk('m1', 'lo', false, 'attr-session', { ...haiku, model: 'other' });
+    useSessionStore.getState().appendChunk('legacy', 'x', false, 'attr-session');
+    const messages = useSessionStore.getState().sessionMessages['attr-session']!;
+    expect(messages.find((m) => m.id === 'm1')?.attribution).toEqual(haiku);
+    expect(messages.find((m) => m.id === 'legacy')).not.toHaveProperty('attribution');
+  });
+});

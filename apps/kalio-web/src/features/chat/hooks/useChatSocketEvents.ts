@@ -95,7 +95,7 @@ export function useChatSocketEvents({
         if (targetSessionId === useSessionStore.getState().activeSessionId) {
           setAwaitingFirstChunk(false);
         }
-        appendChunk(chunk.messageId, chunk.delta, chunk.thinking, chunk.sessionId);
+        appendChunk(chunk.messageId, chunk.delta, chunk.thinking, chunk.sessionId, chunk.attribution);
 
         if (targetSessionId) {
           const { getSessionActiveTurnId, getSessionAgentTurns, addTurnItem } = useSessionStore.getState();

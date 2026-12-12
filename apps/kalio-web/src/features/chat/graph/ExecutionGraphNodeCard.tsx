@@ -2,6 +2,7 @@ import type { MouseEvent, PointerEvent } from 'react';
 import type { ExecutionGraphNode } from './executionGraphModel';
 import type { GraphCardDensity } from './ExecutionGraphBoard.types';
 import { HelpCircle } from 'lucide-react';
+import { GraphNodeResponseBadges } from './GraphNodeResponseBadges';
 import { GraphNodePreviewThumbnail, extractGraphNodePreview } from './ExecutionGraphPreview';
 import {
   getGraphNodeHeading,
@@ -193,6 +194,9 @@ export function ExecutionGraphNodeCard({
           </div>
         </div>
       </div>
+
+      <GraphNodeResponseBadges node={node} className="border-white/15 bg-black/25 text-white/75"
+        wrapperClassName="mt-1.5 flex min-w-0 flex-wrap gap-1 pl-1" />
 
       {cardDensity === 'detailed' && supporting ? (
         <p className={`mt-1.5 pl-1 text-[11px] leading-4 line-clamp-2 break-words ${textTone.supporting}`}>{supporting}</p>
