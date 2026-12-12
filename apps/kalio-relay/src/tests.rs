@@ -473,3 +473,123 @@ fn failed_unwatch_cancels_the_host_to_reclaim_watch_slots() {
     assert!(queue.try_recv().is_ok());
     assert_eq!(instance.forward("new command".into()), Err("relay_busy"));
 }
+
+async fn paired_phone(
+    app: &App,
+    base: &str,
+) -> tokio_tungstenite::WebSocketStream<tokio_tungstenite::MaybeTlsStream<tokio::net::TcpStream>> {
+    app.0
+        .db
+        .lock()
+        .unwrap()
+        .execute(
+            "INSERT INTO devices(instance,device,token_hash) VALUES(?1,?2,?3)",
+            params!["desk", "phone", hash("device-secret").as_slice()],
+        )
+        .unwrap();
+    auth_device(base, "device-secret").await
+}
+
+#[tokio::test]
+async fn device_session_create_is_validated_rate_limited_and_correlated() {
+    let (base, server, app) = test_server().await;
+    let mut host = auth_agent(&base).await;
+    let mut phone = paired_phone(&app, &base).await;
+
+    // Oversize prompt and bad mode never reach the host.
+    let big = "a".repeat(8 * 1024 + 1);
+    send_json(
+        &mut phone,
+        json!({"v":1,"type":"session.create","instanceId":"desk","requestId":"big","prompt":big}),
+    )
+    .await;
+    assert_eq!(
+        text_json(&mut phone).await,
+        json!({"v":1,"type":"session.rejected","instanceId":"desk","requestId":"big","payload":{"command":"session.create","reason":"prompt_too_long"}})
+    );
+    send_json(&mut phone, json!({"v":1,"type":"session.create","instanceId":"desk","requestId":"mode","prompt":"x","mode":"root"})).await;
+    assert_eq!(
+        text_json(&mut phone).await["payload"]["reason"],
+        "invalid_mode"
+    );
+    assert!(
+        tokio::time::timeout(Duration::from_millis(150), host.next())
+            .await
+            .is_err()
+    );
+
+    // A valid command reaches the host with the authenticated device identity; spoofed identity is dropped.
+    send_json(&mut phone, json!({"v":1,"type":"session.create","instanceId":"desk","requestId":"c1","prompt":" hi ","mode":"workflow","workflowId":"wf","payload":{"deviceId":"spoof"},"deviceId":"spoof"})).await;
+    let create = text_json(&mut host).await;
+    assert_eq!(create["type"], "session.create");
+    assert_eq!(create["requestId"], "c1");
+    assert_eq!(create["payload"]["prompt"], "hi");
+    assert_eq!(create["payload"]["mode"], "workflow");
+    assert_eq!(create["payload"]["workflowId"], "wf");
+    assert_eq!(create["payload"]["deviceId"], "phone");
+    send_json(&mut host, json!({"v":1,"type":"session.created","instanceId":"desk","requestId":"c1","payload":{"deviceId":"phone","sessionId":"s-9"}})).await;
+    let created = text_json(&mut phone).await;
+    assert_eq!(
+        (created["type"].as_str(), created["requestId"].as_str()),
+        (Some("session.created"), Some("c1"))
+    );
+    assert_eq!(created["payload"]["sessionId"], "s-9");
+
+    // Follow-up message and options request use the same authenticated path.
+    send_json(&mut phone, json!({"v":1,"type":"session.message","instanceId":"desk","requestId":"m1","sessionId":"s-9","content":"more"})).await;
+    let message = text_json(&mut host).await;
+    assert_eq!(
+        message["payload"],
+        json!({"sessionId":"s-9","content":"more","deviceId":"phone"})
+    );
+    send_json(&mut phone, json!({"v":1,"type":"session.message","instanceId":"desk","requestId":"m2","sessionId":"../x","content":"more"})).await;
+    assert_eq!(
+        text_json(&mut phone).await["payload"]["reason"],
+        "invalid_session"
+    );
+    send_json(
+        &mut phone,
+        json!({"v":1,"type":"session.createOptions.get","instanceId":"desk","requestId":"o1"}),
+    )
+    .await;
+    let options = text_json(&mut host).await;
+    assert_eq!(
+        (
+            options["type"].as_str(),
+            options["payload"]["deviceId"].as_str()
+        ),
+        (Some("session.createOptions.get"), Some("phone"))
+    );
+    send_json(&mut host, json!({"v":1,"type":"session.createOptions","instanceId":"desk","requestId":"o1","payload":{"deviceId":"phone","personas":[]}})).await;
+    assert_eq!(text_json(&mut phone).await["type"], "session.createOptions");
+
+    // Sixth create in the window passes (one already used), the seventh is rate limited at the relay.
+    for n in 0..5 {
+        send_json(&mut phone, json!({"v":1,"type":"session.create","instanceId":"desk","requestId":format!("r{n}"),"prompt":"x"})).await;
+        assert_eq!(text_json(&mut host).await["requestId"], format!("r{n}"));
+    }
+    send_json(
+        &mut phone,
+        json!({"v":1,"type":"session.create","instanceId":"desk","requestId":"over","prompt":"x"}),
+    )
+    .await;
+    assert_eq!(
+        text_json(&mut phone).await["payload"]["reason"],
+        "rate_limited"
+    );
+    assert!(
+        tokio::time::timeout(Duration::from_millis(150), host.next())
+            .await
+            .is_err()
+    );
+
+    // Host going offline rejects instead of queueing.
+    host.send(ClientMessage::Close(None)).await.unwrap();
+    assert_eq!(text_json(&mut phone).await["type"], "instance.offline");
+    send_json(&mut phone, json!({"v":1,"type":"session.message","instanceId":"desk","requestId":"off","sessionId":"s-9","content":"x"})).await;
+    assert_eq!(
+        text_json(&mut phone).await["payload"]["reason"],
+        "instance_offline"
+    );
+    server.abort();
+}

@@ -182,6 +182,40 @@ describe('CLIAgentService', () => {
     await run;
   });
 
+  it('launches claude with the environment resolved from ClaudeAuthService, and not before it fails', async () => {
+    const adapter = makeAdapter('claude');
+    const resolveEnvironment = vi.fn()
+      .mockResolvedValueOnce({ PATH: '/bin', ANTHROPIC_API_KEY: 'sk-saved' })
+      .mockRejectedValueOnce(new Error('no Anthropic credential is saved'));
+    const claudeService = new CLIAgentServiceClass(
+      configService,
+      makeAdapter('copilot') as unknown as CopilotAdapter,
+      makeAdapter('gemini') as unknown as GeminiAdapter,
+      adapter as unknown as ClaudeCodeAdapter,
+      makeAdapter('codex') as unknown as CodexAdapter,
+      ptyService as unknown as import('./cli-agent-pty.service').CLIAgentPtyService,
+      probes,
+      new CLIAgentLaunchPreparationServiceClass(),
+      cmdAudit as never,
+      { resolveEnvironment } as never,
+    );
+    const fakeProc = makeFakeProc();
+    vi.mocked(childProcess.spawn).mockReturnValue(fakeProc as unknown as ReturnType<typeof childProcess.spawn>);
+    const run = claudeService.run({ agentId: 'claude', prompt: 'task', workdir: '/w', callId: 'c', sessionId: 's' });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(resolveEnvironment).toHaveBeenCalledWith('cli');
+    expect(childProcess.spawn).toHaveBeenCalledWith(
+      expect.any(String), expect.any(Array), expect.objectContaining({ env: expect.objectContaining({ ANTHROPIC_API_KEY: 'sk-saved', PYTHONIOENCODING: 'utf-8' }) }),
+    );
+    fakeProc.emit('close', 0);
+    await run;
+
+    vi.mocked(childProcess.spawn).mockClear();
+    await expect(claudeService.run({ agentId: 'claude', prompt: 'task', workdir: '/w', callId: 'c2', sessionId: 's2' }))
+      .rejects.toThrow('no Anthropic credential is saved');
+    expect(childProcess.spawn).not.toHaveBeenCalled();
+  });
+
   it('resolves with exitCode=0 on successful run', async () => {
     const fakeProc = makeFakeProc();
     vi.mocked(childProcess.spawn).mockReturnValue(fakeProc as unknown as ReturnType<typeof childProcess.spawn>);

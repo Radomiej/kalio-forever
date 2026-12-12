@@ -6,6 +6,7 @@ Index of development documentation. User-facing guides live one level up in
 ## Development
 
 - [Local development guide](local-dev-guide.md) — dev, QA, prod, CI, release, and test entry points.
+- [Agent testing guide](agent-testing-guide.md) — fast-start map and test ladder for coding agents.
 - [Desktop build](desktop-build.md) and [desktop updater](desktop-updater.md)
 - [kalio.toml configuration](kalio-toml-config.md)
 - [Command surface audit](command-surface-audit-2026-05-22.md)

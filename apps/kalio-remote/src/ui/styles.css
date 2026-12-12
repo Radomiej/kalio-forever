@@ -85,3 +85,12 @@ button,input,select{min-height:44px} .icon-button,.notice button{min-height:44px
  .remote-graph-desktop{display:none}
  .remote-graph-mobile{display:block}
 }
+.heading-actions{display:flex;align-items:center;gap:8px}.new-chat-button{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.new-chat-hint{margin:-6px 0 10px}.form-hint{margin:0;color:var(--muted)}
+.pair-form textarea{width:100%;min-width:0;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit;font-size:16px;resize:vertical;min-height:110px}
+.mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}.mode-switch button{border:0;border-radius:9px;background:transparent}.mode-switch button.active{background:var(--surface);outline:1px solid var(--line);font-weight:600}
+.new-chat-form{padding-bottom:env(keyboard-inset-height,0)}
+.thread-composer{display:grid;gap:6px;padding:10px 12px;border-top:1px solid var(--line);background:var(--surface);position:sticky;bottom:0;padding-bottom:max(10px,env(safe-area-inset-bottom,0px))}
+.thread-composer-row{display:flex;align-items:flex-end;gap:8px}
+.thread-composer textarea{flex:1;min-width:0;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font:inherit;font-size:16px;resize:none;max-height:40vh}
+.thread-composer .primary-button{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.thread-composer p{margin:0}

@@ -200,6 +200,11 @@ classDiagram
 - A later successful turn must never answer unresolved prompts from terminal failed turns or attach those answers to the new turn's `promptMessageId`.
 - Persona/slot model selection is a request-scoped override of the active credential model. Paid readiness must prove the effective model used by the tested persona/slot, not only the global credential model.
 
+## Response Attribution
+
+- Each persisted assistant message may carry `attribution { runtimeKind, provider?, model? }` (`messages.attribution`, migration `0040`), recorded by the backend at generation time from the effective execution profile / provider config, never from current settings. Absent on legacy rows and on synthetic assistant rows.
+- `chat:chunk` may carry the same attribution so a streaming reply is badged before persistence; F5/reconnect rebuilds it from history. The FE renders it only through the shared `ResponseModelBadge` and never infers it from persona or settings. Details: `docs/spec/chat-streaming-tools-architecture.md`.
+
 ## Durable Chat Queue
 
 - A queued chat turn is persisted before `chat:queued` is emitted.
@@ -457,7 +462,7 @@ Reusing an architecture branch within the same run and role preserves its existi
 
 ## Remote supervision boundary (2026-11-08)
 
-The Android companion is a read-only projection of paired Kalio instances with a narrowly authorized existing-request approval channel. Desktop/backend durable snapshots and settlement remain authoritative; a relay receipt is not approval success. Device capabilities are instance-scoped, public transport is TLS, stale/offline/replayed decisions fail closed, and native approval families keep their own authorities. No conversation editing, new execution, bulk/always-allow policies or generic remote shell is exposed. See [remote supervision MVP](docs/spec/remote-supervision-mvp.md) and [local speech candidates](docs/spec/local-tts-options.md) for scope and verification limits.
+The Android companion is a projection of paired Kalio instances with a narrowly authorized existing-request approval channel and, since 2026-12-12, a bounded chat-creation channel (new chat in chat or workflow mode, follow-up message; 8 KiB prompt, per-device rate limits, ids validated against the host's current options, normal pipeline and HITL). Desktop/backend durable snapshots and settlement remain authoritative; a relay receipt is not approval success. Device capabilities are instance-scoped, public transport is TLS, stale/offline/replayed decisions fail closed, and native approval families keep their own authorities. No conversation editing, direct tool execution, bulk/always-allow policies or generic remote shell is exposed. See [remote supervision MVP](docs/spec/remote-supervision-mvp.md) and [local speech candidates](docs/spec/local-tts-options.md) for scope and verification limits.
 
 Remote session-detail snapshots and approval results are confined to the requesting paired device and excluded from relay replay history.
 

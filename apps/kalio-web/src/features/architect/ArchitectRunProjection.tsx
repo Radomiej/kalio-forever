@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowRight, CheckCircle2, Circle, Loader2, RotateCcw, XCircle } from 'lucide-react';
 import type { ArchitectureRouteDecision } from '@kalio/types';
 import type { ArchitectProjectionTab, ArchitectRunResult, ArchitectSchema, ExternalQualityGateInput } from './architect.types';
+import { SessionResponseBadges } from '../../components/SessionResponseBadges';
 
 interface ArchitectRunProjectionProps {
   activeTab: ArchitectProjectionTab;
@@ -270,6 +271,7 @@ function GraphStatus({ run, schema }: Pick<ArchitectRunProjectionProps, 'run' | 
                   : <Circle size={15} className="mt-0.5 shrink-0 text-base-content/35" />}
               <div className="min-w-0">
                 <div className="truncate text-xs font-semibold text-base-content">{node.label}</div>
+                <SessionResponseBadges sessionId={'sessionId' in node ? node.sessionId : undefined} latestOnly />
                 <div className="mt-0.5 flex items-center gap-1 text-[10px] uppercase tracking-wide text-base-content/60">
                   <span>{node.status}</span>
                   <span>/</span>

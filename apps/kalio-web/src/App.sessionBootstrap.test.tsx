@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
   loadRuntimeWatchlist: vi.fn<() => Promise<RuntimeWatchTarget[]>>(),
   preloadHistory: vi.fn().mockResolvedValue(undefined),
   identifySession: vi.fn<(sessionId: string) => void>(),
-  onReconnect: vi.fn((_handler: () => void) => () => undefined),
+  onReconnect: vi.fn<(handler: () => void) => () => void>(() => () => undefined),
   confirmTool: vi.fn(),
 }));
 

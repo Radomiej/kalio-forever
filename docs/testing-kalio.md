@@ -87,3 +87,5 @@ remain after a normal
 update. Do not force an update while agents are active. A packaged Tauri/NSIS
 desktop build is a separate, optional installation path and requires its own
 smoke test.
+
+See also: [Agent testing guide](spec/agent-testing-guide.md) for a Linux/cloud quick start and test ladder.

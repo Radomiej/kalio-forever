@@ -42,6 +42,7 @@ apps/output/
 src-tauri/resources/
 src-tauri/frontend-dist/
 src-tauri/target/
+apps/kalio-relay/target/
 .tauri-signing/
 release/
 docs/raports/**/failures/**/trace.zip

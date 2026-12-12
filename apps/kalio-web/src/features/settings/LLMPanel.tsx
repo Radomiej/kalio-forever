@@ -1,28 +1,20 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import type { Credential, CreateCredentialDto } from '@kalio/types';
+import type { Credential } from '@kalio/types';
 import { useSettingsStore } from './settingsStore';
 import { LLMPanelErrorAlert, LLMPanelHeader } from './LLMPanel.Chrome';
+import { LLMPanelToast, usePanelToast } from './LLMPanel.Toast';
+import { useAddProviderForm } from './useAddProviderForm';
 import { ProviderSettingsSection } from './ProviderSettingsSection';
-import { LLMProviderHealthCard } from './LLMPanel.ProviderHealth';
+import { LLMInUseStatus, isSelectionNotInUse } from './LLMPanel.InUseStatus';
 import { LLMRuntimeSettingsSection } from './LLMPanel.RuntimeSettings';
 import { buildLLMPanelDerivedState } from './LLMPanel.derived';
-import {
-  isLocalLlmProviderConfig,
-  PROVIDER_BASE_URLS,
-  PROVIDER_DEFAULT_MODELS,
-  PROVIDER_LABELS,
-} from './llm-provider-settings';
-import type {
-  AddForm,
-  LLMConfigWithSource,
-  ProviderTestState,
-} from './llm-panel.types';
+import { PROVIDER_LABELS } from './llm-provider-settings';
+import type { EnvDefaultProvider, LLMConfigWithSource } from './llm-panel.types';
 import {
   apiFetch,
   buildActiveRuntimeConfig,
-  emptyForm,
-  normalizeOptionalText,
-  normalizeProviderName,
+  fetchEnvDefault,
+  normalizeMaxToolAttempts,
 } from './llm-panel.utils';
 import {
   DEFAULT_TOOL_TIMEOUT_SETTINGS,
@@ -33,13 +25,7 @@ import {
 
 type MaxToolAttemptsSaveStatus = 'idle' | 'saving' | 'saved' | 'error';
 
-const MIN_MAX_TOOL_ATTEMPTS = 1;
-const MAX_MAX_TOOL_ATTEMPTS = 100;
 const MAX_TOOL_ATTEMPTS_SAVED_RESET_MS = 2_000;
-
-function normalizeMaxToolAttempts(size: number): number {
-  return Math.max(MIN_MAX_TOOL_ATTEMPTS, Math.min(MAX_MAX_TOOL_ATTEMPTS, Math.round(size)));
-}
 
 export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'runtime' } = {}) {
   const [credentials, setCredentials] = useState<Credential[]>([]);
@@ -49,13 +35,11 @@ export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'run
   const [toolTimeouts, setToolTimeouts] = useState<ToolTimeoutSettings>(DEFAULT_TOOL_TIMEOUT_SETTINGS);
   const [runtimeConfig, setRuntimeConfig] = useState<LLMConfigWithSource | null>(null);
   const [lastEnvRuntimeConfig, setLastEnvRuntimeConfig] = useState<LLMConfigWithSource | null>(null);
-  const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState<AddForm>(emptyForm());
+  const [envDefault, setEnvDefault] = useState<EnvDefaultProvider | null>(null);
+  const [pendingActivation, setPendingActivation] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState<string | null>(null);
-  const [testState, setTestState] = useState<ProviderTestState>('idle');
-  const [testError, setTestError] = useState<string | null>(null);
   const [maxToolAttemptsSaveStatus, setMaxToolAttemptsSaveStatus] = useState<MaxToolAttemptsSaveStatus>('idle');
   const persistedContextWindow = useRef(32000);
   const contextWindowSaveInFlight = useRef(false);
@@ -70,10 +54,7 @@ export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'run
   const requestSettingsTab = useSettingsStore((s) => s.requestSettingsTab);
   const requestRuntimeModelFocus = useSettingsStore((s) => s.requestRuntimeModelFocus);
   const runtimeModelFocusRequest = useSettingsStore((s) => s.runtimeModelFocusRequest);
-  const normalizedApiKey = normalizeOptionalText(form.apiKey);
-  const normalizedBaseUrl = normalizeOptionalText(form.baseUrl);
-  const normalizedModel = normalizeOptionalText(form.model);
-  const allowsKeylessAuth = isLocalLlmProviderConfig(form.provider, normalizedBaseUrl);
+  const { toast, showToast } = usePanelToast();
   const applyRuntimeConfig = useCallback((config: LLMConfigWithSource) => {
     setRuntimeConfig(config);
     setBackendConfig(config);
@@ -86,18 +67,13 @@ export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'run
     () => credentials.find((credential) => credential.id === activeId) ?? null,
     [activeId, credentials],
   );
+  const selectionNotInUse = isSelectionNotInUse(activeCredential, runtimeConfig);
   const activeRuntimeConfig = useMemo(
-    () => buildActiveRuntimeConfig(activeCredential, runtimeConfig),
-    [activeCredential, runtimeConfig],
+    () => buildActiveRuntimeConfig(activeCredential, runtimeConfig, selectionNotInUse),
+    [activeCredential, runtimeConfig, selectionNotInUse],
   );
   const envRuntimeConfig = runtimeConfig?.source === 'env' ? runtimeConfig : lastEnvRuntimeConfig;
-  const derived = buildLLMPanelDerivedState({
-    activeRuntimeConfig,
-    runtimeConfig,
-    lastEnvRuntimeConfig,
-    showForm,
-    allowsKeylessAuth,
-  });
+
   const reportUpdateError = useCallback((message: string, err: unknown) => {
     const error = err instanceof Error ? err : new Error(String(err));
     console.error(`[LLMPanel] ${message}`, error);
@@ -125,13 +101,15 @@ export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'run
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [creds, active, cw, toolTimeouts, llmCfg] = await Promise.all([
+      const [creds, active, cw, toolTimeouts, llmCfg, envDefaultResult] = await Promise.all([
         apiFetch<Credential[]>('/credentials'),
         apiFetch<{ credentialId: string | null }>('/credentials/active'),
         apiFetch<{ size: number }>('/credentials/settings/context-window'),
         apiFetch<ToolTimeoutSettings>('/credentials/settings/tool-timeouts'),
         apiFetch<LLMConfigWithSource>('/llm/config'),
+        fetchEnvDefault(),
       ]);
+      setEnvDefault(envDefaultResult);
       const normalizedToolTimeouts = { ...DEFAULT_TOOL_TIMEOUT_SETTINGS, ...toolTimeouts };
       setCredentials(creds);
       setActiveId(active.credentialId);
@@ -156,65 +134,53 @@ export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'run
     }
   }, []);
 
-  const handleProviderChange = (provider: string) => {
-    setForm((f) => ({
-      ...f,
-      provider,
-      baseUrl: PROVIDER_BASE_URLS[provider] ?? '',
-      model: PROVIDER_DEFAULT_MODELS[provider] ?? '',
-      name: f.nameEdited ? f.name : (PROVIDER_LABELS[provider] || ''),
-    }));
-    setTestState('idle');
-    setTestError(null);
-  };
-
-  const handleTest = async () => {
-    setTestState('testing');
-    setTestError(null);
+  const handleActivate = async (credentialId: string) => {
+    const previousActiveId = activeId;
+    setSyncing(credentialId);
+    // Optimistic: show the new provider as in use right away; roll back if the server refuses.
+    setPendingActivation(credentialId);
+    setActiveId(credentialId);
     try {
-      const result = await apiFetch<{ ok: boolean; latencyMs: number; error?: string }>('/credentials/test', {
-        method: 'POST',
-        body: JSON.stringify({
-          provider: form.provider,
-          apiKey: normalizedApiKey ?? '',
-          model: normalizedModel ?? PROVIDER_DEFAULT_MODELS[form.provider] ?? '',
-          baseUrl: normalizedBaseUrl,
-        }),
-      });
-
-      if (!result.ok) {
-        throw new Error(result.error ?? 'Provider test failed');
-      }
-
-      setTestState('ok');
-      setTestError(`Connection verified in ${result.latencyMs}ms`);
-    } catch (e) {
-      setTestState('error');
-      setTestError(e instanceof Error ? e.message : 'Network error');
+      await apiFetch(`/credentials/active/${credentialId}`, { method: 'PUT' });
+      await refreshBackendConfig();
+      const name = credentials.find((c) => c.id === credentialId)?.name;
+      showToast('success', `${name ?? 'Provider'} is now in use`);
+    } catch (err) {
+      setActiveId(previousActiveId);
+      const message = err instanceof Error ? err.message : 'Failed to activate';
+      setError(message);
+      showToast('error', `Could not switch provider: ${message}`);
+    } finally {
+      setPendingActivation(null);
+      setSyncing(null);
     }
   };
 
-  const handleAdd = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
-    try {
-      const dto: CreateCredentialDto = {
-        name: normalizeProviderName(form.name, form.provider),
-        provider: form.provider,
-        apiKey: normalizedApiKey,
-        baseUrl: normalizedBaseUrl,
-        model: normalizedModel,
-      };
-      const created = await apiFetch<Credential>('/credentials', {
-        method: 'POST',
-        body: JSON.stringify(dto),
-      });
+  const addForm = useAddProviderForm({
+    onCreated: async (created, activate) => {
       setCredentials((prev) => [...prev, created]);
-      setForm(emptyForm());
-      setShowForm(false);
-      setTestState('idle');
+      showToast('success', `${created.name} saved`);
+      if (activate) await handleActivate(created.id);
+    },
+    onError: setError,
+  });
+
+  const handleCredentialModelSave = async (credentialId: string, model: string): Promise<boolean> => {
+    const previous = credentials.find((c) => c.id === credentialId)?.model;
+    setCredentials((current) => current.map((c) => (c.id === credentialId ? { ...c, model } : c)));
+    try {
+      const updated = await apiFetch<Credential>(`/credentials/${credentialId}/model`, {
+        method: 'PATCH',
+        body: JSON.stringify({ model }),
+      });
+      setCredentials((current) => current.map((c) => (c.id === credentialId ? { ...c, model: updated.model ?? model } : c)));
+      if (credentialId === activeId) await refreshBackendConfig();
+      showToast('success', `Model set to ${model}`);
+      return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to add');
+      setCredentials((current) => current.map((c) => (c.id === credentialId ? { ...c, model: previous } : c)));
+      showToast('error', `Could not save model: ${err instanceof Error ? err.message : 'unknown error'}`);
+      return false;
     }
   };
 
@@ -234,45 +200,33 @@ export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'run
     }
   }, [activeId, applyRuntimeConfig]);
 
-  const handleCancelAdd = useCallback(() => {
-    setShowForm(false);
-    setTestState('idle');
-    setTestError(null);
-  }, []);
-
   const handleEditActiveModel = useCallback(() => {
     requestSettingsTab('runtime');
     requestRuntimeModelFocus();
   }, [requestRuntimeModelFocus, requestSettingsTab]);
 
-  const handleActivate = async (credentialId: string) => {
-    setSyncing(credentialId);
-    try {
-      await apiFetch(`/credentials/active/${credentialId}`, { method: 'PUT' });
-      setActiveId(credentialId);
-      await refreshBackendConfig();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to activate');
-    } finally {
-      setSyncing(null);
-    }
-  };
-
   const handleUseEnvFallback = useCallback(async () => {
+    const previousActiveId = activeId;
     setSyncing('__env__');
+    setPendingActivation('__env__');
+    setActiveId(null);
     try {
       await apiFetch('/credentials/active', { method: 'DELETE' });
-      setActiveId(null);
       if (lastEnvRuntimeConfig) {
         applyRuntimeConfig(lastEnvRuntimeConfig);
       }
       await refreshBackendConfig('env');
+      showToast('success', 'Server default is now in use');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to switch to env fallback');
+      setActiveId(previousActiveId);
+      const message = err instanceof Error ? err.message : 'Failed to switch to env fallback';
+      setError(message);
+      showToast('error', `Could not switch provider: ${message}`);
     } finally {
+      setPendingActivation(null);
       setSyncing(null);
     }
-  }, [applyRuntimeConfig, lastEnvRuntimeConfig, refreshBackendConfig]);
+  }, [activeId, applyRuntimeConfig, lastEnvRuntimeConfig, refreshBackendConfig, showToast]);
 
   const handleRemove = async (credentialId: string) => {
     setSyncing(credentialId);
@@ -292,6 +246,20 @@ export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'run
       setSyncing(null);
     }
   };
+
+  const derived = buildLLMPanelDerivedState({
+    activeRuntimeConfig,
+    runtimeConfig,
+    lastEnvRuntimeConfig,
+    showForm: addForm.showForm,
+    allowsKeylessAuth: addForm.allowsKeylessAuth,
+    activeId,
+    envDefault,
+  });
+  const envIsEffective = pendingActivation === '__env__' || (pendingActivation === null && runtimeConfig?.source === 'env');
+  const inUseCredentialId = pendingActivation && pendingActivation !== '__env__'
+    ? pendingActivation
+    : selectionNotInUse ? null : activeId;
 
   const handleContextWindowInputChange = (size: number) => {
     if (!Number.isFinite(size)) return;
@@ -424,10 +392,11 @@ export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'run
       {error && <LLMPanelErrorAlert error={error} onClear={() => setError(null)} />}
 
       {mode !== 'runtime' ? (
-        <LLMProviderHealthCard
-          testState={testState}
-          testError={testError}
+        <LLMInUseStatus
+          effective={runtimeConfig}
+          selected={activeCredential}
           showWindowsLocalHint={derived.showWindowsLocalHint}
+          loading={loading}
         />
       ) : null}
 
@@ -435,33 +404,37 @@ export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'run
         <ProviderSettingsSection
           credentials={credentials}
           activeId={activeId}
+          inUseCredentialId={inUseCredentialId}
           syncing={syncing}
           loading={loading}
-          showEnvFallback={runtimeConfig !== null && !activeId}
-          envFallbackActive={!activeId && runtimeConfig?.source === 'env'}
+          showEnvFallback={derived.showEnvFallback}
+          envFallbackActive={envIsEffective}
           envFallbackProviderId={derived.envFallbackProviderId}
           envFallbackProviderLabel={derived.envFallbackProviderLabel}
           envFallbackModel={derived.envFallbackModel}
-          showForm={showForm}
-          form={form}
-          allowsKeylessAuth={allowsKeylessAuth}
-          normalizedApiKey={normalizedApiKey}
-          testState={testState}
-          testError={testError}
+          showForm={addForm.showForm}
+          form={addForm.form}
+          allowsKeylessAuth={addForm.allowsKeylessAuth}
+          normalizedApiKey={addForm.normalizedApiKey}
+          testState={addForm.testState}
+          testError={addForm.testError}
+          testChecks={addForm.testChecks}
           emptyStateMessage={derived.providerEmptyStateMessage}
           onActivate={(credentialId) => void handleActivate(credentialId)}
           onRemove={(credentialId) => void handleRemove(credentialId)}
           onEdit={() => void handleEditActiveModel()}
           onUseEnvFallback={() => void handleUseEnvFallback()}
-          onShowAdd={() => setShowForm(true)}
-          onCancelAdd={handleCancelAdd}
-          onSubmit={(event) => void handleAdd(event)}
-          onProviderTypeChange={handleProviderChange}
-          onNameChange={(value) => setForm((current) => ({ ...current, name: value, nameEdited: true }))}
-          onApiKeyChange={(value) => setForm((current) => ({ ...current, apiKey: value }))}
-          onBaseUrlChange={(value) => setForm((current) => ({ ...current, baseUrl: value }))}
-          onModelChange={(value) => setForm((current) => ({ ...current, model: value }))}
-          onTest={() => void handleTest()}
+          onModelSave={handleCredentialModelSave}
+          onShowAdd={() => addForm.setShowForm(true)}
+          onCancelAdd={addForm.handleCancelAdd}
+          onSubmit={(event) => void addForm.handleAdd(event, true)}
+          onSaveOnly={() => void addForm.handleAdd(undefined, false)}
+          onProviderTypeChange={addForm.handleProviderChange}
+          onNameChange={(value) => addForm.setForm((current) => ({ ...current, name: value, nameEdited: true }))}
+          onApiKeyChange={(value) => addForm.setForm((current) => ({ ...current, apiKey: value }))}
+          onBaseUrlChange={(value) => addForm.setForm((current) => ({ ...current, baseUrl: value }))}
+          onModelChange={(value) => addForm.setForm((current) => ({ ...current, model: value }))}
+          onTest={() => void addForm.handleTest()}
         />
       ) : null}
 
@@ -492,6 +465,7 @@ export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'run
           onToolTimeoutCommit={(key, value) => void commitToolTimeoutChange(key, value)}
         />
       ) : null}
+      <LLMPanelToast toast={toast} />
     </div>
   );
 }

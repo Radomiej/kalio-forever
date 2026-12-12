@@ -4,6 +4,9 @@ import { MarkdownViewer } from '../../components/markdown/MarkdownViewer';
 import { apiClient } from '../../services/apiClient';
 import { useProjectStore } from '../../store/projectStore';
 import { useSessionStore } from '../../store/sessionStore';
+import type { ResponseAttribution } from '@kalio/types';
+import { ResponseModelBadge } from '../../components/ResponseModelBadge';
+import { SessionResponseBadges } from '../../components/SessionResponseBadges';
 
 import { finalAnswerLabels as labels, parseFinalAnswer } from './finalAnswerReport';
 export { parseFinalAnswer } from './finalAnswerReport';
@@ -23,7 +26,14 @@ function evidenceFiles(evidence: string[], projectRoot: string): string[] {
   return [...files];
 }
 
-export function FinalAnswerCard({ content, sessionId }: { content: string; sessionId: string }) {
+export function FinalAnswerCard({ content, sessionId, attribution, attributionSessionId }: {
+  content: string;
+  sessionId: string;
+  /** Recorded attribution of the message that produced this answer. */
+  attribution?: ResponseAttribution;
+  /** Session whose latest reply produced this answer (e.g. the finalizer branch). */
+  attributionSessionId?: string;
+}) {
   const projectId = useSessionStore(state => state.sessions?.find(session => session.id === sessionId)?.projectId);
   const project = useProjectStore(state => state.projects.find(item => item.id === projectId));
   const [preview, setPreview] = useState<{ path: string; content?: string; failed?: boolean } | null>(null);
@@ -53,6 +63,7 @@ export function FinalAnswerCard({ content, sessionId }: { content: string; sessi
           <Workflow size={16} aria-hidden="true" className="text-primary" />
           <h3 className="text-sm font-semibold">Final answer</h3>
           <span className="rounded border border-base-300 px-1.5 py-0.5 text-[10px] text-base-content/70">Kalio workflow</span>
+          {attribution ? <ResponseModelBadge attribution={attribution} /> : <SessionResponseBadges sessionId={attributionSessionId} latestOnly />}
         </div>
         {result && <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${result.status === 'accepted' ? 'text-success' : 'text-warning'}`}>
           <Icon size={15} aria-hidden="true" />{labels[result.status]}

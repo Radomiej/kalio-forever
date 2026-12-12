@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ExecutionProfile } from '@kalio/types';
-import { getDevinCliStatus, resolveDevinCliExecutionProfile, type DevinCliStatus } from '../../../services/apiClient';
+import { getCredentials, getDevinCliStatus, resolveDevinCliExecutionProfile, resolveDirectExecutionProfile, type DevinCliStatus } from '../../../services/apiClient';
 import { ExecutionProfileCombobox } from './ExecutionProfileCombobox';
 import { getCodexModels, resolveCodexExecutionProfile } from '../../../services/codexModelClient';
 
@@ -13,6 +13,8 @@ vi.mock('../../../services/codexModelClient', () => ({
 vi.mock('../../../services/apiClient', () => ({
   getDevinCliStatus: vi.fn().mockResolvedValue({ modelCatalogStatus: 'ready', modelCatalogStale: false, models: [] }),
   resolveDevinCliExecutionProfile: vi.fn(),
+  getCredentials: vi.fn().mockResolvedValue([]),
+  resolveDirectExecutionProfile: vi.fn(),
 }));
 
 function profile(overrides: Partial<ExecutionProfile>): ExecutionProfile {
@@ -324,5 +326,35 @@ describe('ExecutionProfileCombobox', () => {
     expect(screen.getByRole('combobox')).toHaveValue('openai · gpt-4.1');
     expect(screen.queryByRole('listbox')).not.toBeInTheDocument();
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  describe('API providers', () => {
+    const credential = { id: 'cred-1', name: 'Anthropic', provider: 'anthropic', model: 'claude-haiku-5-5', createdAt: 1 };
+
+    it('lists saved API providers and resolves a direct profile on selection', async () => {
+      vi.mocked(getCredentials).mockResolvedValue([credential]);
+      const direct = profile({ id: 'direct-1', provider: 'anthropic', model: 'claude-haiku-5-5', authProfileId: 'cred-1' });
+      vi.mocked(resolveDirectExecutionProfile).mockResolvedValue(direct);
+      const onChange = vi.fn();
+      await act(async () => { render(<ExecutionProfileCombobox profiles={[
+        profile({ id: 'devin', kind: 'devin-cli-acp', provider: undefined, model: 'swe-1.6' }),
+      ]} value="" onChange={onChange} />); });
+      await act(async () => { fireEvent.focus(screen.getByRole('combobox', { name: 'Provider and model' })); });
+      const option = await screen.findByRole('option', { name: /anthropic · claude-haiku-5-5/ });
+      expect(within(option).getByTestId('api-provider-badge')).toHaveTextContent('API provider');
+      await act(async () => { fireEvent.click(option); });
+      await waitFor(() => expect(onChange).toHaveBeenCalledWith('direct-1'));
+      expect(resolveDirectExecutionProfile).toHaveBeenCalledWith({ credentialId: 'cred-1', model: 'claude-haiku-5-5' });
+    });
+
+    it('does not duplicate a provider that already has a direct profile', async () => {
+      vi.mocked(getCredentials).mockResolvedValue([credential]);
+      await act(async () => { render(<ExecutionProfileCombobox profiles={[
+        profile({ id: 'direct-1', provider: 'anthropic', model: 'claude-haiku-5-5', authProfileId: 'cred-1' }),
+      ]} value="direct-1" onChange={vi.fn()} />); });
+      await act(async () => { fireEvent.focus(screen.getByRole('combobox', { name: 'Provider and model' })); });
+      expect(screen.getAllByRole('option')).toHaveLength(1);
+      expect(screen.queryByTestId('api-provider-badge')).not.toBeInTheDocument();
+    });
   });
 });

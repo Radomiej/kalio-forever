@@ -26,7 +26,7 @@ const PROVIDER_DEFAULT_MODELS: Record<ImageProviderType, string> = {
   chatgpt:    '',
   auto:       'flux-schnell',
   cometapi:   'flux-schnell',
-  openai:     'dall-e-3',
+  openai:     'gpt-image-2.6-flare',
   openrouter: 'openai/dall-e-3',
   replicate:  'flux-schnell',
 };
@@ -54,9 +54,14 @@ const PROVIDER_MODELS: Record<ImageProviderType, Array<{ value: string; label: s
     { value: 'stable-diffusion-3-5-large', label: 'SD 3.5 large' },
   ],
   openai: [
-    { value: 'gpt-image-1',       label: 'gpt-image-1' },
-    { value: 'dall-e-3',          label: 'dall-e-3' },
-    { value: 'dall-e-2',          label: 'dall-e-2 (legacy)' },
+    { value: 'gpt-image-2.6-flare',    label: 'gpt-image-2.6-flare (fast, default)' },
+    { value: 'gpt-image-2.6-sunburst', label: 'gpt-image-2.6-sunburst (detail/edit)' },
+    { value: 'gpt-image-2.5-flare',    label: 'gpt-image-2.5-flare' },
+    { value: 'gpt-image-2.5-sunburst', label: 'gpt-image-2.5-sunburst' },
+    { value: 'gpt-image-2',            label: 'gpt-image-2' },
+    { value: 'gpt-image-1',            label: 'gpt-image-1 (legacy)' },
+    { value: 'dall-e-3',               label: 'dall-e-3 (legacy)' },
+    { value: 'dall-e-2',               label: 'dall-e-2 (legacy)' },
   ],
   openrouter: [
     { value: 'openai/dall-e-3',   label: 'openai/dall-e-3' },
@@ -297,7 +302,7 @@ export function ImageSettingsPanel() {
         </div>
         {IMAGE_PROVIDER_CAPABILITIES[form.provider].edit && <div className="space-y-1">
           <label htmlFor="image-edit-model" className="text-xs text-base-content/70">Editing model</label>
-          <input id="image-edit-model" className="input input-sm input-bordered w-full font-mono" value={form.editModel} placeholder={form.provider === 'openai' ? 'gpt-image-1' : 'gemini-3.1-flash-image-preview'} onChange={event => setForm(f => ({ ...f, editModel: event.target.value }))} />
+          <input id="image-edit-model" className="input input-sm input-bordered w-full font-mono" value={form.editModel} placeholder={form.provider === 'openai' ? 'gpt-image-2.6-sunburst' : 'gemini-3.1-flash-image-preview'} onChange={event => setForm(f => ({ ...f, editModel: event.target.value }))} />
         </div>}
         </>}
       </div>

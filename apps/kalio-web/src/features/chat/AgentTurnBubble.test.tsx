@@ -175,6 +175,24 @@ describe('AgentTurnBubble', () => {
     expect(screen.getAllByText('Approval build finished')).toHaveLength(1);
   });
 
+  it('badges the turn with each distinct recorded model, live and after hydration, and omits legacy turns', () => {
+    const haiku = { runtimeKind: 'direct-llm' as const, provider: 'anthropic', model: 'claude-haiku-5-5' };
+    const luna = { runtimeKind: 'direct-llm' as const, provider: 'openai', model: 'gpt-6-luna' };
+    mockMessages.push(
+      makeMsg({ id: 'a1', content: 'Step one', turnId: 'turn-1', attribution: haiku }),
+      makeMsg({ id: 'a2', content: 'Step two', turnId: 'turn-1', attribution: luna, streaming: true }),
+    );
+    mockStreamingChunks = { a2: 'Step two' };
+    const items: AgentTurnItem[] = [{ kind: 'text', messageId: 'a1' }, { kind: 'text', messageId: 'a2' }];
+    const { rerender } = render(<AgentTurnBubble turn={makeTurn(items, false)} toolActivities={[]} />);
+    expect(screen.getAllByTestId('response-model-badge').map((badge) => badge.getAttribute('data-model')))
+      .toEqual(['claude-haiku-5-5', 'gpt-6-luna']);
+    mockMessages.splice(0, mockMessages.length, makeMsg({ id: 'a1', content: 'Step one' }), makeMsg({ id: 'a2', content: 'Step two' }));
+    mockStreamingChunks = {};
+    rerender(<AgentTurnBubble turn={makeTurn(items, true)} toolActivities={[]} />);
+    expect(screen.queryByTestId('response-model-badge')).toBeNull();
+  });
+
   it.each([true, false])('does not animate retained thinking during an answer (done=%s)', (done) => {
     mockThinkingChunks = { 'msg-1': 'Prior reasoning' };
     mockStreamingChunks = done ? {} : { 'msg-1': 'Answer arriving' };

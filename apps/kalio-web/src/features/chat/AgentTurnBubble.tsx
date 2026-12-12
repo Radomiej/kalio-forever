@@ -7,6 +7,8 @@ import { useSessionStore } from '../../store/sessionStore';
 import { useAgentStore } from '../../store/agentStore';
 import { MarkdownViewer } from '../../components/markdown/MarkdownViewer';
 import { FinalAnswerCard } from './FinalAnswerCard';
+import { ResponseModelBadges } from '../../components/ResponseModelBadge';
+import { collectResponseAttributions } from '../../components/responseAttribution';
 import { readWorkflowTrace, WorkflowTraceCard } from './WorkflowTraceCard';
 import type { AgentTurn } from '../../store/sessionStore';
 import type { ToolActivity } from '../../store/agentStore';
@@ -248,9 +250,12 @@ export const AgentTurnBubble = memo(function AgentTurnBubble({ turn, toolActivit
   return (
     <div data-testid="agent-turn-bubble" className="flex justify-start mb-2 w-full">
       <div className="min-w-0 w-full max-w-none">
-        <p className="text-xs text-base-content/50 mb-1 ml-1">
-          {turn.agentRun?.agentType === 'subagent' ? (turn.agentRun.label ?? 'Sub-agent') : 'Kalio'}
-        </p>
+        <div className="mb-1 ml-1 flex min-w-0 flex-wrap items-center gap-1.5">
+          <p className="text-xs text-base-content/50">
+            {turn.agentRun?.agentType === 'subagent' ? (turn.agentRun.label ?? 'Sub-agent') : 'Kalio'}
+          </p>
+          <ResponseModelBadges attributions={collectResponseAttributions(turnMessages)} />
+        </div>
 
         <div className={`group relative rounded-xl text-base-content text-sm px-2.5 py-1.5 flex flex-col gap-1 w-full ${turn.agentRun?.agentType === 'subagent' ? 'bg-sky-500/10 border border-sky-500/20' : 'bg-base-300'}`}>
           <NativeToolAuditPanel key={`${turn.sessionId}:${turn.id}`} sessionId={turn.sessionId} turnId={turn.id} />
@@ -271,7 +276,7 @@ export const AgentTurnBubble = memo(function AgentTurnBubble({ turn, toolActivit
                 }}
               />
               {architectureFinalAnswer && (
-                <FinalAnswerCard content={architectureFinalAnswer} sessionId={turn.sessionId} />
+                <FinalAnswerCard content={architectureFinalAnswer} sessionId={turn.sessionId} attributionSessionId={turnArchitectureRun.trace.filter((step) => step.speaker === 'finalizer' && step.sessionId).at(-1)?.sessionId} />
               )}
             </>
           )}
@@ -381,9 +386,9 @@ export const AgentTurnBubble = memo(function AgentTurnBubble({ turn, toolActivit
             if (trace) {
               if (trace.kind === 'finalizer' && architectureFinalAnswer
                 && (trace.body.trim() === architectureFinalAnswer.trim() || displayContent.trim() === architectureFinalAnswer.trim())) return null;
-              const routerOutput = turnArchitectureRun?.trace.find(step =>
-                step.eventId && messageId === `architecture:${turnArchitectureRun.runId}:text:${step.eventId}`)?.routerOutput;
-              return <WorkflowTraceCard key={messageId} trace={trace} output={routerOutput} />;
+              const traceStep = turnArchitectureRun?.trace.find(step =>
+                step.eventId && messageId === `architecture:${turnArchitectureRun.runId}:text:${step.eventId}`);
+              return <WorkflowTraceCard key={messageId} trace={trace} output={traceStep?.routerOutput} attributionSessionId={traceStep?.sessionId} />;
             }
 
             return (

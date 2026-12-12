@@ -13,7 +13,7 @@ type ChunkActions = Pick<SessionState, 'appendChunk' | 'finalizeChunk' | 'clearP
 
 export function createChunkActions(set: StoreApi<SessionState>['setState']): ChunkActions {
   return {
-    appendChunk: (messageId, delta, thinking = false, chunkSessionId?) =>
+    appendChunk: (messageId, delta, thinking = false, chunkSessionId?, attribution?) =>
       set((s) => {
         const targetSessionId = chunkSessionId ?? s.activeSessionId;
         if (!targetSessionId) {
@@ -28,9 +28,8 @@ export function createChunkActions(set: StoreApi<SessionState>['setState']): Chu
         const activeTurnId = getStoredSessionActiveTurnId(s, targetSessionId);
         const activeTurn = getStoredSessionTurns(s, targetSessionId).find((turn) => turn.id === activeTurnId);
         const nextMessages = msgExists
-          ? baseMessages.map((message) =>
-              message.id === messageId ? withActiveTurnLinkage(message, activeTurn) : message,
-            )
+          ? baseMessages.map((message) => message.id !== messageId ? message
+              : withActiveTurnLinkage(attribution && !message.attribution ? { ...message, attribution } : message, activeTurn))
           : [
               ...baseMessages,
               withActiveTurnLinkage({
@@ -39,6 +38,7 @@ export function createChunkActions(set: StoreApi<SessionState>['setState']): Chu
                 role: 'assistant' as const,
                 content: '',
                 streaming: true,
+                ...(attribution ? { attribution } : {}),
                 createdAt: Date.now(),
               }, activeTurn),
             ];

@@ -3,6 +3,7 @@ import { MockLLMProvider } from './mock.provider';
 import { OpenRouterProvider } from './openrouter.provider';
 import { CometAPIProvider } from './cometapi.provider';
 import { OpenAIProvider } from './openai.provider';
+import { AnthropicProvider } from './anthropic.provider';
 import { OllamaProvider } from './ollama.provider';
 import { XiaomiMiMoProvider } from './xiaomimimo.provider';
 import { BaseOpenAICompatibleProvider } from './base-openai-compatible.provider';
@@ -35,8 +36,8 @@ export function createLLMProvider(config: ProviderConfig): ILLMProvider {
     case 'openai':
       return new OpenAIProvider(apiKey, model, baseUrl);
     case 'anthropic':
-      // Anthropic's OpenAI-compatible endpoint (https://api.anthropic.com/v1/chat/completions).
-      return new BaseOpenAICompatibleProvider('anthropic', apiKey, model, baseUrl);
+      // Native Messages API (https://api.anthropic.com/v1/messages) with output_config.format.
+      return new AnthropicProvider(apiKey, model, baseUrl);
     case 'ollama':
       return new OllamaProvider(apiKey, model, baseUrl);
     case 'custom':

@@ -1,4 +1,5 @@
 mod agent;
+mod commands;
 mod device;
 mod protocol;
 mod relay;

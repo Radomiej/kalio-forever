@@ -15,6 +15,7 @@ export class ThinkingDeltaHandler implements ChunkHandler<ThinkingDeltaChunk> {
       sessionId: ctx.sessionId,
       messageId: ctx.messageId,
       agentRun: ctx.agentRun,
+      ...(ctx.state.attribution ? { attribution: ctx.state.attribution } : {}),
       thinking: true,
     });
   }

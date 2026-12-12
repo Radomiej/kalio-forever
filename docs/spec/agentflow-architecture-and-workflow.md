@@ -138,6 +138,12 @@ sequenceDiagram
   FE-->>U: active node, visit counts, artifacts, final status
 ```
 
+## Model attribution per node (as built)
+
+AgentFlow/architecture nodes execute as `agent-flow-branch` child sessions through the same `LLMTurnRuntimeService.runAgentLoop` as chat turns, so every assistant message a node produces already carries `{runtimeKind, provider, model}` in `messages.attribution` (see `chat-streaming-tools-architecture.md`, "Response attribution"). The effective values are captured per loop call, which includes persona/slot model overrides and execution-profile (CLI) runtimes.
+
+The FE derives per-node badges from the node's branch/child session (`graph node.sessionId`, `route.branchSessionId`, AgentFlow `childSessionId`) with the shared `SessionResponseBadges`; Execution Graph turn/final-answer nodes, the AgentFlow card in Canvas, the architecture run projection, branch transcript previews and child-session headers all use `ResponseModelBadge`. A node that has produced no assistant message yet shows no badge. Router/finalizer steps show a badge only when the step has a `sessionId` whose session recorded a reply. Trace events (`AgentFlowTraceItem`) are unchanged.
+
 ## Release Gates For Runtime Work
 
 Before using paid/live backends for AgentFlow proof:

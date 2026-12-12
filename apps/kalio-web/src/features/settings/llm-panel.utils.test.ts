@@ -4,6 +4,7 @@ import {
   apiFetch,
   buildActiveRuntimeConfig,
   emptyForm,
+  fetchEnvDefault,
   normalizeOptionalText,
   normalizeProviderName,
   readResponseErrorMessage,
@@ -104,6 +105,27 @@ describe('llm-panel.utils', () => {
       status: 500,
       headers: { 'Content-Type': 'application/json' },
     }), 'context')).toBe('HTTP 500: {');
+    expect(errorSpy).toHaveBeenCalled();
+  });
+
+  it('describes the effective config instead of the selected credential when the selection is not in use', () => {
+    const selected: Credential = { id: 'c1', name: 'Anthropic key', provider: 'anthropic', model: 'claude-haiku-5-5', createdAt: 1 };
+    const effective = {
+      source: 'env' as const, provider: 'openai', model: 'gpt-6-luna', baseUrl: '', contextWindowSize: 1, maxToolAttempts: 1,
+    };
+    expect(buildActiveRuntimeConfig(selected, effective, true)).toMatchObject({ source: 'env', provider: 'openai', model: 'gpt-6-luna' });
+    expect(buildActiveRuntimeConfig(selected, effective, false)).toMatchObject({ source: 'db', provider: 'anthropic' });
+    expect(buildActiveRuntimeConfig(selected, null, true)).toMatchObject({ source: 'db', provider: 'anthropic' });
+  });
+
+  it('fetchEnvDefault returns the payload and null (with a logged error) when the endpoint fails', async () => {
+    const payload = { provider: 'openai', model: 'm', baseUrl: '', available: true };
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(payload), { status: 200, headers: { 'Content-Type': 'application/json' } }))
+      .mockResolvedValueOnce(new Response(null, { status: 404 })));
+    const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    await expect(fetchEnvDefault()).resolves.toEqual(payload);
+    await expect(fetchEnvDefault()).resolves.toBeNull();
     expect(errorSpy).toHaveBeenCalled();
   });
 });

@@ -15,6 +15,7 @@ import {
 } from './cli-agent-utils';
 import type { CLIAgentRunLimits, RunCliAgentRequest } from './cli-agent.types';
 import { CLIAgentPtyService } from './cli-agent-pty.service';
+import { ClaudeAuthService } from '../credentials/claude-auth.service';
 import { applySemanticCliOutcome, type CLIAgentRunResult } from './cli-agent-outcome';
 import { CLIAgentProbeService } from './cli-agent-probe.service';
 import { CLIAgentLaunchPreparationService } from './cli-agent-launch-preparation.service';
@@ -67,6 +68,7 @@ export class CLIAgentService {
     private readonly probes: CLIAgentProbeService,
     private readonly launchPreparation: CLIAgentLaunchPreparationService,
     @Optional() private readonly cmdAudit?: CmdInvocationAuditService,
+    @Optional() private readonly claudeAuth?: ClaudeAuthService,
   ) {
     this.adapters = new Map<string, ICLIAgentAdapter>([
       [copilot.id, copilot],
@@ -182,6 +184,10 @@ export class CLIAgentService {
       }
     }
 
+    // apiKey mode throws ClaudeApiKeyMissingError here, before any process is spawned.
+    const launchEnv = agentId === 'claude' && this.claudeAuth
+      ? await this.claudeAuth.resolveEnvironment('cli')
+      : process.env;
     const startedAt = Date.now();
     void this.cmdAudit?.recordInvocation({
       command: executable,
@@ -201,7 +207,7 @@ export class CLIAgentService {
         // pipe stdin so the process doesn't hang waiting for input
         stdio: ['pipe', 'pipe', 'pipe'],
         // Use UTF-8 on all platforms to avoid Windows codepage issues
-        env: { ...process.env, PYTHONIOENCODING: 'utf-8' },
+        env: { ...launchEnv, PYTHONIOENCODING: 'utf-8' },
         // Do NOT use shell:true — args are passed as array, not shell-interpolated
       });
 

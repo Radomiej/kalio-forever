@@ -182,6 +182,7 @@ export class SessionManagerService {
       ...this.buildTurnLink(turnLink, messageId),
       thinking: state.thinking || undefined,
       toolCalls: state.toolCalls.length > 0 ? state.toolCalls : undefined,
+      ...(state.attribution ? { attribution: state.attribution } : {}),
       createdAt: Date.now(),
     };
     await this.repo.saveMessage(msg);

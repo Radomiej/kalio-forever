@@ -2,7 +2,7 @@ import { AlertCircle } from 'lucide-react';
 
 export function LLMPanelHeader({
   title = 'LLM Settings',
-  description = 'Configure model behavior, runtime limits, and provider credentials. Active provider selection is stored in the database, and API keys remain write-only.',
+  description = 'Add an API key, test it, and choose which provider Kalio uses.',
 }: {
   title?: string;
   description?: string;

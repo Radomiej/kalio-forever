@@ -5,6 +5,7 @@ import { CredentialsController } from './credentials.controller';
 import { CredentialsService } from './credentials.service';
 import { TimeoutSettingsService } from './timeout-settings.service';
 import { LLMService } from '../llm/llm.service';
+import { ProviderAgentCheckService } from '../llm/provider-agent-check.service';
 import { CredentialsRuntimeController } from '../llm/credentials-runtime.controller';
 import type { Credential, CreateCredentialDto } from '@kalio/types';
 import { buildProviderCompatHeaders, resolveLlmProviderBaseUrl } from '../../common/utils/llm-provider-http.util';
@@ -43,6 +44,7 @@ describe('CredentialsController', () => {
     getModelsForCredential: vi.fn(),
     updateModel: vi.fn(),
     getApiKey: vi.fn(),
+    getProviderConfigForCredential: vi.fn(),
   };
   const mockTimeoutSettings = {
     getTimeoutSettings: vi.fn(),
@@ -60,6 +62,7 @@ describe('CredentialsController', () => {
         { provide: CredentialsService, useValue: mockService },
         { provide: TimeoutSettingsService, useValue: mockTimeoutSettings },
         { provide: LLMService, useValue: mockLLMService },
+        ProviderAgentCheckService,
       ],
     }).compile();
 
@@ -297,6 +300,7 @@ describe('CredentialsController', () => {
           { provide: CredentialsService, useValue: mockService },
           { provide: TimeoutSettingsService, useValue: mockTimeoutSettings },
           { provide: LLMService, useValue: mockLLMService },
+          ProviderAgentCheckService,
         ],
       }).compile();
 
@@ -326,6 +330,7 @@ describe('CredentialsController', () => {
           { provide: CredentialsService, useValue: mockService },
           { provide: TimeoutSettingsService, useValue: mockTimeoutSettings },
           { provide: LLMService, useValue: mockLLMService },
+          ProviderAgentCheckService,
         ],
       }).compile();
 
@@ -337,6 +342,7 @@ describe('CredentialsController', () => {
       const port = typeof address === 'string' ? Number.parseInt(address.split(':').at(-1) ?? '0', 10) : address.port;
 
       mockService.findAll.mockResolvedValue([]);
+      mockLLMService.streamChatWithConfig.mockResolvedValueOnce([{ id: 'c1', name: 'kalio_check_tool', args: { text: 'ok' } }]);
 
       const response = await fetch(`http://127.0.0.1:${port}/credentials/test`, {
         method: 'POST',
@@ -360,6 +366,7 @@ describe('CredentialsController', () => {
           { provide: CredentialsService, useValue: mockService },
           { provide: TimeoutSettingsService, useValue: mockTimeoutSettings },
           { provide: LLMService, useValue: mockLLMService },
+          ProviderAgentCheckService,
         ],
       }).compile();
 
@@ -713,6 +720,24 @@ describe('CredentialsController', () => {
     });
   });
 
+  describe('testAgentById()', () => {
+    it('returns a not-found checklist when the credential or its key cannot be resolved', async () => {
+      mockService.getProviderConfigForCredential.mockResolvedValue(null);
+      const result = await runtimeController.testAgentById('missing');
+      expect(result.ok).toBe(false);
+      expect(result.checks.keyValid.error).toContain('not found');
+      expect(mockLLMService.streamChatWithConfig).not.toHaveBeenCalled();
+    });
+
+    it('runs the agent-path checklist with the stored provider config (mock provider, no network)', async () => {
+      mockService.getProviderConfigForCredential.mockResolvedValue({ provider: 'mock', apiKey: '', model: 'mock' });
+      mockLLMService.streamChatWithConfig.mockResolvedValueOnce([{ id: 'c1', name: 'kalio_check_tool', args: { text: 'ok' } }]);
+      const result = await runtimeController.testAgentById('cred-1');
+      expect(result.ok).toBe(true);
+      expect(result.checks.toolCalling).toEqual({ ok: true });
+    });
+  });
+
   describe('testConnection()', () => {
     it('returns a local validation error for custom providers without baseUrl', async () => {
       const result = await runtimeController.testConnection({
@@ -743,13 +768,12 @@ describe('CredentialsController', () => {
           apiKey: 'bad-key',
           model: 'mock',
         }),
-        [{ role: 'user', content: 'ping' }],
-        [],
-        expect.objectContaining({
-          sessionId: 'test-session',
-          messageId: 'test-msg',
-        }),
+        expect.arrayContaining([expect.objectContaining({ role: 'user' })]),
+        [expect.objectContaining({ name: 'kalio_check_tool' })],
+        expect.objectContaining({ maxOutputTokens: 128 }),
       );
+      expect(result.checks.chat).toEqual({ ok: false, error: 'stream failure' });
+      expect(result.checks.toolCalling).toEqual({ ok: false, skipped: true });
     });
   });
   it('accepts a standalone LLM request timeout update', async () => {

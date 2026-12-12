@@ -72,6 +72,7 @@ function makeTestDrizzle(): DrizzleService {
       tool_calls TEXT,
       tool_call_id TEXT,
       attachments TEXT,
+      attribution TEXT,
       created_at INTEGER NOT NULL
     );
     CREATE TABLE IF NOT EXISTS audit_log (

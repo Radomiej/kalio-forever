@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../database/database.module';
 import { AuditModule } from '../chat/audit.module';
 import { AllowedPathsModule } from '../allowed-paths/allowed-paths.module';
+import { CredentialsModule } from '../credentials/credentials.module';
 import { CLIAgentService } from './cli-agent.service';
 import { CLIAgentProbeService } from './cli-agent-probe.service';
 import { CLIAgentLaunchPreparationService } from './cli-agent-launch-preparation.service';
@@ -17,7 +18,7 @@ import { CLI_AGENT_SESSION_RUNTIME } from './cli-agent-session-runtime.port';
 import { CLIAgentPtyService } from './cli-agent-pty.service';
 
 @Module({
-  imports: [DatabaseModule, AuditModule, AllowedPathsModule],
+  imports: [DatabaseModule, AuditModule, AllowedPathsModule, CredentialsModule],
   controllers: [CLIAgentController],
   providers: [
     CLIAgentService,

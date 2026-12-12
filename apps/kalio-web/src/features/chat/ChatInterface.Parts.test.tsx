@@ -566,6 +566,35 @@ describe('ChatSessionHeader', () => {
     expect(screen.queryByText('mock')).not.toBeInTheDocument();
   });
 
+  it.each([
+    ['a child session', 'subagent' as const, 1],
+    ['a root chat', 'chat' as const, 0],
+  ])('badges the recorded model in the header of %s only', (_name, kind, expected) => {
+    render(
+      <ChatSessionHeader
+        activeContext={{ systemPrompt: null, activeToolNames: [] }}
+        activeModel={null}
+        activeSession={{ ...session(), kind }}
+        activeSessionId="sess-1"
+        copied={false}
+        messages={[{ id: 'm1', sessionId: 'sess-1', role: 'assistant', content: 'done', createdAt: 1,
+          attribution: { runtimeKind: 'claude-agent-sdk', model: 'claude-sonnet-5-5' } }]}
+        needsCompact={false}
+        onCloseContextStats={vi.fn()}
+        onCompactNow={vi.fn()}
+        onCopyChat={vi.fn()}
+        onToggleContextStats={vi.fn()}
+        showContextStats={false}
+        tokenCount={{ total: 0, breakdown: { systemPrompt: 0, skills: 0, tools: 0, history: 0, images: 0 }, cacheable: 0, contextLimit: 32000, usagePercent: 0 }}
+        contextPreview={null}
+        contextPreviewStatus={{ loading: false, stale: false, error: null }}
+        vfsRefreshSignal={0}
+      />,
+    );
+    expect(screen.queryAllByTestId('response-model-badge')).toHaveLength(expected);
+    if (expected) expect(screen.getByTestId('response-model-badge')).toHaveTextContent('Claude Code CLI · claude-sonnet-5-5');
+  });
+
   it('does not mount the files bar while the active host session is still pending creation', () => {
     render(
       <ChatSessionHeader

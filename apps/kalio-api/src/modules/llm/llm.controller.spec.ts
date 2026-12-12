@@ -11,6 +11,8 @@ describe('LLMController', () => {
   const mockLLMService = {
     getConfig: vi.fn(),
     getActiveModels: vi.fn(),
+    getActiveModelsWithProvider: vi.fn(),
+    getEnvDefault: vi.fn(),
     updateActiveModel: vi.fn(),
   };
   const mockCredentials = {
@@ -76,11 +78,38 @@ describe('LLMController', () => {
 
   describe('getActiveModels()', () => {
     it('returns the model list for the active runtime provider', async () => {
-      mockLLMService.getActiveModels.mockResolvedValue(['mimo-v2.5-pro', 'mimo-v2-thinking']);
+      mockLLMService.getActiveModelsWithProvider.mockResolvedValue({
+        models: ['mimo-v2.5-pro', 'mimo-v2-thinking'],
+        provider: 'xiaomimimo',
+        source: 'db',
+      });
 
       await expect(controller.getActiveModels()).resolves.toEqual({
         models: ['mimo-v2.5-pro', 'mimo-v2-thinking'],
+        provider: 'xiaomimimo',
+        source: 'db',
       });
+    });
+  });
+
+  describe('getEnvDefault()', () => {
+    it('returns the env default provider without any key field', async () => {
+      mockLLMService.getEnvDefault.mockResolvedValue({
+        provider: 'openai',
+        model: 'gpt-6-luna',
+        baseUrl: 'https://api.openai.com/v1',
+        available: true,
+      });
+
+      const result = await controller.getEnvDefault();
+
+      expect(result).toEqual({
+        provider: 'openai',
+        model: 'gpt-6-luna',
+        baseUrl: 'https://api.openai.com/v1',
+        available: true,
+      });
+      expect(Object.keys(result)).not.toContain('apiKey');
     });
   });
 
@@ -221,6 +250,27 @@ describe('LLMController', () => {
       try {
         const result = await controller.getModels('openai', 'sk-test-key', undefined);
         expect(Array.isArray((result as { data: unknown[] }).data)).toBe(true);
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    });
+
+    it('returns models newest-first without altering the response shape', async () => {
+      const originalFetch = globalThis.fetch;
+      globalThis.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve({
+          object: 'list',
+          data: [{ id: 'old', created: 1 }, { id: 'undated' }, { id: 'new', created: 3 }],
+        }),
+      });
+
+      try {
+        const result = await controller.getModels('openai', 'sk-test-key', undefined);
+        expect(result).toEqual({
+          object: 'list',
+          data: [{ id: 'new', created: 3 }, { id: 'old', created: 1 }, { id: 'undated' }],
+        });
       } finally {
         globalThis.fetch = originalFetch;
       }

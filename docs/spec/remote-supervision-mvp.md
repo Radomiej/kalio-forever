@@ -2,7 +2,7 @@
 Date: 2026-11-08. Baseline: main e1bc5a869fd040d915fc049981f066fbbcf024db (Kalio 1.0.5).
 
 ## Intent and boundary
-A Capacitor Android companion observes multiple paired Kalio installations, their threads, messages, children and durable execution graph. It may approve or deny an existing pending request once. It cannot edit messages/files, submit prompts, start tools, change policies or enable automatic approvals.
+A Capacitor Android companion observes multiple paired Kalio installations, their threads, messages, children and durable execution graph. It may approve or deny an existing pending request once, start a new chat (chat or workflow mode) and send a follow-up message to an existing chat (see [Remote chat creation](#remote-chat-creation)). It cannot edit messages/files, start tools directly, change policies or enable automatic approvals. A prompt sent from Remote runs through the normal chat pipeline, so persona tool allowlists and human-in-the-loop confirmations apply unchanged.
 
 Kalio connects outbound to a public Rust/Tokio/Axum relay. The phone also connects outbound; desktop API ports stay private. TLS terminates at the deployment reverse proxy (including a Cloudflare Tunnel). The relay is a trusted operator handling private conversation projections in memory; end-to-end encryption is not claimed. Device-token hashes persist in SQLite; source credentials and model API keys are never included in a generic backend object dump.
 
@@ -14,7 +14,7 @@ Use a broker instead of exposing the entire desktop API through a tunnel: this b
 - Host wire endpoint /v1/agent/:instanceId: first frame agent.authenticate with payload.token; wait for auth.accepted.
 - Device wire endpoint /v1/device: first frame auth with top-level instanceId and token; wait for auth.accepted and fresh snapshot.
 - Pairing: authenticated host requests pair.create; one-use 128-bit code expires after 120 seconds. POST /v1/pair exchanges it for a device capability scoped to one instance. Pair each additional instance separately.
-- Device commands session.watch, session.unwatch and approval.decide are allowlisted. Relay constructs the host-bound payload and supplies authenticated deviceId; the phone cannot nominate its identity.
+- Device commands session.watch, session.unwatch, approval.decide, session.createOptions.get, session.create and session.message are allowlisted. Relay constructs the host-bound payload and supplies authenticated deviceId; the phone cannot nominate its identity.
 - Overview/session snapshots and approval.result come from Kalio. Correlate request, instance, approval and observed revision; only persisted settlement acknowledgement is success.
 - Revalidate current pending request, original argument hash and revision immediately before the existing domain CAS/continuation. Do not synthesize a gateway socket identity.
 - Never queue decisions offline or replay ambiguous state-changing requests. Reconnection discards stale transport state and hydrates authoritative snapshots.
@@ -39,3 +39,28 @@ A device reconnecting to an online host receives its latest overview snapshot on
 
 A new session watch replaces the previous watch for the same authenticated device. Leaving session detail releases the watch. Session replies and errors are correlated to the current watch; replies from an older watch or replaced connection are dropped. Unavailable sessions and projection failures produce a visible error on the requesting device.
 A device authenticated while its host is offline receives offline state instead of a cached snapshot. When the host returns, the device accepts a fresh overview and reissues its selected session watch. A correlated relay rejection clears only that pending decision and is never shown as settlement.
+
+## Remote chat creation
+Added 2026-12-12 (T-20261212-22). The device asks for what the local New Chat screen offers, then starts a session with the same backend services the web uses over REST (`POST /api/sessions`, `PATCH /api/sessions/:id`, `POST /api/architecture-runs/async`, `POST /api/agent-flows/runs`).
+
+Wire messages (top-level fields on the device frame, `requestId` required; the relay rebuilds the host frame and supplies the authenticated `payload.deviceId`, client-supplied identity is dropped):
+
+| Direction | Type | Fields |
+|---|---|---|
+| device to host | `session.createOptions.get` | none |
+| host to device | `session.createOptions` | `personas[{id,label,executionProfileId?}]`, `workflows[{id,label}]`, `projects[{id,label}]`, `executionProfiles[{id,label}]`, `defaults{personaId,projectId,executionProfileId\|null}`. Ids and labels only: no prompts, paths or credentials. API providers without a saved profile appear as `api:<credentialId>` and are resolved to a direct profile on create. |
+| device to host | `session.create` | `prompt`, `mode` (`chat` default, or `workflow`), optional `personaId`, `workflowId`, `projectId`, `executionProfileId`, `title` |
+| host to device | `session.created` | `sessionId` |
+| device to host | `session.message` | `sessionId`, `content` (follow-up in an existing session; queues behind a running turn exactly like the web) |
+| host to device | `session.message.accepted` | `sessionId` |
+| relay or host to device | `session.rejected` | `payload.command`, `payload.reason` |
+
+Rejection reasons: `invalid_prompt`, `prompt_too_long`, `invalid_title`, `invalid_mode`, `invalid_option`, `invalid_session`, `unknown_persona`, `unknown_workflow`, `unknown_project`, `unknown_profile`, `profile_required`, `rate_limited`, `session_not_found`, `launch_failed`, `instance_offline`, `relay_busy`. `session.created` means the session exists and the prompt (chat) or run (workflow) was admitted, not that the turn finished; the thread streams through the normal session watch.
+
+Limits, enforced at the relay and again by the host: prompt/content at most 8 KiB (UTF-8 bytes, NUL rejected), title at most 80 characters without control characters, ids at most 128 characters of `[A-Za-z0-9_:.-]`. Per authenticated device and per minute: 6 `session.create`, 20 `session.message`, 30 `session.createOptions.get` (sliding window kept across reconnects). The host also allows at most 2 creations in flight. Offline or busy hosts reject instead of queueing. Prompt content is never logged; the host logs only `Remote session created id=<id> mode=<mode>`.
+
+Host behaviour (`RemoteSessionLaunchService`): every id is checked against the current options (unknown ids are rejected before anything is created). Defaults match the web: persona `default`, project `system:none`, profile = configured default profile, else the persona's recommended profile when selectable, else the device must choose. Chat mode creates the session, persists persona and execution profile, sets the project scope, then submits the prompt through the same `SessionPipelineService.submit` path as `chat:send` (no socket emits: the web sees the session through the persisted state and `session:created`). Workflow mode creates the host session with the schema in its runtime context and starts `createRunAsync` with the web run context (`subagent_execution`, 64 steps, 4 node visits, 30 subagent iterations; `goal-master-delivery-loop` goes through the agent-flow runtime). The initial title is the first 50 characters of the prompt; the web's LLM-refined title is only generated after web-driven turns.
+
+Remote UI follow-up composer: the thread view ends with a composer (`thread-composer`, `thread-composer-input`, `thread-composer-send`) that calls `RelayClient.sendMessage`. Client-side validation mirrors the relay (trimmed, non-empty, at most 8 KiB UTF-8); it is disabled while offline/demo (same hint style as the new-chat button) and while a send is pending. `session.message.accepted` clears the input; `session.rejected` or a timeout shows the Polish reason inline and keeps the text. Accepted only means the host queued the prompt: the user message and the assistant reply appear through the existing `session.watch` snapshot refresh (the host re-projects watched sessions and pushes `session.snapshot` on change), not through the send reply.
+
+Not included: image attachments, voice, tool toggles, and model-catalog discovery for Codex/Devin (only already saved profiles and saved API providers are offered). Deploy relay, host and client together; an older relay drops the new frames.
