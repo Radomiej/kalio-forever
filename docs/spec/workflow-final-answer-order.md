@@ -1,6 +1,6 @@
 # Workflow final answer order in Host Talk (T-14) — fix model
 
-Status: DRAFT rev 2 (judge round 1: REVISE, 13 gaps; §7 supersedes conflicting rows in §3 and §5). Date: 2026-12-13. Mission: bug. Primary layer: Frontend (render order only). User decision D-19: "Final answer last".
+Status: IMPLEMENTED 2026-12-13 (§8); ACCEPTED rev 2 (judge round 2: ACCEPT with 4 notes; §7 supersedes conflicting rows in §3 and §5). Date: 2026-12-13. Mission: bug. Primary layer: Frontend (render order only). User decision D-19: "Final answer last".
 
 ## 1. Cause (verified)
 
@@ -120,4 +120,13 @@ journey
 | H11 non-architecture items above the final | intended | Tools, thinking and text all precede the final card. Covered by the G1 fixture (router card) and by the order rule. |
 | H12 present-tense wording | accepted residual (D-19) | |
 | H13 LOC | constraint | The change is net ≤ 0 lines; the file stays ≤ 488. |
+
+## 8. Judge round 2 notes and as-built (2026-12-13)
+
+- K1, stop after final: test "renders the final answer once when a run stop follows the finalizer". It shows one final card and no finalizer trace card. The timeline's finalizer node also repeats the text, which is by design.
+- K2, residual: a `### Run stopped` row that is not the last row would render as plain markdown. No path was found.
+- K3, residual: the paused-state test covers hydrated rows. Before hydration, live rows may lack `architectureRun`, so a live pause card can show while waiting. That is acceptable: it is current then.
+- K4: the Playwright F5 check is a one-off acceptance run against the QA DB, not a committed E2E spec. Refresh `dist/runtime-config.js` from the stack state, then assert the order inside the host bubble before and after reload.
+- Code: `AgentTurnBubble.tsx` renders `FinalAnswerCard` after `visibleItems`, guarded by `turnArchitectureRun &&` (net −1 line, 487 LOC).
+- Tests: 3 T-14 cases in `AgentTurnBubble.test.tsx`. The order case is red before the fix. Web suite 2,593 pass; tsc clean.
 

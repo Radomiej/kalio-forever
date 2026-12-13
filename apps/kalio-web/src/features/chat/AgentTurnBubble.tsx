@@ -260,25 +260,20 @@ export const AgentTurnBubble = memo(function AgentTurnBubble({ turn, toolActivit
         <div className={`group relative rounded-xl text-base-content text-sm px-2.5 py-1.5 flex flex-col gap-1 w-full ${turn.agentRun?.agentType === 'subagent' ? 'bg-sky-500/10 border border-sky-500/20' : 'bg-base-300'}`}>
           <NativeToolAuditPanel key={`${turn.sessionId}:${turn.id}`} sessionId={turn.sessionId} turnId={turn.id} />
           {turnArchitectureRun && (
-            <>
-              <ArchitectureRunTimeline
-                run={turnArchitectureRun}
-                knownBranchSessionIds={knownBranchSessionIds}
-                runSessions={architectureRunSessions}
-                onOpenCanvas={() => {
-                  setCanvasFocus({ kind: 'architecture-run', runId: turnArchitectureRun.runId });
-                }}
-                onOpenBranch={(sessionId) => {
-                  setCanvasFocus({ kind: 'architecture-branch', sessionId });
-                }}
-                onOpenStep={(focus) => {
-                  setCanvasFocus({ kind: 'architecture-run', runId: turnArchitectureRun.runId, ...focus });
-                }}
-              />
-              {architectureFinalAnswer && (
-                <FinalAnswerCard content={architectureFinalAnswer} sessionId={turn.sessionId} attributionSessionId={turnArchitectureRun.trace.filter((step) => step.speaker === 'finalizer' && step.sessionId).at(-1)?.sessionId} />
-              )}
-            </>
+            <ArchitectureRunTimeline
+              run={turnArchitectureRun}
+              knownBranchSessionIds={knownBranchSessionIds}
+              runSessions={architectureRunSessions}
+              onOpenCanvas={() => {
+                setCanvasFocus({ kind: 'architecture-run', runId: turnArchitectureRun.runId });
+              }}
+              onOpenBranch={(sessionId) => {
+                setCanvasFocus({ kind: 'architecture-branch', sessionId });
+              }}
+              onOpenStep={(focus) => {
+                setCanvasFocus({ kind: 'architecture-run', runId: turnArchitectureRun.runId, ...focus });
+              }}
+            />
           )}
           {/* Loading indicator while turn is active but no items have arrived yet */}
           {!turn.done && turn.items.length === 0 && toolArgProgress && (
@@ -402,6 +397,10 @@ export const AgentTurnBubble = memo(function AgentTurnBubble({ turn, toolActivit
               </div>
             );
           })}
+          {/* T-14: the final answer comes after every turn item, so earlier router cards read as history. */}
+          {turnArchitectureRun && architectureFinalAnswer && (
+            <FinalAnswerCard content={architectureFinalAnswer} sessionId={turn.sessionId} attributionSessionId={turnArchitectureRun.trace.filter((step) => step.speaker === 'finalizer' && step.sessionId).at(-1)?.sessionId} />
+          )}
           {turn.error && (
             <div data-testid="turn-error-indicator" className="flex items-center gap-1.5 text-xs text-warning/80 pt-1 border-t border-base-content/10">
               <span>⚠</span>
