@@ -36,6 +36,12 @@ describe('RemoteRelayService session commands', () => {
     expect(launch.create).toHaveBeenCalledWith({ mode: 'workflow', prompt: 'hello', workflowId: 'wf', deviceId: 'dev-1' });
     expect(frames()).toEqual([expect.objectContaining({ type: 'session.created', requestId: 'r1', payload: { deviceId: 'dev-1', sessionId: 'new-1' } })]);
   });
+  it('REGRESSION: a projection refresh failure after create does not also reject the created session', async () => {
+    const { send, frames, chat } = harness();
+    chat.snapshot.mockRejectedValue(new Error('db busy'));
+    await send('session.create', 'r1', { prompt: 'hello', deviceId: 'dev-1' });
+    expect(frames().map((f) => f.type)).toEqual(['session.created']);
+  });
   it('returns launch rejections with the reason and the destination device', async () => {
     const { send, frames, launch } = harness();
     launch.create.mockResolvedValueOnce({ status: 'rejected', reason: 'unknown_persona' });

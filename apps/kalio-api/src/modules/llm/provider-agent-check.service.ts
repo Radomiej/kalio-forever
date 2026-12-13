@@ -31,7 +31,8 @@ export interface ProviderAgentCheckResult {
 }
 
 const CHECK_TOOL_NAME = 'kalio_check_tool';
-const CHECK_MAX_OUTPUT_TOKENS = 128;
+// Reasoning models spend output budget before the tool call; 128 caused false toolCalling failures.
+const CHECK_MAX_OUTPUT_TOKENS = 1024;
 /** Providers whose /models route is optional (custom/local gateways): treat these statuses as "cannot list". */
 const MODELS_UNSUPPORTED_STATUSES = new Set([404, 405, 501]);
 

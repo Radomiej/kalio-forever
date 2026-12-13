@@ -3,7 +3,7 @@ import { IMAGE_PROVIDER_CAPABILITIES, NATIVE_IMAGE_GENERATOR, type NativeImageGe
 import { Tool } from '../../../common/decorators/tool.decorator';
 import { ImageGenerationService } from '../../image/image-generation.service';
 import { ImageConfigService } from '../../image/image-config.service';
-import { resolveOpenAiImageModel, type ImageQuality } from '../../image/openai-image.helpers';
+import { isDirectOpenAi, resolveOpenAiImageModel, type ImageQuality } from '../../image/openai-image.helpers';
 import { VFSService } from '../../vfs/vfs.service';
 
 @Injectable()
@@ -50,7 +50,7 @@ export class ImageGenerateTool {
     const requestedModel = (request.args['model'] as string | undefined) ?? cfg.model ?? 'flux-schnell';
     // openai provider: never forward flux-*/kling-* to OpenAI; use the configured (or default) OpenAI image model.
     // mock-stock is the free placeholder: it must reach the stock branch, never be rewritten to a paid model.
-    const openAiRouting = cfg.provider === 'openai' && !requestedModel.trim().toLowerCase().startsWith('mock-stock')
+    const openAiRouting = isDirectOpenAi(cfg.provider, cfg.baseUrl) && !requestedModel.trim().toLowerCase().startsWith('mock-stock')
       ? resolveOpenAiImageModel(requestedModel, cfg.model) : undefined;
     const model = openAiRouting?.model ?? requestedModel;
     if (openAiRouting?.substitutedFrom) {

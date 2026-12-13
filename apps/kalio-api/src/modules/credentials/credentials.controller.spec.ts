@@ -770,7 +770,7 @@ describe('CredentialsController', () => {
         }),
         expect.arrayContaining([expect.objectContaining({ role: 'user' })]),
         [expect.objectContaining({ name: 'kalio_check_tool' })],
-        expect.objectContaining({ maxOutputTokens: 128 }),
+        expect.objectContaining({ maxOutputTokens: 1024 }),
       );
       expect(result.checks.chat).toEqual({ ok: false, error: 'stream failure' });
       expect(result.checks.toolCalling).toEqual({ ok: false, skipped: true });

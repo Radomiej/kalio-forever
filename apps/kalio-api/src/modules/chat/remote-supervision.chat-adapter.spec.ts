@@ -18,8 +18,9 @@ function harness() {
   const dispatch = { resolveConfirmation: vi.fn().mockResolvedValue('resolved'), cancelConfirmation: vi.fn().mockResolvedValue('rejected') };
   const native = { resolve: vi.fn().mockResolvedValue(true) };
   const pipeline = { submit: vi.fn().mockResolvedValue(undefined) };
-  const adapter = new RemoteSupervisionChatAdapter(sessions as never, active as never, hitl as never, dispatch as never, native as never, pipeline as never);
-  return { adapter, row, hitl, dispatch, native, pipeline, sessions };
+  const gateway = { emitSessionEvent: vi.fn() };
+  const adapter = new RemoteSupervisionChatAdapter(sessions as never, active as never, hitl as never, dispatch as never, native as never, pipeline as never, gateway as never);
+  return { adapter, row, hitl, dispatch, native, pipeline, sessions, gateway };
 }
 
 describe('RemoteSupervisionChatAdapter', () => {
@@ -85,6 +86,16 @@ describe('RemoteSupervisionChatAdapter', () => {
     sessions.get.mockRejectedValueOnce(Object.assign(new Error('nf'), { status: 404 }));
     await expect(adapter.submitPrompt({ sessionId: 'missing', content: 'x' })).resolves.toBe('session_not_found');
     expect(pipeline.submit).toHaveBeenCalledTimes(1);
+  });
+  it('REGRESSION: broadcasts remote turn events to web subscribers of the session', async () => {
+    const { adapter, pipeline, gateway } = harness();
+    pipeline.submit.mockImplementationOnce(async (_payload: unknown, send: (event: string, data: unknown) => void) => {
+      send('chat:chunk', { sessionId: 'session-1', content: 'hi' });
+      send('chat:done', { sessionId: 'session-1' });
+    });
+    await expect(adapter.submitPrompt({ sessionId: 'session-1', content: 'hello' })).resolves.toBe('accepted');
+    expect(gateway.emitSessionEvent.mock.calls.map((call) => call[1])).toEqual(['chat:chunk', 'chat:done']);
+    expect(gateway.emitSessionEvent).toHaveBeenCalledWith('session-1', 'chat:chunk', { sessionId: 'session-1', content: 'hi' });
   });
   it('reports a failed submission as session_busy instead of acknowledging it', async () => {
     const { adapter, pipeline } = harness();
