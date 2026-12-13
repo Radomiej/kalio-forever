@@ -1,6 +1,6 @@
 # vfs_read line ranges (T-15)
 
-Status: MODEL rev 1 (judge pending). Owner: Claude. TODO: T-20261213-15.
+Status: AS-BUILT rev 2 (judge R1 ACCEPT WITH CONDITIONS; all applied). Owner: Claude. TODO: T-20261213-15.
 
 ## 1. Problem
 
@@ -12,13 +12,17 @@ A file longer than the cap reaches the model cut (`...[truncated N chars for con
 
 `fs_read` already solved this for host files with `startLine`/`endLine` and a `lines` total (BUG-7 clamping notes). The two VFS/host read tools should speak the same contract.
 
-## 2. Decision (proposed)
+## 2. Decision
 
 Mirror the `fs_read` contract in `vfs_read`, additive only:
 - New optional parameters `startLine`, `endLine` (1-based, inclusive), with the same aliases, coercion and clamping as `fs_read`.
 - The result always gains `lines` (total line count). When a range was requested it also gains `startLine`, `endLine` and, if anything was clamped or swapped, `note`.
 - With no range, `content` is the whole file, exactly as today.
-- The description tells the model that a long file may be cut in context and should be read in ranges.
+- The description tells the model how to page. Exact text:
+
+  > Read the contents of a file from the conversation virtual filesystem. The result reports `lines`, the total line count. Long content may be cut in context and then ends with "...[truncated N chars for context safety]": read the rest with startLine/endLine, and request a smaller range if a page is still cut.
+
+- The result type `VFSReadToolResult` is local to `vfs-read.tool.ts`, as `FsReadResult` is; `@kalio/types` (`VFSReadResult` of the service) is unchanged.
 
 The range rule is extracted from `fs-read.tool.ts` into one shared helper, `modules/tool/tools/line-range.utils.ts`, used by both tools. `fs_read` behaviour does not change; its existing tests are the proof.
 
@@ -56,15 +60,16 @@ sequenceDiagram
 
 ## 3. Shared helper
 
-```ts
-// line-range.utils.ts
-export const MAX_RANGE_BYTES = 512 * 1024;
-export function getLineArg(args, key: 'startLine' | 'endLine'): number | undefined; // moved from fs-read
-export function selectLineRange(raw: string, startLine?: number, endLine?: number): LineRangeResult;
-// LineRangeResult = { content, lines, startLine, endLine, note? }; throws RANGE_TOO_LARGE
-```
+`modules/tool/tools/line-range.utils.ts` (same module as both tools):
+- `getLineArg(args, key)`: moved unchanged from `fs-read.tool.ts`. `null` and `''` count as absent, the first defined alias wins, a whitespace-only string coerces to 1, and a non-number throws `INVALID_LINE: <key> must be a number`.
+- `countLines(raw)` = `raw.split('\n').length`.
+- `selectLineRange(raw, startLine, endLine)`: called only when at least one bound is given. It swaps only when both are given, clamps with notes, and throws `RANGE_TOO_LARGE` for a slice over `MAX_RANGE_BYTES` (512 KB). Note and error strings moved byte for byte.
 
-`fs_read` keeps its own size checks (`FILE_TOO_LARGE` for the 512 KB whole read and the 32 MB ranged read) and its own result shape (`path`). Only arg parsing and the slice/clamp/notes move.
+An unranged read never calls `selectLineRange`. It returns `content: raw` and `lines: countLines(raw)`, with no `startLine`/`endLine`/`note` keys and no size limit in `vfs_read`. `fs_read` keeps its own `FILE_TOO_LARGE` checks (512 KB whole, 32 MB ranged) and its `path` field.
+
+Before the extraction, characterization tests in `fs-tools.spec.ts` pinned the gaps in the existing `fs_read` tests (both clamp notes together with exact wording, exact swap wording, `null`/`''` as absent with exactly `path`/`content`/`lines`, `INVALID_LINE` wording). They pass before and after.
+
+**Dispatch validation (pre-existing, unchanged).** `ToolDispatchService` checks arguments with Ajv (`coerceTypes: false`) before `execute`. A numeric string or a fraction under `startLine`/`endLine` is refused there (`INVALID_ARGUMENT ... must be integer`) for both tools. The lenient parsing in `getLineArg` applies to aliases (not in the schema) and to direct calls.
 
 ## 4. States and edge cases
 
@@ -83,6 +88,13 @@ export function selectLineRange(raw: string, startLine?: number, endLine?: numbe
 | slice over 512 KB | `RANGE_TOO_LARGE` |
 | CRLF file | split on `\n`; `\r` stays in each line, so pages join back to the original |
 
+Known limits (no change):
+- The cap marker reports the omitted chars, not the line where the cut fell. The model pages from `lines` and the description.
+- A ranged read of a file over 512 KB can fail with `RANGE_TOO_LARGE` on a large slice while the unranged read succeeds.
+- Pages read earlier in the same turn fall back to the 1500-char cap once the shared active-turn budget is spent.
+- Devin ACP always gets the strict cap, and `compactEarlierDevinReads` compacts only `fs_read`.
+- `isAgentFlowToolResultPayload` needs `flowRunId` and `childSessionId`, so a `vfs_read` result is never summarized away.
+
 Out of scope:
 - `vfs_read` has no whole-file size limit today and keeps none (a behaviour change for small or medium files).
 - The RA-App native `vfs_read` system (`raapp/native/systems/vfs.systems.ts`) is a separate contract.
@@ -93,11 +105,11 @@ Out of scope:
 
 `audit-tool-data.ts`, `hitl-policy` and `hitl-local-decision` (read-only set), `architecture-slot-tool-policy.ts`, `architecture-graph-finalization.utils.ts`, the FE `executionGraphHydration.ts` (`vfsReadState` only checks for a missing-file error), mock providers and persona seeds match on the tool name or the error, not the result shape. Adding fields does not break them.
 
-## 6. Requirements
+## 6. Requirements (all met)
 
 - R1 `vfs_read` accepts `startLine`/`endLine` with the `fs_read` rule (one shared helper).
 - R2 The result always includes `lines`; ranged results include `startLine`/`endLine` and `note` on clamping.
-- R3 No range: `content` equals the whole file (unchanged).
-- R4 `fs_read` behaviour unchanged: the existing `fs-tools.spec.ts` and `tool-args-validation.spec.ts` stay green without edits.
-- R5 Tests red first in `vfs-read.tool.spec.ts`: range, swap note, clamp note, alias/string, invalid value, `lines` on unranged, joined pages equal the file.
-- R6 Spec and `technical-documentation-kalio.md` tool table updated in the same change.
+- R3 No range: exactly `{filePath, content, lines}`, the whole file, no size limit.
+- R4 `fs_read` behaviour unchanged: characterization first, then `fs-tools.spec.ts` (53) and `tool-args-validation.spec.ts` green without edits to existing cases.
+- R5 13 tests in `vfs-read.tool.spec.ts`, red before the change: whole read, range, aliases, swap and clamp notes, invalid value before `readFile`, `vfsSessionId` precedence, one bound only, empty file, CRLF round trip, unranged over 512 KB, `RANGE_TOO_LARGE`, schema without bounds, dispatch schema check, cap survival through `sanitizeToolResultContentForLLM` (strict and wide), description text.
+- R6 Spec and `technical-documentation-kalio.md` updated in the same change.

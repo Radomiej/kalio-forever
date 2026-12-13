@@ -244,7 +244,7 @@ Narzędzia natywne są klasami NestJS dekorowanymi przez `@Tool()` albo `@Confir
 
 | Rodzina | Przykładowe narzędzia | Główna odpowiedzialność |
 |---|---|---|
-| Session VFS | `vfs_read`, `vfs_write`, `vfs_list`, search helpers | Praca w izolowanym katalogu sesji. |
+| Session VFS | `vfs_read`, `vfs_write`, `vfs_list`, search helpers | Praca w izolowanym katalogu sesji. `vfs_read` i `fs_read` mają wspólny kontrakt zakresu linii `startLine`/`endLine` i pole `lines` (`line-range.utils.ts`, T-15, `docs/spec/vfs-read-line-range.md`). |
 | Host FS | `fs_read`, `fs_list`, `fs_write`, `grep_search`, `file_search` | Praca na dozwolonych ścieżkach hosta. |
 | KV | `kv_read`, `kv_write`, `kv_list`, `kv_delete` | Mały persistent state per sesja. |
 | Terminal | `terminal_spawn`, `terminal_output`, `terminal_kill` | Procesy hosta z kontrolą sesji i UI. |
