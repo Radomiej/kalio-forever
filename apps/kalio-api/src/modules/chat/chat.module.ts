@@ -36,6 +36,7 @@ import { PersistedRuntimeEvidenceReader } from './persisted-runtime-evidence-rea
 import { HostDispatchReceiptService } from './host-dispatch-receipt.service';
 import { LLMServiceAdapter } from './llm-service.adapter';
 import { ImageHydratorService } from './image-hydrator.service';
+import { ToolImageInputService } from './tool-image-input.service';
 import { SubagentRuntimeService } from './subagent-runtime.service';
 import { SubagentResultReplayService } from './subagent-result-replay.service';
 import { ChildExecutionContinuationService } from './child-execution-continuation.service';
@@ -143,6 +144,7 @@ import {
     DrizzleMessageRepository,
     LLMServiceAdapter,
     ImageHydratorService,
+    ToolImageInputService,
     SubagentRuntimeService,
     SubagentResultReplayService,
     ChildExecutionContinuationService,

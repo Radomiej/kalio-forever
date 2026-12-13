@@ -302,6 +302,20 @@ export class CredentialsService {
     }
   }
 
+  // ─── Tool image input (T-11b) ────────────────────────────────────────────────
+
+  /** 'auto' (default): image tool results are shown to the model, with one retry without images on refusal. */
+  async getToolImageInput(): Promise<{ mode: 'auto' | 'off'; updatedAt: number }> {
+    const row = await this.drizzle.db.select().from(appSettings).where(eq(appSettings.key, 'tool_image_input')).then((r) => r[0]);
+    return { mode: row?.value === 'off' ? 'off' : 'auto', updatedAt: row?.updatedAt ? new Date(row.updatedAt).getTime() : 0 };
+  }
+
+  async setToolImageInput(mode: 'auto' | 'off'): Promise<void> {
+    const now = new Date();
+    await this.drizzle.db.insert(appSettings).values({ key: 'tool_image_input', value: mode, updatedAt: now })
+      .onConflictDoUpdate({ target: appSettings.key, set: { value: mode, updatedAt: now } });
+  }
+
   // ─── Agent loop settings ───────────────────────────────────────────────────
 
   async getMaxToolAttempts(): Promise<number> {

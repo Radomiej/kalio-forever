@@ -1,6 +1,6 @@
 # Tool image vision (T-11b) — state model
 
-Status: MODEL rev 2 (judge round 1: REVISE; §9 supersedes §2.2, §2.7–2.8, §2.10 and any conflicting row in §3–§4), awaiting judge ACCEPT. Date: 2026-12-13. Follows slice 1 `docs/spec/tool-image-references.md` (T-08, commit 1e10107f).
+Status: IMPLEMENTED 2026-12-13 (as-built notes in §11); ACCEPTED rev 3 (judge round 2: ACCEPT; §9–§10 supersede §2.2, §2.7–2.8, §2.10 and any conflicting row in §3–§4). Date: 2026-12-13. Follows slice 1 `docs/spec/tool-image-references.md` (T-08, commit 1e10107f).
 
 ## 0. Route
 
@@ -186,3 +186,22 @@ journey
 | J10 | `vfs_session_id` missing; label injection | Always read from the runtime VFS session. A row `vfs_session_id` that is present and different → skip. Absent (legacy) → read from the runtime session. Paths in labels are `JSON.stringify`-quoted. |
 | J11 | Structure | New injectable `ToolImageInputService` (`modules/chat/tool-image-input.service.ts`) owns selection, budget, hydration (via `ImageHydratorService`), classifier, rejection memory (instance `Map` with TTL) and the setting read. The runtime calls `prepare()` once per iteration and `runWithFallback(streamModel, …)`. `structuredOutputRepairMessage` moves to a utils file so `llm-turn-runtime.service.ts` stays ≤500 LOC. |
 | J12 | — | No change. |
+
+## 10. Revision 3 — binding implementation conditions (judge round 2, ACCEPT)
+
+1. **Retry preconditions (carried over from §2.7):** retry only when `chunkCount === 0`, `!lane.hasExecutions` and `!abortSignal.aborted`. Default `auto`; a missing `tool_image_input` key means `auto`. The audit event `tool_image_input_rejected` carries `{provider, model, errorCode}` only.
+2. **Token reserve:** a flat `IMAGE_TOKEN_RESERVE = 3_300` per image (≈ 1568² / 750, the Anthropic formula; it over-reserves for OpenAI). `contextWindowSize` always resolves (`CredentialsService.getContextWindowSize`, default 32 000), so it is never unknown.
+3. **"Plain retry succeeds"** = the plain stream completes without throwing. If the plain retry throws, rethrow the **original** error and log the second one at warn.
+4. **Classifier fixtures** use the best-known real message shapes (OpenAI chat "Invalid content type. image_url is only supported by certain models.", Responses `input_image` unsupported, Anthropic "does not support images", Ollama/OpenAI-compatible "image input is not supported", a gateway 404 "vision not supported"), wrapped exactly as each provider's `buildHttpError` formats them (`[provider] LLM request failed: <status> <text> - <body>`). These are not recorded live captures, because no text-only model is available here. A provider whose message omits the status never triggers the retry: that fails safe and is documented with J6.
+5. **The rejection note** carries `syntheticToolImages: true` and is added only when the trailing run would otherwise have attached images. Tests cover both.
+6. **Legacy assistant rows without `turnId`** never get images (safe). Test.
+7. **File size:** `llm-turn-runtime.service.ts` ≤ 500 LOC after the change, asserted in the proof (`wc -l`).
+8. 1 h TTL kept.
+
+## 11. As-built (2026-12-13)
+
+- `ToolImageInputService` (`apps/kalio-api/src/modules/chat/tool-image-input.service.ts`): `selectToolImageRefs`, `isImageInputRejection`, `prepare` and `send`. Wired in `llm-turn-runtime.service.ts` (direct-LLM path only), after compaction. `loadHistoryForLLM` returns `rawMessages` for selection.
+- Rejection memory key = `provider|executionProfileId|model` (in-memory, 1 h TTL; a newer `tool_image_input` save invalidates it). It is the execution-profile id rather than baseUrl: the profile pins the endpoint, so the effect is the same.
+- Setting: `GET/PUT /api/credentials/settings/tool-image-input` (`{mode:'auto'|'off'}`), UI toggle "Show tool images to the model" in Settings → LLM runtime (`ToolImageInputSetting.tsx`).
+- Proof: `tool-image-input.service.spec.ts` (35), `tool-image-message-order.spec.ts` (4, Anthropic, Responses and OpenAI-compatible wire order), `__tests__/llm-turn-runtime.tool-images.spec.ts` (runtime refusal → single plain retry; it fails without the wiring), plus controller, service and web toggle tests. The live proof against a vision model is still pending.
+

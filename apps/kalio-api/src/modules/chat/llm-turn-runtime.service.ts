@@ -11,7 +11,7 @@ import { RuntimeAuditLogger } from './runtime-audit-logger.service';
 import { HostDispatchReceiptService } from './host-dispatch-receipt.service';
 import { LLM_SOURCE } from './chat.tokens';
 import type { ILLMSource } from './interfaces/llm-source.interface';
-import type { LLMStructuredOutputRequest, ToolResult, WorkflowErrorCode } from '@kalio/types';
+import type { ToolResult, WorkflowErrorCode } from '@kalio/types';
 import type { StreamContext } from './interfaces/stream-context.interface';
 import type { ContextManagedLLMMessage } from '../../common/utils/context-managed-llm-message.util';
 import { buildAuditRequestData, buildAuditResponseData } from './llm-turn-audit-data';
@@ -19,6 +19,8 @@ import { TurnExecutionLane, hostReceiptIdentity } from './llm-turn-tool-executio
 import { createRuntimeToolDispatcher, detachHostReceiptArgs } from './llm-turn-runtime-dispatch';
 export { serializeToolResultContent } from './llm-turn-tool-execution';
 import { buildEmptyNoToolRuntimeAuditEvent } from './llm-turn-runtime-audit.events';
+import { errorMessage, isStructuredOutputError, structuredOutputRepairMessage } from './llm-turn-structured-output.utils';
+import { ToolImageInputService } from './tool-image-input.service';
 import {
   estimateTextTokens,
   type LLMAgentLoopRequest,
@@ -38,6 +40,7 @@ export class LLMTurnRuntimeService {
     @Optional() private readonly audit?: AuditService,
     @Optional() private readonly runtimeAudit?: RuntimeAuditLogger,
     @Optional() private readonly hostDispatchReceipts?: HostDispatchReceiptService,
+    @Optional() private readonly toolImages?: ToolImageInputService,
   ) {}
 
   async runAgentLoop(request: LLMAgentLoopRequest): Promise<LLMAgentLoopResult> {
@@ -113,7 +116,7 @@ export class LLMTurnRuntimeService {
         rawXmlToolNames: request.rawXmlToolNames,
       };
 
-      const { history, unboundedHistoryCount } = await this.sessionManager.loadHistoryForLLM(request.sessionId, {
+      const { history, unboundedHistoryCount, rawMessages } = await this.sessionManager.loadHistoryForLLM(request.sessionId, {
         systemPrompt: request.effectiveSystemPrompt,
         toolMetas: request.toolMetas,
         ...(request.executionProfile?.kind === 'devin-cli-acp' ? { devinAcp: true } : {}),
@@ -230,9 +233,31 @@ export class LLMTurnRuntimeService {
         }
       };
 
+      const resetAttempt = (): void => {
+        state = new TurnState(attribution);
+        ctx = { ...ctx, state };
+        chunkCount = 0;
+        usage = undefined;
+        lastAuditUpdate = performance.now();
+        hasStructuredOutput = structuredOutputBeforeAttempt.hasStructuredOutput;
+        latestStructuredOutput = structuredOutputBeforeAttempt.latestStructuredOutput;
+      };
+      // T-11b: current-turn image tool results reach the model after compaction (docs/spec/tool-image-vision.md).
+      const imagePlan = await this.toolImages?.prepare({
+        rawMessages: rawMessages ?? [], prepared: history, turnId: request.turnId, sessionId: request.sessionId,
+        vfsSessionId: request.vfsSessionId ?? request.sessionId, executionProfileKind: request.executionProfile?.kind,
+        providerCompletesTurn: request.providerCompletesTurn, provider: attribution?.provider, model: attribution?.model,
+        credentialKey: request.executionProfile?.id, toolMetas: request.toolMetas,
+      });
+      let attemptMessages = history;
+      const streamAttempt = (messages: ContextManagedLLMMessage[]): Promise<void> => streamModel(attemptMessages = messages);
+
       try {
         try {
-          await streamModel(history);
+          await (this.toolImages && imagePlan ? this.toolImages.send(imagePlan, history, streamAttempt, {
+            allowed: () => chunkCount === 0 && !lane.hasExecutions && !request.abortSignal.aborted,
+            reset: resetAttempt, sessionId: request.sessionId, turnId: request.turnId,
+          }) : streamAttempt(history));
         } catch (error) {
           if (
             request.structuredOutput
@@ -242,19 +267,13 @@ export class LLMTurnRuntimeService {
             && isStructuredOutputError(error)
           ) {
             structuredOutputRepairRetried = true;
-            state = new TurnState(attribution);
-            ctx = { ...ctx, state };
-            chunkCount = 0;
-            usage = undefined;
-            lastAuditUpdate = performance.now();
-            hasStructuredOutput = structuredOutputBeforeAttempt.hasStructuredOutput;
-            latestStructuredOutput = structuredOutputBeforeAttempt.latestStructuredOutput;
+            resetAttempt();
             this.logger.warn(
               `Structured output failed for session ${request.sessionId} iteration ${iteration}; retrying once with repair instruction`,
             );
             await streamModel([
-              ...history,
-              this.structuredOutputRepairMessage(request.structuredOutput, error),
+              ...attemptMessages,
+              structuredOutputRepairMessage(request.structuredOutput, error),
             ]);
           } else {
             throw error;
@@ -450,32 +469,6 @@ export class LLMTurnRuntimeService {
     await this.audit.update(auditResponseId, patch);
   }
 
-  private structuredOutputRepairMessage(
-    structuredOutput: LLMStructuredOutputRequest,
-    error: unknown,
-  ): ContextManagedLLMMessage {
-    return {
-      role: 'user',
-      content: [
-        'Return only valid JSON for the requested structured output schema.',
-        'Do not include prose, markdown fences, explanations, or a wrapper object.',
-        `Schema name: ${structuredOutput.name}`,
-        `Schema: ${JSON.stringify(structuredOutput.schema)}`,
-        `Rejected previous output: ${errorMessage(error)}`,
-      ].join('\n'),
-    };
-  }
-}
-
-function isStructuredOutputError(error: unknown): boolean {
-  return typeof error === 'object'
-    && error !== null
-    && 'code' in error
-    && (error as { code?: unknown }).code === 'LLM_BAD_STRUCTURED_OUTPUT';
-}
-
-function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 function workflowErrorCodeFromThrown(error: unknown): WorkflowErrorCode {

@@ -44,7 +44,7 @@ export class SessionManagerService {
 
   async loadHistory(
     sessionId: string,
-    options?: { historySessionId?: string; excludeTurnIds?: ReadonlySet<string> },
+    options?: { historySessionId?: string; excludeTurnIds?: ReadonlySet<string>; rawOut?: ChatMessage[] },
   ): Promise<ContextManagedLLMMessage[]> {
     const historySessionId = options?.historySessionId;
     const sessionHistories = historySessionId && historySessionId !== sessionId
@@ -74,6 +74,7 @@ export class SessionManagerService {
       });
     const out: ContextManagedLLMMessage[] = [];
     for (const entry of orderedMessages) {
+      options?.rawOut?.push(entry.message);
       out.push(...await this.toLLMMessages(entry.sessionId, entry.message));
     }
     return out;
@@ -82,14 +83,16 @@ export class SessionManagerService {
   async loadHistoryForLLM(
     sessionId: string,
     options: { systemPrompt: string; toolMetas: ToolMeta[]; historySessionId?: string; devinAcp?: boolean },
-  ): Promise<{ history: ContextManagedLLMMessage[]; unboundedHistoryCount: number; compacted: boolean }> {
+  ): Promise<{ history: ContextManagedLLMMessage[]; unboundedHistoryCount: number; compacted: boolean; rawMessages?: ChatMessage[] }> {
     const historySessionIds = options.historySessionId && options.historySessionId !== sessionId
       ? [options.historySessionId, sessionId]
       : [sessionId];
     const excludeTurnIds = await this.runJournal.getNonReplayableTurnIds(historySessionIds);
+    const rawMessages: ChatMessage[] = [];
     const rawHistory = await this.loadHistory(sessionId, {
       historySessionId: options.historySessionId,
       excludeTurnIds,
+      rawOut: rawMessages,
     });
     const contextWindowSize = await this.credentialsService.getContextWindowSize();
     const prepared = prepareHistoryForLLM(
@@ -106,6 +109,7 @@ export class SessionManagerService {
     return {
       ...prepared,
       compacted: JSON.stringify(prepared.history) !== JSON.stringify(unboundedHistory),
+      rawMessages,
     };
   }
 

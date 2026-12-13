@@ -3,6 +3,7 @@ import type { ActiveRuntimeConfig, LLMConfigWithSource } from './llm-panel.types
 import { ModelSettingsSection } from './ModelSettingsSection';
 import { ProviderStreamsSection } from './ProviderStreamsSection';
 import { SettingsRangeField } from './SettingsRangeField';
+import { ToolImageInputSetting } from './ToolImageInputSetting';
 import { ToolTimeoutsSection } from './ToolTimeoutsSection';
 import type { ToolTimeoutKey, ToolTimeoutSettings } from './tool-timeout-settings';
 import { formatLargeTokenCount } from './settings-format';
@@ -147,6 +148,8 @@ export function LLMRuntimeSettingsSection({
                 : 'Stored in backend'}
         </p>
       </div>
+
+      <ToolImageInputSetting />
 
       <ToolTimeoutsSection
         values={toolTimeouts}
