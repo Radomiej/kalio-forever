@@ -566,6 +566,7 @@ describe('LLMTurnRuntimeService', () => {
     expect(sessionManager.loadHistoryForLLM).toHaveBeenCalledWith('sid', {
       systemPrompt: 'prompt',
       toolMetas: [],
+      activeTurnId: 'turn-1',
     });
   });
 
@@ -919,6 +920,7 @@ describe('LLMTurnRuntimeService', () => {
     expect(sessionManager.loadHistoryForLLM).toHaveBeenCalledWith('branch-session', {
       systemPrompt: 'prompt',
       toolMetas: [],
+      activeTurnId: 'turn-2',
       historySessionId: 'host-session',
     });
   });

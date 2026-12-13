@@ -6,7 +6,8 @@ import type { IMessageRepository } from './interfaces/message-repository.interfa
 import type { TurnState } from './turn-state';
 import { MESSAGE_REPOSITORY } from './chat.tokens';
 import { ImageHydratorService } from './image-hydrator.service';
-import { prepareHistoryForLLM, sanitizeToolResultContentForLLM } from './llm-history.utils';
+import { ActiveTurnContextBudgetError, prepareHistoryForLLM, sanitizeToolResultContentForLLM } from './llm-history.utils';
+import { projectActiveToolResults } from './tool-result-projection.utils';
 import type { ContextManagedLLMMessage } from '../../common/utils/context-managed-llm-message.util';
 import { CredentialsService } from '../credentials/credentials.service';
 import { RunJournalService } from './run-journal.service';
@@ -44,7 +45,10 @@ export class SessionManagerService {
 
   async loadHistory(
     sessionId: string,
-    options?: { historySessionId?: string; excludeTurnIds?: ReadonlySet<string>; rawOut?: ChatMessage[] },
+    options?: {
+      historySessionId?: string; excludeTurnIds?: ReadonlySet<string>; rawOut?: ChatMessage[];
+      projectToolResults?: (rows: ChatMessage[]) => Map<string, string>;
+    },
   ): Promise<ContextManagedLLMMessage[]> {
     const historySessionId = options?.historySessionId;
     const sessionHistories = historySessionId && historySessionId !== sessionId
@@ -72,36 +76,51 @@ export class SessionManagerService {
         }
         return left.messageIndex - right.messageIndex;
       });
+    const toolContent = options?.projectToolResults?.(orderedMessages.map((entry) => entry.message));
     const out: ContextManagedLLMMessage[] = [];
     for (const entry of orderedMessages) {
       options?.rawOut?.push(entry.message);
-      out.push(...await this.toLLMMessages(entry.sessionId, entry.message));
+      out.push(...await this.toLLMMessages(entry.sessionId, entry.message, toolContent?.get(entry.message.id)));
     }
     return out;
   }
 
   async loadHistoryForLLM(
     sessionId: string,
-    options: { systemPrompt: string; toolMetas: ToolMeta[]; historySessionId?: string; devinAcp?: boolean },
+    options: { systemPrompt: string; toolMetas: ToolMeta[]; historySessionId?: string; devinAcp?: boolean; activeTurnId?: string },
   ): Promise<{ history: ContextManagedLLMMessage[]; unboundedHistoryCount: number; compacted: boolean; rawMessages?: ChatMessage[] }> {
     const historySessionIds = options.historySessionId && options.historySessionId !== sessionId
       ? [options.historySessionId, sessionId]
       : [sessionId];
     const excludeTurnIds = await this.runJournal.getNonReplayableTurnIds(historySessionIds);
-    const rawMessages: ChatMessage[] = [];
-    const rawHistory = await this.loadHistory(sessionId, {
-      historySessionId: options.historySessionId,
-      excludeTurnIds,
-      rawOut: rawMessages,
-    });
     const contextWindowSize = await this.credentialsService.getContextWindowSize();
-    const prepared = prepareHistoryForLLM(
-      rawHistory,
-      options.systemPrompt,
-      contextWindowSize,
-      options.toolMetas,
-      options.devinAcp,
-    );
+    let wideRows = 0;
+    const load = async (wide: boolean) => {
+      const raw: ChatMessage[] = [];
+      const history = await this.loadHistory(sessionId, {
+        historySessionId: options.historySessionId,
+        excludeTurnIds,
+        rawOut: raw,
+        ...(wide ? { projectToolResults: (rows: ChatMessage[]) => {
+          const projected = projectActiveToolResults(rows, { activeTurnId: options.activeTurnId, contextWindowSize, devinAcp: options.devinAcp });
+          wideRows = projected.size;
+          return projected;
+        } } : {}),
+      });
+      return { raw, history };
+    };
+    const prepare = (history: ContextManagedLLMMessage[]) =>
+      prepareHistoryForLLM(history, options.systemPrompt, contextWindowSize, options.toolMetas, options.devinAcp);
+    let { raw: rawMessages, history: rawHistory } = await load(true);
+    let prepared: ReturnType<typeof prepare>;
+    try {
+      prepared = prepare(rawHistory);
+    } catch (error: unknown) {
+      if (!(error instanceof ActiveTurnContextBudgetError) || wideRows === 0) throw error;
+      // T-13: wide tool results of the running turn must never fail a turn that strict caps would fit.
+      ({ raw: rawMessages, history: rawHistory } = await load(false));
+      prepared = prepare(rawHistory);
+    }
     const unboundedHistory = options.systemPrompt
       ? [{ role: 'system', content: options.systemPrompt } satisfies ContextManagedLLMMessage, ...rawHistory]
       : [...rawHistory];
@@ -222,7 +241,7 @@ export class SessionManagerService {
    * multimodal `content` array (text part + image_url parts) — that's the
    * only async branch.
    */
-  private async toLLMMessages(sessionId: string, msg: ChatMessage): Promise<ContextManagedLLMMessage[]> {
+  private async toLLMMessages(sessionId: string, msg: ChatMessage, toolContent?: string): Promise<ContextManagedLLMMessage[]> {
     switch (msg.role) {
       case 'user': {
         if (!msg.attachments || msg.attachments.length === 0) {
@@ -249,7 +268,7 @@ export class SessionManagerService {
         return [
           {
             role: 'tool',
-            content: sanitizeToolResultContentForLLM(msg.content),
+            content: toolContent ?? sanitizeToolResultContentForLLM(msg.content),
             toolCallId: msg.toolCallId,
           },
         ];

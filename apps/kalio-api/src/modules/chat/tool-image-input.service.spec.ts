@@ -114,6 +114,13 @@ describe('ToolImageInputService', () => {
   });
   const providerRejection = new LLMProviderError('LLM_ERROR', '[anthropic] LLM request failed: 400 Bad Request - model does not support images');
 
+  it('still attaches the image next to a wide same-turn read on a 32k window (T-13 F11)', async () => {
+    const { svc } = service({ window: 32_000 });
+    const wideRead = { role: 'tool' as const, toolCallId: 'r', content: JSON.stringify({ filePath: 'notes.md', content: 'x '.repeat(6_400) }) };
+    const plan = await svc.prepare(ctx({ prepared: [wideRead, ...preparedFor(rows)] }));
+    expect(plan.extra).toHaveLength(1);
+  });
+
   it('attaches a labelled synthetic image message hydrated from the runtime VFS', async () => {
     const { svc, hydrator } = service();
     const plan = await svc.prepare(ctx());

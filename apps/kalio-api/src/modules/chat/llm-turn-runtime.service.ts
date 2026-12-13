@@ -119,6 +119,7 @@ export class LLMTurnRuntimeService {
       const { history, unboundedHistoryCount, rawMessages } = await this.sessionManager.loadHistoryForLLM(request.sessionId, {
         systemPrompt: request.effectiveSystemPrompt,
         toolMetas: request.toolMetas,
+        activeTurnId: request.turnId,
         ...(request.executionProfile?.kind === 'devin-cli-acp' ? { devinAcp: true } : {}),
         ...(request.historySessionId ? { historySessionId: request.historySessionId } : {}),
       });

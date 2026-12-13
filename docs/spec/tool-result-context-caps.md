@@ -1,6 +1,6 @@
 # Tool result context caps (T-13) — fix model
 
-Status: DRAFT rev 3 (judge round 2: REVISE, 6 gaps; §12 supersedes §11.2–§11.3 and §2). Date: 2026-12-13. Mission: bug. Primary layer: APIs & backend logic (chat history → LLM request).
+Status: IMPLEMENTED 2026-12-13 (§13); ACCEPTED rev 3 (judge round 3: ACCEPT with 5 binding conditions in §12.3; §12 supersedes §11.2–§11.3 and §2). Date: 2026-12-13. Mission: bug. Primary layer: APIs & backend logic (chat history → LLM request).
 
 ## 0. Report
 
@@ -86,19 +86,18 @@ Out of scope, recorded as follow-ups (not part of this fix):
 ```mermaid
 stateDiagram-v2
   [*] --> Load: iteration starts
-  Load --> Project: rows from DB
-  Project --> Full: row.turnId == activeTurnId
-  Project --> Strict: other turn or no turnId
-  Full --> Budget
+  Load --> Project: sorted raw rows
+  Project --> Strict: other turn, no turnId, Devin ACP or bad window
+  Project --> Tier: active row, newest first
+  Tier --> Wide: widest tier fits remaining budget
+  Tier --> Strict: no tier fits
+  Wide --> Budget
   Strict --> Budget
-  Budget --> Send: total <= safe target
-  Budget --> DropHistory: over budget
-  DropHistory --> Budget: removed historical item
-  DropHistory --> TruncAssistant: no historical left
-  TruncAssistant --> Budget: truncated one assistant text
-  TruncAssistant --> ShrinkActive: nothing to truncate
-  ShrinkActive --> Budget: shrank largest active tool result
-  ShrinkActive --> Error: nothing left to shrink
+  Budget --> Send: compaction fits
+  Budget --> StrictReload: ActiveTurnContextBudgetError and wide rows exist
+  StrictReload --> Send: strict history fits
+  StrictReload --> Error: still over budget
+  Budget --> Error: over budget with no wide rows
   Send --> [*]
   Error --> [*]: ActiveTurnContextBudgetError
 ```
@@ -116,16 +115,17 @@ sequenceDiagram
   R->>DB: save tool_result (full JSON, turnId T)
   R->>S: loadHistoryForLLM(activeTurnId T)
   S->>DB: load rows
-  S->>H: sanitize(row, full = row.turnId == T)
-  H-->>S: full JSON for T, strict for older
+  S->>H: projectActiveToolResults(rows, T) then sanitize per row
+  H-->>S: wide tiers for T within one budget, strict for older
   S->>H: compactLLMHistory
   alt fits
-    H-->>R: history with full notes
+    H-->>R: history with whole notes
     R->>M: request with whole file
-  else over budget after history removal
-    H-->>R: largest active result strict-capped with marker
+  else wide projection over budget
+    S->>H: reload all rows strict and compact again
+    H-->>R: strict history with truncation markers
     R->>M: request with truncated marker (visible to model)
-  else nothing left to shrink
+  else strict also over budget
     H-->>R: throw ActiveTurnContextBudgetError
     R-->>M: turn fails (as today, visible in Talk as error)
   end
@@ -144,9 +144,9 @@ classDiagram
     -toLLMMessages(sessionId, msg, full)
   }
   class LlmHistoryUtils {
-    +sanitizeToolResultContentForLLM(content, options)
+    +sanitizeToolResultContentForLLM(content, stringCap)
+    +projectActiveToolResults(rows, input)
     +compactLLMHistory(messages, window, tools, devinAcp)
-    -shrinkLargestActiveToolResult(body, activeStart)
   }
   class ToolImageInputService {
     +prepare(ctx)
@@ -394,7 +394,7 @@ Inputs: the raw rows (already loaded), `activeTurnId`, the window, `devinAcp`.
    - The recursive retry in the runtime reuses the request.
    - Test: a runtime-level spec with an approval user message inside the turn, before and after which the rows carry the same turnId, asserts the captured provider request holds both reads wide.
 8. Provider context-length errors (K4) still surface as today (S10). Rev 3 bounds the actual token use of active rows to ≤ 50% of the safe target even at 1–2 chars/token, so the old caps' safety margin is kept by construction. No retry is added.
-9. Accepted trade-off: when a later read in the same turn no longer fits the aggregate, an earlier active read switches to strict on the next iteration. This is deterministic and visible to the model via the markers. It changes the prompt prefix, as compaction already does today.
+9. Accepted trade-off: when a later read in the same turn no longer fits the aggregate, an earlier active read may switch tier on the next iteration (not monotonic: a freed budget can widen it again). This is deterministic and visible to the model via the markers. It changes the prompt prefix, as compaction already does today.
 
 ### 12.2 Edge cases (replace §11.3)
 
@@ -412,4 +412,26 @@ Inputs: the raw rows (already loaded), `activeTurnId`, the window, `devinAcp`.
 | F10 | preview (context meter) | all strict, unchanged | existing context-preview specs |
 | F11 | T-11b image with one wide read, 32k window | image still attached | runtime spec |
 | F12 | non-JSON 20k text, active | `truncateText(content, activeCap)` | utils spec |
+
+### 12.3 Binding conditions (judge round 3, ACCEPT)
+
+1. **Strict fallback instead of a new fatal error.** `loadHistoryForLLM` catches `ActiveTurnContextBudgetError` from the wide projection, re-projects every row strict from raw, and compacts once more. It rethrows only if that also fails. Test F13.
+2. **Intermediate tiers per row.** Try `stringCap = activeCap, activeCap/2, activeCap/4, …` while it is > 1,500, and take the first output whose length ≤ remaining. Otherwise use strict. Test F14: a `run_subagent` payload with 3 × 10k fields on a 32k window gets a tier above 1,500.
+3. **Deterministic order.** The walk follows the sorted raw list (`createdAt`, source index, message index), so repeated loads give the same projection. Test.
+4. **Wording.** The tier of an earlier row is not monotonic (§12.1 item 9).
+5. **The F3 fixture asserts on computed lengths**, not on assumed escape sizes.
+
+## 13. As-built (2026-12-13)
+
+- `tool-result-projection.utils.ts`: `activeToolResultCap(window)` and `projectActiveToolResults(rows, { activeTurnId, contextWindowSize, devinAcp })`. Walks newest → oldest over the sorted raw rows with one budget (`getSafeContextTarget` chars) and tiers `cap, cap/2, …` above 1,500; otherwise strict.
+- `llm-history.utils.ts`: `sanitizeToolResultContentForLLM(content, { stringCap })` is wide mode (no row cap). Base64/base64url-looking strings ≥ 1,000 chars keep the 1,500 cap in JSON and in plain text. Strict mode is byte-identical to before.
+- `session-manager.service.ts`: `loadHistoryForLLM({ activeTurnId })` projects the active rows. On `ActiveTurnContextBudgetError` with wide rows it reloads strict and compacts again (condition 1). `compactLLMHistory` is unchanged.
+- `llm-turn-runtime.service.ts` passes `activeTurnId: request.turnId`.
+- Tests:
+  - `tool-result-projection.utils.spec.ts` (11): F2, F3, F5–F8, F12, F14, determinism;
+  - `__tests__/session-manager.active-tool-results.spec.ts` (3): F1/F4 and F13, including the strict rethrow. F13 fails with the fallback disabled;
+  - `__tests__/llm-turn-runtime.active-tool-results.spec.ts`: F1/F9, the captured provider request holds both whole reads across an approval message;
+  - `tool-image-input.service.spec.ts` F11.
+  - Two existing runtime specs now expect `activeTurnId` in the `loadHistoryForLLM` call.
+- Follow-up: T-15 `vfs_read` offset/limit paging.
 

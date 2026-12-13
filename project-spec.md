@@ -300,6 +300,7 @@ classDiagram
 - Account/model image availability and limits are checked by Codex at execution; a selectable integration does not guarantee image entitlement. API billing remains separate from ChatGPT subscriptions. Output dimensions are decoded from the returned image rather than assumed from the requested size.
 - Legacy `auto` settings retain historical CometAPI routing and are labelled accordingly. `editModel` is independent from the generation model; ChatGPT uses the execution profile model.
 - Image tool results persist and emit only a VFS serve reference, never bytes (`docs/spec/tool-image-references.md`). The direct-LLM loop may re-hydrate at most 2 current-turn tool images into one synthetic, non-persisted user message after compaction. It retries once without images if the provider refuses them, and the user can turn this off (`tool_image_input`); see `docs/spec/tool-image-vision.md`.
+- Tool results sent back to the direct-LLM model are projections of stored rows. History rows keep strict caps. Rows of the running turn get a context-window-scaled cap inside one aggregate budget, and never fail a turn that strict caps would fit (`docs/spec/tool-result-context-caps.md`).
 
 ## Native MCP Interoperability Boundary
 

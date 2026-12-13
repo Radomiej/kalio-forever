@@ -38,16 +38,23 @@ function buildInlineDataMarker(root: Record<string, unknown> | null): string {
   return `[${segments.join('; ')}]`;
 }
 
-function sanitizeJsonValue(value: unknown, root: Record<string, unknown> | null): unknown {
+const BASE64_LIKE = /^[A-Za-z0-9+/=_\-\r\n]+$/;
+
+/** A wide cap never applies to binary-looking text: it keeps the strict cap (T-13). */
+function capText(text: string, stringCap: number): string {
+  return truncateText(text, text.length >= 1000 && BASE64_LIKE.test(text) ? MAX_INLINE_STRING_CHARS : stringCap);
+}
+
+function sanitizeJsonValue(value: unknown, root: Record<string, unknown> | null, stringCap = MAX_INLINE_STRING_CHARS): unknown {
   if (typeof value === 'string') {
     if (value.startsWith('data:')) {
       return buildInlineDataMarker(root);
     }
-    return truncateText(value);
+    return capText(value, stringCap);
   }
 
   if (Array.isArray(value)) {
-    return value.map((item) => sanitizeJsonValue(item, root));
+    return value.map((item) => sanitizeJsonValue(item, root, stringCap));
   }
 
   if (!isRecord(value)) {
@@ -60,7 +67,7 @@ function sanitizeJsonValue(value: unknown, root: Record<string, unknown> | null)
     // Stored native image results reference VFS; the model keeps seeing the same marker as for inline bytes.
     sanitized[key] = key === 'image_url' && typeof nestedValue === 'string' && isToolImageServeReference(nestedValue)
       ? buildInlineDataMarker(currentRoot)
-      : sanitizeJsonValue(nestedValue, currentRoot);
+      : sanitizeJsonValue(nestedValue, currentRoot, stringCap);
   }
   return sanitized;
 }
@@ -75,14 +82,15 @@ function copySanitizedField(
   target: Record<string, unknown>,
   source: Record<string, unknown>,
   key: string,
+  stringCap: number,
 ): void {
   if (!(key in source)) {
     return;
   }
-  target[key] = sanitizeJsonValue(source[key], source);
+  target[key] = sanitizeJsonValue(source[key], source, stringCap);
 }
 
-function summarizeAgentFlowToolResultPayload(payload: Record<string, unknown>): Record<string, unknown> {
+function summarizeAgentFlowToolResultPayload(payload: Record<string, unknown>, stringCap: number): Record<string, unknown> {
   const summarized: Record<string, unknown> = {};
   for (const key of [
     'flowRunId',
@@ -99,7 +107,7 @@ function summarizeAgentFlowToolResultPayload(payload: Record<string, unknown>): 
     'openChatSessionId',
     'openGraphRunId',
   ]) {
-    copySanitizedField(summarized, payload, key);
+    copySanitizedField(summarized, payload, key, stringCap);
   }
 
   if (Array.isArray(payload['tracePreview'])) {
@@ -310,30 +318,37 @@ export function prepareHistoryForLLM(
   };
 }
 
-export function sanitizeToolResultContentForLLM(content: string): string {
+/**
+ * Strict mode (default) caps strings at 1500 and the row at 4000 chars. Wide mode (`stringCap`, active turn
+ * only, T-13) caps strings at `stringCap` and has no row cap, so the JSON stays valid.
+ */
+export function sanitizeToolResultContentForLLM(content: string, options?: { stringCap?: number }): string {
   if (!content) {
     return content;
   }
+  const wideCap = options?.stringCap;
 
+  let parsed: unknown;
   try {
-    const parsed = JSON.parse(content) as unknown;
-    if (isWebSearchPayload(parsed)) {
-      return sanitizeWebSearchPayload(parsed);
-    }
-    if (isAgentFlowToolResultPayload(parsed)) {
-      return JSON.stringify(summarizeAgentFlowToolResultPayload(parsed));
-    }
-    const sanitized = sanitizeJsonValue(parsed, isRecord(parsed) ? parsed : null);
-    const serialized = JSON.stringify(sanitized);
-
-    if (serialized.length <= MAX_TOOL_RESULT_PREVIEW_CHARS) {
-      return serialized;
-    }
-
-    return `[tool result truncated for context safety]\n${serialized.slice(0, MAX_TOOL_RESULT_PREVIEW_CHARS)}`;
+    parsed = JSON.parse(content) as unknown;
   } catch {
-    return truncateText(content, MAX_TOOL_RESULT_PREVIEW_CHARS);
+    // Plain-text tool output: cap it as text.
+    return wideCap ? capText(content, wideCap) : truncateText(content, MAX_TOOL_RESULT_PREVIEW_CHARS);
   }
+  if (isWebSearchPayload(parsed)) {
+    return sanitizeWebSearchPayload(parsed);
+  }
+  const stringCap = wideCap ?? MAX_INLINE_STRING_CHARS;
+  if (isAgentFlowToolResultPayload(parsed)) {
+    return JSON.stringify(summarizeAgentFlowToolResultPayload(parsed, stringCap));
+  }
+  const serialized = JSON.stringify(sanitizeJsonValue(parsed, isRecord(parsed) ? parsed : null, stringCap));
+
+  if (wideCap || serialized.length <= MAX_TOOL_RESULT_PREVIEW_CHARS) {
+    return serialized;
+  }
+
+  return `[tool result truncated for context safety]\n${serialized.slice(0, MAX_TOOL_RESULT_PREVIEW_CHARS)}`;
 }
 
 function compactEarlierDevinReads(messages: ContextManagedLLMMessage[]): ContextManagedLLMMessage[] {
