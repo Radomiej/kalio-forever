@@ -4,6 +4,8 @@ import { CheckCircle2, ChevronDown, ChevronUp, Circle, Loader2 } from 'lucide-re
 interface EnvProviderCardProps {
   isActive: boolean;
   isSyncing: boolean;
+  /** Any provider switch is in flight; activation is disabled to avoid out-of-order rollbacks. */
+  locked?: boolean;
   providerId: string;
   providerLabel?: string;
   model?: string;
@@ -14,6 +16,7 @@ interface EnvProviderCardProps {
 export function EnvProviderCard({
   isActive,
   isSyncing,
+  locked = false,
   providerId,
   providerLabel,
   model,
@@ -40,7 +43,7 @@ export function EnvProviderCard({
           }}
           title={isActive ? 'In use' : 'Use server default'}
           aria-label={isActive ? 'Server default provider in use' : 'Use server default provider'}
-          disabled={isSyncing}
+          disabled={isSyncing || locked}
           data-testid="provider-activate-env"
         >
           {isSyncing ? (
@@ -100,7 +103,7 @@ export function EnvProviderCard({
                 type="button"
                 className="btn btn-xs btn-primary mt-1"
                 onClick={(event) => { event.stopPropagation(); onActivate(); }}
-                disabled={isSyncing}
+                disabled={isSyncing || locked}
                 data-testid="provider-use-env"
               >
                 Use server default

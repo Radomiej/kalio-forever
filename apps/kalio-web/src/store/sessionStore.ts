@@ -166,6 +166,7 @@ export const useSessionStore = create<SessionState>((set, get) => ({
         s.streamingChunks,
         thinkingChunks,
         s.chunkSessionIds,
+        s.sessionMessages[targetSessionId],
       );
 
       return {

@@ -36,6 +36,8 @@ export function mergePendingMessages(
   streamingChunks: Record<string, string> | null | undefined,
   thinkingChunks: Record<string, string> | null | undefined,
   chunkSessionIds: Record<string, string> | null | undefined,
+  /** Messages currently stored for the session; source of attribution for live messages missing from `baseMessages`. */
+  previousMessages?: readonly ChatMessage[],
 ): ChatMessage[] {
   if (!sessionId) return [];
 
@@ -74,6 +76,7 @@ export function mergePendingMessages(
       role: 'assistant',
       content,
       thinking: thinking || undefined,
+      attribution: previousMessages?.find((message) => message.id === messageId)?.attribution,
       streaming: true,
       createdAt: Date.now(),
     });

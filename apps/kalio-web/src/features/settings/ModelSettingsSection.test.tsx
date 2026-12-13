@@ -297,4 +297,44 @@ describe('ModelSettingsSection', () => {
     expect(screen.getByTestId('gen-max-tokens')).toHaveValue('4096');
     expect(screen.getByTestId('gen-max-tokens-value')).toHaveTextContent('4k');
   });
+  describe('active models fetching (REGRESSION)', () => {
+    const modelsCalls = () => (global.fetch as ReturnType<typeof vi.fn>).mock.calls.filter(([url]) => url === '/api/llm/active/models').length;
+
+    it('does not refetch models when the config object changes but its identity is unchanged', async () => {
+      mockFetch({
+        'GET /api/credentials/settings/generation': { temperature: 0.7, maxTokens: 4096 },
+        'GET /api/llm/active/models': { models: ['gpt-4o-mini'], provider: 'openai' },
+      });
+      const { rerender } = render(<ModelSettingsSection activeRuntimeConfig={ACTIVE_RUNTIME_CONFIG} onRuntimeConfigChange={vi.fn()} />);
+      await waitFor(() => expect(modelsCalls()).toBe(1));
+
+      rerender(<ModelSettingsSection activeRuntimeConfig={{ ...ACTIVE_RUNTIME_CONFIG, displayName: 'Renamed' }} onRuntimeConfigChange={vi.fn()} />);
+      await screen.findByText('Renamed');
+      expect(modelsCalls()).toBe(1);
+
+      rerender(<ModelSettingsSection activeRuntimeConfig={{ ...ACTIVE_RUNTIME_CONFIG, provider: 'anthropic', credentialId: 'c2' }} onRuntimeConfigChange={vi.fn()} />);
+      await waitFor(() => expect(modelsCalls()).toBe(2));
+    });
+
+    it('ignores a stale models response that resolves after a newer request', async () => {
+      const resolvers: Array<(response: Response) => void> = [];
+      const reply = (models: string[], provider: string) => new Response(JSON.stringify({ models, provider }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      vi.stubGlobal('fetch', vi.fn((url: string) => {
+        if (url === '/api/llm/active/models') return new Promise<Response>((resolve) => { resolvers.push(resolve); });
+        if (url === '/api/credentials/settings/generation') return Promise.resolve(new Response(JSON.stringify({ temperature: 0.7, maxTokens: 4096 }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+        return Promise.resolve(new Response(null, { status: 404 }));
+      }));
+      const { rerender } = render(<ModelSettingsSection activeRuntimeConfig={ACTIVE_RUNTIME_CONFIG} onRuntimeConfigChange={vi.fn()} />);
+      await waitFor(() => expect(resolvers).toHaveLength(1));
+      rerender(<ModelSettingsSection activeRuntimeConfig={{ ...ACTIVE_RUNTIME_CONFIG, provider: 'anthropic', credentialId: 'c2', model: 'claude-new' }} onRuntimeConfigChange={vi.fn()} />);
+      await waitFor(() => expect(resolvers).toHaveLength(2));
+
+      resolvers[1]!(reply(['claude-new', 'claude-other'], 'anthropic'));
+      await screen.findByText(/Models from: Anthropic/);
+      resolvers[0]!(reply(['gpt-stale'], 'openai'));
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      expect(screen.getByText(/Models from: Anthropic/)).toBeInTheDocument();
+      expect(screen.queryByText(/Models from: OpenAI/)).not.toBeInTheDocument();
+    });
+  });
 });

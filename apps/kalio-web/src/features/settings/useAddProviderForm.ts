@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { Credential, CreateCredentialDto } from '@kalio/types';
 import { isLocalLlmProviderConfig, PROVIDER_BASE_URLS, PROVIDER_DEFAULT_MODELS, PROVIDER_LABELS } from './llm-provider-settings';
 import type { AddForm, ProviderAgentCheckResult, ProviderAgentChecks, ProviderTestState } from './llm-panel.types';
@@ -17,6 +17,8 @@ export function useAddProviderForm({ onCreated, onError }: UseAddProviderFormOpt
   const [testState, setTestState] = useState<ProviderTestState>('idle');
   const [testError, setTestError] = useState<string | null>(null);
   const [testChecks, setTestChecks] = useState<ProviderAgentChecks | null>(null);
+  const [saving, setSaving] = useState(false);
+  const savingRef = useRef(false);
 
   const normalizedApiKey = normalizeOptionalText(form.apiKey);
   const normalizedBaseUrl = normalizeOptionalText(form.baseUrl);
@@ -68,6 +70,14 @@ export function useAddProviderForm({ onCreated, onError }: UseAddProviderFormOpt
 
   const handleAdd = async (e: React.FormEvent | undefined, activate: boolean) => {
     e?.preventDefault();
+    if (savingRef.current) return;
+    // "Save only" is a type=button action and bypasses the native `required` check, so validate here.
+    if (!allowsKeylessAuth && !normalizedApiKey) {
+      onError('API key is required for this provider');
+      return;
+    }
+    savingRef.current = true;
+    setSaving(true);
     try {
       const dto: CreateCredentialDto = {
         name: normalizeProviderName(form.name, form.provider),
@@ -83,6 +93,9 @@ export function useAddProviderForm({ onCreated, onError }: UseAddProviderFormOpt
       await onCreated(created, activate);
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Failed to add');
+    } finally {
+      savingRef.current = false;
+      setSaving(false);
     }
   };
 
@@ -99,6 +112,7 @@ export function useAddProviderForm({ onCreated, onError }: UseAddProviderFormOpt
     testState,
     testError,
     testChecks,
+    saving,
     normalizedApiKey,
     allowsKeylessAuth,
     handleProviderChange,

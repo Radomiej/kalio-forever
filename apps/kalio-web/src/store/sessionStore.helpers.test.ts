@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ChatMessage } from '@kalio/types';
 import type { SessionProjectionState } from './sessionStore.helpers';
-import { resolveSessionSlice } from './sessionStore.helpers';
+import { mergePendingMessages, resolveSessionSlice } from './sessionStore.helpers';
 
 function makeMessage(overrides: Partial<ChatMessage>): ChatMessage {
   return {
@@ -80,5 +80,17 @@ describe('resolveSessionSlice', () => {
       },
     ]);
     expect(slice.activeTurnId).toBe('restoring-session-1');
+  });
+});
+
+describe('mergePendingMessages', () => {
+  it('keeps the attribution of a live message that is rebuilt because hydration did not include it (REGRESSION)', () => {
+    const attribution = { runtimeKind: 'direct-llm', provider: 'openai', model: 'gpt-x' } as const;
+    const previous = [makeMessage({ id: 'live', streaming: true, attribution })];
+
+    const merged = mergePendingMessages('session-1', [], { live: 'partial' }, {}, { live: 'session-1' }, previous);
+
+    expect(merged).toHaveLength(1);
+    expect(merged[0]).toMatchObject({ id: 'live', content: 'partial', streaming: true, attribution });
   });
 });

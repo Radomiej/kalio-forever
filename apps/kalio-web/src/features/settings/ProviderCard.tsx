@@ -15,13 +15,15 @@ interface ProviderCardProps {
   /** The server really uses this credential (GET /llm/config). Defaults to `isActive`. */
   inUse?: boolean;
   isSyncing: boolean;
+  /** Any provider switch is in flight; activation is disabled to avoid out-of-order rollbacks. */
+  locked?: boolean;
   onActivate: (id: string) => void;
   onRemove: (id: string) => void;
   /** Persists the per-card default model; resolves true on success. */
   onModelSave?: (id: string, model: string) => Promise<boolean>;
 }
 
-export function ProviderCard({ credential, isActive, inUse = isActive, isSyncing, onActivate, onRemove, onModelSave }: ProviderCardProps) {
+export function ProviderCard({ credential, isActive, inUse = isActive, isSyncing, locked = false, onActivate, onRemove, onModelSave }: ProviderCardProps) {
   const [collapsed, setCollapsed] = useState(false);
   const [testing, setTesting] = useState(false);
   const [testSuccess, setTestSuccess] = useState<boolean | null>(null);
@@ -78,7 +80,7 @@ export function ProviderCard({ credential, isActive, inUse = isActive, isSyncing
           onClick={(e) => { e.stopPropagation(); onActivate(credential.id); }}
           title={inUse ? 'In use' : 'Use this provider'}
           aria-label={inUse ? `${credential.name} provider in use` : selectedNotInUse ? `${credential.name} provider selected but not in use` : `Activate ${credential.name} provider`}
-          disabled={isSyncing}
+          disabled={isSyncing || locked}
           data-testid={`provider-activate-${credential.id}`}
         >
           {isSyncing ? (

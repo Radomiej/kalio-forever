@@ -1152,6 +1152,7 @@ describe('LLMPanel', () => {
 
     await waitFor(() => screen.getByTestId('add-provider-btn'));
     await user.click(screen.getByTestId('add-provider-btn'));
+    await user.click(screen.getByRole('button', { name: 'Ollama' }));
     fireEvent.change(screen.getByTestId('add-provider-apikey'), { target: { value: '   ' } });
     await user.click(screen.getByTestId('add-provider-submit'));
 
@@ -1495,6 +1496,124 @@ describe('LLMPanel', () => {
       render(<LLMPanel mode="providers" />);
       expect(screen.getByTestId('provider-list-skeleton')).toBeInTheDocument();
       expect(screen.getByTestId('provider-in-use-skeleton')).toBeInTheDocument();
+    });
+  });
+  describe('provider form and activation hardening (REGRESSION)', () => {
+    const CRED_B: Credential = { ...CRED, id: 'c2', name: 'Second', provider: 'anthropic', model: 'claude' };
+
+    /** Wraps the current fetch stub so selected `${METHOD} ${path}` keys can return custom (possibly delayed) responses. */
+    function overrideFetch(overrides: Record<string, () => Promise<Response>>) {
+      const base = global.fetch as unknown as (input: RequestInfo, init?: RequestInit) => Promise<Response>;
+      vi.stubGlobal('fetch', vi.fn((input: RequestInfo, init?: RequestInit) => {
+        const rawUrl = typeof input === 'string' ? input : input.url;
+        const handler = overrides[`${init?.method?.toUpperCase() ?? 'GET'} ${new URL(rawUrl, window.location.origin).pathname}`];
+        return handler ? handler() : base(input, init);
+      }));
+    }
+    const postCount = () => (global.fetch as ReturnType<typeof vi.fn>).mock.calls
+      .filter(([url, opts]) => url === '/api/credentials' && (opts as RequestInit | undefined)?.method === 'POST').length;
+    const jsonResponse = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status, headers: { 'Content-Type': 'application/json' } });
+
+    it('Save only does not POST a keyless credential for a provider that requires an API key', async () => {
+      mockFetch({ ...defaultMap(), 'POST /api/credentials': { ...CRED, id: 'new' } });
+      render(<LLMPanel mode="providers" />);
+      fireEvent.click(await screen.findByTestId('add-provider-btn'));
+      fireEvent.click(screen.getByTestId('add-provider-submit'));
+
+      await screen.findByText(/API key is required/i);
+      expect(postCount()).toBe(0);
+    });
+
+    it('treats the provider name as optional (no native required attribute)', async () => {
+      mockFetch(defaultMap());
+      render(<LLMPanel mode="providers" />);
+      fireEvent.click(await screen.findByTestId('add-provider-btn'));
+      expect(screen.getByPlaceholderText('e.g. My OpenAI Key')).not.toBeRequired();
+    });
+
+    it('creates one credential on double submit and disables both save buttons while saving', async () => {
+      mockFetch(defaultMap());
+      let release: (r: Response) => void = () => undefined;
+      overrideFetch({ 'POST /api/credentials': () => new Promise<Response>((resolve) => { release = resolve; }) });
+      render(<LLMPanel mode="providers" />);
+      fireEvent.click(await screen.findByTestId('add-provider-btn'));
+      fireEvent.change(screen.getByTestId('add-provider-apikey'), { target: { value: 'sk-test' } });
+      const saveOnly = screen.getByTestId('add-provider-submit');
+      fireEvent.click(saveOnly);
+      fireEvent.click(saveOnly);
+
+      await waitFor(() => expect(saveOnly).toBeDisabled());
+      expect(screen.getByTestId('add-provider-submit-use')).toBeDisabled();
+      expect(postCount()).toBe(1);
+      release(jsonResponse({ ...CRED, id: 'new' }));
+      await waitFor(() => expect(screen.queryByTestId('add-provider-form')).not.toBeInTheDocument());
+      expect(postCount()).toBe(1);
+    });
+
+    it('Save and use names the new provider in the toast', async () => {
+      mockFetch({
+        ...defaultMap(),
+        'POST /api/credentials': { ...CRED, id: 'fresh', name: 'Fresh Cred' },
+        'PUT /api/credentials/active/fresh': 204,
+      });
+      render(<LLMPanel mode="providers" />);
+      fireEvent.click(await screen.findByTestId('add-provider-btn'));
+      fireEvent.change(screen.getByTestId('add-provider-apikey'), { target: { value: 'sk-test' } });
+      fireEvent.click(screen.getByTestId('add-provider-submit-use'));
+
+      await waitFor(() => expect(screen.getByTestId('llm-panel-toast')).toHaveTextContent('Fresh Cred is now in use'));
+    });
+
+    it('disables every activation control while one is in flight so a failed switch cannot roll back a newer one', async () => {
+      mockFetch(defaultMap({ credentials: [CRED, CRED_B], activeId: null }));
+      let release: (r: Response) => void = () => undefined;
+      overrideFetch({ 'PUT /api/credentials/active/c1': () => new Promise<Response>((resolve) => { release = resolve; }) });
+      render(<LLMPanel mode="providers" />);
+      fireEvent.click(await screen.findByTestId('provider-activate-c1'));
+
+      await waitFor(() => expect(screen.getByTestId('provider-activate-c2')).toBeDisabled());
+      expect(screen.getByTestId('provider-activate-env')).toBeDisabled();
+      fireEvent.click(screen.getByTestId('provider-activate-c2'));
+      const puts = (global.fetch as ReturnType<typeof vi.fn>).mock.calls
+        .filter(([url, opts]) => String(url).startsWith('/api/credentials/active/') && (opts as RequestInit | undefined)?.method === 'PUT');
+      expect(puts).toHaveLength(1);
+
+      release(jsonResponse({ message: 'boom' }, 500));
+      await waitFor(() => expect(screen.getByTestId('provider-activate-c2')).not.toBeDisabled());
+    });
+
+    it('refetches /llm/active/models once per provider switch', async () => {
+      const map = defaultMap({ credentials: [CRED, CRED_B], activeId: 'c1', llmProvider: 'openai', llmModel: 'gpt-4o-mini' });
+      mockFetch({ ...map, 'GET /api/llm/active/models': { models: ['m1'], provider: 'openai' }, 'PUT /api/credentials/active/c2': 204 });
+      const modelCalls = () => (global.fetch as ReturnType<typeof vi.fn>).mock.calls.filter(([url]) => url === '/api/llm/active/models').length;
+      render(<LLMPanel />);
+      await waitFor(() => expect(modelCalls()).toBe(1));
+      overrideFetch({
+        'GET /api/llm/config': () => Promise.resolve(jsonResponse({ provider: 'anthropic', model: 'claude', baseUrl: '', contextWindowSize: 32000, maxToolAttempts: 30, source: 'db' })),
+      });
+      fireEvent.click(screen.getByTestId('provider-activate-c2'));
+
+      await waitFor(() => expect(screen.getByTestId('llm-panel-toast')).toHaveTextContent('Second is now in use'));
+      // overrideFetch installed a fresh spy, so this counts only the calls caused by the switch.
+      await waitFor(() => expect(modelCalls()).toBe(1));
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      expect(modelCalls()).toBe(1);
+    });
+
+    it('clears a stale error banner when the next activation starts', async () => {
+      mockFetch(defaultMap({ credentials: [CRED], activeId: null }));
+      let fail = true;
+      overrideFetch({
+        'PUT /api/credentials/active/c1': () => Promise.resolve(fail ? jsonResponse({ message: 'boom' }, 500) : new Response(null, { status: 204 })),
+      });
+      render(<LLMPanel mode="providers" />);
+      fireEvent.click(await screen.findByTestId('provider-activate-c1'));
+      await waitFor(() => expect(document.body).toHaveTextContent('boom'));
+      fail = false;
+      fireEvent.click(await screen.findByTestId('provider-activate-c1'));
+
+      await waitFor(() => expect(screen.getByTestId('llm-panel-toast')).toHaveTextContent('is now in use'));
+      expect(document.body).not.toHaveTextContent('boom');
     });
   });
 });
