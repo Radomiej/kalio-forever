@@ -1,4 +1,5 @@
-import { Controller, Get, Delete, Query, BadRequestException, Post, Put, Body } from '@nestjs/common';
+import { Controller, Get, Query, BadRequestException, Put, Body, UseGuards } from '@nestjs/common';
+import { DecisionAuthGuard } from '../../common/decision-auth.guard';
 import { DrizzleService } from '../../database/drizzle.service';
 import { auditLog, auditLogArchive } from '../../database/schema';
 import type { AuditRetentionPolicy, AuditType } from '@kalio/types';
@@ -45,27 +46,29 @@ export class AuditLogController {
     return this.audit.retentionStatus();
   }
 
+  // Mutations are decision-auth protected (same cookie/desktop session as HITL config) and use PUT + JSON,
+  // so a cross-site page cannot trigger them with a CORS "simple" request.
   @Put('retention')
+  @UseGuards(DecisionAuthGuard)
   updateRetention(@Body() policy: Partial<AuditRetentionPolicy>) {
     return this.audit.setRetentionPolicy(policy);
   }
 
-  @Post('retention/run')
-  runRetention(@Query('confirm') confirm?: string) {
-    if (confirm !== 'true') {
-      throw new BadRequestException('Pass ?confirm=true to run audit retention now');
+  @Put('retention/run')
+  @UseGuards(DecisionAuthGuard)
+  runRetention(@Body() body?: { confirm?: unknown }) {
+    if (body?.confirm !== true) {
+      throw new BadRequestException('Send {"confirm":true} to run audit retention now');
     }
     return this.audit.runRetentionNow();
   }
 
-  /**
-   * DELETE /api/audit-log?confirm=true
-   * Clears all audit log entries. Requires ?confirm=true as a safety gate.
-   */
-  @Delete()
-  async clear(@Query('confirm') confirm?: string) {
-    if (confirm !== 'true') {
-      throw new BadRequestException('Pass ?confirm=true to clear the audit log');
+  /** PUT /api/audit-log/clear with {"confirm":true}: clears hot and archived audit entries. */
+  @Put('clear')
+  @UseGuards(DecisionAuthGuard)
+  async clear(@Body() body?: { confirm?: unknown }) {
+    if (body?.confirm !== true) {
+      throw new BadRequestException('Send {"confirm":true} to clear the audit log');
     }
     await this.drizzle.db.delete(auditLog);
     await this.drizzle.db.delete(auditLogArchive);

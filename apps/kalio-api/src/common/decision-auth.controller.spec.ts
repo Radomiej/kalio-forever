@@ -141,5 +141,11 @@ describe('Decision auth controller and scoped guard wiring', () => {
     expect(guard.canActivate(context(req))).toBe(true);
     Object.assign(req, { path: '/api/runtime/profiles' });
     expect(() => guard.canActivate(context(req))).toThrow(UnauthorizedException);
+    for (const path of ['/api/audit-log/retention', '/api/audit-log/retention/run', '/api/audit-log/clear']) {
+      Object.assign(req, { path });
+      expect(guard.canActivate(context(req))).toBe(true);
+    }
+    Object.assign(req, { path: '/api/audit-log' });
+    expect(() => guard.canActivate(context(req))).toThrow(UnauthorizedException);
   });
 });

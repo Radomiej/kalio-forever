@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AlertCircle, Loader2, Save, DatabaseZap } from 'lucide-react';
 import type { AuditRetentionPolicy, AuditRetentionStatus } from '@kalio/types';
+import { decisionSettingsRequest } from './decision-settings.transport';
 
 type EditableAuditRetentionPolicy = Pick<
   AuditRetentionPolicy,
@@ -128,7 +129,7 @@ export function AuditRetentionSettingsPanel() {
     setSaved(false);
     setError(null);
     try {
-      await apiFetch<AuditRetentionPolicy>('/audit-log/retention', {
+      await decisionSettingsRequest('/api/audit-log/retention', {
         method: 'PUT',
         body: JSON.stringify(policy),
       });
@@ -148,7 +149,8 @@ export function AuditRetentionSettingsPanel() {
     setSaved(false);
     setError(null);
     try {
-      const loaded = await apiFetch<AuditRetentionStatus>('/audit-log/retention/run?confirm=true', { method: 'POST' });
+      const response = await decisionSettingsRequest('/api/audit-log/retention/run', { method: 'PUT', body: JSON.stringify({ confirm: true }) });
+      const loaded = await response.json() as AuditRetentionStatus;
       setStatus(loaded);
       setPolicy(policyFromStatus(loaded));
       setSaved(true);

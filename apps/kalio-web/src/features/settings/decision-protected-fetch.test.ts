@@ -29,6 +29,23 @@ describe('desktop decision purpose allowlist', () => {
       expect(headers.has('Cookie')).toBe(false);
     }
   });
+  it('REGRESSION: routes audit-log mutations through the desktop capability and rejects the old DELETE route', async () => {
+    vi.stubGlobal('location', { origin: 'http://tauri.localhost' });
+    const fetcher = vi.fn<typeof fetch>().mockImplementation(async (url) => new Response(
+      String(url).endsWith('/desktop-auth') ? JSON.stringify({ token: 'b'.repeat(64) }) : '{}', { status: 200 },
+    ));
+    const request = createDecisionProtectedFetcher(fetcher);
+    await request('/api/decision/auth', { method: 'POST' });
+    for (const path of ['/api/audit-log/retention', '/api/audit-log/retention/run', '/api/audit-log/clear']) {
+      await request(path, { method: 'PUT', body: '{"confirm":true}' });
+    }
+    expect(fetcher.mock.calls.slice(1).map(([url]) => url)).toEqual([
+      'http://127.0.0.1:4516/api/audit-log/retention',
+      'http://127.0.0.1:4516/api/audit-log/retention/run',
+      'http://127.0.0.1:4516/api/audit-log/clear',
+    ]);
+    await expect(request('/api/audit-log?confirm=true', { method: 'DELETE' })).rejects.toThrow('Unsupported desktop protected route');
+  });
   it.each([
     '/api/decision/ollama/models', '/api/decision/ollama/install',
     '/api/decision/ollama/install/12345678-1234-1234-1234-123456789abc',
