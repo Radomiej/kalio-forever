@@ -431,6 +431,14 @@ describe('PersonaService', () => {
       );
     });
 
+    it('REGRESSION: rejects a persona without a model as 400 instead of a NOT NULL 500', async () => {
+      await expect(service.create({ name: 'Guard', systemPrompt: 'Review.', allowedTools: [] } as never))
+        .rejects.toMatchObject({ status: 400 });
+      await expect(service.create({ name: ' ', systemPrompt: 'Review.', model: 'm', allowedTools: [] }))
+        .rejects.toMatchObject({ status: 400 });
+      expect(mockDb.insert).not.toHaveBeenCalled();
+    });
+
     it('findAll resolves avatar fallback for legacy rows without stored token', async () => {
       mockDb.select.mockReturnValue({
         from: vi.fn().mockResolvedValue([{

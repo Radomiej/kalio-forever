@@ -218,25 +218,28 @@ export class HitlPolicyService {
     source: 'auto' | 'jev',
   ): Promise<HitlApprovalResolution> {
     if (!personaId) return { status: 'manual', source: 'manual' };
+    const startedAt = Date.now();
     try {
       request.abortSignal?.throwIfAborted();
       const decision = await this.decisionService.evaluateApproval({ personaId, request });
       request.abortSignal?.throwIfAborted();
-      if (decision.decision === 'ask_user') return { status: 'manual', source: 'manual', reason: decision.reason };
+      const evaluator = { personaId, ...decision.evaluator, ...(decision.risk ? { risk: decision.risk } : {}), latencyMs: Date.now() - startedAt };
+      if (decision.decision === 'ask_user') return { status: 'manual', source: 'manual', reason: decision.reason, evaluator };
       if (source === 'jev' && this.requiresHumanToolApproval(request)
         && (decision.decision === 'allow' || (!decision.decision && decision.agree))) {
-        return { status: 'manual', source: 'manual', reason: decision.reason };
+        return { status: 'manual', source: 'manual', reason: decision.reason, evaluator };
       }
-      if (decision.decision === 'allow') return { status: 'approved', source, reason: decision.reason };
-      if (decision.decision === 'deny') return { status: 'rejected', source, reason: decision.reason };
+      if (decision.decision === 'allow') return { status: 'approved', source, reason: decision.reason, evaluator };
+      if (decision.decision === 'deny') return { status: 'rejected', source, reason: decision.reason, evaluator };
       return decision.agree
-        ? { status: 'approved', source, reason: decision.reason }
-        : { status: 'rejected', source, reason: decision.reason };
+        ? { status: 'approved', source, reason: decision.reason, evaluator }
+        : { status: 'rejected', source, reason: decision.reason, evaluator };
     } catch (err) {
       request.abortSignal?.throwIfAborted();
       const error = err instanceof Error ? err : new Error(String(err));
       this.logger.error('HITL persona evaluation failed; falling back to manual review', error);
-      return { status: 'manual', source: 'manual' };
+      return { status: 'manual', source: 'manual', reason: 'Automatic review failed; manual review required.',
+        evaluator: { personaId, latencyMs: Date.now() - startedAt, error: error.message.slice(0, 300) } };
     }
   }
 

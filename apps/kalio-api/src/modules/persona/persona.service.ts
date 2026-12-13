@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException, OnApplicationBootstrap } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException, OnApplicationBootstrap } from '@nestjs/common';
 import { nanoid } from 'nanoid';
 import { readFileSync } from 'fs';
 import { join } from 'path';
@@ -206,6 +206,11 @@ export class PersonaService implements OnApplicationBootstrap {
   }
 
   async create(dto: CreatePersonaDto): Promise<Persona> {
+    // NOT NULL columns: reject missing values as 400 instead of a SQLite constraint 500.
+    for (const field of ['name', 'model'] as const) {
+      if (typeof dto[field] !== 'string' || !dto[field].trim()) throw new BadRequestException(`Persona ${field} is required.`);
+    }
+    if (typeof dto.systemPrompt !== 'string') throw new BadRequestException('Persona systemPrompt is required.');
     const now = new Date();
     const id = nanoid();
     const avatar = resolveCreateAvatar(dto);

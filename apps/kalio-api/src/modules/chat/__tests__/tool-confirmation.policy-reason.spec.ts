@@ -75,6 +75,24 @@ describe('manual supervisor reason remains request context, never human authorit
     if (mode === 'humanOnly') expect(f.policy.resolveApproval).not.toHaveBeenCalled();
     await f.service.cancelConfirmation(request.requestId, 'session'); expect((await waiting).approved).toBe(false);
   });
+  it('REGRESSION: audits who decided an automatic approval and a failed automatic review', async () => {
+    const f = fixture();
+    const evaluator = { personaId: 'guard', executionProfileId: 'direct-openai', executionProfileKind: 'direct-llm',
+      provider: 'openai', model: 'gpt-6.1-terra', risk: 'low', latencyMs: 1700 };
+    f.policy.resolveApproval.mockResolvedValueOnce({ status: 'approved', source: 'auto', reason: 'Safe note.', evaluator });
+    await expect(f.service.approveOrRequestConfirmation('call-1', 'vfs_write', {}, f.ctx)).resolves.toMatchObject({ approved: true });
+    expect(f.notifications.logApprovalLifecycle).toHaveBeenCalledWith(expect.objectContaining({
+      eventType: 'hitl_approval_confirmed', source: 'auto', reason: 'Safe note.', evaluator }));
+
+    const failed = { personaId: 'guard', latencyMs: 30, error: 'provider 404' };
+    f.policy.resolveApproval.mockResolvedValueOnce({ status: 'manual', source: 'manual', reason: 'Automatic review failed; manual review required.', evaluator: failed });
+    const waiting = f.service.approveOrRequestConfirmation('call-2', 'vfs_write', {}, f.ctx);
+    await vi.waitFor(() => expect(f.service.getPendingConfirmations('session')).toHaveLength(1));
+    expect(f.notifications.logApprovalLifecycle).toHaveBeenCalledWith(expect.objectContaining({
+      eventType: 'hitl_approval_evaluation_failed', source: 'auto', evaluator: failed }));
+    await f.service.cancelConfirmation(f.service.getPendingConfirmations('session')[0]!.requestId, 'session');
+    expect((await waiting).approved).toBe(false);
+  });
   it('human approval without a message does not acquire the supervisor reason', async () => {
     const f = fixture(); const waiting = f.service.approveOrRequestConfirmation('call', 'fs_read', {}, f.ctx);
     await vi.waitFor(() => expect(f.service.getPendingConfirmations('session')).toHaveLength(1));

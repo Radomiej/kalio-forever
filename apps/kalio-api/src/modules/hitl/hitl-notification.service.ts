@@ -4,7 +4,7 @@ import { DrizzleService } from '../../database/drizzle.service';
 import { auditLog } from '../../database/schema';
 import { RelayService } from '../relay/relay.service';
 import { HitlConfigService } from './hitl-config.service';
-import type { HitlApprovalRequest } from './hitl.types';
+import type { HitlApprovalEvaluator, HitlApprovalRequest } from './hitl.types';
 
 export interface HitlApprovalNotification {
   requestId: string;
@@ -18,6 +18,7 @@ export type HitlApprovalLifecycleEvent =
   | 'hitl_approval_requested'
   | 'hitl_approval_confirmed'
   | 'hitl_approval_cancelled'
+  | 'hitl_approval_evaluation_failed'
   | 'hitl_approval_timeout'
   | 'hitl_approval_representative_approved'
   | 'hitl_approval_representative_rejected'
@@ -29,6 +30,7 @@ export interface HitlApprovalLifecycleLog {
   request: HitlApprovalRequest;
   source?: string;
   reason?: string;
+  evaluator?: HitlApprovalEvaluator;
 }
 
 export type HitlApprovalReplyDecision = 'approve' | 'reject' | 'unknown';
@@ -79,6 +81,7 @@ export class HitlNotificationService {
         request: this.serializeRequest(event.request),
         ...(event.source ? { source: event.source } : {}),
         ...(event.reason ? { reason: event.reason } : {}),
+        ...(event.evaluator ? { evaluator: event.evaluator } : {}),
       },
     });
   }

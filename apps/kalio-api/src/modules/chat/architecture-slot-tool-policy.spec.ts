@@ -17,7 +17,7 @@ describe('buildArchitectureSlotToolPolicy', () => {
     expect(policy?.allowedToolNames).not.toContain('spawn_cli_agent');
   });
 
-  it.each(['designer', 'ux_designer'])('lets the %s participant write VFS and generate images with confirmation kept', (id) => {
+  it.each(['designer', 'ux_designer', 'designer_1', 'designer_3'])('lets the %s participant write VFS and generate images with confirmation kept', (id) => {
     const policy = buildArchitectureSlotToolPolicy({ slot: { ...orchestratorSlot, id, slotType: 'participant' }, architectureContext: {} });
     expect(policy?.allowedToolNames).toEqual(expect.arrayContaining(['vfs_read', 'vfs_write', 'image_generate']));
     expect(policy?.stripRequiresConfirmation).toBeUndefined();

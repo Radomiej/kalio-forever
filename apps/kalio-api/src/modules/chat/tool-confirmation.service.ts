@@ -4,6 +4,7 @@ import type { StreamContext } from './interfaces/stream-context.interface';
 import { HitlNotificationService } from '../hitl/hitl-notification.service';
 import { HitlPolicyService } from '../hitl/hitl-policy.service';
 import { HitlRequestService } from '../hitl/hitl-request.service';
+import type { HitlApprovalEvaluator } from '../hitl/hitl.types';
 import { RuntimeAuditLogger } from './runtime-audit-logger.service';
 import { SessionEventsService } from './session-events.service';
 import { readHostConfirmationRequirement } from './tool-confirmation.persistence';
@@ -173,7 +174,7 @@ export class ToolConfirmationService {
         });
 
         if (resolution.status === 'approved') {
-          this.logPolicyLifecycle('hitl_approval_confirmed', resolution.source, callId, toolName, args, ctx, resolution.reason);
+          this.logPolicyLifecycle('hitl_approval_confirmed', resolution.source, callId, toolName, args, ctx, resolution.reason, resolution.evaluator);
           return { approved: true, ...(ctx.onResolvedToolDispatch ? { nonDurableReason: 'policy' as const } : {}),
             ...(resolution.validateBeforeExecution ? { validateBeforeExecution: resolution.validateBeforeExecution } : {}) };
         }
@@ -182,10 +183,15 @@ export class ToolConfirmationService {
           this.logger.log(
             `Global HITL policy rejected tool [${toolName}] for session ${ctx.sessionId}${resolution.reason ? `: ${resolution.reason}` : ''}`,
           );
-          this.logPolicyLifecycle('hitl_approval_cancelled', resolution.source, callId, toolName, args, ctx, resolution.reason);
+          this.logPolicyLifecycle('hitl_approval_cancelled', resolution.source, callId, toolName, args, ctx, resolution.reason, resolution.evaluator);
           return this.policyRejection(resolution.source, resolution.reason);
         }
-        if (resolution.status === 'manual') policyReason = resolution.reason;
+        if (resolution.status === 'manual') {
+          policyReason = resolution.reason;
+          if (resolution.evaluator?.error) {
+            this.logPolicyLifecycle('hitl_approval_evaluation_failed', 'auto', callId, toolName, args, ctx, resolution.reason, resolution.evaluator);
+          }
+        }
       } catch (err) {
         const error = err instanceof Error ? err : new Error(String(err));
         this.logger.error(
@@ -350,12 +356,14 @@ export class ToolConfirmationService {
     args: Record<string, unknown>,
     ctx: StreamContext,
     reason?: string,
+    evaluator?: HitlApprovalEvaluator,
   ): void {
     void this.hitlNotifications?.logApprovalLifecycle({
       eventType,
       requestId: `policy:${callId}`,
       source,
       ...(reason ? { reason } : {}),
+      ...(evaluator ? { evaluator } : {}),
       request: {
         kind: 'tool',
         sessionId: ctx.sessionId,

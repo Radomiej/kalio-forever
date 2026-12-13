@@ -181,6 +181,7 @@ describe('HitlPolicyService', () => {
       status: 'approved',
       source: 'auto',
       reason: 'Looks safe.',
+      evaluator: { personaId: 'reviewer', latencyMs: expect.any(Number) },
     });
 
     expect(decisionService.evaluateApproval).toHaveBeenCalledWith(expect.objectContaining({
@@ -197,6 +198,7 @@ describe('HitlPolicyService', () => {
       status: 'rejected',
       source: 'auto',
       reason: 'This would overwrite data.',
+      evaluator: { personaId: 'reviewer', latencyMs: expect.any(Number) },
     });
   });
 
@@ -207,6 +209,8 @@ describe('HitlPolicyService', () => {
     await expect(service.resolveApproval({ kind: 'tool', sessionId: 'sess-1', name: 'dangerous_tool', args: {} })).resolves.toEqual({
       status: 'manual',
       source: 'manual',
+      reason: 'Automatic review failed; manual review required.',
+      evaluator: { personaId: 'reviewer', latencyMs: expect.any(Number), error: 'provider offline' },
     });
   });
 
