@@ -377,7 +377,7 @@ Precedence `maxToolAttempts` jest zależna od trybu runtime:
 - zwykły chat: `persona.maxToolAttempts` -> globalne ustawienie runtime,
 - wykonanie slotu workflow/architecture: `node.maxToolAttempts` -> `persona.maxToolAttempts` -> `run.context.maxArchitectureSubagentIterationsBySlot[slotId]` / `run.context.maxArchitectureSubagentIterations` -> globalne ustawienie runtime -> domyślny limit wykonawczy `30` dla wszystkich slotów, w tym `tool_executor`.
 
-Polityka narzędzi slotów workflow (`architecture-slot-tool-policy.ts`): zwykłe sloty `participant` dostają tylko odczyt VFS (narzędzia wymagające potwierdzenia są usuwane przez `stripRequiresConfirmation`). Wyjątek: sloty projektowe (`designer`, `*_designer`, typ `participant`) dostają dodatkowo `vfs_write` i `image_generate` bez usuwania potwierdzeń — każda płatna grafika (mockup) przechodzi przez zwykłą kartę HITL (decyzja użytkownika 2026-12-13).
+Polityka narzędzi slotów workflow (`architecture-slot-tool-policy.ts`): zwykłe sloty `participant` dostają tylko odczyt VFS (narzędzia wymagające potwierdzenia są usuwane przez `stripRequiresConfirmation`). Wyjątek: sloty projektowe (`designer`, `*_designer`, typ `participant`) dostają dodatkowo `vfs_write` i `image_generate` bez usuwania potwierdzeń — każda płatna grafika (mockup) przechodzi przez zwykłą kartę HITL (decyzja użytkownika 2026-12-13). Sloty frontendowe (`frontend`, `frontend_<n>`; `tool_executor` w presetach lab albo `participant` w schemacie deep) dostają tylko do odczytu `image_view`, żeby obejrzeć mockup projektanta z `images/` (decyzja użytkownika 2026-12-13, T-11).
 
 ### 3.12. Observability i audyt
 

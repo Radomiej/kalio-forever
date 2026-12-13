@@ -85,6 +85,9 @@ export function buildArchitectureSlotToolPolicy(
         allowed.add(name);
       }
     }
+    if (isFrontendSlot(input.slot)) {
+      allowed.add('image_view');
+    }
     return { allowedToolNames: [...allowed], applyCliDescriptionPreferences: true };
   }
 
@@ -172,6 +175,9 @@ export function buildArchitectureSlotToolPolicy(
       allowed.add(name);
     }
   }
+  if (isFrontendSlot(input.slot)) {
+    allowed.add('image_view');
+  }
   return {
     allowedToolNames: [...allowed].filter((name) => !requiresConfirmationByDefault(name)),
     stripRequiresConfirmation: true,
@@ -255,6 +261,11 @@ function isMergeOnlyRouterSlot(
 /** Participant design slots (lab presets `designer_<n>`, deep `ux_designer`, game `designer`). Keep in sync with ArchitectureRoleExecutionPolicy.isDesignerSlot (auto-approve side). */
 function isDesignerSlot(slot: ArchitectureRoleSlot): boolean {
   return slot.slotType === 'participant' && /(^|_)designer(_\d+)?$/.test(slot.id);
+}
+
+/** Frontend slots (lab presets `frontend[_<n>]` tool executors, deep `frontend` participant) may look at designer mockups; image_view is read-only. */
+function isFrontendSlot(slot: ArchitectureRoleSlot): boolean {
+  return /(^|_)frontend(_\d+)?$/.test(slot.id);
 }
 
 function isImplementationWriterSlot(slot: ArchitectureRoleSlot): boolean {
