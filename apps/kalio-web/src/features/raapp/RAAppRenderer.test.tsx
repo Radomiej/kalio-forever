@@ -236,6 +236,21 @@ describe('RAAppRenderer', () => {
     expect(JSON.stringify(payload)).toBe(original);
   });
 
+  it('does not send or queue a GUI action in a workflow child (T-21)', () => {
+    const original = sessions[0];
+    sessions[0] = { ...original, runtimeContext: { runtimeKind: 'agent-flow-branch', architectureSlotId: 'designer' } } as typeof original;
+    try {
+      render(<RAAppRenderer sessionId="session-1" block={{ type: 'gui', mode: 'interactive',
+        content: JSON.stringify({ nodes: [], data: {} }) }} />);
+      fireEvent.click(screen.getByTestId('raapp-gui-action'));
+      expect(addMessage).not.toHaveBeenCalled();
+      expect(sendMessage).not.toHaveBeenCalled();
+      expect(enqueueUserAction).not.toHaveBeenCalled();
+    } finally {
+      sessions[0] = original;
+    }
+  });
+
   it('does not send an answer from another session preview into the active conversation', () => {
     render(<RAAppRenderer sessionId="different-session" block={{ type: 'gui', mode: 'interactive',
       content: JSON.stringify({ nodes: [], data: {} }) }} />);

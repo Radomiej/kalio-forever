@@ -287,3 +287,47 @@ requirementDiagram
 - R-12: no e2e drives a nested `run_sub_agentflow` under the mock provider. The in-process path does not touch the guarded controllers.
 - R-13: closed by T-20 (2026-12-13). `ChatInterface.tsx` is down to 444 LOC: three hooks moved to `hooks/useChatInterfaceSetup.ts` and `hooks/useQueuedUserActionFlush.ts`.
 - Contract: dedicated codes (`WORKFLOW_CHILD_READ_ONLY` on socket and remote) need a `@kalio/types` change with PR review.
+
+## 12. Follow-up T-21: queued RA-App actions (AS-BUILT rev 2)
+
+Problem (found during T-20): RA-App GUI actions reached `eventBus.sendMessage` without the composer guard (§5), on two paths:
+- the queued path: `useQueuedUserActionFlush` sends queued actions when streaming stops;
+- the direct path: `RAAppRenderer.handleGuiAction` sends at once when the session is idle.
+
+For a workflow child the gateway still refuses (`chat:error QUEUE_DROPPED`, `hadContent: false`), but the FE has already added an optimistic user bubble, rolls it back, and the action is lost with no explanation.
+
+**Direct path (`RAAppRenderer`).** A click in a workflow child neither queues nor sends. The child composer notice already points to the host chat, so no extra notice is added.
+
+**Queued path (`useQueuedUserActionFlush`).** Order, on every streaming true→false edge:
+1. Offline check (unchanged; it notices even on an empty queue and keeps the queue).
+2. Empty queue → `host` (as today; no notice). A workflow child ends a turn on every step, so this check prevents a notice on every stop.
+3. `workflowComposerAccess(activeSessionId, sessions)` and the branch below.
+
+| Access | Behaviour |
+|---|---|
+| `host` (a `subagent` session included, as in §3) | as today: dequeue all, add each message, send |
+| `child` | dequeue and discard all; no message, no send; one notice "Queued action was not sent: this is a workflow step. Send it in the host chat." |
+| `unknown` | keep the queue in order, send nothing; notice "Queued action is waiting for the session to load." |
+
+```mermaid
+stateDiagram-v2
+    [*] --> Streaming
+    Streaming --> Flush: streaming stops
+    Flush --> Offline: backend disconnected (queue kept, notice)
+    Flush --> Idle: queue empty (no notice)
+    Flush --> Unknown: record not loaded (queue kept, notice)
+    Flush --> Child: workflow child (queue dropped, notice)
+    Flush --> Send: host (messages added and sent)
+    Offline --> [*]
+    Idle --> [*]
+    Unknown --> [*]
+    Child --> [*]
+    Send --> [*]
+```
+
+Behaviour change and limits:
+- `unknown` used to drop the actions silently (the loop found no session). It now keeps them. Nothing re-flushes when the record loads: the queue waits for the next streaming stop and is then judged against the session active at that time, like the offline branch. `pendingUserActions` is in-memory, so the realistic case is a session removed from `sessions` while active, not the F5 window.
+- Known limit (pre-existing): the queue is global, not per session. Switching from a streaming session A to an idle session B produces a stop edge with B active, so A's actions are judged against B. A per-session queue (`enqueueUserAction(sessionId, payload)`) is the follow-up fix; it changes the store API and the producer.
+- Pre-existing, out of scope: with no active session id, access is `host` and the loop drops one action silently.
+
+Tests: `useQueuedUserActionFlush.test.ts` (child drop with exact notice, unknown keeps order, empty queue sets no notice, subagent flushes, offline check first) and `RAAppRenderer.test.tsx` (child click neither queues nor sends). Red on HEAD: 3 tests.
