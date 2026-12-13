@@ -5,6 +5,13 @@ import { toAuditToolResultData } from './audit-tool-data';
 const typedTool = (domain: ToolMeta['domain']): Pick<ToolMeta, 'domain'> => ({ domain });
 
 describe('audit tool data normalization', () => {
+  it('never copies image bytes into audit rows (T-08)', () => {
+    const data = toAuditToolResultData('img', 'image_generate', {
+      status: 'success', data: { output_type: 'image', path: 'images/a.png', image_url: 'data:image/png;base64,aGVsbG8=' },
+    }, { prompt: 'a mockup' });
+    expect(JSON.stringify(data)).not.toContain('data:image');
+  });
+
   it('marks text VFS read results as file tool results', () => {
     const data = toAuditToolResultData('call-1', 'vfs_read', {
       status: 'success',

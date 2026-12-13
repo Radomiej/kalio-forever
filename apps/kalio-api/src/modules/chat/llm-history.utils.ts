@@ -1,6 +1,7 @@
 import type { ToolMeta } from '@kalio/types';
 import type { ContextManagedLLMMessage } from '../../common/utils/context-managed-llm-message.util';
 import { getReasoningContent } from '../../common/utils/context-managed-llm-message.util';
+import { isToolImageServeReference } from '../../common/utils/tool-image-content';
 
 const CHARS_PER_TOKEN = 4;
 const IMAGE_PART_TOKENS = 85;
@@ -56,7 +57,10 @@ function sanitizeJsonValue(value: unknown, root: Record<string, unknown> | null)
   const currentRoot = root ?? value;
   const sanitized: Record<string, unknown> = {};
   for (const [key, nestedValue] of Object.entries(value)) {
-    sanitized[key] = sanitizeJsonValue(nestedValue, currentRoot);
+    // Stored native image results reference VFS; the model keeps seeing the same marker as for inline bytes.
+    sanitized[key] = key === 'image_url' && typeof nestedValue === 'string' && isToolImageServeReference(nestedValue)
+      ? buildInlineDataMarker(currentRoot)
+      : sanitizeJsonValue(nestedValue, currentRoot);
   }
   return sanitized;
 }

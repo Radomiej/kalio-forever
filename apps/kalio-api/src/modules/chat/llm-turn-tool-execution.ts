@@ -6,6 +6,7 @@ import type { SessionManagerService } from './session-manager.service';
 import type { ToolDispatchService } from './tool-dispatch.service';
 import type { AuditService } from './audit.service';
 import { toAuditToolCallData, toAuditToolResultData } from './audit-tool-data';
+import { toStoredToolImageData } from '../../common/utils/tool-image-content';
 
 export function hostReceiptIdentity(request: Pick<LLMAgentLoopRequest, 'runId' | 'sessionId' | 'turnId' | 'promptMessageId'>): HostRuntimeReceiptIdentity {
   const { runId, sessionId, turnId, promptMessageId } = request;
@@ -133,7 +134,7 @@ export async function dispatchRuntimeTool(input: {
       await observer.commit(receipt);
     }
   }
-  context.emit('tool:result', { ...result, sessionId: request.sessionId, toolName: call.name });
+  context.emit('tool:result', { ...result, data: toStoredToolImageData(call.name, result.data), sessionId: request.sessionId, toolName: call.name });
   await audit?.log({ sessionId: request.sessionId, type: 'tool_result', label: call.name,
     data: { ...toAuditToolResultData(call.id, call.name, result, args, meta), ...ownership },
     durationMs: Math.round(performance.now() - startedAt) });
@@ -159,7 +160,7 @@ export function serializeToolResultContent(toolName: string, result: ToolResult)
       ...(fallbackErrorMessage ? { toolResultErrorMessage: fallbackErrorMessage } : {}),
     });
   }
-  return result.status === 'success' ? JSON.stringify(result.data ?? '') : JSON.stringify({
+  return result.status === 'success' ? JSON.stringify(toStoredToolImageData(toolName, result.data) ?? '') : JSON.stringify({
     status: result.status, errorCode: result.errorCode, errorMessage: fallbackErrorMessage,
   });
 }

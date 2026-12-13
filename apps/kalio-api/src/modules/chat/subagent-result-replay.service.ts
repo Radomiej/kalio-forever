@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { ChatMessage, ChatRunSnapshot, ToolResult } from '@kalio/types';
 import type { RunSubagentRequest, RunSubagentResult } from '../tool/subagent-runtime.port';
 import { MESSAGE_REPOSITORY } from './chat.tokens';
+import { toStoredToolImageData } from '../../common/utils/tool-image-content';
 import type { IMessageRepository } from './interfaces/message-repository.interface';
 import { RunJournalService } from './run-journal.service';
 
@@ -81,7 +82,8 @@ function replayToolEvents(
 function parseToolResult(message: ChatMessage, toolName: string, sessionId: string): ToolResult {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(message.content) as unknown;
+    // Legacy rows may still hold image bytes; replay emits the VFS reference instead.
+    parsed = toStoredToolImageData(toolName, JSON.parse(message.content) as unknown);
   } catch (error) {
     throw new Error(`Unable to replay tool result ${message.toolCallId} from child turn ${message.turnId}`, { cause: error });
   }

@@ -60,4 +60,20 @@ describe('ImageResultRenderer', () => {
     expect(screen.queryByRole('link', { name: /download/i })).toBeNull();
     expect(screen.queryByText('gpt-image-1')).toBeNull();
   });
+
+  it('renders a VFS reference through the API base and shows the path when the file is unavailable (T-08)', () => {
+    render(<ImageResultRenderer data={{ image_url: '/api/sessions/s1/vfs/serve?path=images%2Fm.png', path: 'images/m.png', message: 'Mockup' }} />);
+    const img = screen.getByAltText('Mockup');
+    expect(img.getAttribute('src')).toMatch(/\/api\/sessions\/s1\/vfs\/serve\?path=images%2Fm\.png$/);
+    expect(img.getAttribute('src')).not.toBe('/api/sessions/s1/vfs/serve?path=images%2Fm.png');
+    fireEvent.error(img);
+    expect(screen.queryByAltText('Mockup')).toBeNull();
+    expect(screen.getByText(/Image file unavailable/)).toBeInTheDocument();
+  });
+
+  it('renders no image for an unsafe or marker reference', () => {
+    render(<ImageResultRenderer data={{ image_url: '//evil.example/a.png', path: 'images/a.png', message: 'Evil' }} />);
+    expect(screen.queryByAltText('Evil')).toBeNull();
+    expect(screen.getByText(/Image file unavailable/)).toBeInTheDocument();
+  });
 });

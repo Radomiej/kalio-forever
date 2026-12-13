@@ -113,6 +113,7 @@ export class ImageGenerateTool {
       return {
         image_url: result.dataUrl,
         path: vfsPath,
+        vfs_session_id: vfsSessionId,
         model: result.model,
         size: result.size,
         format: result.format,

@@ -91,6 +91,7 @@ export class SessionVfsController {
     res.set({
       'Cache-Control': 'no-store',
       'Content-Type': mimeType,
+      'X-Content-Type-Options': 'nosniff',
     });
 
     if (content !== undefined) {

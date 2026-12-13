@@ -161,6 +161,18 @@ export function getSessionVfsServeUrl(sessionId: string, filePath: string): stri
   return `${baseUrl}/api/sessions/${encodeURIComponent(sessionId)}/vfs/serve-path/${encodedPath}`;
 }
 
+// Keep in sync with isToolImageServeReference in kalio-api common/utils/tool-image-content.ts (T-08).
+const TOOL_IMAGE_SERVE_REFERENCE = /^\/api\/sessions\/[A-Za-z0-9_-]+\/vfs\/serve\?path=[^#\\]*$/;
+const INLINE_TOOL_IMAGE = /^data:image\/(?:png|jpeg|webp|gif);base64,/;
+
+/** Image tool results reference the session VFS; returns null for anything that must not become an <img> src. */
+export function resolveToolImageSrc(url: string): string | null {
+  // TODO: legacy fallback - sessions stored before T-08 keep the image bytes inline in the tool result.
+  if (INLINE_TOOL_IMAGE.test(url)) return url;
+  if (/^https?:\/\//i.test(url)) return url;
+  return TOOL_IMAGE_SERVE_REFERENCE.test(url) ? `${getApiBaseUrl()}${url}` : null;
+}
+
 export function getRAAppGroupDownloadUrl(slug: string, version: string): string {
   const baseUrl = getApiBaseUrl();
   return `${baseUrl}/api/ra-apps/groups/${encodeURIComponent(slug)}/download/${encodeURIComponent(version)}`;
