@@ -207,7 +207,7 @@ function stepFromGraphNode(
   node: ArchitectureGraphNodeSummary,
   graphRun: ArchitectureRunSummaryWithGraph,
 ): TraceStep {
-  const traceStep = findTraceStepForNode(run.trace, node);
+  const traceStep = traceStepForNode(run, node);
   const nextNodeId = nextNodeIdForGraphNode(node.id, graphRun);
   return {
     speaker: speakerForGraphNode(node),
@@ -238,14 +238,38 @@ function speakerForGraphNode(node: ArchitectureGraphNodeSummary): TraceStep['spe
   return 'router';
 }
 
-function findTraceStepForNode(
-  trace: ArchitectureChatRunSummary['trace'],
-  node: ArchitectureGraphNodeSummary,
-): ArchitectureChatRunSummary['trace'][number] | undefined {
-  return trace.find((step) => (
-    step.nodeId === node.id
-    || (step.eventId !== undefined && node.eventIds.includes(step.eventId))
+type TraceStepOf = ArchitectureChatRunSummary['trace'][number];
+const PAUSE_OVERRIDE: Partial<Record<string, TraceStepOf['status']>> = { completed: 'done', failed: 'failed', cancelled: 'cancelled' };
+
+/**
+ * T-18 (docs/spec/workflow-timeline-latest-step.md §3): the node's own steps (or nodeless steps of its events), in trace order.
+ * Identity comes from the newest step of the node's own speaker; status comes from the newest step, where a trace-level pause
+ * yields to a terminal node or run, or to node events written after the pause (resumed).
+ */
+function traceStepForNode(run: ArchitectureChatRunSummary, node: ArchitectureGraphNodeSummary): TraceStepOf | undefined {
+  const candidates = run.trace.filter((step) => (
+    step.nodeId === node.id || (step.nodeId === undefined && step.eventId !== undefined && node.eventIds.includes(step.eventId))
   ));
+  const latest = candidates.at(-1);
+  if (!latest) return undefined;
+  const expectedSpeaker = speakerForGraphNode(node);
+  let identity = latest;
+  for (let index = candidates.length - 1; index >= 0; index -= 1) {
+    if (candidates[index]!.speaker === expectedSpeaker) { identity = candidates[index]!; break; }
+  }
+  const statusFields = {
+    status: pauseAwareStatus(run, node, latest), reasonCode: latest.reasonCode, errorCode: latest.errorCode,
+    failure: latest.failure, incompleteReason: latest.incompleteReason,
+  };
+  return { ...identity, ...statusFields };
+}
+
+function pauseAwareStatus(run: ArchitectureChatRunSummary, node: ArchitectureGraphNodeSummary, latest: TraceStepOf): TraceStepOf['status'] {
+  if (latest.status !== 'waiting_on_orchestrator') return latest.status;
+  const terminal = PAUSE_OVERRIDE[node.status] ?? PAUSE_OVERRIDE[run.status];
+  if (terminal) return terminal;
+  const index = latest.eventId === undefined ? -1 : node.eventIds.indexOf(latest.eventId);
+  return node.status === 'running' && index >= 0 && index < node.eventIds.length - 1 ? 'running' : latest.status;
 }
 
 function nextNodeIdForGraphNode(nodeId: string, run: ArchitectureRunSummaryWithGraph): string | undefined {

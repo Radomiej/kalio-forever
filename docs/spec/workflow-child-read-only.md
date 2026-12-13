@@ -270,7 +270,16 @@ requirementDiagram
   | `chat.gateway.ts` | 499 LOC |
   | `ChatInterface.tsx` | 575 → 538 LOC; title helpers moved to `chatSessionTitle.utils.ts`, composer choice to `ChatInterface.Composer.tsx` |
 
-- **Playwright gate (built QA stack, mock provider):** see the session record and §11.1.
+- **Playwright gate (built QA stack @6ab75589, mock provider, scratch data root), 2026-12-13: PASS.**
+  - Workflow `strategic-decision-council`: host `DkXCWNp…`, run `4ozx2lM…`, 1 root and 7 branches.
+  - (a) The Session Panel branch shows the notice and no textbox.
+  - (b) A branch opened from the Execution Graph's "Open child chat" shows the notice. Talk timeline route cards do not navigate.
+  - (c) Open host chat activates the host, and its composer is back.
+  - (d) After F5 on the child the notice is rebuilt, with no textbox even while loading.
+  - (e) The host composer after completion starts a new run with no error.
+  - (f) A raw socket `chat:send` returns `chat:error QUEUE_DROPPED` and the child's message count is unchanged.
+  - (g) `POST /api/architecture-runs(/async)` with the child as `hostSessionId` or `parentSessionId` returns 400 `WORKFLOW_CHILD_READ_ONLY`, and no sessions are created. A control launch returns 201.
+  - (h) Stop while a child streams was not attempted: the mock run ends in seconds. It is covered by the notice unit test.
 
 ### 11.1 Residuals
 
