@@ -17,6 +17,19 @@ describe('buildArchitectureSlotToolPolicy', () => {
     expect(policy?.allowedToolNames).not.toContain('spawn_cli_agent');
   });
 
+  it.each(['designer', 'ux_designer'])('lets the %s participant write VFS and generate images with confirmation kept', (id) => {
+    const policy = buildArchitectureSlotToolPolicy({ slot: { ...orchestratorSlot, id, slotType: 'participant' }, architectureContext: {} });
+    expect(policy?.allowedToolNames).toEqual(expect.arrayContaining(['vfs_read', 'vfs_write', 'image_generate']));
+    expect(policy?.stripRequiresConfirmation).toBeUndefined();
+  });
+
+  it('keeps image_generate and vfs_write away from non-design participants', () => {
+    const policy = buildArchitectureSlotToolPolicy({ slot: { ...orchestratorSlot, id: 'user_advocate', slotType: 'participant' }, architectureContext: {} });
+    expect(policy?.allowedToolNames).not.toContain('image_generate');
+    expect(policy?.allowedToolNames).not.toContain('vfs_write');
+    expect(policy?.stripRequiresConfirmation).toBe(true);
+  });
+
   it('keeps an explicit implementer override authoritative despite upstream evidence', () => {
     expect(buildArchitectureSlotToolPolicy({
       slot: implementer, architectureContext: context, incomingEvents: evidence('fs_list'),
