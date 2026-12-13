@@ -2,7 +2,7 @@ import { execFile } from 'node:child_process';
 import { resolve } from 'node:path';
 import { ensureRequestedPortsAreFree, resolveListeningPids } from './stack-port-owners.mjs';
 
-function processParents() {
+function processParents(attempts = 2) {
   const windows = process.platform === 'win32';
   const command = windows
     ? resolve(process.env.SystemRoot ?? 'C:/Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe')
@@ -11,8 +11,8 @@ function processParents() {
     ? ['-NoProfile', '-Command', 'Get-CimInstance Win32_Process | Select-Object ProcessId,ParentProcessId | ConvertTo-Json -Compress']
     : ['-eo', 'pid=,ppid='];
   return new Promise((accept, reject) => {
-    execFile(command, args, { windowsHide: true, timeout: 10_000, maxBuffer: 4 * 1024 * 1024 }, (error, stdout) => {
-      if (error) { reject(error); return; }
+    execFile(command, args, { windowsHide: true, timeout: 30_000, maxBuffer: 4 * 1024 * 1024 }, (error, stdout) => {
+      if (error) { (attempts > 1 ? processParents(attempts - 1) : Promise.reject(error)).then(accept, reject); return; }
       try {
         const pairs = windows
           ? JSON.parse(stdout).map(row => [row.ProcessId, row.ParentProcessId])
