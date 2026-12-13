@@ -116,6 +116,16 @@ describe('Decision auth controller and scoped guard wiring', () => {
     } finally { await module.close(); }
   });
 
+  it('REGRESSION: an authenticated JSON POST to /api/updates/apply passes the guard', () => {
+    const auth = new DecisionAuthService({ PORT: '3316' });
+    const guard = new DecisionAuthGuard(auth);
+    const req = rawRequest('POST');
+    Object.assign(req, { path: '/api/updates/apply' });
+    req.headers['content-type'] = 'application/json';
+    req.headers.cookie = `${auth.cookieName}=${auth.createSession(decisionAuthRequest(rawRequest()))}`;
+    expect(guard.canActivate(context(req))).toBe(true);
+  });
+
   it('rejects anonymous, CSRF, form writes, remote socket and unrelated routes before dispatch', () => {
     const auth = new DecisionAuthService({ PORT: '3316' });
     const guard = new DecisionAuthGuard(auth);

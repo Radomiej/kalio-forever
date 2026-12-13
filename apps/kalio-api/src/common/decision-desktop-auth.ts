@@ -38,11 +38,11 @@ export class DecisionDesktopAuth {
     return session.token.toString('hex');
   }
 
-  isAuthorized(request: DecisionAuthRequest): boolean {
+  isAuthorized(request: DecisionAuthRequest, methods: readonly string[] = ['GET', 'PUT']): boolean {
     const origin = this.origin(request);
     const session = origin ? this.sessions.get(origin) : undefined;
     const token = request.headers[DESKTOP_DECISION_HEADER];
-    return ['GET', 'PUT'].includes(request.method) && !!session && session.expiresAt > this.now()
+    return methods.includes(request.method) && !!session && session.expiresAt > this.now()
       && typeof token === 'string' && /^[a-f0-9]{64}$/i.test(token)
       && timingSafeEqual(Buffer.from(token, 'hex'), session.token);
   }
