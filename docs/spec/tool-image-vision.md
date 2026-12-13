@@ -293,5 +293,10 @@ Proof:
 - `__tests__/llm-turn-runtime.tool-images.spec.ts` (2). The new test is red on the rev 3 code. It shows the image re-attached at iterations 3 and 4 with one synthetic message per request, a plain retry at a later iteration, and nothing persisted.
 - `tool-image-message-order.spec.ts` (9).
 - API full: 8436 pass.
-- Live retest 5: pending.
+- Live retest 5: **PASS** (2026-12-13, built QA stack @338ea04b, anthropic claude-sonnet-5-5, Accessibility Sprint, 1 image).
+  - The frontend ran 4 iterations: `image_view`, index.html, styles.css, final. Each iteration after `image_view` logged `Attached 1 tool image(s) … iteration 2/3/4`; no `Dropped`, retry or rejection lines.
+  - Mockup observations: 5/5 match the PNG and appear in no notes.
+  - The final message makes no "cannot see" claim.
+  - styles.css reflects mockup-only details (pill button, cream rounded card, Name and Email side by side).
+  - The DB holds no `data:image` and no persisted synthetic message. The final answer is the last card before and after F5.
 
