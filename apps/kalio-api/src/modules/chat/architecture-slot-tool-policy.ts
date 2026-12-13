@@ -252,7 +252,7 @@ function isMergeOnlyRouterSlot(
   return context?.['allowArchitectureRouterEvidenceTools'] !== true;
 }
 
-/** Participant design slots (lab presets `designer_<n>`, deep `ux_designer`, game `designer`). */
+/** Participant design slots (lab presets `designer_<n>`, deep `ux_designer`, game `designer`). Keep in sync with ArchitectureRoleExecutionPolicy.isDesignerSlot (auto-approve side). */
 function isDesignerSlot(slot: ArchitectureRoleSlot): boolean {
   return slot.slotType === 'participant' && /(^|_)designer(_\d+)?$/.test(slot.id);
 }

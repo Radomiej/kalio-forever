@@ -36,6 +36,10 @@ export class ArchitectureRoleExecutionPolicy {
         ? ['vfs_write', 'spawn_cli_agent', 'message_cli_agent']
         : ['vfs_write'];
     }
+    if (this.isDesignerSlot(input.slot)) {
+      // Design notes/artifacts stay in the run VFS; image_generate is deliberately NOT here (paid, keeps HITL).
+      return ['vfs_write'];
+    }
     if (this.isGoalGuardProofImplementer(input)) {
       const tools = ['vfs_write'];
       if (this.canAutoApproveProjectWrites(input.run.context)) {
@@ -44,6 +48,11 @@ export class ArchitectureRoleExecutionPolicy {
       return tools;
     }
     return undefined;
+  }
+
+  /** Keep in sync with isDesignerSlot in chat/architecture-slot-tool-policy.ts (tool grant side). */
+  public isDesignerSlot(slot: ArchitectureRoleSlot): boolean {
+    return slot.slotType === 'participant' && /(^|_)designer(_\d+)?$/.test(slot.id);
   }
 
   public hasExecutionCwd(context: Record<string, unknown> | undefined): boolean {
