@@ -27,6 +27,14 @@ test('speech routes preserve browser Host for protected local authentication', (
   }
 });
 
+test('REGRESSION: audit-log mutation routes preserve browser Host for decision auth', () => {
+  const route = new RegExp(decisionProtectedRoute);
+  for (const path of ['/api/audit-log/retention', '/api/audit-log/retention/run', '/api/audit-log/clear']) assert.ok(route.test(path), path);
+  for (const path of ['/api/audit-log', '/api/audit-log?limit=5', '/api/audit-log/retention/run/extra', '/api/audit-log/clear-all']) {
+    assert.ok(!route.test(path), path);
+  }
+});
+
 test('actual preview and DEV configs put exact protected rules before generic proxy', async () => {
   assert.equal(Object.keys(preview.preview.proxy)[0], decisionProtectedRoute);
   assert.equal(preview.preview.proxy[decisionProtectedRoute].changeOrigin, false);
