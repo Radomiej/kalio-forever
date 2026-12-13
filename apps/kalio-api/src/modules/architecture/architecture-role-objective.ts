@@ -71,6 +71,7 @@ export class ArchitectureRoleObjective extends ArchitectureRoleExecutionPolicy {
       ),
       this.goalGuardProofImplementerInstruction(input),
       this.cliBackendPolicyInstruction(input),
+      this.mockupViewInstruction(input),
     ].filter((line): line is string => typeof line === 'string');
     if (incomingEvents.length > 0) {
       lines.push('', 'Incoming graph outputs:');

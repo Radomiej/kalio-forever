@@ -19,3 +19,24 @@ describe('ArchitectureRoleExecutionPolicy.autoApproveToolsForSlot', () => {
     expect(policy.autoApproveToolsForSlot(input(slot('user_advocate')))).toBeUndefined();
   });
 });
+
+describe('ArchitectureRoleExecutionPolicy.mockupViewInstruction', () => {
+  const policy = new ArchitectureRoleExecutionPolicy();
+  const withNode = (roleSlot: ArchitectureRoleSlot, allowedToolNames?: string[]) => ({
+    ...input(roleSlot), node: allowedToolNames ? { toolOverride: { allowedToolNames } } : undefined,
+  }) as unknown as ArchitectureRoleExecutionInput;
+
+  it.each([['frontend', 'tool_executor'], ['frontend_2', 'tool_executor'], ['frontend', 'participant']] as const)(
+    'tells the %s %s slot to view designer mockups with image_view before implementing', (id, slotType) => {
+      expect(policy.mockupViewInstruction(withNode(slot(id, slotType)))).toMatch(/images\/.*image_view/);
+    },
+  );
+
+  it('stays silent when a node override removes image_view', () => {
+    expect(policy.mockupViewInstruction(withNode(slot('frontend', 'tool_executor'), ['vfs_read']))).toBeNull();
+  });
+
+  it.each(['backend', 'designer_1', 'frontend_lead'])('stays silent for %s', (id) => {
+    expect(policy.mockupViewInstruction(withNode(slot(id, 'tool_executor')))).toBeNull();
+  });
+});

@@ -55,6 +55,18 @@ export class ArchitectureRoleExecutionPolicy {
     return slot.slotType === 'participant' && /(^|_)designer(_\d+)?$/.test(slot.id);
   }
 
+  /** Keep in sync with isFrontendSlot in chat/architecture-slot-tool-policy.ts (tool grant side). */
+  public isFrontendSlot(slot: ArchitectureRoleSlot): boolean {
+    return /(^|_)frontend(_\d+)?$/.test(slot.id);
+  }
+
+  /** Having image_view is not enough: without this line the frontend built from notes and never opened the mockup (T-11 live run). */
+  public mockupViewInstruction(input: Pick<ArchitectureRoleExecutionInput, 'slot' | 'node'>): string | null {
+    const override = input.node?.toolOverride?.allowedToolNames;
+    if (!this.isFrontendSlot(input.slot) || (Array.isArray(override) && !override.includes('image_view'))) return null;
+    return 'Design mockups: if a designer produced images under images/ (check incoming notes or vfs_list images), call image_view on each relevant mockup before implementing, follow its layout and visual direction where the notes do not override it, and name the mockup you viewed in your answer.';
+  }
+
   public hasExecutionCwd(context: Record<string, unknown> | undefined): boolean {
     return typeof context?.['executionCwd'] === 'string' && context['executionCwd'].trim().length > 0;
   }
