@@ -111,8 +111,12 @@ export class ToolImageInputService {
       - estimateToolTokens(ctx.toolMetas) - ctx.prepared.reduce((sum, message) => sum + estimateMessageTokens(message), 0);
     const fit = Math.max(0, Math.min(refs.length, Math.floor(budget / IMAGE_TOKEN_RESERVE)));
     const fitting = fit > 0 ? refs.slice(-fit) : []; // slice(-0) would return every ref
+    const where = `(session ${ctx.sessionId}, turn ${ctx.turnId ?? 'none'})`;
+    const dropped = refs.slice(0, refs.length - fitting.length).map((ref) => ref.path);
+    if (dropped.length > 0) this.logger.warn(`Dropped ${dropped.length} tool image(s) over the context budget ${where}: ${JSON.stringify(dropped)}`);
     const parts = await this.hydrate(ctx.vfsSessionId, fitting);
     if (parts.length === 0) return { extra: [] };
+    this.logger.log(`Attached ${parts.length} tool image(s) to the model request ${where}: ${JSON.stringify(parts.map(({ ref }) => ref.path))}`);
     const label = `${LABEL} Images returned by ${parts.map(({ ref }) => `${ref.toolName} (call ${JSON.stringify(ref.callId)}): ${JSON.stringify(ref.path)}`).join('; ')}. Use them to continue the task.`;
     return {
       extra: [{ role: 'user', syntheticToolImages: true, content: [{ type: 'text', text: label }, ...parts.map(({ part }) => part)] }],

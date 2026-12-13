@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import type { ChatMessage } from '@kalio/types';
 import type { ContextManagedLLMMessage } from '../../common/utils/context-managed-llm-message.util';
@@ -113,6 +114,17 @@ describe('ToolImageInputService', () => {
     provider: 'anthropic', model: 'claude', toolMetas: [], ...extra,
   });
   const providerRejection = new LLMProviderError('LLM_ERROR', '[anthropic] LLM request failed: 400 Bad Request - model does not support images');
+
+  it('logs which tool images reach the model and which the context budget drops (T-11 observability)', async () => {
+    const info = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    await service().svc.prepare(ctx());
+    expect(info).toHaveBeenCalledWith(expect.stringContaining('Attached 1 tool image(s) to the model request (session s, turn t1): ["images/m.png"]'));
+    await service({ window: 1_000 }).svc.prepare(ctx());
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('Dropped 1 tool image(s) over the context budget (session s, turn t1): ["images/m.png"]'));
+    info.mockRestore();
+    warn.mockRestore();
+  });
 
   it('still attaches the image next to a wide same-turn read on a 32k window (T-13 F11)', async () => {
     const { svc } = service({ window: 32_000 });
