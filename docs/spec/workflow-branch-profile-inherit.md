@@ -134,7 +134,11 @@ Persona editor: it still offers `local-direct-default`. Choosing it means "inher
 - Red before the change: P1, P5, the old P7 and E9 (unit, 4 failures), and E6 sqlite (`expected 'local-direct-default' to be 'sol'`). E6 also asserts that runtime resolution gives the host model after reload.
 - After the change: branch specs 25/25, API full suite 8476 pass, tsc and lint clean.
 - Mock E2E on a fresh build: `architecture-coding-review-launch.spec.ts` and `agentflow-goal-guard.spec.ts`, 15/15 pass (P4, P7 and the Goal path unbroken).
-- Still open: a live real-provider check (badge shows the picked model).
+- **Live check, 2026-12-13: PASS.** Built QA stack @f0fc0de9, saved anthropic provider, one `lab_a11y` run launched from the FE with "Anthropic · claude-haiku-5-5" picked. Run `WVMghSy…` completed in about 86 s.
+  - All 5 role personas are unpinned (`local-direct-default`).
+  - Host, root and all 5 branches store `direct-0a5805e2…` (haiku).
+  - Every branch assistant message is attributed `anthropic / claude-haiku-5-5`.
+  - The header and the router badge show haiku. The host Talk view contains no `claude-sonnet-5-5`.
 
 ### 9.1 Original plan
 

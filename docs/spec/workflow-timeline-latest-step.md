@@ -131,4 +131,4 @@ Playwright seeded-run gate (non-blocking gap 7, on the built stack):
   - 5 (pause text kept): pinned in G.
   - 6 (failed variant): H2.
   - 2 (inferred event id) and 3 (repeated visits): recorded as known limits in §3.6.
-  - 7 (Playwright row-specific check): open; it goes into the next built-stack gate.
+  - 7 (Playwright row-specific check): **PASS live, 2026-12-13** (the same `lab_a11y` run as the T-19 check). The Designer paused for HITL (`image_generate`) and then resumed, which is exactly the T-18 scenario. All 6 node rows, Designer included, are `data-status="completed"`, and none is waiting, before and after F5.
