@@ -1116,6 +1116,24 @@ describe('AgentTurnBubble', () => {
     expect(screen.getByTestId('architecture-final-answer')).toHaveTextContent('Compact final body');
   });
 
+  it('T-14: hides the current router pause while the run waits (the timeline shows the wait)', () => {
+    mockMessages.push(makeMsg({
+      id: 'pause-msg',
+      content: '### Router\n\nDesigner paused for human input.',
+      architectureRun: {
+        runId: 'run-1', schemaId: 'lab-accessibility-sprint', status: 'running',
+        trace: [{ speaker: 'router', content: 'Designer paused for human input.', nodeId: 'designer' }],
+        routeHops: [],
+      },
+    }));
+
+    render(<AgentTurnBubble turn={makeTurn([{ kind: 'text', messageId: 'pause-msg' }], false)} toolActivities={[]} />);
+
+    expect(screen.getByTestId('architecture-run-timeline')).toBeInTheDocument();
+    expect(screen.queryByTestId('workflow-trace-router')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('architecture-final-answer')).not.toBeInTheDocument();
+  });
+
   it('hides architecture fallback summary text when the route timeline is present', () => {
     mockMessages.push(makeMsg({
       id: 'summary-msg',
