@@ -99,7 +99,7 @@ async fn agent_loop(mut socket: WebSocket, app: App, id: String) {
                     Some(Ok(Message::Text(text))) if text.len()<=MAX_FRAME => {
                         let Ok(e)=serde_json::from_str::<Envelope>(&text) else {continue};
                         if e.v!=1 || e.instance_id!=id {continue}
-                        if !matches!(e.kind.as_str(),"snapshot"|"session.snapshot"|"approval.result"|"pair.create") {continue}
+                        if !matches!(e.kind.as_str(),"snapshot"|"session.snapshot"|"approval.result"|"pair.create"|"session.created"|"session.message.accepted"|"session.rejected"|"session.createOptions") {continue}
                         if e.kind=="pair.create" {
                             let all=app.0.instances.read().await;
                             if all.get(&id).is_none_or(|i|i.agent_generation!=generation){break}

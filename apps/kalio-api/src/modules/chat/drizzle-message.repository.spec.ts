@@ -22,7 +22,7 @@ describe('DrizzleMessageRepository assistant updates (SQLite)', () => {
     client.exec(`CREATE TABLE messages (
       id TEXT PRIMARY KEY, session_id TEXT NOT NULL, role TEXT NOT NULL,
       content TEXT NOT NULL, turn_id TEXT, prompt_message_id TEXT, thinking TEXT,
-      tool_calls TEXT, tool_call_id TEXT, attachments TEXT, created_at INTEGER NOT NULL
+      tool_calls TEXT, tool_call_id TEXT, attachments TEXT, attribution TEXT, created_at INTEGER NOT NULL
     )`);
     const service = Object.assign(Object.create(DrizzleService.prototype) as DrizzleService,
       { db: createDrizzleDatabase(client, 'node', schema) });
@@ -44,6 +44,21 @@ describe('DrizzleMessageRepository assistant updates (SQLite)', () => {
     }
     const candidates = await repository.loadArchitectureMessageCandidates('run-x', ['session-2']);
     expect(candidates.map(({ id }) => id)).toEqual(records.slice(1).map(({ id }) => id));
+  });
+
+  it('round-trips assistant attribution through history and paged hydration, and omits it for legacy rows', async () => {
+    const attribution = { runtimeKind: 'direct-llm' as const, provider: 'anthropic', model: 'claude-haiku-5-5' };
+    await repository.saveMessage({ ...initial, id: 'legacy', toolCalls: undefined, createdAt: 1 });
+    await repository.saveMessage({ ...initial, id: 'attributed', toolCalls: undefined, attribution, createdAt: 2 });
+    // A later finalization without attribution must not erase the generation-time value.
+    await repository.saveMessage({ ...initial, id: 'attributed', toolCalls: undefined, content: 'final', createdAt: 3 });
+
+    const history = await repository.loadHistory('session-1');
+    expect(history.find((m) => m.id === 'attributed')?.attribution).toEqual(attribution);
+    expect(history.find((m) => m.id === 'legacy')).not.toHaveProperty('attribution');
+    const page = await repository.loadHistoryPage('session-1', { limit: 10 });
+    expect(page.messages.find((m) => m.id === 'attributed')?.attribution).toEqual(attribution);
+    expect(page.messages.find((m) => m.id === 'legacy')).not.toHaveProperty('attribution');
   });
 
   it('persists nonempty thinking, tool result linkage and VFS attachments on insert', async () => {

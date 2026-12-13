@@ -24,7 +24,7 @@ export class ImageEditingService implements ImageEditor {
   }
 
   private async openai(req: ImageEditRequest): Promise<NativeImageResult> {
-    const model = req.model || req.config.editModel || 'gpt-image-1';
+    const model = req.model || req.config.editModel || 'gpt-image-2';
     if (!/^gpt-image-/.test(model) && model !== 'dall-e-2') throw new Error(`Model ${model} does not support OpenAI image editing.`);
     if (!req.references.length) throw new Error('Image editing requires at least one reference image.');
     if (model === 'dall-e-2' && req.references.length !== 1) throw new Error('dall-e-2 editing accepts exactly one reference image.');

@@ -1,6 +1,7 @@
 import { CircleCheck, CircleMinus, Gauge, GitBranch, Route, Workflow } from 'lucide-react';
 import type { ArchitectureChatTraceStep } from '@kalio/types';
 import { MarkdownViewer } from '../../components/markdown/MarkdownViewer';
+import { SessionResponseBadges } from '../../components/SessionResponseBadges';
 
 export function readWorkflowTrace(content: string) {
   const header = /^### (Router|Finalizer)\r?\n(?:\r?\n)?/.exec(content);
@@ -15,9 +16,11 @@ export function readWorkflowTrace(content: string) {
   };
 }
 
-export function WorkflowTraceCard({ trace, output }: {
+export function WorkflowTraceCard({ trace, output, attributionSessionId }: {
   trace: NonNullable<ReturnType<typeof readWorkflowTrace>>;
   output?: ArchitectureChatTraceStep['routerOutput'];
+  /** Branch session whose latest reply produced this router/finalizer step. */
+  attributionSessionId?: string;
 }) {
   const router = trace.kind === 'router';
   const Icon = router ? GitBranch : Workflow;
@@ -42,6 +45,7 @@ export function WorkflowTraceCard({ trace, output }: {
         <Icon size={15} aria-hidden="true" className={router ? 'text-warning' : 'text-primary'} />
         <h3 className="text-sm font-semibold">{router ? 'Router decision' : 'Finalizer'}</h3>
         <span className="rounded border border-base-300 px-1.5 py-0.5 text-[10px] text-base-content/70">Kalio workflow</span>
+        <SessionResponseBadges sessionId={attributionSessionId} latestOnly />
       </header>
       {trace.to && <p className="mt-2 inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-md bg-base-100/70 px-2 py-1 text-xs">
         <Route size={13} aria-hidden="true" /><span className="break-all">{trace.from} → {trace.to}</span>

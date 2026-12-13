@@ -4,6 +4,7 @@ import { useSessionStore } from '../../store/sessionStore';
 import { MarkdownViewer } from '../../components/markdown/MarkdownViewer';
 import type { ChatMessage } from '@kalio/types';
 import { getApiBaseUrl } from '../../services/apiClient';
+import { ResponseModelBadge } from '../../components/ResponseModelBadge';
 
 interface MessageBubbleProps {
   message: ChatMessage;
@@ -100,7 +101,10 @@ export const MessageBubble = memo(function MessageBubble({ message }: MessageBub
   return (
     <div data-testid="message-bubble" data-role="assistant" className="flex justify-start mb-1 w-full">
       <div className="min-w-0 w-full max-w-none">
-        <p className="text-xs text-base-content/50 mb-1 ml-1">Kalio</p>
+        <div className="mb-1 ml-1 flex min-w-0 items-center gap-2">
+          <p className="text-xs text-base-content/50">Kalio</p>
+          <ResponseModelBadge attribution={message.attribution} />
+        </div>
 
         <div className="group relative rounded-xl bg-base-300 text-base-content text-sm px-2.5 py-1.5 flex flex-col gap-1.5 w-full">
           {/* Thinking block */}

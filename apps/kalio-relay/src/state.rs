@@ -1,4 +1,4 @@
-use crate::protocol::Envelope;
+use crate::{commands::RateLimits, protocol::Envelope};
 use rusqlite::Connection;
 use std::{
     collections::HashMap,
@@ -28,6 +28,7 @@ pub(crate) struct Instance {
     pub(crate) watches: HashMap<String, SessionWatch>,
     pub(crate) snapshot: Option<String>,
     pub(crate) offline: bool,
+    pub(crate) limits: RateLimits,
 }
 pub(crate) enum DeviceFrame {
     General(String),

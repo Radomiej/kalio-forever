@@ -405,6 +405,23 @@ describe('estimateArchitectureBudget', () => {
     expect(maxSubagentIterationsInput).toHaveValue(10);
   });
 
+  it('keeps the run modal footer outside the scrollable body so Start run stays reachable', () => {
+    render(<RunConfigHarness />);
+
+    fireEvent.click(screen.getByTestId('architect-run-modal-open'));
+
+    const modalBox = screen.getByTestId('architect-run-modal-box');
+    const body = screen.getByTestId('architect-run-modal-body');
+    const footer = screen.getByTestId('architect-run-modal-footer');
+
+    expect(modalBox).toHaveClass('max-h-[90vh]', 'flex-col');
+    expect(body).toHaveClass('overflow-y-auto', 'flex-1');
+    expect(footer).toHaveClass('shrink-0');
+    expect(body).not.toContainElement(footer);
+    expect(footer).toContainElement(screen.getByTestId('architect-start-run'));
+    expect(body).toContainElement(screen.getByTestId('architect-task-input'));
+  });
+
   it('warns when runtime config is still loading', () => {
     render(
       <ArchitectRunConfig

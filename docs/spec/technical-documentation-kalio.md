@@ -649,6 +649,8 @@ Adresy mają charakter referencyjny. Dokładny kontrakt powinien być weryfikowa
 | `/api/audit-log` | GET/DELETE | Lista i czyszczenie audit logu. |
 | `/api/health` | GET | Healthcheck deploymentu. |
 
+**Image generation, provider `openai` (as-built, 2026-12-12).** Requests to api.openai.com are built by `modules/image/openai-image.helpers.ts`: gpt-image-* receive only `model, prompt, n, size, quality, output_format` (never `width`/`height`/`response_format`); `size` is mapped to the nearest of 1024x1024 / 1536x1024 / 1024x1536 and `quality` to low|medium|high|xhigh|max|auto; dall-e-* receive no `response_format` and the response is parsed as `b64_json` or URL. Selectable models: gpt-image-2.6-flare (default, fast), gpt-image-2.6-sunburst, gpt-image-2.5-flare/-sunburst, gpt-image-2, legacy gpt-image-1/dall-e-3 (static list in `ImageSettingsPanel`; the account's `/v1/models` may not list legacy ones). Routing: with provider `openai`, `image_generate` replaces a non-OpenAI model (flux-*, kling-*) by the configured OpenAI model, else gpt-image-2.6-flare, and returns a `notice`; `ImageGenerationService` itself rejects non-OpenAI models on direct OpenAI with a clear error. `image_edit` default model is gpt-image-2.
+
 ### 6.3. Zasady API
 
 - Identyfikatory sesji nie powinny być zgadywane ani ujawniane w miejscach publicznych.

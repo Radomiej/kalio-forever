@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { createSdkMcpServer, query, tool, type AnyZodRawShape, type SdkMcpToolDefinition } from '@anthropic-ai/claude-agent-sdk';
 import { nanoid } from 'nanoid';
 import { z } from 'zod';
@@ -8,6 +8,8 @@ import type { InternalLLMChunk } from '../chat/interfaces/llm-chunk.types';
 import type { ContextManagedLLMMessage } from '../../common/utils/context-managed-llm-message.util';
 import { resolveClaudeAgentSdkExecutable } from './claude-agent-sdk-executable';
 import { latestPromptImages } from './latest-prompt-images';
+import { ClaudeAuthService } from '../credentials/claude-auth.service';
+import { buildClaudeSubscriptionEnvironment } from '../credentials/claude-auth-env';
 
 type ZodSchema = z.ZodType<unknown>;
 type ZodShape = Record<string, ZodSchema>;
@@ -34,6 +36,14 @@ const CLAUDE_NATIVE_TOOL_NAMES = [
 @Injectable()
 export class ClaudeAgentSdkLLMSource implements ILLMSource {
   private readonly logger = new Logger(ClaudeAgentSdkLLMSource.name);
+
+  constructor(@Optional() private readonly claudeAuth?: ClaudeAuthService) {}
+
+  private claudeEnvironment(): Promise<Record<string, string | undefined>> {
+    return this.claudeAuth
+      ? this.claudeAuth.resolveEnvironment('agent-sdk')
+      : Promise.resolve(buildClaudeSubscriptionEnvironment(process.env));
+  }
 
   async *stream(params: LLMSourceParams): AsyncGenerator<InternalLLMChunk> {
     if (params.toolsDisabled) throw new Error('LLM_TOOLS_DISABLED_UNSUPPORTED');
@@ -130,7 +140,7 @@ export class ClaudeAgentSdkLLMSource implements ILLMSource {
             systemPrompt: buildSystemPrompt(params.messages, providerToolNames),
             tools: providerToolNames,
             mcpServers: { kalio: mcpServer },
-            env: localClaudeEnvironment(),
+            env: await this.claudeEnvironment(),
             ...(claudeExecutable ? { pathToClaudeCodeExecutable: claudeExecutable } : {}),
             ...(params.externalThreadId ? { resume: params.externalThreadId } : {}),
             ...(params.structuredOutput
@@ -380,17 +390,6 @@ function buildSystemPrompt(messages: ContextManagedLLMMessage[], providerToolNam
     'You are running as a local Claude Agent SDK runtime hosted by Kalio.',
     nativeToolsPolicy,
   ].filter(Boolean).join('\n\n');
-}
-
-function localClaudeEnvironment(): Record<string, string | undefined> {
-  return {
-    ...process.env,
-    ANTHROPIC_API_KEY: undefined,
-    ANTHROPIC_AUTH_TOKEN: undefined,
-    CLAUDE_CODE_USE_BEDROCK: undefined,
-    CLAUDE_CODE_USE_VERTEX: undefined,
-    CLAUDE_AGENT_SDK_CLIENT_APP: 'kalio/claude-agent-sdk',
-  };
 }
 
 function normalizeEffort(value: string | undefined): 'low' | 'medium' | 'high' | 'xhigh' | 'max' | undefined {

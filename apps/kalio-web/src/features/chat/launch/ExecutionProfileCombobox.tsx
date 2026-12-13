@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import type { ExecutionProfile } from '@kalio/types';
-import { getDevinCliStatus, resolveDevinCliExecutionProfile } from '../../../services/apiClient';
+import { getDevinCliStatus, resolveDevinCliExecutionProfile, resolveDirectExecutionProfile } from '../../../services/apiClient';
 import { resolveCodexExecutionProfile } from '../../../services/codexModelClient';
 import { useCodexModelChoices } from './useCodexModelChoices';
+import { useApiProviderChoices } from './useApiProviderChoices';
 
 interface Props {
   profiles: ExecutionProfile[];
@@ -30,6 +31,7 @@ export function ExecutionProfileCombobox({ profiles, value, onChange, disabled =
   const selected = availableProfiles.find((profile) => profile.id === value);
   const providers = [...new Set(availableProfiles.map(profile => executionProfileLabel(profile).split(' · ')[0]))].sort();
   const codex = useCodexModelChoices(availableProfiles);
+  const apiChoices = useApiProviderChoices(availableProfiles);
   const loadDevinModels = useCallback(async () => {
     const status = await getDevinCliStatus();
     if (status.modelCatalogStatus === 'ready' && !status.modelCatalogStale) {
@@ -59,14 +61,19 @@ export function ExecutionProfileCombobox({ profiles, value, onChange, disabled =
           ? codex.error ?? 'Models not checked yet'
           : 'Model unavailable. Check the provider connection.' : '',
       authProfileId: undefined as string | undefined,
+      apiCredentialId: undefined as string | undefined,
     }));
     const discoveredOptions = discoveredModels
       .filter((model) => !savedModels.has(model))
-      .map((model) => ({ profile: null, model, label: `Devin CLI · ${model}`, unavailable: '', authProfileId: undefined as string | undefined }));
+      .map((model) => ({ profile: null, model, label: `Devin CLI · ${model}`, unavailable: '', authProfileId: undefined as string | undefined, apiCredentialId: undefined as string | undefined }));
     const codexOptions = Object.entries(codex.catalogs).flatMap(([authProfileId, models]) => (models ?? [])
       .filter(model => !profileOptions.some(option => option.profile.kind === 'codex-app-server'
         && (option.profile.authProfileId || option.profile.id) === authProfileId && option.model === model))
-      .map(model => ({ profile: null, model, label: `Codex · ${model}`, unavailable: '', authProfileId })));
+      .map(model => ({ profile: null, model, label: `Codex · ${model}`, unavailable: '', authProfileId, apiCredentialId: undefined as string | undefined })));
+    const apiOptions = apiChoices.map((choice) => ({
+      profile: null, model: choice.model, label: `${choice.provider} · ${choice.model}`, unavailable: '',
+      authProfileId: undefined as string | undefined, apiCredentialId: choice.credentialId as string | undefined,
+    }));
     const searchRank = (option: (typeof profileOptions)[number] | (typeof discoveredOptions)[number]) => {
       if (!search) return 0;
       const model = option.model.toLowerCase();
@@ -75,12 +82,12 @@ export function ExecutionProfileCombobox({ profiles, value, onChange, disabled =
       if (model.startsWith(search) || label.startsWith(search)) return 1;
       return 2;
     };
-    return [...profileOptions, ...discoveredOptions, ...codexOptions].filter(({ label }) => label.toLowerCase().includes(search)
+    return [...profileOptions, ...discoveredOptions, ...codexOptions, ...apiOptions].filter(({ label }) => label.toLowerCase().includes(search)
       && (!providerFilter || label.startsWith(`${providerFilter} · `)))
     .sort((left, right) => searchRank(left) - searchRank(right)
       || profilePriority(left.profile) - profilePriority(right.profile)
       || left.label.localeCompare(right.label));
-  }, [availableProfiles, discoveredModels, query, providerFilter, codex.catalogs, codex.error]);
+  }, [availableProfiles, discoveredModels, apiChoices, query, providerFilter, codex.catalogs, codex.error]);
 
   const selectOption = async (option: (typeof options)[number]) => {
     if (disabled || resolvingModel || option.unavailable) return;
@@ -93,9 +100,11 @@ export function ExecutionProfileCombobox({ profiles, value, onChange, disabled =
     }
     setResolvingModel(true);
     try {
-      const profile = option.authProfileId
-        ? await resolveCodexExecutionProfile(option.authProfileId, option.model)
-        : await resolveDevinCliExecutionProfile(option.model);
+      const profile = option.apiCredentialId
+        ? await resolveDirectExecutionProfile({ credentialId: option.apiCredentialId, model: option.model })
+        : option.authProfileId
+          ? await resolveCodexExecutionProfile(option.authProfileId, option.model)
+          : await resolveDevinCliExecutionProfile(option.model);
       setResolvedProfiles((current) => current.some((item) => item.id === profile.id) ? current : [...current, profile]);
       onChange(profile.id);
       inputRef.current?.focus();
@@ -176,7 +185,7 @@ export function ExecutionProfileCombobox({ profiles, value, onChange, disabled =
         >
           {options.length > 0 ? options.map((option) => (
             <button
-              key={option.profile?.id ?? `${option.authProfileId ?? 'devin'}:${option.model}`}
+              key={option.profile?.id ?? `${option.apiCredentialId ?? option.authProfileId ?? 'devin'}:${option.model}`}
               type="button"
               role="option"
               aria-selected={option.profile?.id === value}
@@ -197,6 +206,7 @@ export function ExecutionProfileCombobox({ profiles, value, onChange, disabled =
                 {option.unavailable && <span className="mt-0.5 block text-xs text-base-content/60">{option.unavailable}</span>}
               </span>
               <span className="flex shrink-0 flex-col items-end gap-1">
+                {option.apiCredentialId && <span className="badge badge-sm badge-ghost" data-testid="api-provider-badge">API provider</span>}
                 {option.profile?.id === value && <span className="badge badge-sm badge-primary">Selected</span>}
               </span>
             </button>

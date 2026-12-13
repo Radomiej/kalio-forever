@@ -11,6 +11,7 @@ import {
   buildCodexAppServerArgs,
   buildCodexSpawnSpec,
   listConfiguredCodexMcpServers,
+  toCodexLaunchError,
   spawnCodexAppServerProcess,
 } from './codex-app-server-process';
 
@@ -178,6 +179,14 @@ class StdioCodexAppServerConnection implements CodexAppServerConnection {
     cmdAudit?: CmdInvocationAuditService,
   ): Promise<StdioCodexAppServerConnection> {
     const command = options.command ?? (process.platform === 'win32' ? 'codex.cmd' : 'codex');
+    return StdioCodexAppServerConnection.launch(logger, command, options, cmdAudit)
+      .catch((error: unknown) => { throw toCodexLaunchError(error, command); });
+  }
+
+  private static async launch(
+    logger: Logger, command: string, options: { disabledFeatures?: string[]; env?: NodeJS.ProcessEnv; inheritConfiguredMcp?: boolean },
+    cmdAudit?: CmdInvocationAuditService,
+  ): Promise<StdioCodexAppServerConnection> {
     const env = { ...process.env, ...options.env };
     const inheritConfiguredMcp = options.inheritConfiguredMcp
       ?? env['KALIO_CODEX_INHERIT_MCP']?.trim().toLowerCase() === 'true';

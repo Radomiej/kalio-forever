@@ -8,6 +8,7 @@ import type {
 } from '@kalio/types';
 import type { ToolActivity } from '../../store/agentStore';
 import { compactArchitectureTraceContent } from './architectureChatSummary';
+import { SessionResponseBadges } from '../../components/SessionResponseBadges';
 
 export interface SubagentCanvasPreview {
   sessionId: string;
@@ -244,6 +245,7 @@ export function SubagentConversationCard({
         <div className="min-w-0 flex-1">
           <p className="text-sky-300 truncate">{preview.label}</p>
           <p className="text-base-content/50 truncate">{preview.title}</p>
+          <SessionResponseBadges sessionId={preview.sessionId} latestOnly />
         </div>
         <span
           data-testid={`canvas-subagent-status-${preview.sessionId}`}

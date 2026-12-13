@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Loader2, RefreshCw, Check, AlertCircle } from 'lucide-react';
 import type { Credential } from '@kalio/types';
 import { ModelCombobox } from './ModelCombobox';
+import { filterChatModels } from './llm-model-filter';
 import type { ActiveRuntimeConfig, LLMConfigWithSource } from './llm-panel.types';
 import { PROVIDER_LABELS } from './llm-provider-settings';
 import { SettingsRangeField } from './SettingsRangeField';
@@ -71,8 +72,11 @@ export function ModelSettingsSection({
   focusModelInputSignal = 0,
 }: Props) {
   const [models, setModels] = useState<string[]>([]);
+  /** Provider the list really came from (GET /llm/active/models), so the label never disagrees with the options. */
+  const [modelsProvider, setModelsProvider] = useState<string | null>(null);
   const [modelsLoading, setModelsLoading] = useState(false);
   const [modelsError, setModelsError] = useState<string | null>(null);
+  const [showAllModels, setShowAllModels] = useState(false);
   const [selectedModel, setSelectedModel] = useState<string>(activeRuntimeConfig?.model ?? '');
   const [modelSaving, setModelSaving] = useState(false);
   const [modelSaved, setModelSaved] = useState(false);
@@ -119,8 +123,9 @@ export function ModelSettingsSection({
     setModelsLoading(true);
     setModelsError(null);
     try {
-      const { models: list } = await apiFetch<{ models: string[] }>('/llm/active/models');
+      const { models: list, provider } = await apiFetch<{ models: string[]; provider?: string }>('/llm/active/models');
       setModels(list);
+      setModelsProvider(provider ?? null);
     } catch (e) {
       setModelsError(e instanceof Error ? e.message : 'Failed to load models');
     } finally {
@@ -131,6 +136,12 @@ export function ModelSettingsSection({
   useEffect(() => {
     void fetchModels();
   }, [fetchModels]);
+
+  const visibleModels = useMemo(
+    () => filterChatModels(models, showAllModels, activeRuntimeConfig?.model),
+    [models, showAllModels, activeRuntimeConfig?.model],
+  );
+  const hiddenModelCount = models.length - visibleModels.length;
 
   const handleModelSave = async () => {
     if (!activeRuntimeConfig || !selectedModel) return;
@@ -298,7 +309,7 @@ export function ModelSettingsSection({
               <div className="flex-1">
                 <ModelCombobox
                   value={selectedModel}
-                  options={models}
+                  options={visibleModels}
                   onChange={(v) => { setSelectedModel(v); setModelSaved(false); }}
                   loading={modelsLoading}
                   placeholder="e.g. gpt-4o-mini"
@@ -306,6 +317,22 @@ export function ModelSettingsSection({
                   aria-label="Active model"
                   data-testid="model-selector"
                 />
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-base-content/60">
+                  <span data-testid="model-source-provider">
+                    Models from: {PROVIDER_LABELS[modelsProvider ?? activeRuntimeConfig.provider] ?? modelsProvider ?? activeRuntimeConfig.provider}
+                  </span>
+                  <label className="flex cursor-pointer items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      className="checkbox checkbox-xs"
+                      checked={showAllModels}
+                      onChange={(event) => setShowAllModels(event.target.checked)}
+                      data-testid="model-show-all"
+                    />
+                    Show all models
+                    {!showAllModels && hiddenModelCount > 0 ? ` (${hiddenModelCount} hidden: image, audio, embedding, ...)` : ''}
+                  </label>
+                </div>
                 {modelsError && (
                   <p className="text-xs text-error mt-1 flex items-center gap-1">
                     <AlertCircle size={11} /> {modelsError}

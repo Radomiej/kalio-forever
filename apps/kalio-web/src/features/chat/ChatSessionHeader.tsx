@@ -10,6 +10,8 @@ import type { TalkView } from '../../App.types';
 import { ProjectPicker } from '../projects/ProjectPicker';
 import { TalkViewSwitcher } from './TalkViewSwitcher';
 import { resolveArchitectureLabel } from './chatSessionLabels';
+import { ResponseModelBadge } from '../../components/ResponseModelBadge';
+import { latestResponseAttribution } from '../../components/responseAttribution';
 
 interface ChatSessionHeaderProps {
   activeContext: { systemPrompt: string | null; activeToolNames: string[] };
@@ -74,6 +76,9 @@ export function ChatSessionHeader({
       <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1">
         {sidebarExpand}
         <span className="min-w-0 truncate text-sm font-medium" data-testid="chat-session-title">{activeSession.title}</span>
+        {activeSession.kind && activeSession.kind !== 'chat' && (
+          <ResponseModelBadge attribution={latestResponseAttribution(messages)} />
+        )}
         {architectureLabel && (
           <span
             className="max-w-full min-w-0 truncate rounded border border-sky-500/25 bg-sky-500/10 px-2 py-0.5 text-[10px] font-medium text-sky-200"

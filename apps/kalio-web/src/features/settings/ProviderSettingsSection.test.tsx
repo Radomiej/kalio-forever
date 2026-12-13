@@ -33,12 +33,14 @@ describe('ProviderSettingsSection', () => {
         normalizedApiKey={undefined}
         testState="idle"
         testError={null}
+        testChecks={null}
         emptyStateMessage="No credentials configured. Runtime currently uses the env fallback."
         onActivate={vi.fn()}
         onRemove={vi.fn()}
         onUseEnvFallback={onUseEnvFallback}
         onShowAdd={vi.fn()}
         onCancelAdd={vi.fn()}
+        onSaveOnly={vi.fn()}
         onSubmit={vi.fn()}
         onProviderTypeChange={vi.fn()}
         onNameChange={vi.fn()}
@@ -71,12 +73,14 @@ describe('ProviderSettingsSection', () => {
         normalizedApiKey={undefined}
         testState="idle"
         testError={null}
+        testChecks={null}
         emptyStateMessage="No providers configured."
         onActivate={vi.fn()}
         onRemove={vi.fn()}
         onUseEnvFallback={vi.fn()}
         onShowAdd={vi.fn()}
         onCancelAdd={vi.fn()}
+        onSaveOnly={vi.fn()}
         onSubmit={vi.fn()}
         onProviderTypeChange={vi.fn()}
         onNameChange={vi.fn()}
@@ -87,7 +91,9 @@ describe('ProviderSettingsSection', () => {
       />,
     );
 
-    expect(screen.getByRole('button', { name: 'Add Provider' })).toHaveClass('btn-primary');
-    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveClass('btn-error');
+    expect(screen.getByRole('button', { name: 'Save and use' })).toHaveClass('btn-primary');
+    expect(screen.getByRole('button', { name: 'Save only' })).toHaveAttribute('data-testid', 'add-provider-submit');
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveClass('btn-ghost');
+    expect(screen.getByRole('button', { name: 'Cancel' })).not.toHaveClass('btn-error');
   });
 });

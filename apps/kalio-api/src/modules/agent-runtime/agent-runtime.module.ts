@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { EXECUTION_PROFILE_LOOKUP, NATIVE_IMAGE_GENERATOR, type ExecutionProfileLookupPort } from '@kalio/types';
+import { EXECUTION_PROFILE_LOOKUP, NATIVE_IMAGE_GENERATOR, REMOTE_LAUNCH_PROFILE_PORT, type ExecutionProfileLookupPort } from '@kalio/types';
 import { CodexImageGenerationService } from './codex-image-generation.service';
 import { DatabaseModule } from '../../database/database.module';
 import { CLIAgentModule } from '../cli-agent/cli-agent.module';
@@ -29,6 +29,7 @@ import { DevinNativeToolsPolicyService } from './devin-native-tools-policy.servi
 import { KalioMcpBridgeContextModule } from '../../common/kalio-mcp-bridge-context.module';
 import { AuditModule } from '../chat/audit.module';
 import { DefaultExecutionProfileService } from './default-execution-profile.service';
+import { RemoteLaunchProfileAdapter } from './remote-launch.profile-adapter';
 import { DefaultExecutionProfileController } from './default-execution-profile.controller';
 import { resolveExecutionProfileId } from './execution-profile.utils';
 
@@ -47,7 +48,7 @@ export const executionProfileLookupProvider = {
   controllers: [CodexNativeBoundarySettingsController, DefaultExecutionProfileController, ExecutionProfileController, NativeCliIntegrationController, DevinIntegrationController, DevinCliIntegrationController],
   // Cross-module readers consume the shared identity port, not this service class.
   // Hydrates the synchronous native boundary policy before the API accepts requests.
-  providers: [CodexNativeBoundarySettingsService, CodexImageGenerationService, { provide: NATIVE_IMAGE_GENERATOR, useExisting: CodexImageGenerationService }, executionProfileLookupProvider, DefaultExecutionProfileService, ExecutionProfileService, CodexAppServerHost, CodexAppServerLLMSource, ClaudeAgentSdkLLMSource, DevinApiClient, DevinApiLLMSource, DevinAcpHostRegistry, DevinCliModelCatalogService, DevinCliCommandQueueService, DevinCliProbeService, DevinCliAcpLLMSource, DevinCliPrintLLMSource, DevinPrintRunner, NativeApprovalService, CodexMcpPolicyService, DevinNativeToolsPolicyService],
-  exports: [NATIVE_IMAGE_GENERATOR, EXECUTION_PROFILE_LOOKUP, DefaultExecutionProfileService, ExecutionProfileService, CodexAppServerHost, CodexAppServerLLMSource, ClaudeAgentSdkLLMSource, DevinApiClient, DevinApiLLMSource, DevinAcpHostRegistry, DevinCliModelCatalogService, DevinCliAcpLLMSource, DevinCliPrintLLMSource, NativeApprovalService, CodexMcpPolicyService, DevinNativeToolsPolicyService],
+  providers: [CodexNativeBoundarySettingsService, CodexImageGenerationService, { provide: NATIVE_IMAGE_GENERATOR, useExisting: CodexImageGenerationService }, executionProfileLookupProvider, RemoteLaunchProfileAdapter, { provide: REMOTE_LAUNCH_PROFILE_PORT, useExisting: RemoteLaunchProfileAdapter }, DefaultExecutionProfileService, ExecutionProfileService, CodexAppServerHost, CodexAppServerLLMSource, ClaudeAgentSdkLLMSource, DevinApiClient, DevinApiLLMSource, DevinAcpHostRegistry, DevinCliModelCatalogService, DevinCliCommandQueueService, DevinCliProbeService, DevinCliAcpLLMSource, DevinCliPrintLLMSource, DevinPrintRunner, NativeApprovalService, CodexMcpPolicyService, DevinNativeToolsPolicyService],
+  exports: [NATIVE_IMAGE_GENERATOR, EXECUTION_PROFILE_LOOKUP, REMOTE_LAUNCH_PROFILE_PORT, DefaultExecutionProfileService, ExecutionProfileService, CodexAppServerHost, CodexAppServerLLMSource, ClaudeAgentSdkLLMSource, DevinApiClient, DevinApiLLMSource, DevinAcpHostRegistry, DevinCliModelCatalogService, DevinCliAcpLLMSource, DevinCliPrintLLMSource, NativeApprovalService, CodexMcpPolicyService, DevinNativeToolsPolicyService],
 })
 export class AgentRuntimeModule {}

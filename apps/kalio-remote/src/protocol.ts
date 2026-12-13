@@ -57,3 +57,37 @@ export function parseSession(value: unknown): SessionSnapshot | null {
   }
   model.graph={available:true,runId:graph.runId,nodes,edges}; return model;
 }
+
+export type LaunchOption = { id: string; label: string };
+export type CreateOptions = {
+  personas: Array<LaunchOption & { executionProfileId?: string }>; workflows: LaunchOption[]; projects: LaunchOption[];
+  executionProfiles: LaunchOption[]; defaults: { personaId: string; projectId: string; executionProfileId: string | null };
+};
+export type CreateInput = { mode: 'chat' | 'workflow'; prompt: string; title?: string; personaId?: string; workflowId?: string; projectId?: string; executionProfileId?: string };
+function options(value: unknown, withProfile = false): CreateOptions['personas'] | null {
+  if (!Array.isArray(value)) return null;
+  const result: CreateOptions['personas'] = [];
+  for (const item of value) {
+    if (!isRecord(item) || typeof item.id !== 'string' || typeof item.label !== 'string') return null;
+    result.push({ id: item.id, label: item.label, ...(withProfile && typeof item.executionProfileId === 'string' ? { executionProfileId: item.executionProfileId } : {}) });
+  }
+  return result;
+}
+export function parseCreateOptions(value: unknown): CreateOptions | null {
+  if (!isRecord(value) || !isRecord(value.defaults) || typeof value.defaults.personaId !== 'string' || typeof value.defaults.projectId !== 'string') return null;
+  const personas = options(value.personas, true), workflows = options(value.workflows), projects = options(value.projects), executionProfiles = options(value.executionProfiles);
+  if (!personas || !workflows || !projects || !executionProfiles) return null;
+  const profile = value.defaults.executionProfileId;
+  return { personas, workflows, projects, executionProfiles,
+    defaults: { personaId: value.defaults.personaId, projectId: value.defaults.projectId, executionProfileId: typeof profile === 'string' ? profile : null } };
+}
+const rejectionMessages: Record<string, string> = {
+  invalid_prompt: 'Wpisz treść wiadomości.', prompt_too_long: 'Wiadomość jest za długa (maks. 8 KiB).', invalid_title: 'Nieprawidłowy tytuł.',
+  invalid_mode: 'Nieprawidłowy tryb.', invalid_option: 'Nieprawidłowy wybór.', invalid_session: 'Nieprawidłowa sesja.',
+  unknown_persona: 'Ta persona nie jest już dostępna. Odśwież opcje.', unknown_workflow: 'Ten workflow nie jest już dostępny. Odśwież opcje.',
+  unknown_project: 'Ten projekt nie jest już dostępny. Odśwież opcje.', unknown_profile: 'Ten dostawca lub model nie jest już dostępny. Odśwież opcje.',
+  profile_required: 'Wybierz dostawcę i model.', rate_limited: 'Zbyt wiele prób. Spróbuj ponownie za minutę.',
+  session_not_found: 'Nie znaleziono sesji.', session_busy: 'Sesja jest zajęta.', instance_offline: 'Kalio jest niedostępne.',
+  relay_busy: 'Relay jest zajęty. Spróbuj ponownie.', launch_failed: 'Nie udało się uruchomić czatu w Kalio.',
+};
+export function describeRejection(reason: string): string { return rejectionMessages[reason] ?? 'Kalio odrzuciło polecenie: ' + reason; }

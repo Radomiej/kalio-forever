@@ -4,6 +4,7 @@ import type { DevinCliStatus } from '../../services/apiClient';
 import { DevinCliIntegrationCard, type DevinCliSettings, type DevinNativeToolsPolicy } from './DevinCliIntegrationCard';
 import { NativeIntegrationResetDialog } from './NativeIntegrationResetDialog';
 import { CodexWindowsReadModeSetting } from './CodexWindowsReadModeSetting';
+import { ClaudeAuthModeSetting } from './ClaudeAuthModeSetting';
 
 type NativeCliIntegrationStatus = {
   id: string;
@@ -340,6 +341,7 @@ export function NativeCliIntegrationsPanel() {
               </summary>
               <div className="flex flex-col gap-2 border-t border-base-300 p-3">
                 {group.provider === 'codex' && <CodexWindowsReadModeSetting />}
+                {group.provider === 'claude' && <ClaudeAuthModeSetting />}
           {group.items.map((integration) => {
             const checkAction = `${integration.authProfileId}:check` as IntegrationAction;
             const resetAction = `${integration.authProfileId}:reset` as IntegrationAction;

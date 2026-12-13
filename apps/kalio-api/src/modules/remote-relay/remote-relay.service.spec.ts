@@ -15,9 +15,10 @@ class FakeWebSocket {
   emit(type: string, event: { data?: unknown } = {}): void { this.listeners.get(type)?.(event); }
 }
 function createService() {
-  const chat = { snapshot: vi.fn().mockResolvedValue({ sessions: [], approvals: [] }), session: vi.fn().mockResolvedValue(null), decide: vi.fn() };
+  const chat = { snapshot: vi.fn().mockResolvedValue({ sessions: [], approvals: [] }), session: vi.fn().mockResolvedValue(null), decide: vi.fn(), submitPrompt: vi.fn() };
   const architecture = { getGraph: vi.fn().mockResolvedValue(null) };
-  return { service: new RemoteRelayService(chat as never, architecture as never), chat };
+  const launch = { options: vi.fn(), create: vi.fn() };
+  return { service: new RemoteRelayService(chat as never, architecture as never, launch as never), chat };
 }
 function internal(service: RemoteRelayService): {
   receive(data: unknown): Promise<void>;
@@ -58,6 +59,23 @@ describe('RemoteRelayService protocol lifecycle', () => {
     vi.stubEnv('KALIO_REMOTE_RELAY_INSTANCE_ID', 'qa-host');
     const { service } = createService();
     await expect(service.snapshot()).resolves.toMatchObject({ instance: { id: 'qa-host', name: hostname() } });
+  });
+
+  it('accepts 1 or true (case-insensitive) as the enabled flag and rejects other values', () => {
+    vi.stubEnv('KALIO_REMOTE_RELAY_ENABLED', 'true');
+    vi.stubEnv('KALIO_REMOTE_RELAY_INSTANCE_ID', 'instance-1');
+    vi.stubEnv('KALIO_REMOTE_RELAY_TOKEN', 'a'.repeat(64));
+    vi.stubEnv('KALIO_REMOTE_RELAY_URL', 'ws://127.0.0.1:1/v1/agent/instance-1');
+    const sockets: FakeWebSocket[] = [];
+    vi.stubGlobal('WebSocket', class extends FakeWebSocket { constructor() { super(); sockets.push(this); } });
+    for (const [value, connects] of [['1', true], [' TRUE ', true], ['yes', false], ['0', false], ['', false]] as const) {
+      sockets.length = 0;
+      vi.stubEnv('KALIO_REMOTE_RELAY_ENABLED', value);
+      const { service } = createService();
+      service.onModuleInit();
+      expect(sockets.length > 0, value).toBe(connects);
+      service.onModuleDestroy();
+    }
   });
 
   it('stays disconnected when the feature flag is disabled', () => {
@@ -256,4 +274,27 @@ describe('RemoteRelayService protocol lifecycle', () => {
     expect(newSocket.sent.map((frame) => (JSON.parse(frame) as { type: string }).type)).toEqual(['snapshot']);
   });
 
+  it('survives a failed connect while the relay is down and schedules a reconnect', async () => {
+    vi.useFakeTimers();
+    vi.stubEnv('KALIO_REMOTE_RELAY_ENABLED', 'true');
+    vi.stubEnv('KALIO_REMOTE_RELAY_INSTANCE_ID', 'instance-1');
+    vi.stubEnv('KALIO_REMOTE_RELAY_INSTANCE_NAME', 'Kalio');
+    vi.stubEnv('KALIO_REMOTE_RELAY_TOKEN', 'a'.repeat(64));
+    vi.stubEnv('KALIO_REMOTE_RELAY_URL', 'ws://127.0.0.1:1/v1/agent/instance-1');
+    const sockets: FakeWebSocket[] = [];
+    // Mirrors Node/undici: a refused connect fires only 'error' (no 'close'), and close() while
+    // CONNECTING fires 'error' again.
+    vi.stubGlobal('WebSocket', class extends FakeWebSocket {
+      override readyState = 0;
+      constructor() { super(); sockets.push(this); }
+      override close(): void { if (this.readyState === 0) this.emit('error'); this.readyState = 3; }
+    });
+    const { service } = createService();
+    service.onModuleInit();
+    expect(() => sockets[0]!.emit('error')).not.toThrow();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(sockets).toHaveLength(2);
+    expect(() => sockets[1]!.emit('error')).not.toThrow();
+    service.onModuleDestroy();
+  });
 });

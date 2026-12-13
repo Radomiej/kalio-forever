@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { createChunkActions, mergeThinkingSnapshots } from './sessionStore.chunks';
-import type { AgentRunContext, ChatSession, ChatMessage, ID, RAAppLaunchIntent } from '@kalio/types';
+import type { AgentRunContext, ChatSession, ChatMessage, ID, RAAppLaunchIntent, ResponseAttribution } from '@kalio/types';
 import type { SessionHistoryMeta } from '../features/chat/sessionHistoryApi';
 import { useAgentStore } from './agentStore';
 import type { AgentTurn, AgentTurnItem } from './sessionStore.helpers';
@@ -47,7 +47,7 @@ export interface SessionState {
   setMessages: (messages: ChatMessage[], sessionId?: string | null) => void;
   setSessionHistoryMeta: (sessionId: string | null, meta: SessionHistoryMeta | null) => void;
   addMessage: (message: ChatMessage) => void;
-  appendChunk: (messageId: string, delta: string, thinking?: boolean, chunkSessionId?: string) => void;
+  appendChunk: (messageId: string, delta: string, thinking?: boolean, chunkSessionId?: string, attribution?: ResponseAttribution) => void;
   finalizeChunk: (messageId: string) => void;
   clearPendingChunks: (sessionId?: string | null) => void;
   flushThinkingChunks: (sessionId?: string | null) => void;

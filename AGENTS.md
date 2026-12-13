@@ -181,7 +181,7 @@ Boris Cherny (creator of Claude Code) keeps his team's file around 100 lines. Un
 - Windows user install: `scripts/install.ps1` → per-user Startup shortcut after sign-in; `-NoAutostart` saves `data/autostart-disabled`, `-EnableAutostart` re-enables
 - Release version sync: `node scripts/bump-version.mjs <MAJOR.MINOR.PATCH>` or `node scripts/bump-version.mjs --check`
 
-Full local workflow: `docs/spec/local-dev-guide.md`. User install: `docs/quickstart-user.md`.
+Full local workflow: `docs/spec/local-dev-guide.md`. User install: `docs/quickstart-user.md`. Agent fast start (Linux/cloud stack, where-to-look table, test ladder): `docs/spec/agent-testing-guide.md`.
 
 Prefer single-file or single-test runs during iteration. Full suites are for the final verification pass.
 
@@ -279,6 +279,11 @@ When the user corrects your approach, append a one-line rule here before ending 
 - Keep mutation-test sandbox copies outside application roots (for example root `outputs/`); Git-ignored app `.tmp/` copies can still be discovered as tests by Vitest. Quarantine verified copies before final gates.
 - Embeddings settings must derive model identity in the backend and show the selected model, actual readiness and reindex need; never require users to enter digest or provider-scope fields.
 - Do not push changes directly to `main` except an explicitly approved urgent CI repair. Rebase feature branches onto the latest `origin/main`, resolve conflicts, review the complete diff for secrets and unintended changes, verify required tests/CI, then push and open a PR; leave the PR open for user approval and never merge it without explicit confirmation.
+- Never install with `pnpm install --ignore-scripts`; it leaves `better-sqlite3` without a native binding. Recover with `pnpm rebuild`.
+- To test saved providers on a QA stack, start it without `--force-env-llm`; with it the UI shows the saved provider as active while the backend keeps the env provider. Confirm with `GET /api/llm/config` (`source: db`).
+- A green provider "Test" only proves key + endpoint; prove a provider with a real chat turn (tools are always sent). OpenAI gpt-6.x rejects tools on `/v1/chat/completions` unless `reasoning_effort: none` (Terra/Luna only); Sol/Astra need `/v1/responses`.
+- Structured-output schemas sent to Anthropic must not use `minimum`/`maximum` on numbers or `maxItems` on arrays; express limits in instructions and validate after parsing. Treat a non-`end_turn` stop as invalid output, even with strict schemas.
+- Before calling an exploration result final, grep the whole `apps/*/src` tree; a scoped grep missed an existing sort in `credentials/` and produced a false "not implemented".
 - Before declaring a PR blocked only on approval, enumerate and validate its inline review threads as well as review submissions; a green CI or a short review summary does not close unresolved findings.
 
 ---

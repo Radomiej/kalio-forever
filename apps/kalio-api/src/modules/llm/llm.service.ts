@@ -8,6 +8,7 @@ import { TimeoutSettingsService } from '../credentials/timeout-settings.service'
 import type { ContextManagedLLMMessage } from '../../common/utils/context-managed-llm-message.util';
 import { assertDirectLLMConfig } from './direct-llm-config';
 import { ProviderStreamLimiterService } from './provider-stream-limiter.service';
+import { isLocalLlmProvider } from '../../common/utils/local-llm-provider.util';
 
 export type { ILLMProvider, StreamChatOptions, LLMToolDef } from './llm.types';
 
@@ -186,11 +187,38 @@ export class LLMService {
     return { ...active.config, model: profile.model || active.config.model };
   }
 
-  async getActiveModels(): Promise<string[]> {
+  /**
+   * Models of the EFFECTIVE provider (the one `getConfig()` reports), tagged with that provider so callers
+   * never present one provider's list under another provider's name.
+   */
+  async getActiveModelsWithProvider(): Promise<{ models: string[]; provider: string; source: 'db' | 'env' }> {
     const dbConfig = this.forceEnvLlm ? null : await this.credentialsService.getActiveProviderConfig();
     const config = dbConfig ?? await this.getEffectiveEnvConfig();
-    if (!config.model && config.provider !== 'mock') return [];
-    return this.credentialsService.getModelsForProviderConfig(config);
+    const source = dbConfig ? 'db' : 'env';
+    if (!config.model && config.provider !== 'mock') return { models: [], provider: config.provider, source };
+    const models = await this.credentialsService.getModelsForProviderConfig(config);
+    return { models, provider: config.provider, source };
+  }
+
+  async getActiveModels(): Promise<string[]> {
+    return (await this.getActiveModelsWithProvider()).models;
+  }
+
+  /**
+   * The environment-configured provider, independent of whether a saved credential currently overrides it.
+   * Never exposes the key; `available` means the server could actually use it if selected.
+   */
+  async getEnvDefault(): Promise<{ provider: string; model: string; baseUrl: string; available: boolean }> {
+    const env = await this.getEffectiveEnvConfig();
+    const isMock = env.provider === 'mock';
+    const usable = isMock
+      || (env.model.length > 0 && (env.apiKey.length > 0 || isLocalLlmProvider(env.provider, env.baseUrl)));
+    return {
+      provider: env.provider,
+      model: env.model,
+      baseUrl: this.normalizeEnvDisplayValue(env.baseUrl),
+      available: usable,
+    };
   }
 
   async updateActiveModel(model: string): Promise<LLMConfig & { source: 'db' | 'env' }> {

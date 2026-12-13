@@ -15,14 +15,20 @@ Relay URLs must use HTTPS/WSS except loopback addresses used for local developme
 
 ## Add a Kalio host
 
-1. Use a Kalio build with `RemoteRelayModule`. Set `KALIO_REMOTE_RELAY_ENABLED=true`, choose a distinct `KALIO_REMOTE_RELAY_INSTANCE_ID`, generate a high-entropy `KALIO_REMOTE_RELAY_TOKEN`, and set `KALIO_REMOTE_RELAY_URL` to `wss://kalio-remote.nekko.software/v1/agent/<instance-id>`. Use a private env file or secret store. Without `KALIO_REMOTE_RELAY_INSTANCE_NAME`, the host reports its computer name.
+1. Use a Kalio build with `RemoteRelayModule`. Set `KALIO_REMOTE_RELAY_ENABLED=true` (`1` is also accepted), choose a distinct `KALIO_REMOTE_RELAY_INSTANCE_ID`, generate a high-entropy `KALIO_REMOTE_RELAY_TOKEN`, and set `KALIO_REMOTE_RELAY_URL` to `wss://kalio-remote.nekko.software/v1/agent/<instance-id>`. Use a private env file or secret store. Without `KALIO_REMOTE_RELAY_INSTANCE_NAME`, the host reports its computer name.
 2. Add that instance ID and the SHA-256 hex digest of its token to the Relay's `KALIO_RELAY_AGENTS_JSON`. Preserve all existing entries, then recreate the Relay service. Restart the host with its new env. The Relay never needs the raw host token in its config.
 3. On the host, call `POST /api/remote-relay/pairing` on loopback with the host's `KALIO_CONTROL_PLANE_TOKEN` in the bearer header. Paste the code into **Menu Remote → Połącz instancję** on Android with the HTTPS Relay address. The one-use code expires after two minutes. Pair each host separately.
 4. Check the host name and online status in the menu. To change only the label on your phone, select the host and choose **Zmień nazwę instancji**.
 
 This deployment uses TLS through Cloudflare. The Relay can read message contents, so use only test data on the public QA stack until end-to-end payload encryption is implemented. The Android vault protects data at rest on the phone and does not change that transport boundary.
 
+## New chat
+**Nowy czat** on the Sessions screen opens a compose sheet with the same choices as the local New Chat screen: Tryb czatu / Tryb workflow, Persona (chat) or Workflow, Projekt, Dostawca i model and the message. Options come from the connected Kalio (`session.createOptions`) and the defaults match the web; a persona's recommended provider is preselected. On send, Kalio creates the session and the app opens its thread, which streams like any other. The button is disabled with an explanation while the instance is offline, the message is limited to 8 KiB, and Kalio allows 6 new chats per device per minute; failures show as a message in the sheet and a notice. Prompts run through Kalio's normal pipeline, so tool confirmations still appear under **Zgody**. 
+
+## Follow-up messages
+An open thread has a composer at the bottom (textarea plus **Wyślij**). It calls `RelayClient.sendMessage` (`session.message`): the text is trimmed, must be non-empty and at most 8 KiB UTF-8, and the control is disabled with a hint while the instance is offline, in demo mode or while a send is in flight. On `session.message.accepted` the input clears; on `session.rejected` (or a timeout) the reason shows inline and the text is kept. The user message and the assistant reply arrive through the normal session watch refresh, not through the send reply. Kalio allows 20 follow-ups per device per minute, and a message sent during a running turn queues behind it like on the web.
+
 ## Safety
-This app is read-only for sessions and execution graphs. Approval decisions are single, explicit actions with the displayed arguments, revision, and digest. A request only displays as settled after the relay reports an authoritative approval result. Stale or offline snapshots disable decisions. There are no chat commands, editing, deletion, always-allow, or bulk approval controls.
+This app does not edit sessions or execution graphs and cannot run tools directly. Approval decisions are single, explicit actions with the displayed arguments, revision, and digest. A request only displays as settled after the relay reports an authoritative approval result. Stale or offline snapshots disable decisions. The only commands besides decisions are starting a new chat and sending a follow-up message in an open thread; there is no editing, deletion, always-allow, or bulk approval control.
 
 A clearly labeled local preview fixture is available to inspect the interface. It does not make network calls or approve anything.

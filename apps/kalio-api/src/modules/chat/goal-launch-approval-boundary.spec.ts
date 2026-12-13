@@ -36,7 +36,7 @@ async function fixture(duplicate: boolean) {
     queued_payload TEXT,queued_at INTEGER,queue_claimed_at INTEGER,queue_cancelled_at INTEGER,outcome TEXT,
     started_at INTEGER,updated_at INTEGER,last_heartbeat_at INTEGER,completed_at INTEGER);
     CREATE TABLE messages (id TEXT PRIMARY KEY,session_id TEXT,role TEXT,content TEXT,turn_id TEXT,prompt_message_id TEXT,
-    thinking TEXT,tool_calls TEXT,tool_call_id TEXT,attachments TEXT,created_at INTEGER);
+    thinking TEXT,tool_calls TEXT,tool_call_id TEXT,attachments TEXT, attribution TEXT, created_at INTEGER);
     CREATE TABLE hitl_requests (id TEXT PRIMARY KEY,kind TEXT,status TEXT DEFAULT 'pending',session_id TEXT,turn_id TEXT,
     run_id TEXT,tool_call_id TEXT,payload TEXT,continuation TEXT,outcome TEXT,revision INTEGER DEFAULT 1,
     created_at INTEGER,updated_at INTEGER,resolved_at INTEGER);`);

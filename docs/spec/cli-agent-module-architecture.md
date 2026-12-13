@@ -217,6 +217,14 @@ Gemini-specific execution notes:
 
 ---
 
+## Claude authentication mode (as built, 2026-12-12)
+
+Both Claude runtimes (Agent SDK `ClaudeAgentSdkLLMSource`, Claude Code CLI via `CLIAgentService.run` for agent `claude`) resolve their process environment through `ClaudeAuthService` (`modules/credentials/claude-auth.service.ts`, pure builders in `claude-auth-env.ts`). The mode is one global app setting `claude.authMode` (`app_settings`), edited via `GET/PATCH /api/runtime/claude-auth/settings` (`{ mode: 'subscription' | 'apiKey', hasAnthropicCredential }`) and the "Authentication" select in Settings -> Agent runtimes -> Claude Code.
+
+- `subscription` (default): unchanged. The SDK strips `ANTHROPIC_API_KEY`/`ANTHROPIC_AUTH_TOKEN`/Bedrock/Vertex and uses the local Claude login; the CLI inherits `process.env`.
+- `apiKey`: uses the active credential if its provider is `anthropic`, otherwise the newest saved Anthropic credential (decrypted by `CredentialsService`). Env: `ANTHROPIC_API_KEY` = key; `ANTHROPIC_BASE_URL` = credential base URL with trailing `/v1` stripped (Claude Code appends `/v1/messages` itself), default `https://api.anthropic.com`, always set so an ambient gateway URL is never inherited; `ANTHROPIC_AUTH_TOKEN`, `CLAUDE_CODE_OAUTH_TOKEN`, Bedrock/Vertex/Foundry flags cleared; `CLAUDE_CONFIG_DIR` = `<dir of DATABASE_PATH>/claude-config` (created on demand, isolated from `~/.claude`). The key is never logged. With no saved Anthropic credential the run fails before spawning with `ClaudeApiKeyMissingError` (message points to Settings -> Providers).
+- The setting is read at run start, so a change applies to the next run, not to a running turn.
+
 ## Windows Notes
 
 Copilot CLI and Codex CLI install as `.cmd` shims on Windows when installed via npm. Using `spawn` with `shell: false` and `cmd /c <tool> [args]` ensures:

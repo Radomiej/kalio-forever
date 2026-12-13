@@ -63,7 +63,7 @@ function createTables(client: Database.Database): void {
     CREATE TABLE messages (
       id TEXT PRIMARY KEY, session_id TEXT NOT NULL, role TEXT NOT NULL, content TEXT NOT NULL,
       turn_id TEXT, prompt_message_id TEXT, thinking TEXT, tool_calls TEXT, tool_call_id TEXT,
-      attachments TEXT, created_at INTEGER NOT NULL
+      attachments TEXT, attribution TEXT, created_at INTEGER NOT NULL
     );
     CREATE TABLE chat_runs (
       id TEXT PRIMARY KEY, session_id TEXT NOT NULL, turn_id TEXT NOT NULL, phase TEXT NOT NULL,

@@ -4,6 +4,16 @@ import { FinalAnswerCard, parseFinalAnswer } from './FinalAnswerCard';
 import { WorkflowTraceCard } from './WorkflowTraceCard';
 
 describe('workflow final answer', () => {
+  it('shows the recorded model on the final answer and on a router decision, and nothing for legacy data', () => {
+    const attribution = { runtimeKind: 'direct-llm' as const, provider: 'anthropic', model: 'claude-haiku-5-5' };
+    const content = JSON.stringify({ status: 'accepted', blockingReason: null, evidence: [], answer: 'Done.' });
+    const { rerender } = render(<FinalAnswerCard sessionId="session" content={content} attribution={attribution} />);
+    expect(screen.getByTestId('response-model-badge')).toHaveTextContent('Anthropic · claude-haiku-5-5');
+    rerender(<FinalAnswerCard sessionId="session" content={content} />);
+    expect(screen.queryByTestId('response-model-badge')).toBeNull();
+    rerender(<WorkflowTraceCard trace={{ kind: 'finalizer', from: undefined, to: undefined, body: 'x' }} />);
+    expect(screen.queryByTestId('response-model-badge')).toBeNull();
+  });
   it('separates fields from a saved router summary and keeps a zero count', () => {
     render(<WorkflowTraceCard trace={{ kind: 'router', from: 'agent', to: 'qa',
       body: 'Orchestrator handed off to QA. Confidence: 88%. Accepted inputs: 4; rejected inputs: 0. Decision: Run the build.' }} />);

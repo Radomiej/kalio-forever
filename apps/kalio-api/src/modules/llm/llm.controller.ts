@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpException, HttpStatus, Logger, Put, Query } 
 import { LLMService } from './llm.service';
 import { CredentialsService } from '../credentials/credentials.service';
 import { TimeoutSettingsService } from '../credentials/timeout-settings.service';
+import { sortModelsNewestFirst } from '../../common/utils/model-list-sort.util';
 import type { LLMConfig } from '@kalio/types';
 import { isLocalLlmProvider } from '../../common/utils/local-llm-provider.util';
 import {
@@ -37,9 +38,14 @@ export class LLMController {
   }
 
   @Get('active/models')
-  async getActiveModels(): Promise<{ models: string[] }> {
-    const models = await this.llm.getActiveModels();
-    return { models };
+  async getActiveModels(): Promise<{ models: string[]; provider: string; source: 'db' | 'env' }> {
+    return this.llm.getActiveModelsWithProvider();
+  }
+
+  /** Environment default provider, independent of the effective one. Never includes the key. */
+  @Get('env-default')
+  async getEnvDefault(): Promise<{ provider: string; model: string; baseUrl: string; available: boolean }> {
+    return this.llm.getEnvDefault();
   }
 
   @Put('active/model')
@@ -104,7 +110,7 @@ export class LLMController {
         throw new HttpException({ error: errorMessage, detail: text.slice(0, 500) }, upstream.status);
       }
 
-      return upstream.json();
+      return sortModelsNewestFirst(await upstream.json());
     } catch (err) {
       if (err instanceof HttpException) throw err;
       const msg = err instanceof Error ? err.message : String(err);

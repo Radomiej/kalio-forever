@@ -36,7 +36,7 @@ describe('message recency and existing session lifecycle events (real SQLite)', 
       CREATE TABLE messages (
         id TEXT PRIMARY KEY, session_id TEXT NOT NULL REFERENCES sessions(id), role TEXT NOT NULL,
         content TEXT NOT NULL, turn_id TEXT, prompt_message_id TEXT, thinking TEXT,
-        tool_calls TEXT, tool_call_id TEXT, attachments TEXT, created_at INTEGER NOT NULL
+        tool_calls TEXT, tool_call_id TEXT, attachments TEXT, attribution TEXT, created_at INTEGER NOT NULL
       );`);
     const service = Object.assign(Object.create(DrizzleService.prototype) as DrizzleService,
       { db: createDrizzleDatabase(client, 'node', schema) });

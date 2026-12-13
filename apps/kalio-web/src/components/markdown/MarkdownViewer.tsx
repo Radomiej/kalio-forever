@@ -4,6 +4,7 @@ import type { Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeRaw from 'rehype-raw';
 import { CodeBlock } from './CodeBlock';
+import { MermaidDiagram } from './MermaidDiagram';
 
 /**
  * Convert `<think>...</think>` reasoning blocks into collapsible `<details>` elements.
@@ -51,6 +52,7 @@ export const MarkdownViewer = memo(function MarkdownViewer({ content, className 
     code({ className: cn, children, ...rest }) {
       const lang = /language-(\w+)/.exec(cn ?? '')?.[1];
       const value = String(children).replace(/\n$/, '');
+      if (lang === 'mermaid') return <MermaidDiagram code={value} />;
       if (lang) return <CodeBlock language={lang} value={value} />;
       if (!cn && value.includes('\n')) return <CodeBlock language="text" value={value} />;
       return (

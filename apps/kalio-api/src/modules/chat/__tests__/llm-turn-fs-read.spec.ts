@@ -20,7 +20,7 @@ it.each([1, 2])('records exactly one execution, live event and hydrated result p
   const client = new Database(':memory:');
   client.exec(`CREATE TABLE messages (id TEXT PRIMARY KEY, session_id TEXT, role TEXT, content TEXT,
     turn_id TEXT, prompt_message_id TEXT, thinking TEXT, tool_calls TEXT, tool_call_id TEXT,
-    attachments TEXT, created_at INTEGER);
+    attachments TEXT, attribution TEXT, created_at INTEGER);
     CREATE TABLE audit_log (id TEXT PRIMARY KEY, session_id TEXT, type TEXT, label TEXT, data TEXT,
     duration_ms INTEGER, chunk_count INTEGER, created_at INTEGER);
     CREATE TABLE audit_log_archive (id TEXT PRIMARY KEY, session_id TEXT, type TEXT, label TEXT, data TEXT,

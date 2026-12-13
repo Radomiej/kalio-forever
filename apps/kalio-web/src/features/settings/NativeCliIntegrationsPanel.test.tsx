@@ -115,6 +115,19 @@ describe('NativeCliIntegrationsPanel', () => {
     await act(async () => { finish(new Response(JSON.stringify(STATUS), { status: 200 })); });
     expect(vi.mocked(global.fetch).mock.calls.some(([input]) => String(input).endsWith('/models/check'))).toBe(false);
   });
+  it('shows the Claude authentication select only inside the Claude Code group', async () => {
+    const original = vi.mocked(global.fetch).getMockImplementation()!;
+    const claude = { ...STATUS, id: 'claude:local', provider: 'claude', kind: 'claude-agent-sdk', authProfileId: 'claude-local', models: ['claude-sonnet-4-6'] };
+    vi.mocked(global.fetch).mockImplementation((input, init) => {
+      if (String(input) === '/api/runtime/native-cli-integrations' && !init?.method) return Promise.resolve(new Response(JSON.stringify([STATUS, claude]), { status: 200 }));
+      if (String(input) === '/api/runtime/claude-auth/settings') return Promise.resolve(new Response(JSON.stringify({ mode: 'apiKey', hasAnthropicCredential: true }), { status: 200 }));
+      return original(input, init);
+    });
+    render(<NativeCliIntegrationsPanel />);
+    const claudeGroup = (await screen.findByText('Claude Code', { exact: true })).closest('details')!;
+    await waitFor(() => expect(within(claudeGroup).getByRole('combobox', { name: 'Authentication' })).toHaveValue('apiKey'));
+    expect(screen.getAllByRole('combobox', { name: 'Authentication' })).toHaveLength(1);
+  });
   it('refuses overlapping explicit Devin Rechecks while the first response is unresolved', async () => {
     const original = vi.mocked(global.fetch).getMockImplementation()!;
     let finish!: (response: Response) => void;

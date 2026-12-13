@@ -241,6 +241,10 @@ Two practical rules follow from this split:
 - If a piece of state must survive reload or reconnect, it should exist as message history or be rebuildable from history.
 - If a piece of state is purely live-progress UI, it belongs in `agentStore` and can be cleared when the turn finishes.
 
+## Markdown rendering: Mermaid diagrams
+
+Assistant chat text is rendered by `MarkdownViewer` (`apps/kalio-web/src/components/markdown/`). A fenced block with language `mermaid` is routed to `MermaidDiagram`, which lazy-loads `mermaid` via dynamic `import()` (separate Vite chunk, not in the main bundle), initializes it once with `securityLevel: 'strict'` and the dark theme, and renders the SVG with a per-instance `useId`-based id (`data-testid="mermaid-diagram"`, source behind "Show source"). While a reply is still streaming or the syntax is invalid, the raw code block is shown with a non-blocking note (`data-testid="mermaid-error"`) and the failure is logged via `console.warn`; the diagram re-renders as `code` changes.
+
 ## Session-scoped fan-out for child sessions and canvas
 
 The child-session experience does not use a second protocol.
@@ -269,6 +273,17 @@ That design has a few consequences:
 - Child sessions can be opened as normal chats because they are normal chats.
 - Canvas can stay live for child runs without inventing a custom sub-agent stream.
 - The REST transcript fetch in canvas is hydration, not the primary live data source.
+
+## Response attribution (as built)
+
+Every assistant message records which runtime/provider/model produced it, so the UI can show "who answered" in Talk, Quick Chat, turn bubbles, the Execution Graph and child sessions.
+
+- Contract (`@kalio/types`): `ResponseAttribution { runtimeKind: ExecutionProfileKind; provider?; model? }`, optional `ChatMessage.attribution` and optional `LLMStreamChunk.attribution`. `runtimeKind` is the execution profile kind (`direct-llm`, `claude-agent-sdk`, `codex-app-server`, `devin-*`), not the session runtime kind.
+- Capture: `resolveResponseAttribution` (`modules/chat/response-attribution.ts`) runs once per `LLMTurnRuntimeService.runAgentLoop` call and mirrors `LLMServiceAdapter` routing: a `direct-llm` profile ignores the request model override, otherwise the override wins over the active provider model; CLI/agent profiles report their own profile provider/model. Values are the ones in effect at generation time, never re-read from current settings.
+- Persistence: `TurnState` carries the attribution; `SessionManagerService.persistAssistantMessage` writes it to `messages.attribution` (JSON, migration `0040_message_attribution`). A later finalization save keeps the first recorded value (`coalesce`). Chat turns, subagents and AgentFlow branch sessions all go through the same loop, so child/branch messages are attributed identically. Synthetic assistant rows (host-build tool-only rows, subagent exhausted/error fallback text) carry no attribution.
+- Live: `text_delta`/`thinking_delta` handlers copy the attribution onto every `chat:chunk`; `sessionStore.appendChunk` stamps it on the streaming placeholder message, so the badge appears with the first chunk. After F5/reconnect the same value comes from persisted history (`loadHistory`/`loadHistoryPage`).
+- Legacy rows have `attribution = NULL`, are returned without the field and render no badge (`TODO: legacy fallback` in `DrizzleMessageRepository.toChatMessage`).
+- FE: one shared `ResponseModelBadge` (`data-testid="response-model-badge"`, `data-provider`, `data-model`, `data-runtime-kind`) in `apps/kalio-web/src/components/`. Child, branch and graph surfaces derive their badge from the child session's persisted messages via `SessionResponseBadges`; no panel-local state channel exists.
 
 ## Runtime invariants worth preserving
 

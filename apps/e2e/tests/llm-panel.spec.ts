@@ -65,11 +65,12 @@ test.describe('LLMPanel E2E', () => {
     await page.getByTestId('add-provider-apikey').fill('local');
     await page.getByTestId('add-provider-submit').click();
 
-    await expect(page.getByText('E2E Ollama')).toBeVisible({ timeout: 5000 });
+    // Scope to provider rows: the "E2E Ollama saved" toast also contains the name.
+    const row = page.getByTestId(/^provider-row-/).filter({ hasText: 'E2E Ollama' }).first();
+    await expect(row).toBeVisible({ timeout: 5000 });
+    await expect(page.getByTestId('llm-panel-toast')).toContainText('E2E Ollama');
 
     // cleanup
-    const rows = page.getByText('E2E Ollama');
-    const row = rows.first().locator('xpath=ancestor::*[@data-testid[starts-with(., "provider-row-")]]');
     const testId = await row.getAttribute('data-testid');
     if (testId) await deleteCredential(page, testId.replace('provider-row-', ''));
   });
@@ -88,13 +89,15 @@ test.describe('LLMPanel E2E', () => {
 
       // Click the activate button (first button in row = circle/checkmark)
       await row.locator('button').first().click();
-      await expect(row.getByText('active')).toBeVisible({ timeout: 5000 });
+      // Settled state under the forced-env E2E stack: selected, but reported as not in use.
+      await expect(row.getByTestId(`provider-badge-not-in-use-${cred.id}`)).toBeVisible({ timeout: 5000 });
+      expect(await getActiveCredentialId(page.request)).toBe(cred.id);
     } finally {
       await deleteCredential(page, cred.id);
     }
   });
 
-  test('saved provider stays active after F5 without offering the test-only mock fallback', async ({ page }) => {
+  test('saved provider stays selected after F5, is reported not in use under forced env, and mock is a notice', async ({ page }) => {
     if (!process.env['DATABASE_PATH']?.replaceAll('\\', '/').includes('playwright-stack/')) {
       throw new Error('Provider persistence fixture requires isolated Playwright storage');
     }
@@ -125,22 +128,29 @@ test.describe('LLMPanel E2E', () => {
       await expect(row).toBeVisible();
 
       await row.locator('button').first().click();
-      await expect(row.getByText('active')).toBeVisible({ timeout: 5000 });
+      // The E2E stack forces the env provider (KALIO_FORCE_ENV_LLM=1), so the saved provider is selected but the
+      // server keeps running mock: Settings must say so instead of claiming the saved provider is in use.
+      await expect(row.getByTestId(`provider-badge-not-in-use-${cred.id}`)).toBeVisible({ timeout: 5000 });
+      await expect(page.getByTestId('provider-not-in-use-banner')).toBeVisible();
       await page.getByTestId('settings-tab-runtime').click();
-      await expect(page.getByTestId('model-selector')).toHaveValue('e2e-saved-model-switch-check');
+      await expect(page.getByTestId('model-selector')).toHaveValue('mock');
 
       await page.getByTestId('settings-tab-llm').click();
-      await expect(page.getByTestId('provider-env-mock')).toHaveCount(0);
+      // GET /api/llm/env-default reports the (test-only mock) environment provider independently of the saved
+      // provider in use, so the server-default slot is always populated: for mock it is the non-selectable notice.
+      await expect(page.getByTestId('provider-env-mock')).toBeVisible();
       await expect(page.getByTestId('provider-row-env')).toHaveCount(0);
       await expect(page.getByTestId('provider-activate-env')).toHaveCount(0);
       await page.reload();
       await openLLMPanel(page);
-      await expect(row.getByText('active', { exact: true })).toBeVisible();
+      await expect(row.getByTestId(`provider-badge-not-in-use-${cred.id}`)).toBeVisible();
       expect(await getActiveCredentialId(page.request)).toBe(cred.id);
+      // After F5 the env default is still known (no session history needed): notice stays, mock is never selectable.
+      await expect(page.getByTestId('provider-env-mock')).toBeVisible();
       await expect(page.getByTestId('provider-row-env')).toHaveCount(0);
       await expect(page.getByTestId('provider-activate-env')).toHaveCount(0);
       await page.getByTestId('settings-tab-runtime').click();
-      await expect(page.getByTestId('model-selector')).toHaveValue('e2e-saved-model-switch-check');
+      await expect(page.getByTestId('model-selector')).toHaveValue('mock');
     } finally {
       await restoreActiveCredential(page.request, previousActiveId);
       if (credentialId) await deleteCredential(page, credentialId);

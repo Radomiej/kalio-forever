@@ -27,3 +27,33 @@ export interface ActiveRuntimeConfig {
   displayName: string;
   credentialId?: string;
 }
+
+/** Mirrors the API's provider agent-path checklist (apps/kalio-api .../provider-agent-check.service.ts). */
+export interface AgentCheckItem {
+  ok: boolean;
+  skipped?: boolean;
+  error?: string;
+}
+
+export interface ProviderAgentChecks {
+  keyValid: AgentCheckItem;
+  modelAvailable: AgentCheckItem;
+  chat: AgentCheckItem;
+  toolCalling: AgentCheckItem;
+}
+
+export interface ProviderAgentCheckResult {
+  ok: boolean;
+  latencyMs: number;
+  modelCount?: number;
+  error?: string;
+  checks: ProviderAgentChecks;
+}
+
+/** GET /api/llm/env-default: the environment provider, independent of the effective one. Never has a key. */
+export interface EnvDefaultProvider {
+  provider: string;
+  model: string;
+  baseUrl: string;
+  available: boolean;
+}

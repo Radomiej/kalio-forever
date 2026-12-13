@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import { nanoid } from 'nanoid';
 import { TurnState } from './turn-state';
+import { resolveResponseAttribution } from './response-attribution';
 import { captureExecutionCurrent } from '../agent-runtime/devin-cli-acp.execution-guard';
 import { StreamProcessorService } from './stream-processor.service';
 import { ToolDispatchService } from './tool-dispatch.service';
@@ -88,7 +89,9 @@ export class LLMTurnRuntimeService {
 
       const lane = new TurnExecutionLane();
       const turnFailure = new AbortController();
-      let state = new TurnState();
+      // Per generation: the active config is re-read for every request, so the label must be too.
+      const attribution = await resolveResponseAttribution(request, this.llmSource);
+      let state = new TurnState(attribution);
       let ctx: StreamContext = {
         sessionId: request.sessionId,
         runId: request.runId,
@@ -239,7 +242,7 @@ export class LLMTurnRuntimeService {
             && isStructuredOutputError(error)
           ) {
             structuredOutputRepairRetried = true;
-            state = new TurnState();
+            state = new TurnState(attribution);
             ctx = { ...ctx, state };
             chunkCount = 0;
             usage = undefined;
@@ -264,7 +267,7 @@ export class LLMTurnRuntimeService {
         try { await lane.drain(); } catch (failure) { cleanupError = failure; }
         // SubagentRuntimeService owns its durable error fallback; do not create a second assistant row.
         if (auditDomain === 'chat' && (state.text.trim() || state.thinking.trim())) {
-          const partial = new TurnState();
+          const partial = new TurnState(attribution);
           partial.text = state.text;
           partial.thinking = state.thinking;
           partial.toolCalls.push(...state.toolCalls);

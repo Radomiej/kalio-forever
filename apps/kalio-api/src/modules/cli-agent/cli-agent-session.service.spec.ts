@@ -76,6 +76,7 @@ describe('CLIAgentSessionService metadata contract', () => {
         tool_calls text,
         tool_call_id text,
         attachments text,
+        attribution text,
         created_at integer not null
       );
     `);

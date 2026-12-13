@@ -6,6 +6,7 @@ import { ExecutionGraphPreviewPanel, extractGraphNodePreview } from './Execution
 import { GraphInspectorActions } from './GraphInspectorActions';
 import { FinalAnswerCard, parseFinalAnswer } from '../FinalAnswerCard';
 import { WorkflowTraceCard } from '../WorkflowTraceCard';
+import { GraphNodeResponseBadges } from './GraphNodeResponseBadges';
 import type { ExecutionGraphNode, ExecutionGraphNodePayload } from './executionGraphModel';
 
 function prettyPrint(value: unknown): string {
@@ -200,6 +201,7 @@ export function ExecutionGraphInspector({
               <div className="min-w-0">
                 <h3 className="text-sm font-semibold tracking-tight">Node Properties</h3>
                 <p className="mt-0.5 truncate text-xs text-base-content/60" title={selectedNode.title}>{selectedNode.title}</p>
+                <GraphNodeResponseBadges node={selectedNode} wrapperClassName="mt-1 flex flex-wrap gap-1" />
               </div>
               <div className="flex shrink-0 items-center gap-1">
                 <MetaChip label="state" value={statusLabel(selectedNode.status)} />

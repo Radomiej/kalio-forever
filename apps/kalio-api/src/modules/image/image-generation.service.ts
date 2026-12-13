@@ -1,6 +1,7 @@
 /** ImageGenerationService for OpenAI-compatible image providers plus FLUX/Kling/Doubao/Qwen routing. */
 import { Injectable, Logger } from '@nestjs/common';
 import { fetchAndConvertImage } from './image-utils';
+import { buildOpenAiImagePayload, isDirectOpenAi, isOpenAiImageModel, type ImageQuality } from './openai-image.helpers';
 
 export type ImageModelFamily = 'openai-standard' | 'flux' | 'kling' | 'doubao' | 'qwen';
 
@@ -8,7 +9,7 @@ export interface ImageGenerationRequest {
   prompt: string;
   model?: string;
   size?: string;
-  quality?: 'low' | 'medium' | 'high';
+  quality?: ImageQuality;
   output_format?: 'png' | 'jpeg' | 'webp';
   provider?: string;
   apiKey: string;
@@ -512,7 +513,13 @@ export class ImageGenerationService {
     const config = getModelConfig(model, baseUrl, req.apiKey, req.provider);
     this.logger.log(`[ImageGen] family=${config.family} polling=${config.requiresPolling} endpoint=${config.endpoint}`);
 
-    const payload = buildImagePayload(config.family, model, req.prompt, size, quality, outputFormat);
+    if (isDirectOpenAi(req.provider, req.baseUrl) && !isOpenAiImageModel(model)) {
+      throw new Error(`Image generation failed: model "${model}" is not an OpenAI image model. Use gpt-image-2.6-flare, gpt-image-2 or another gpt-image model, or switch the provider in Settings → Image Generation.`);
+    }
+
+    const payload = isDirectOpenAi(req.provider, req.baseUrl)
+      ? buildOpenAiImagePayload(model, req.prompt, size, quality, outputFormat)
+      : buildImagePayload(config.family, model, req.prompt, size, quality, outputFormat);
 
     const response = await fetch(config.endpoint, {
       method: 'POST',

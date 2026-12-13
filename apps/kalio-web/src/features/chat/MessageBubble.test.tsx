@@ -31,6 +31,21 @@ function makeMessage(overrides: Partial<ChatMessage>): ChatMessage {
 }
 
 describe('MessageBubble layout', () => {
+  it('shows the recorded provider and model on an assistant reply, including while streaming', () => {
+    const attribution = { runtimeKind: 'direct-llm' as const, provider: 'openai', model: 'gpt-6-luna' };
+    const { rerender } = render(<MessageBubble message={makeMessage({ attribution })} />);
+    expect(screen.getByTestId('response-model-badge')).toHaveAttribute('data-provider', 'openai');
+    expect(screen.getByTestId('response-model-badge')).toHaveTextContent('OpenAI · gpt-6-luna');
+    sessionStoreState.streamingChunks = { 'message-1': 'partial' };
+    rerender(<MessageBubble message={makeMessage({ attribution, streaming: true, content: '' })} />);
+    expect(screen.getByTestId('response-model-badge')).toHaveAttribute('data-model', 'gpt-6-luna');
+  });
+  it('renders no badge for a legacy reply and none on user messages', () => {
+    const { rerender } = render(<MessageBubble message={makeMessage({})} />);
+    expect(screen.queryByTestId('response-model-badge')).toBeNull();
+    rerender(<MessageBubble message={makeMessage({ role: 'user' })} />);
+    expect(screen.queryByTestId('response-model-badge')).toBeNull();
+  });
   it('renders a saved user image through the scoped VFS serve route', () => {
     render(<MessageBubble message={makeMessage({ role: 'user', attachments: [{ path: 'uploads/fixture.png', mimeType: 'image/png' }] })} />);
     expect(screen.getByRole('img', { name: 'Attached image' }).getAttribute('src'))

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
-import { ARCHITECTURE_REMOTE_GRAPH_PORT } from '@kalio/types';
+import { ARCHITECTURE_REMOTE_GRAPH_PORT, REMOTE_LAUNCH_WORKFLOW_PORT } from '@kalio/types';
+import { RemoteLaunchWorkflowAdapter } from './remote-launch.workflow-adapter';
 import { ChatModule } from '../chat/chat.module';
 import { SessionEventsService } from '../chat/session-events.service';
 import { ARCHITECTURE_RUNTIME_EVENTS, type ArchitectureRuntimeEmit } from './architecture-runtime-events.port';
@@ -109,6 +110,8 @@ import { CHAT_DURABLE_EVIDENCE_READER, type ChatDurableEvidenceReaderPort } from
     ArchitectureRuntimeChatProjectionService,
     ArchitectureRuntimeGraphProjectionService,
     ArchitectureRuntimeService,
+    RemoteLaunchWorkflowAdapter,
+    { provide: REMOTE_LAUNCH_WORKFLOW_PORT, useExisting: RemoteLaunchWorkflowAdapter },
     { provide: ARCHITECTURE_REMOTE_GRAPH_PORT, inject: [ArchitectureRuntimeService],
       useFactory: (runtime: ArchitectureRuntimeService) => ({ getGraph: (runId: string) => runtime.getGraphDurable(runId) }) },
     {
@@ -125,6 +128,6 @@ import { CHAT_DURABLE_EVIDENCE_READER, type ChatDurableEvidenceReaderPort } from
       useClass: ArchitectureRoleExecutorService,
     },
   ],
-  exports: [ArchitectureRegistryModule, ArchitectureRuntimeService, ARCHITECTURE_REMOTE_GRAPH_PORT],
+  exports: [ArchitectureRegistryModule, ArchitectureRuntimeService, ARCHITECTURE_REMOTE_GRAPH_PORT, REMOTE_LAUNCH_WORKFLOW_PORT],
 })
 export class ArchitectureModule {}

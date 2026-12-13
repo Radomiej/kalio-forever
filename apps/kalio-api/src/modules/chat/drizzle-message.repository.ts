@@ -40,6 +40,8 @@ export class DrizzleMessageRepository implements IMessageRepository {
       toolCalls: (row.toolCalls as ChatMessage['toolCalls']) ?? undefined,
       toolCallId: row.toolCallId ?? undefined,
       attachments: (row.attachments as ChatMessage['attachments']) ?? undefined,
+      // TODO: legacy fallback - rows persisted before migration 0040 have no attribution and render no badge.
+      ...(row.attribution ? { attribution: row.attribution } : {}),
       createdAt: toMs(row.createdAt),
     };
   }
@@ -168,6 +170,7 @@ export class DrizzleMessageRepository implements IMessageRepository {
         toolCalls: msg.toolCalls ?? null,
         toolCallId: msg.toolCallId ?? null,
         attachments: msg.attachments ?? null,
+        attribution: msg.attribution ?? null,
         createdAt: new Date(msg.createdAt),
       });
       if (msg.role !== 'assistant') {
@@ -181,6 +184,7 @@ export class DrizzleMessageRepository implements IMessageRepository {
             toolCalls: msg.toolCalls ?? null,
             toolCallId: msg.toolCallId ?? null,
             attachments: msg.attachments ?? null,
+            attribution: sql`coalesce(${messages.attribution}, ${msg.attribution ? JSON.stringify(msg.attribution) : null})`,
             turnId: sql`coalesce(${messages.turnId}, ${msg.turnId ?? null})`,
             promptMessageId: sql`coalesce(${messages.promptMessageId}, ${msg.promptMessageId ?? null})`,
           },

@@ -1,4 +1,5 @@
 use crate::{
+    commands::{self, CREATE_LIMIT, MESSAGE_LIMIT, OPTIONS_LIMIT},
     protocol::*,
     relay::{error, hash, random_hex, send_socket, MAX_FRAME, QUEUE},
     state::*,
@@ -13,7 +14,7 @@ use axum::{
 };
 use rusqlite::params;
 use serde_json::{json, Value};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tokio::sync::{mpsc, watch, OwnedSemaphorePermit};
 pub(crate) async fn device_ws(
     State(app): State<App>,
@@ -220,6 +221,60 @@ fn forward_command(
                 json!({"v":1,"type":"approval.rejected","instanceId":id,"requestId":request_id,"reason":reason}),
             )
         }
+        "session.createOptions.get" => {
+            if !instance
+                .limits
+                .allow(device, kind, OPTIONS_LIMIT, Instant::now())
+            {
+                return Some(commands::rejection(id, request_id, kind, "rate_limited"));
+            }
+            let command = json!({"v":1,"type":kind,"instanceId":id,"requestId":request_id,"payload":{"deviceId":device}});
+            instance
+                .forward(command.to_string())
+                .err()
+                .map(|reason| commands::rejection(id, request_id, kind, reason))
+        }
+        "session.create" | "session.message" => {
+            forward_session_command(instance, id, device, kind, request_id, frame)
+        }
         _ => None,
     }
+}
+
+fn forward_session_command(
+    instance: &mut Instance,
+    id: &str,
+    device: &str,
+    kind: &str,
+    request_id: &str,
+    frame: &Value,
+) -> Option<Value> {
+    let reject = |reason: &str| Some(commands::rejection(id, request_id, kind, reason));
+    let (payload, limit) = if kind == "session.create" {
+        match commands::validate_create(frame) {
+            Ok(r) => {
+                let mut payload =
+                    json!({"prompt":r.prompt,"title":r.title,"mode":r.mode,"deviceId":device});
+                for (key, value) in r.ids {
+                    payload[key] = json!(value);
+                }
+                (payload, CREATE_LIMIT)
+            }
+            Err(reason) => return reject(reason),
+        }
+    } else {
+        match commands::validate_message(frame) {
+            Ok(r) => (
+                json!({"sessionId":r.session_id,"content":r.content,"deviceId":device}),
+                MESSAGE_LIMIT,
+            ),
+            Err(reason) => return reject(reason),
+        }
+    };
+    if !instance.limits.allow(device, kind, limit, Instant::now()) {
+        return reject("rate_limited");
+    }
+    let command =
+        json!({"v":1,"type":kind,"instanceId":id,"requestId":request_id,"payload":payload});
+    instance.forward(command.to_string()).err().and_then(reject)
 }

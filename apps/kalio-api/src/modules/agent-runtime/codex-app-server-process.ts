@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { ServiceUnavailableException } from '@nestjs/common';
 import type { CmdInvocationAuditService } from '../chat/cmd-invocation-audit.service';
 
 export interface CodexConfiguredMcpServer {
@@ -39,6 +40,17 @@ export function buildCodexSpawnSpec(
     args: ['/d', '/s', '/c', `"${command.replace(CMD_META_CHARACTERS, '^$1')} ${args.map(quoteWindowsCmdArgument).join(' ')}"`],
     windowsVerbatimArguments: true,
   };
+}
+
+/**
+ * A missing Codex CLI is an expected install state, not a server fault: report it as 503 with an actionable message
+ * instead of letting the raw spawn ENOENT surface as an unhandled 500 with a stack trace.
+ */
+export function toCodexLaunchError(error: unknown, command: string): unknown {
+  if (error instanceof Error && 'code' in error && error.code === 'ENOENT') {
+    return new ServiceUnavailableException(`Codex CLI is not installed or not on PATH (${command}).`);
+  }
+  return error;
 }
 
 export async function spawnCodexAppServerProcess(
