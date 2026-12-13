@@ -506,6 +506,8 @@ Tryby VFS:
 
 Sesje podrzędne uruchamiane przez sub-agent, CLI agent albo runtime graph są prezentowane w UI jako zwykłe child sessions oraz jako preview/karty w czacie i canvasie. Frontend subskrybuje ich standardowe eventy przez `session:identify`, dzięki czemu child conversation zachowuje się jak normalna sesja, a nie osobny kanał protokołu.
 
+Profil wykonania kroku workflow (T-19, `docs/spec/workflow-branch-profile-inherit.md`): krok dziedziczy profil wybrany dla czatu (przez root), chyba że persona przypina inny profil. Wartość `local-direct-default` w personie oznacza „nie przypięto”. Mock można odziedziczyć, ale persona nie może go przypiąć. Przy hoście CLI każdy nieprzypięty krok staje się dzieckiem CLI.
+
 Sesje workflow (`runtimeKind` `agent-flow-branch` / `agent-flow-root`, a dla starszych rekordów bez `runtimeKind` pola slotu/runu) są tylko do odczytu (T-17, `docs/spec/workflow-child-read-only.md`). Zamiast composera pokazują `WorkflowChildComposerNotice` z przyciskami Open host chat i Stop. Odmawiają: composer i helpery launch w FE, `chat:send` w gatewayu (`chat:error` `QUEUE_DROPPED` tylko do nadawcy), relay zdalny (`session_not_found`) oraz `POST /api/architecture-runs(/async)` i `/api/agent-flows/runs` z hostem będącym child (400 `WORKFLOW_CHILD_READ_ONLY`). Sesje `subagent` zachowują composer, a zagnieżdżony `run_sub_agentflow` działa w procesie bez zmian.
 
 ### 4.6. CLI agent

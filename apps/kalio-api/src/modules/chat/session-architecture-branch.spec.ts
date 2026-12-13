@@ -67,4 +67,34 @@ describe('internal architecture branch profile admission', () => {
       await expect(f.create()).rejects.toThrow(); expect(f.ports.persist).not.toHaveBeenCalled();
     }
   });
+
+  describe('T-19: an unpinned persona (local-direct-default) inherits the host profile', () => {
+    const unpinned = () => { const f = fixture(); f.ports.personaProfile.mockResolvedValue('local-direct-default'); return f; };
+    it('P1: binds the root (host) profile, not local-direct-default', async () => {
+      const f = unpinned();
+      expect((await f.create()).executionProfileId).toBe('sol');
+      expect(f.ports.profiles.assertEnabled).toHaveBeenCalledWith('sol');
+    });
+    it('P5: a Goal branch with an unpinned persona keeps the host profile and is admitted', async () => {
+      const f = unpinned(); f.binding.goalProtocol = true;
+      expect((await f.create()).executionProfileId).toBe('sol');
+    });
+    it('P7: an inherited mock host profile is admitted (the root already runs on it); a pinned mock is still rejected', async () => {
+      const f = unpinned();
+      vi.mocked(f.ports.profiles.assertEnabled).mockResolvedValue({ id: 'sol', kind: 'direct-llm', provider: 'mock' } as never);
+      expect((await f.create()).executionProfileId).toBe('sol');
+      const pinned = fixture();
+      vi.mocked(pinned.ports.profiles.assertEnabled).mockResolvedValue({ id: 'swe', kind: 'direct-llm', provider: 'mock' } as never);
+      await expect(pinned.create()).rejects.toThrow('Mock architecture profiles are unavailable.'); expect(pinned.ports.persist).not.toHaveBeenCalled();
+    });
+    it('a disabled inherited host profile is rejected, never falling back to local-direct-default', async () => {
+      const f = unpinned(); vi.mocked(f.ports.profiles.assertEnabled).mockRejectedValue(new Error('Disabled'));
+      await expect(f.create()).rejects.toThrow('Disabled');
+      expect(f.ports.profiles.assertEnabled).toHaveBeenCalledExactlyOnceWith('sol'); expect(f.ports.persist).not.toHaveBeenCalled();
+    });
+    it('E4: the race fence compares raw values (default → pinned during registration is a 409)', async () => {
+      const f = unpinned(); f.ports.register.mockImplementation(async () => { f.ports.personaProfile.mockResolvedValue('swe'); });
+      await expect(f.create()).rejects.toThrow('Architecture persona profile changed.'); expect(f.ports.persist).not.toHaveBeenCalled();
+    });
+  });
 });
