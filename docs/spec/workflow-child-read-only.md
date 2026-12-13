@@ -285,5 +285,5 @@ requirementDiagram
 
 - R-6: what a host message does while its run is waiting (resume or new run) is existing behaviour; a separate task.
 - R-12: no e2e drives a nested `run_sub_agentflow` under the mock provider. The in-process path does not touch the guarded controllers.
-- R-13: `ChatInterface.tsx` is still over 500 LOC (538). The full split is T-20.
+- R-13: closed by T-20 (2026-12-13). `ChatInterface.tsx` is down to 444 LOC: three hooks moved to `hooks/useChatInterfaceSetup.ts` and `hooks/useQueuedUserActionFlush.ts`.
 - Contract: dedicated codes (`WORKFLOW_CHILD_READ_ONLY` on socket and remote) need a `@kalio/types` change with PR review.

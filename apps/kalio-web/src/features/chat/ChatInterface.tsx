@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { nanoid } from 'nanoid';
 import { useSessionStore } from '../../store/sessionStore';
 import { useAgentStore } from '../../store/agentStore';
 import { useSettingsStore } from '../settings/settingsStore';
@@ -15,13 +14,9 @@ import { useChatSocketEvents } from './hooks/useChatSocketEvents';
 import { useChatComposerActions } from './hooks/useChatComposerActions';
 import { useAwaitingFirstChunk } from './hooks/useAwaitingFirstChunk';
 import { computeAnsweredCallIds, buildConversationTimeline } from './chatUtils';
-import { apiClient } from '../../services/apiClient';
-import type { ChatMessage, ConversationTitleSettings } from '@kalio/types';
-import { shouldRequestGeneratedTitle } from './chatSessionTitle.utils';
+import { useArchitectureRegistry, useConversationTitle } from './hooks/useChatInterfaceSetup';
+import { useQueuedUserActionFlush } from './hooks/useQueuedUserActionFlush';
 import type { TalkView } from '../../App.types';
-import { getArchitectureSchemas } from '../architect/architect.api';
-import { ARCHITECTURE_REGISTRY_CHANGED_EVENT } from '../architect/architectureRegistryEvents';
-import type { ArchitectSchema } from '../architect/architect.types';
 import { useChatLaunchSend } from './hooks/useChatLaunchSend';
 import { useLaunchPersonas } from './launch/useLaunchPersonas';
 import {
@@ -65,8 +60,6 @@ export function ChatInterface({ talkView = 'conversation', onTalkViewChange = ()
   const activeSession = sessions.find((s) => s.id === activeSessionId) ?? null;
   const backendProvider = useSettingsStore((s) => s.backendConfig?.provider);
   const backendModel = useSettingsStore((s) => s.backendConfig?.model);
-  const conversationTitleSettings = useSettingsStore((state) => state.conversationTitleSettings);
-  const setConversationTitleSettings = useSettingsStore((state) => state.setConversationTitleSettings);
   const {
     isStreaming,
     streamingSessionId,
@@ -103,8 +96,7 @@ export function ChatInterface({ talkView = 'conversation', onTalkViewChange = ()
   const [recoveryNotice, setRecoveryNotice] = useState<string | null>(null);
   const [awaitingFirstChunk, setAwaitingFirstChunk] = useAwaitingFirstChunk();
   const lastSentContentRef = useRef<string>('');
-  const [architectures, setArchitectures] = useState<ArchitectSchema[]>([]);
-  const [selectedArchitectureId, setSelectedArchitectureId] = useState('single-chat');
+  const { architectures, selectedArchitectureId, setSelectedArchitectureId } = useArchitectureRegistry();
   const [draftUserMessage, setDraftUserMessage] = useState('');
   const [contextPreviewRefreshKey, setContextPreviewRefreshKey] = useState(0);
   const toolArgProgressSeenRef = useRef<Record<string, Set<string>>>({});
@@ -115,35 +107,6 @@ export function ChatInterface({ talkView = 'conversation', onTalkViewChange = ()
     updateSession,
     onError: setError,
   });
-
-  const refreshArchitectures = useCallback(() => {
-    getArchitectureSchemas()
-      .then((schemas) => {
-        setArchitectures(schemas);
-        setSelectedArchitectureId((current) => (
-          current === 'single-chat' || schemas.some((schema) => schema.id === current)
-            ? current
-            : 'single-chat'
-        ));
-      })
-      .catch((err: unknown) => console.error('[ChatInterface] architecture registry load failed', err));
-  }, []);
-
-  useEffect(() => {
-    refreshArchitectures();
-  }, [refreshArchitectures]);
-
-  useEffect(() => {
-    window.addEventListener(ARCHITECTURE_REGISTRY_CHANGED_EVENT, refreshArchitectures);
-    return () => window.removeEventListener(ARCHITECTURE_REGISTRY_CHANGED_EVENT, refreshArchitectures);
-  }, [refreshArchitectures]);
-
-  useEffect(() => {
-    apiClient
-      .get<ConversationTitleSettings>('/api/credentials/settings/conversation-title')
-      .then((response) => setConversationTitleSettings(response.data))
-      .catch((err: unknown) => console.error('[ChatInterface] conversation title settings load failed', err));
-  }, []);
 
   const [showContextStats, setShowContextStats] = useState(false);
   const [vfsRefreshSignal, setVfsRefreshSignal] = useState(0);
@@ -235,34 +198,7 @@ export function ChatInterface({ talkView = 'conversation', onTalkViewChange = ()
     return false;
   }, []);
 
-  const requestGeneratedTitleIfNeeded = useCallback((sessionId: string | null) => {
-    const {
-      sessions,
-      activeSessionId: currentActiveSessionId,
-      messages: sessionMessages,
-    } = useSessionStore.getState();
-
-    if (!sessionId || sessionId !== currentActiveSessionId) {
-      return;
-    }
-
-    const session = sessions.find((item) => item.id === sessionId);
-    if (!session || !shouldRequestGeneratedTitle(session.title, sessionMessages, conversationTitleSettings)) {
-      return;
-    }
-
-    addLlmActivity({ id: 'title-gen', label: 'Generating title...', status: 'running', startedAt: Date.now() });
-    apiClient.post<{ title: string }>(`/api/sessions/${sessionId}/generate-title`)
-      .then((response) => {
-        const data = response.data;
-        useSessionStore.getState().updateSession(sessionId, { title: data.title });
-        updateLlmActivity('title-gen', { status: 'done', finishedAt: Date.now() });
-      })
-      .catch((err: unknown) => {
-        console.error('[ChatInterface] title generation failed', err instanceof Error ? err : new Error(String(err)));
-        updateLlmActivity('title-gen', { status: 'error', finishedAt: Date.now() });
-      });
-  }, [addLlmActivity, conversationTitleSettings, updateLlmActivity]);
+  const requestGeneratedTitleIfNeeded = useConversationTitle({ addLlmActivity, updateLlmActivity });
 
   useChatSocketEvents({
     hasPendingChunksForSession,
@@ -291,37 +227,7 @@ export function ChatInterface({ talkView = 'conversation', onTalkViewChange = ()
     }
   }, [activeSessionId, connectionState]);
 
-  // Flush queued RA-App user actions when agent finishes streaming
-  const prevStreamingRef = useRef(isStreamingForActiveSession);
-  useEffect(() => {
-    if (prevStreamingRef.current && !isStreamingForActiveSession) {
-      const { dequeueUserAction, activeSessionId: sid, sessions } = useSessionStore.getState();
-      if (!eventBus.connected) {
-        setRecoveryNotice('Queued action is waiting for backend reconnect.');
-        prevStreamingRef.current = isStreamingForActiveSession;
-        return;
-      }
-      let action = dequeueUserAction();
-      while (action && sid) {
-        const session = sessions.find((s) => s.id === sid);
-        if (session) {
-          const userMsg: ChatMessage = {
-            id: nanoid(),
-            sessionId: sid,
-            role: 'user',
-            content: action,
-            createdAt: Date.now(),
-          };
-          addMessage(userMsg);
-          if (!eventBus.sendMessage({ sessionId: sid, content: action, personaId: session.personaId })) {
-            setRecoveryNotice('Backend connection is offline. Retry the queued action after reconnect.');
-          }
-        }
-        action = dequeueUserAction();
-      }
-    }
-    prevStreamingRef.current = isStreamingForActiveSession;
-  }, [isStreamingForActiveSession, addMessage]);
+  useQueuedUserActionFlush(isStreamingForActiveSession, addMessage, setRecoveryNotice);
 
   const {
     handleComposerSend,
