@@ -19,6 +19,7 @@ import { ArchitectureRunsController } from './architecture-runs.controller';
 import type { ArchitectureRoleExecutor } from './architecture-role-executor';
 import type { ArchitectureRunPreparationService } from './architecture-run-preparation.service';
 import type { ArchitectureRuntimeChatProjectionService } from './architecture-runtime-chat-projection.service';
+import { unknownSessions } from './workflow-launch-host-guard.test-stub';
 
 const clients: Database.Database[] = [];
 afterEach(() => { clients.splice(0).forEach(client => client.close()); });
@@ -80,7 +81,7 @@ describe('actual ArchitectureRuntimeService accepted-goal entry', () => {
 
   it('refuses accepted-goal activation through public createRun with a readable error and no execution proof', async () => {
     const { runtime, schema, run, execute, repository } = await fixture();
-    const controller = new ArchitectureRunsController(runtime, vi.fn());
+    const controller = new ArchitectureRunsController(runtime, vi.fn(), unknownSessions as never);
     const result = await controller.create({ schemaId: schema.id, prompt: run.prompt, executionMode: 'subagent_execution', context: { goalProtocol: 1 } });
     expect(result.status).toBe('failed');
     expect(result.errorCode).toBe('CONTRACT_VIOLATION');

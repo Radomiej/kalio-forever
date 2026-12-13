@@ -1,107 +1,165 @@
 # Workflow child sessions are read-only (T-17)
 
-Status: MODEL rev 1 (user decision D-20261213-23 "Read-only child"; awaiting judge). Date: 2026-12-13.
+Status: AS-BUILT rev 3. Date: 2026-12-13.
+- User decision: D-20261213-23 "Read-only child".
+- Judge round 1: REVISE (13 gaps). Round 2: ACCEPT with 11 conditions, folded in below.
+- The Playwright gate result is in §11.
 
 ## 1. Problem and evidence
 
-T-11 retest 3 (2026-12-13): a follow-up typed into the composer of a workflow branch session (`arch-…-frontend_2`) started a **new** Accessibility Sprint run (`arch-WDjzsLNh…`). That run had an empty VFS, its `image_view` failed, and the host showed "Running · 1 active".
+T-11 retest 3 (2026-12-13): a user typed a follow-up into the composer of a workflow branch session (`arch-…-frontend_2`). It started a **new** Accessibility Sprint run (`arch-WDjzsLNh…`). That run had an empty VFS, its `image_view` failed, and the host showed "Running · 1 active".
 
-Cause (code):
-- `useChatComposerActions.handleComposerSend` reads `session.runtimeContext.architectureContext.schemaId`. Any value other than `single-chat` calls `launchWorkflowPrompt`, which runs `POST /api/architecture-runs/async` with `parentSessionId = hostSessionId = <active session>`.
-- Branch and root sessions are created by `architecture-run-preparation.service.ts` with `createArchitectureBranchSessionRuntimeContext` / `createArchitectureRootSessionRuntimeContext`. Both carry `architectureContext.schemaId`, with `runtimeKind` `agent-flow-branch` / `agent-flow-root`. So the composer of a child treats it like the host.
-- The backend accepts both the run launch and a plain `chat:send` to a child. Nothing checks the runtime kind on these user entry points.
+Cause:
+- `useChatComposerActions.handleComposerSend` reads `architectureContext.schemaId`. Branch and root sessions carry it, so the child's composer called `launchWorkflowPrompt` with the child as host.
+- The backend accepted both the run launch and a plain `chat:send` to a child.
 
-## 2. Decision (D-20261213-23)
+## 2. Decision
 
-Workflow child sessions (`runtimeKind` `agent-flow-branch` or `agent-flow-root`) show their history but **no composer**. In its place a notice reads: "Step of workflow <schemaName> — reply in the host chat", with an **Open host chat** button. The backend also rejects user sends to these sessions.
+Workflow child sessions show their history but **no composer**. A notice takes its place, with **Open host chat** and (while busy) **Stop**. Every user entry point refuses sends to a child.
 
-Out of scope:
-- Plain `run_subagent` children (`runtimeKind` `subagent`) keep their composer; that is existing behaviour, not reported.
-- Nested `sub_agentflow` started by a tool inside a branch slot stays allowed.
+Unchanged:
+- `run_subagent` children (`runtimeKind: 'subagent'`) keep their composer. They always send plain chat and never launch a workflow.
+- Nested runs started by the `run_sub_agentflow` tool run in process (`AgentFlowRuntimeService` → adapter → `ArchitectureRuntimeService`). They never reach the guarded HTTP controllers.
+- HITL approve/cancel, budget approve, stop and resume are not new user turns and are unchanged.
 
-## 3. States
+## 3. Predicate (FE and BE copies, with a sync note in each)
+
+`isWorkflowChildRuntimeContext(runtimeContext)`:
+1. An explicit `runtimeKind` wins:
+   - `agent-flow-branch` or `agent-flow-root` → child;
+   - any other kind (`chat`, `subagent`, `cli-agent`, …) → not a child.
+2. When no `runtimeKind` is set (legacy rows; `TODO: legacy fallback`), it is a child if any of these is present:
+   - a non-empty `architectureSlotId`, `architectureContext.architectureRunId` or `architectureContext.roleSlotId`;
+   - `sessionSurface` equal to `conversation-branch` or `technical-node`.
+
+Files:
+- BE: `apps/kalio-api/src/common/utils/workflow-child-session.util.ts`. It is a shared util, so it adds no new module edge.
+- FE: `apps/kalio-web/src/features/sessions/architectureSessionContext.ts`.
+
+Why a host is never classified as a child:
+- Public writes (`POST /api/sessions`, `PATCH /api/sessions/:id`) force `runtimeKind: 'chat'` and strip run fields (`sanitizePublicRuntimeContext`).
+- The only other writer of an existing session's context is the RA-App intent strip in `chat.service.ts`, which keeps the kind.
+- Covered by the `sessions.controller.spec.ts` test "a public write cannot turn a host into a workflow child".
+
+FE composer access is three-valued, via `workflowComposerAccess(activeSessionId, sessions)`:
+
+| Value | Meaning |
+|---|---|
+| `host` | the record is loaded and is not a child |
+| `child` | the record is loaded and is a child |
+| `unknown` | the record is not loaded yet (the F5 window) |
+
+New sessions are added to the store before they are activated, so they are never `unknown`.
+
+## 4. States
 
 ```mermaid
 stateDiagram-v2
     [*] --> Classify: session becomes active
-    Classify --> HostComposer: runtimeKind chat or none or subagent
-    Classify --> ChildReadOnly: runtimeKind agent-flow-branch or agent-flow-root
+    Classify --> Unknown: record not loaded (F5 window)
+    Unknown --> Classify: session list loads
+    Classify --> HostComposer: runtimeKind chat or subagent or none without child fields
+    Classify --> ChildReadOnly: agent-flow-branch or agent-flow-root or legacy child fields
     HostComposer --> HostComposer: send or workflow launch
-    ChildReadOnly --> HostOpen: Open host chat (host session known)
-    ChildReadOnly --> ChildReadOnly: host unknown, button hidden
+    ChildReadOnly --> HostOpen: Open host chat (host resolved)
+    ChildReadOnly --> ChildReadOnly: host missing, button hidden
     HostOpen --> HostComposer
-    ChildReadOnly --> Rejected: any other user send path (graph, socket, remote, HTTP)
+    ChildReadOnly --> Rejected: any other user send path
+    Unknown --> Rejected: send attempt
     Rejected --> ChildReadOnly: error shown, nothing persisted
 ```
 
-| # | State | Entry | UI | Backend | Exit |
-|---|---|---|---|---|---|
-| S1 | HostComposer | active session is not a workflow child | `ChatInput` as today | sends and launches as today | another session is selected |
-| S2 | ChildReadOnly | active session `runtimeKind` ∈ {agent-flow-branch, agent-flow-root} | `WorkflowChildComposerNotice` instead of `ChatInput`; history, HITL cards, stop of a running run (Talk header) unchanged | — | button / another session is selected |
-| S3 | HostOpen | button clicked and the host is in the session list | `setActiveSession(hostSessionId)` | — | S1 |
-| S4 | Rejected | a send reaches a guard (FE launch helper, `chat:send`, run launch) | error text: "This is a workflow step. Reply in the host chat." | `chat:error` `WORKFLOW_CHILD_READ_ONLY` / HTTP 400 `WORKFLOW_CHILD_READ_ONLY`; no user message, no run journal row, no run | back to S2 |
+| # | State | UI | Backend |
+|---|---|---|---|
+| S0 | Unknown | the composer may render, but a send is refused with "Session is still loading. Try again in a moment." A pending auto-send message (quick chat, RA-App, CLI steer) waits; it is not cleared. | — |
+| S1 | HostComposer | `ChatInput` as before | as before |
+| S2 | ChildReadOnly | `WorkflowChildComposerNotice` instead of `ChatInput`: "**Step of workflow <schemaName> (read-only).** Follow the run and send new messages in the host chat." Stop is shown while busy, plus the queued depth. | — |
+| S3 | HostOpen | the host joins the store if it was fetched by id, then `activateConversationSession(host)` | — |
+| S4 | Rejected | the chat error banner: "This is a workflow step. Send messages in the host chat." | socket: `chat:error {code:'QUEUE_DROPPED', hadContent:false}` to the initiator only; remote: `session_not_found`; HTTP: 400 `WORKFLOW_CHILD_READ_ONLY`. No user message, run journal row, run or session is created. |
 
-## 4. Triggers
+Existing codes are reused because the `chat:error` code union and the remote result union live in `@kalio/types`, which may not be changed without PR review. The FE already rolls back an optimistic bubble on `hadContent: false`.
+
+## 5. Triggers and guards
 
 ```mermaid
 flowchart LR
-    A[Composer send in child] -->|FE guard: no ChatInput rendered| X[blocked]
-    B[launchWorkflowPrompt / launchSingleChatPrompt with child session] -->|FE guard returns false + error| X
-    C[socket chat:send to child] -->|SessionPipelineService.submit guard| Y[chat:error WORKFLOW_CHILD_READ_ONLY]
-    D[remote supervision submitPrompt to child] --> C
-    E[POST architecture-runs or agent-flows/runs with host = child and no parentToolCallId] -->|preparation guard| Z[400 WORKFLOW_CHILD_READ_ONLY]
+    A[Talk composer in child] -->|ChatComposerSlot renders the notice| X[blocked]
+    K[keyboard send, retry, pending auto-send] -->|handleComposerSend: child or unknown| X
+    B[graph launch via launchWorkflowPrompt / launchSingleChatPrompt] -->|helper guard returns false| X
+    C[socket chat:send] -->|gateway rejectWorkflowChildSend| Y[chat:error to initiator]
+    D[remote relay prompt] -->|adapter guard| R[session_not_found]
+    E[POST architecture-runs, architecture-runs/async, agent-flows/runs] -->|assertLaunchHostIsNotWorkflowChild| Z[400 WORKFLOW_CHILD_READ_ONLY]
 ```
 
 ```mermaid
 flowchart LR
-    T[Tool run_sub_agentflow inside a branch slot] -->|context.parentToolCallId set| P[preparation guard passes]
-    P --> N[nested run created as today]
-    H[HITL approve / child continuation / resume] -->|not chat:send, not run launch| OK[unchanged]
+    T[run_sub_agentflow tool inside a branch] -->|in process, no HTTP controller| N[nested run created as before]
+    H[HITL, budget approve, stop, resume] --> OK[unchanged]
 ```
 
-## 5. Sequence (child composer and host link)
+| Path | Guard (file) |
+|---|---|
+| Talk composer, workflow run button | `ChatInterface.Composer.tsx` renders the notice; `useChatComposerActions.handleComposerSend` checks first |
+| Keyboard send / `handleSendRef`, retry banner, pending auto-send | `handleComposerSend`; `useChatSessionActivation` keeps a pending message until the record is known |
+| Graph prompt launch | `sessionLaunchShared.launchWorkflowPrompt` (refuses a child and a `subagent` session) and `launchSingleChatPrompt` (refuses a child) |
+| Socket `chat:send` | `chat.gateway.ts` → `workflow-child-send-guard.ts`; checked before `pipeline.submit` |
+| Remote relay prompt | `remote-supervision.chat-adapter.ts`; logs a warning and does not delete anything |
+| HTTP run launch | `architecture-runs.controller.ts` (`create`, `createAsync`) and `agent-flow-runs.controller.ts` (`create`) → `workflow-launch-host-guard.ts`; checked before any runtime call |
+| Architect page (`architect-ui`) | synthetic host: the lookup gets a 404, which passes |
+
+Guard internals:
+- A session that is not found passes, as before. Any other lookup error is logged and rethrown.
+- The HTTP guard checks `context.hostSessionId ?? context.parentSessionId` (the runtime's own resolver) and `context.parentSessionId`. For agent-flows it also checks `dto.parentSessionId`.
+- `historySessionId` and `hydrateFromSessionId` are read-only sources, so they are not checked.
+- A context that is not an object is rejected later by `validateArchitectureCreateRunDto` (400).
+
+## 6. Sequence
 
 ```mermaid
 sequenceDiagram
     actor U as User
     participant CI as ChatInterface
     participant N as WorkflowChildComposerNotice
+    participant API as GET /api/sessions/:id
     participant S as sessionStore
-    participant P as SessionPipelineService
+    participant G as ChatGateway
     U->>CI: open arch-…-frontend_2
-    CI->>CI: isWorkflowChildSession(session) = true
-    CI->>N: render (schemaName, hostSessionId)
+    CI->>N: ChatComposerSlot: child → notice
+    N->>N: resolveWorkflowHostSession (hostSessionId then parent, max 3 hops)
+    alt host not in the store
+      N->>API: fetch by id (404 → hide button)
+    end
     U->>N: Open host chat
-    N->>S: setActiveSession(hostSessionId)
-    Note over U,P: Any stray socket send still reaches the guard
-    U-->>P: chat:send {sessionId: child}
-    P-->>U: chat:error WORKFLOW_CHILD_READ_ONLY (nothing persisted)
+    N->>S: addSession(host) if fetched, then activateConversationSession
+    Note over U,G: A stray socket send still reaches the gateway guard
+    U-->>G: chat:send {sessionId: child}
+    G-->>U: chat:error QUEUE_DROPPED (initiator only, nothing persisted)
 ```
 
-## 6. Classes and data
+## 7. Classes and data
 
 ```mermaid
 classDiagram
     class architectureSessionContext {
-      +isWorkflowChildSession(session) boolean
-      +workflowChildHostSessionId(session) string?
+      +isWorkflowChildRuntimeContext(ctx) boolean
+      +workflowComposerAccess(id, sessions) host|child|unknown
+      +resolveWorkflowHostSession(child, lookup) ChatSession?
     }
-    class WorkflowChildComposerNotice {
-      +session ChatSession
-      +render() notice + Open host chat
+    class ChatComposerSlot
+    class WorkflowChildComposerNotice
+    class workflow_child_session_util {
+      +isWorkflowChildRuntimeContext(ctx) boolean
     }
-    class sessionLaunchShared {
-      +launchWorkflowPrompt() guard
-      +launchSingleChatPrompt() guard
+    class workflow_child_send_guard {
+      +rejectWorkflowChildSend(sessions, id, reply, logger)
     }
-    class SessionPipelineService {
-      +submit(payload, emit) guard first
+    class workflow_launch_host_guard {
+      +assertLaunchHostIsNotWorkflowChild(sessions, context, extraIds)
     }
-    class ArchitectureRunPreparationService {
-      -assertHostIsNotWorkflowChild(dto)
-    }
-    WorkflowChildComposerNotice ..> architectureSessionContext
-    sessionLaunchShared ..> architectureSessionContext
+    ChatComposerSlot ..> WorkflowChildComposerNotice
+    ChatComposerSlot ..> architectureSessionContext
+    workflow_child_send_guard ..> workflow_child_session_util
+    workflow_launch_host_guard ..> workflow_child_session_util
 ```
 
 ```mermaid
@@ -110,20 +168,20 @@ erDiagram
     RUNTIME_CONTEXT ||--o| ARCHITECTURE_CONTEXT : has
     CHAT_SESSION {
       string id
-      string kind
-      string parentSessionId
+      string parentSessionId "host fallback hop"
     }
     RUNTIME_CONTEXT {
-      string runtimeKind "agent-flow-branch | agent-flow-root = read-only"
+      string runtimeKind "agent-flow-branch or agent-flow-root = read-only"
+      string architectureSlotId "legacy child signal"
     }
     ARCHITECTURE_CONTEXT {
-      string schemaId
-      string schemaName
-      string hostSessionId "target of Open host chat"
+      string schemaName "notice copy"
+      string hostSessionId "Open host chat target"
+      string architectureRunId "legacy child signal"
     }
 ```
 
-## 7. Journey
+## 8. Journey
 
 ```mermaid
 journey
@@ -134,39 +192,27 @@ journey
       New unrelated run starts: 1: User
     section After
       Open Frontend child: 4: User
-      Sees "Step of workflow, reply in host": 4: User
+      Sees read-only notice: 4: User
       Clicks Open host chat and replies there: 5: User
 ```
 
-## 8. Edge cases
+## 9. Edge cases
 
 | # | Case | Expected | Test |
 |---|---|---|---|
-| E1 | branch child (`agent-flow-branch`) active | notice, no textbox | FE component/ChatInterface test |
-| E2 | root (`agent-flow-root`) active | notice | FE unit (predicate) |
-| E3 | host (`architectureContext` with schemaId, runtimeKind absent/chat) | ChatInput, workflow launch works | existing tests + predicate test |
-| E4 | `run_subagent` child (`subagent`) | ChatInput unchanged | predicate test |
-| E5 | `hostSessionId` missing or not in the session list | notice without button | component test |
-| E6 | `launchWorkflowPrompt`/`launchSingleChatPrompt` called with a child (graph path) | returns false, error set, no message added, no API call | FE unit |
-| E7 | socket `chat:send` to child | `chat:error` `WORKFLOW_CHILD_READ_ONLY`, `chat.handleTurn` not called, no journal row | pipeline spec |
-| E8 | `chat:send` to an unknown session id | unchanged (guard passes on not-found; existing behaviour creates/ensures the session) | pipeline spec |
-| E9 | remote `submitPrompt` to child | refused (code in the admission-rejection set) | adapter spec |
-| E10 | HTTP run launch with host = child, no `parentToolCallId` | 400 `WORKFLOW_CHILD_READ_ONLY`, no sessions allocated | preparation spec |
-| E11 | nested launch from a branch slot (`parentToolCallId` set) | allowed | preparation spec |
-| E12 | stop button / HITL approval in a child | unchanged | existing tests |
-| E13 | F5 on a child | notice is rebuilt from the backend session snapshot (`runtimeContext` is durable) | Playwright gate |
-
-## 9. Layers
-
-| Layer | Change | File |
-|---|---|---|
-| Web predicate | `isWorkflowChildSession`, `workflowChildHostSessionId` | `features/sessions/architectureSessionContext.ts` |
-| Web UI | `WorkflowChildComposerNotice` replaces `ChatInput` for children | new `features/chat/WorkflowChildComposerNotice.tsx`; `ChatInterface.tsx` (575 LOC, over limit: extract the title helpers to `chatSessionTitle.utils.ts` in the same change so the file shrinks) |
-| Web launch | guard in `launchWorkflowPrompt` and `launchSingleChatPrompt` | `features/chat/launch/sessionLaunchShared.ts` |
-| API chat | guard at the top of `SessionPipelineService.submit` (reads the session, optional `SessionsService`) | `session-pipeline.service.ts` (488 LOC: guard in a helper file) |
-| API remote | add `WORKFLOW_CHILD_READ_ONLY` to the admission-rejection codes | `remote-supervision.chat-adapter.ts` |
-| API architecture | guard in preparation: host/parent session is a workflow child and `context.parentToolCallId` is absent → `BadRequestException('WORKFLOW_CHILD_READ_ONLY')` | `architecture-run-preparation.service.ts` |
-| Specs | this file, `technical-documentation-kalio.md`, `project-spec.md` boundary line | docs |
+| E1 | branch or root child active | notice, no textbox | `WorkflowChildComposerNotice.test.tsx` |
+| E2 | host (`chat` + `schemaId`), also after a run | composer; workflow launch works | predicate tables, `sessions.controller.spec.ts`, existing composer tests |
+| E3 | `subagent` session with an inherited `schemaId` | plain chat send, no run launch | `useChatComposerActions.test.tsx`, `sessionLaunchShared.test.ts` |
+| E4 | legacy child without `runtimeKind` | treated as a child | predicate tables |
+| E5 | host not in the list | fetched by id, added, activated | notice test |
+| E6 | host 404, missing id, cycle, more than 3 hops | button hidden; "Open it from the host conversation in the session list." | notice test, resolver tests |
+| E7 | child busy | Stop calls `handleStop`; queued depth shown | notice test |
+| E8 | F5 window (record not loaded) | send refused with the loading message; a pending message waits | `useChatComposerActions.test.tsx`, `ChatInterface.test.tsx` |
+| E9 | graph launch with a child | helper returns false; no API call, no message | `sessionLaunchShared.test.ts` |
+| E10 | socket `chat:send` to a child | `chat:error` to the initiator, `submit` not called | `chat.gateway.spec.ts`, `workflow-child-send-guard.spec.ts` |
+| E11 | remote prompt to a child | `session_not_found`, no submit, no emit | `remote-supervision.chat-adapter.spec.ts` |
+| E12 | HTTP launch with a child host or parent (forged `parentToolCallId` too) | 400, runtime not called | `workflow-launch-host-guard.spec.ts`, controller specs |
+| E13 | unknown or synthetic host id; lookup error | passes; error rethrown | guard specs |
 
 ## 10. Requirements
 
@@ -205,12 +251,30 @@ requirementDiagram
     T_E2E - verifies -> R1
 ```
 
-## 11. Proof plan
+## 11. Proof
 
-- Test first: FE predicate, notice and launch guards; BE pipeline, preparation and remote guards. Each must be red before the change.
-- Gates: web and API full suites, tsc, lint, LOC check.
-- Playwright (built QA stack, mock provider, no LLM):
-  - Run a workflow, open a branch child. The notice shows with no textbox.
-  - Open host chat switches to the host.
-  - F5 on the child still shows the notice.
-  - The host composer still launches.
+- **Test first.** Each new test was red before its change:
+  - gateway and remote adapter;
+  - both controllers (guard removed → 2 failures);
+  - composer hook (3 failures);
+  - launch helpers (3 failures);
+  - composer slot (forced `ChatInput` → 4 failures).
+- **Gates, 2026-12-13:**
+
+  | Gate | Result |
+  |---|---|
+  | API full suite | 8470 pass |
+  | Web full suite | 2619 pass |
+  | API and web tsc | clean |
+  | Lint on touched files | clean |
+  | `chat.gateway.ts` | 499 LOC |
+  | `ChatInterface.tsx` | 575 → 538 LOC; title helpers moved to `chatSessionTitle.utils.ts`, composer choice to `ChatInterface.Composer.tsx` |
+
+- **Playwright gate (built QA stack, mock provider):** see the session record and §11.1.
+
+### 11.1 Residuals
+
+- R-6: what a host message does while its run is waiting (resume or new run) is existing behaviour; a separate task.
+- R-12: no e2e drives a nested `run_sub_agentflow` under the mock provider. The in-process path does not touch the guarded controllers.
+- R-13: `ChatInterface.tsx` is still over 500 LOC (538). The full split is T-20.
+- Contract: dedicated codes (`WORKFLOW_CHILD_READ_ONLY` on socket and remote) need a `@kalio/types` change with PR review.

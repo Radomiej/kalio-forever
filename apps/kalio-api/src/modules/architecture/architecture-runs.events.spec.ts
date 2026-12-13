@@ -8,12 +8,14 @@ import { ChatModule } from '../chat/chat.module';
 import { SessionEventsService } from '../chat/session-events.service';
 import { ARCHITECTURE_RUNTIME_EVENTS, type ArchitectureRuntimeEmit } from './architecture-runtime-events.port';
 import { ArchitectureRuntimeService as RuntimeToken } from './architecture-runtime.service';
+import { SessionsService } from '../chat/sessions.service';
+import { unknownSessions } from './workflow-launch-host-guard.test-stub';
 
 describe('REST architecture event publisher', () => {
   it('forwards the exact publisher on both create paths, leaving stop unchanged', async () => {
     const runtime = { createRun: vi.fn(), createRunAsync: vi.fn(), stopRun: vi.fn() };
     const publish = vi.fn();
-    const controller = new ArchitectureRunsController(runtime as unknown as ArchitectureRuntimeService, publish);
+    const controller = new ArchitectureRunsController(runtime as unknown as ArchitectureRuntimeService, publish, unknownSessions as never);
     const dto = { schemaId: 'coding_review', prompt: 'test' };
     await controller.create(dto);
     await controller.createAsync(dto);
@@ -41,6 +43,7 @@ describe('REST architecture event publisher', () => {
     }) };
     const module = await Test.createTestingModule({ providers: [ArchitectureRunsController,
       { provide: RuntimeToken, useValue: runtime }, { provide: SessionEventsService, useValue: bus }, provider,
+      { provide: SessionsService, useValue: unknownSessions },
     ] }).compile();
     await module.get(ArchitectureRunsController).createAsync({ schemaId: 'coding_review', prompt: 'test' });
     expect(runtime.createRunAsync.mock.calls[0][1]).toBe(bus.emitRuntimeEvent);
@@ -51,5 +54,16 @@ describe('REST architecture event publisher', () => {
     await expect(Test.createTestingModule({ providers: [ArchitectureRunsController,
       { provide: RuntimeToken, useValue: runtime },
     ] }).compile()).rejects.toThrow();
+  });
+
+  it('T-17: refuses both create paths when the host is a workflow child, before the runtime is called', async () => {
+    const runtime = { createRun: vi.fn(), createRunAsync: vi.fn(), stopRun: vi.fn() };
+    const sessions = { get: vi.fn(async () => ({ id: 'arch-r-frontend_2', runtimeContext: { runtimeKind: 'agent-flow-branch' } })) };
+    const controller = new ArchitectureRunsController(runtime as unknown as ArchitectureRuntimeService, vi.fn(), sessions as never);
+    const dto = { schemaId: 'coding_review', prompt: 'x', context: { hostSessionId: 'arch-r-frontend_2' } };
+    await expect(controller.create(dto)).rejects.toThrow('WORKFLOW_CHILD_READ_ONLY');
+    await expect(controller.createAsync(dto)).rejects.toThrow('WORKFLOW_CHILD_READ_ONLY');
+    expect(runtime.createRun).not.toHaveBeenCalled();
+    expect(runtime.createRunAsync).not.toHaveBeenCalled();
   });
 });

@@ -21,6 +21,7 @@ import { ArchitectureRegistryService } from './architecture-registry.service';
 import { ArchitectureRuntimeService } from './architecture-runtime.service';
 import { ArchitectureRunsController } from './architecture-runs.controller';
 import type { ArchitectureRunPreparationService } from './architecture-run-preparation.service';
+import { unknownSessions } from './workflow-launch-host-guard.test-stub';
 
 const clients: Database.Database[] = [];
 afterEach(() => { vi.restoreAllMocks(); clients.splice(0).forEach(client => client.close()); });
@@ -91,7 +92,7 @@ describe('architecture interruption recovery (isolated migrated SQLite, no serve
     await f.seedTurn('other'); await f.seedTurn('host');
     await f.journal.recoverStaleActiveRuns();
     const runtime = f.open();
-    const controller = new ArchitectureRunsController(runtime, () => undefined);
+    const controller = new ArchitectureRunsController(runtime, () => undefined, unknownSessions as never);
     const result = await controller.findOne(f.run.id);
     expect(result).toMatchObject({ status: 'failed', completedAt: expect.any(Number) });
     const terminal = (await controller.events(f.run.id)).at(-1);

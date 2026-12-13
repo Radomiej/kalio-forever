@@ -13,6 +13,7 @@ import { NativeApprovalService } from '../agent-runtime/native-approval.service'
 import { SessionPipelineService } from './session-pipeline.service';
 import type { EmitFn } from './interfaces/stream-context.interface';
 import { ChatGateway } from './chat.gateway';
+import { isWorkflowChildRuntimeContext } from '../../common/utils/workflow-child-session.util';
 
 /** chat:error codes the pipeline emits when it refuses a prompt at admission (see SessionPipelineService.submit). */
 const ADMISSION_REJECTION_CODES = new Set(['QUEUE_FULL', 'QUEUE_DROPPED', 'RUNTIME_PERSISTENCE_FAILED']);
@@ -85,6 +86,10 @@ export class RemoteSupervisionChatAdapter implements ChatRemoteSupervisionPort {
       throw error;
     });
     if (!session) return 'session_not_found';
+    if (isWorkflowChildRuntimeContext(session.runtimeContext)) { // T-17: not a prompt target; the result union is frozen in @kalio/types.
+      this.logger.warn(`Remote prompt refused for workflow child session ${session.id}`);
+      return 'session_not_found';
+    }
     return new Promise((resolve) => {
       let settled = false;
       const settle = (result: 'accepted' | 'session_busy') => { if (!settled) { settled = true; resolve(result); } };

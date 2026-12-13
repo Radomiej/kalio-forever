@@ -17,6 +17,7 @@ import {
   persistArchitectureSessionRuntimeContext,
   persistSessionLaunchRuntimeContext,
 } from './launchContext';
+import { isWorkflowChildRuntimeContext, WORKFLOW_CHILD_SEND_REFUSED } from '../../sessions/architectureSessionContext';
 
 interface CreateAndActivateHostSessionParams {
   personaId: string;
@@ -218,6 +219,10 @@ export async function launchSingleChatPrompt({
   setRetryError,
   shouldSeedOptimisticTitle = false,
 }: LaunchSingleChatPromptParams): Promise<boolean> {
+  if (isWorkflowChildRuntimeContext(session.runtimeContext)) { // T-17: covers the graph launch path too.
+    setError(WORKFLOW_CHILD_SEND_REFUSED);
+    return false;
+  }
   if (!eventBus.connected) {
     setError('Backend connection is offline. Reconnect and retry this message.');
     setRetryError?.('Connection is offline. Kalio will resync the session after reconnect.');
@@ -296,6 +301,14 @@ export async function launchWorkflowPrompt({
   setRetryError,
   onComplete,
 }: LaunchWorkflowPromptParams): Promise<boolean> {
+  if (isWorkflowChildRuntimeContext(session.runtimeContext)) { // T-17
+    setError(WORKFLOW_CHILD_SEND_REFUSED);
+    return false;
+  }
+  if (session.runtimeContext?.runtimeKind === 'subagent') {
+    setError('Workflows cannot start from a subagent session.');
+    return false;
+  }
   const schema = architectures.find((item) => item.id === schemaId);
   if (!schema) {
     setError('Selected workflow is no longer available. Refresh the registry and retry.');

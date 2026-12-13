@@ -5,6 +5,11 @@ import type { ArchitectSchema } from '../../architect/architect.types';
 import { uploadComposerImages, type ComposerSendOptions } from '../composerImages';
 import { findArchitectureRunInMessages } from '../architectureChatSummary';
 import {
+  SESSION_LOADING_SEND_REFUSED,
+  WORKFLOW_CHILD_SEND_REFUSED,
+  workflowComposerAccess,
+} from '../../sessions/architectureSessionContext';
+import {
   launchSingleChatPrompt,
   launchWorkflowPrompt,
 } from '../launch/sessionLaunchShared';
@@ -149,7 +154,14 @@ export function useChatComposerActions({
 
   const handleComposerSend = (content: string, personaId: string, options?: ComposerSendOptions) => {
     const state = useSessionStore.getState();
+    // T-17: workflow children are read-only; an unloaded record (F5 window) cannot be classified, so it waits too.
+    const access = workflowComposerAccess(state.activeSessionId, state.sessions);
+    if (access !== 'host') {
+      setError(access === 'child' ? WORKFLOW_CHILD_SEND_REFUSED : SESSION_LOADING_SEND_REFUSED);
+      return false;
+    }
     const session = state.sessions.find((item) => item.id === state.activeSessionId);
+    if (session?.runtimeContext?.runtimeKind === 'subagent') return handleSend(content, personaId, options);
     const persistedSchemaId = session?.runtimeContext?.architectureContext?.['schemaId'];
     // TODO: legacy fallback — older workflow sessions only persisted architecture metadata in messages.
     const schemaId = typeof persistedSchemaId === 'string' && persistedSchemaId.trim()

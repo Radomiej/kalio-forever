@@ -6,6 +6,8 @@ import type {
   RunSubAgentFlowArgs,
 } from '@kalio/types';
 import { AgentFlowRuntimeService } from './agent-flow-runtime.service';
+import { SessionsService } from '../chat/sessions.service';
+import { assertLaunchHostIsNotWorkflowChild } from '../architecture/workflow-launch-host-guard';
 
 function toRunArgs(dto: CreateAgentFlowRunDto): RunSubAgentFlowArgs {
   validateCreateDto(dto);
@@ -57,11 +59,13 @@ function normalizeResumeDto(dto: ResumeAgentFlowRunDto & { message?: unknown }):
 
 @Controller('agent-flows/runs')
 export class AgentFlowRunsController {
-  constructor(private readonly runtime: AgentFlowRuntimeService) {}
+  constructor(private readonly runtime: AgentFlowRuntimeService, private readonly sessions: SessionsService) {}
 
   @Post()
   async create(@Body() dto: CreateAgentFlowRunDto): Promise<AgentFlowRunSnapshot> {
-    return this.runtime.start(toRunArgs(dto));
+    const args = toRunArgs(dto);
+    await assertLaunchHostIsNotWorkflowChild(this.sessions, dto.context, [dto.parentSessionId]); // T-17
+    return this.runtime.start(args);
   }
 
   @Get()

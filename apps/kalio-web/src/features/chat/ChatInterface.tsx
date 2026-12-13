@@ -7,7 +7,7 @@ import { eventBus } from '../../services/eventBus';
 import { identifyWatchedSession } from '../../services/sessionWatchRegistry';
 import { ConversationTimeline } from './ConversationTimeline';
 import { imageInputBlockReason } from './composerImages';
-import { ChatInput } from './ChatInput';
+import { ChatComposerSlot } from './ChatInterface.Composer';
 import { useContextUsage } from './hooks/useContextUsage';
 import { useContextPreview } from './hooks/useContextPreview';
 import { useChatSessionActivation } from './hooks/useChatSessionActivation';
@@ -17,6 +17,7 @@ import { useAwaitingFirstChunk } from './hooks/useAwaitingFirstChunk';
 import { computeAnsweredCallIds, buildConversationTimeline } from './chatUtils';
 import { apiClient } from '../../services/apiClient';
 import type { ChatMessage, ConversationTitleSettings } from '@kalio/types';
+import { shouldRequestGeneratedTitle } from './chatSessionTitle.utils';
 import type { TalkView } from '../../App.types';
 import { getArchitectureSchemas } from '../architect/architect.api';
 import { ARCHITECTURE_REGISTRY_CHANGED_EVENT } from '../architect/architectureRegistryEvents';
@@ -44,44 +45,6 @@ import { findArchitectureRunInMessages } from './architectureChatSummary';
 
 export { computeAnsweredCallIds } from './chatUtils';
 export { buildArchitectureRunContext, buildGoalGuardRunContext } from './launch/launchContext';
-
-const DEFAULT_SESSION_TITLE = 'New Chat';
-
-function buildOptimisticSessionTitle(content: string): string {
-  const preview = content.slice(0, 50).trim();
-  return preview + (content.length > 50 ? '...' : '');
-}
-
-function shouldRequestGeneratedTitle(
-  sessionTitle: string,
-  sessionMessages: ChatMessage[],
-  settings: ConversationTitleSettings,
-): boolean {
-  const userMessages = sessionMessages.filter((message) => message.role === 'user');
-  const assistantMessages = sessionMessages.filter((message) => message.role === 'assistant');
-
-  if (
-    settings.autoRenameEnabled
-    && assistantMessages.length >= settings.renameEveryReplies
-    && assistantMessages.length % settings.renameEveryReplies === 0
-  ) {
-    return true;
-  }
-
-  if (userMessages.length !== 1 || assistantMessages.length < 1) {
-    return false;
-  }
-
-  if (sessionTitle === DEFAULT_SESSION_TITLE || sessionTitle === '') {
-    return true;
-  }
-
-  if (sessionTitle === buildOptimisticSessionTitle(userMessages[0].content)) {
-    return true;
-  }
-
-  return false;
-}
 
 export interface ChatInterfaceProps {
   talkView?: TalkView;
@@ -556,7 +519,7 @@ export function ChatInterface({ talkView = 'conversation', onTalkViewChange = ()
       </div>
 
       {hasRenderableConversation && (
-        <ChatInput key={activeSessionId} imageInputBlockReason={imageInputBlockReason(executionProfiles.find((profile) => profile.id === activeSession?.executionProfileId), effectiveArchitectureId === 'single-chat')}
+        <ChatComposerSlot activeSession={activeSession} key={activeSessionId} imageInputBlockReason={imageInputBlockReason(executionProfiles.find((profile) => profile.id === activeSession?.executionProfileId), effectiveArchitectureId === 'single-chat')}
           architectures={architectures}
           disabled={!activeSessionId}
           isStreaming={composerBusy}

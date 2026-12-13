@@ -87,6 +87,13 @@ describe('RemoteSupervisionChatAdapter', () => {
     await expect(adapter.submitPrompt({ sessionId: 'missing', content: 'x' })).resolves.toBe('session_not_found');
     expect(pipeline.submit).toHaveBeenCalledTimes(1);
   });
+  it('T-17: refuses a workflow child before the pipeline, emitting nothing (judge condition 7)', async () => {
+    const { adapter, pipeline, sessions, gateway } = harness();
+    sessions.get.mockResolvedValueOnce({ id: 'arch-r-root', personaId: 'default', runtimeContext: { runtimeKind: 'agent-flow-root' } });
+    await expect(adapter.submitPrompt({ sessionId: 'arch-r-root', content: 'x' })).resolves.toBe('session_not_found');
+    expect(pipeline.submit).not.toHaveBeenCalled();
+    expect(gateway.emitSessionEvent).not.toHaveBeenCalled();
+  });
   it('REGRESSION: broadcasts remote turn events to web subscribers of the session', async () => {
     const { adapter, pipeline, gateway } = harness();
     pipeline.submit.mockImplementationOnce(async (_payload: unknown, send: (event: string, data: unknown) => void) => {

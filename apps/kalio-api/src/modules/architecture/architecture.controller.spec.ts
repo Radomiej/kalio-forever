@@ -11,6 +11,7 @@ import { ArchitectureRegistryService } from './architecture-registry.service';
 import type { ArchitectureRoleExecutor } from './architecture-role-executor';
 import { ArchitectureRunsController } from './architecture-runs.controller';
 import { ArchitectureRuntimeService } from './architecture-runtime.service';
+import { unknownSessions } from './workflow-launch-host-guard.test-stub';
 
 describe('Architecture controllers', () => {
   const tempDirs = new Set<string>();
@@ -62,7 +63,7 @@ describe('Architecture controllers', () => {
       { persistMessage: async () => undefined } as never,
       createRoleExecutor(),
     );
-    const controller = new ArchitectureRunsController(runtime, () => undefined);
+    const controller = new ArchitectureRunsController(runtime, () => undefined, unknownSessions as never);
 
     const run = await controller.create({
       schemaId: 'strategic-decision-council',
@@ -90,7 +91,7 @@ describe('Architecture controllers', () => {
         execute: () => new Promise(() => undefined),
       },
     );
-    const controller = new ArchitectureRunsController(runtime, () => undefined);
+    const controller = new ArchitectureRunsController(runtime, () => undefined, unknownSessions as never);
 
     const run = await controller.createAsync({
       schemaId: 'strategic-decision-council',
@@ -163,7 +164,7 @@ describe('Architecture controllers', () => {
       { persistMessage: async () => undefined } as never,
       createRoleExecutor(),
     );
-    const controller = new ArchitectureRunsController(runtime, () => undefined);
+    const controller = new ArchitectureRunsController(runtime, () => undefined, unknownSessions as never);
 
     const run = await controller.create({
       schemaId: 'goal-master-delivery-loop',
@@ -272,7 +273,7 @@ describe('Architecture controllers', () => {
       { persistMessage: async () => undefined } as never,
       createRoleExecutor(),
     );
-    const controller = new ArchitectureRunsController(runtime, () => undefined);
+    const controller = new ArchitectureRunsController(runtime, () => undefined, unknownSessions as never);
 
     await expect(controller.graph(runId)).resolves.toMatchObject({
       runId,
