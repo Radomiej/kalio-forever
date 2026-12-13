@@ -105,3 +105,21 @@ describe('useQueuedUserActionFlush workflow guard (T-21)', () => {
     expect(useSessionStore.getState().pendingUserActions).toEqual(['Click A', 'Click B']);
   });
 });
+
+describe('useQueuedUserActionFlush across a chat switch (T-22 premise check)', () => {
+  it('does not send chat A queued actions to chat B: switching clears the queue first', () => {
+    vi.clearAllMocks();
+    bus.connected = true;
+    const other: ChatSession = { ...session, id: 's2' };
+    useSessionStore.setState({ sessions: [session, other], activeSessionId: 's1', pendingUserActions: [] });
+    useSessionStore.getState().enqueueUserAction('Click A');
+    const addMessage = vi.fn();
+    const { rerender } = renderHook(({ streaming }) => useQueuedUserActionFlush(streaming, addMessage, vi.fn()),
+      { initialProps: { streaming: true } });
+    useSessionStore.getState().setActiveSession('s2');
+    rerender({ streaming: false });
+    expect(bus.sendMessage).not.toHaveBeenCalled();
+    expect(addMessage).not.toHaveBeenCalled();
+    expect(useSessionStore.getState().pendingUserActions).toEqual([]);
+  });
+});

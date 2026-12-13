@@ -327,7 +327,7 @@ stateDiagram-v2
 
 Behaviour change and limits:
 - `unknown` used to drop the actions silently (the loop found no session). It now keeps them. Nothing re-flushes when the record loads: the queue waits for the next streaming stop and is then judged against the session active at that time, like the offline branch. `pendingUserActions` is in-memory, so the realistic case is a session removed from `sessions` while active, not the F5 window.
-- Known limit (pre-existing): the queue is global, not per session. Switching from a streaming session A to an idle session B produces a stop edge with B active, so A's actions are judged against B. A per-session queue (`enqueueUserAction(sessionId, payload)`) is the follow-up fix; it changes the store API and the producer.
+- Known limit (pre-existing, corrected after T-22 check): the queue is global, but `setActiveSession` clears it in the same store update as the switch, before the stop edge renders. Switching from a streaming chat A to chat B therefore sends nothing to B; A's queued actions are discarded silently. A per-session queue would keep them, but A would then need its own flush trigger while inactive. Proof: `useQueuedUserActionFlush.test.ts` "across a chat switch".
 - Pre-existing, out of scope: with no active session id, access is `host` and the loop drops one action silently.
 
 Tests: `useQueuedUserActionFlush.test.ts` (child drop with exact notice, unknown keeps order, empty queue sets no notice, subagent flushes, offline check first) and `RAAppRenderer.test.tsx` (child click neither queues nor sends). Red on HEAD: 3 tests.
