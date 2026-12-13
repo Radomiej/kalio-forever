@@ -23,28 +23,43 @@ export interface ToolImageRef { callId: string; toolName: string; path: string; 
 export interface ToolImageSelectionInput {
   rawMessages: readonly ChatMessage[];
   prepared: readonly ContextManagedLLMMessage[];
+  sessionId: string;
   turnId?: string;
   vfsSessionId: string;
 }
 
-/** Native image results of the last assistant tool run of this turn, only when that run is complete (§9 J1/J2/J10). */
+/**
+ * Native image results of every tool run of this turn, oldest first, newest call per path (rev 5 §12–§13).
+ * Empty when this session's history ends with an assistant row or an incomplete tool run (protocol guard).
+ */
 export function selectToolImageRefs(input: ToolImageSelectionInput): ToolImageRef[] {
-  const lastAssistant = input.rawMessages.map((message) => message.role).lastIndexOf('assistant');
-  const assistant = input.rawMessages[lastAssistant];
-  if (!assistant?.toolCalls?.length || !input.turnId || assistant.turnId !== input.turnId) return [];
-  const calls = new Map(assistant.toolCalls.map((call) => [call.id, call.name]));
-  const after = input.rawMessages.slice(lastAssistant + 1);
-  if (after.some((message) => message.role !== 'tool_result' || !message.toolCallId || !calls.has(message.toolCallId))) return [];
-  if (assistant.toolCalls.some((call) => !after.some((message) => message.toolCallId === call.id))) return [];
+  if (!input.turnId) return [];
+  const own = input.rawMessages.filter((message) => message.sessionId === input.sessionId);
+  if (own.at(-1)?.role === 'assistant') return [];
   const preparedToolIds = new Set(input.prepared.flatMap((message) => (message.role === 'tool' && message.toolCallId ? [message.toolCallId] : [])));
-  const refs: ToolImageRef[] = [];
-  for (const message of after) {
-    const toolName = calls.get(message.toolCallId ?? '') ?? '';
-    if (!NATIVE_IMAGE_TOOLS.has(toolName) || !preparedToolIds.has(message.toolCallId ?? '')) continue;
+  const callOwner = new Map<string, ChatMessage>(); // nearest preceding assistant row per call id
+  const byPath = new Map<string, ToolImageRef>();
+  let lastRun: { owner: ChatMessage; answered: Set<string> } | undefined;
+  for (const message of own) {
+    if (message.role === 'assistant' && message.toolCalls?.length) {
+      for (const call of message.toolCalls) callOwner.set(call.id, message);
+      if (message.turnId === input.turnId) lastRun = { owner: message, answered: new Set() };
+      continue;
+    }
+    if (message.role !== 'tool_result' || !message.toolCallId) continue;
+    const owner = callOwner.get(message.toolCallId);
+    if (!owner || owner.turnId !== input.turnId) continue;
+    if (lastRun?.owner === owner) lastRun.answered.add(message.toolCallId);
+    const toolName = owner.toolCalls?.find((call) => call.id === message.toolCallId)?.name ?? '';
+    if (!NATIVE_IMAGE_TOOLS.has(toolName) || !preparedToolIds.has(message.toolCallId)) continue;
     const ref = parseImageResult(message.content, input.vfsSessionId);
-    if (ref) refs.push({ callId: message.toolCallId ?? '', toolName, ...ref });
+    if (!ref) continue;
+    byPath.delete(ref.path); // re-insert so map order follows the newest call
+    byPath.set(ref.path, { callId: message.toolCallId, toolName, ...ref });
   }
-  return refs.slice(-MAX_TOOL_IMAGES);
+  const run = lastRun;
+  if (run?.owner.toolCalls?.some((call) => !run.answered.has(call.id))) return [];
+  return [...byPath.values()];
 }
 
 function parseImageResult(content: string, vfsSessionId: string): Pick<ToolImageRef, 'path' | 'mimeType'> | null {
@@ -56,11 +71,10 @@ function parseImageResult(content: string, vfsSessionId: string): Pick<ToolImage
   }
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
   const record = parsed as Record<string, unknown>;
-  if (record['output_type'] !== 'image' || typeof record['path'] !== 'string' || !record['path'].trim()) return null;
-  const ownVfs = record['vfs_session_id'];
-  if (ownVfs !== undefined && ownVfs !== vfsSessionId) return null;
-  const mimeType = IMAGE_MIME[record['path'].split('.').pop()?.toLowerCase() ?? ''];
-  return mimeType ? { path: record['path'], mimeType } : null;
+  if (record['output_type'] !== 'image' || typeof record['path'] !== 'string' || record['vfs_session_id'] !== vfsSessionId) return null;
+  const path = record['path'].trim().replace(/^(\.\/)+/, '');
+  const mimeType = IMAGE_MIME[path.split('.').pop()?.toLowerCase() ?? ''];
+  return path && mimeType ? { path, mimeType } : null;
 }
 
 /** Only an explicit image-input refusal; real failures (429/5xx/auth/quota/context length) are never retried. */
@@ -71,7 +85,7 @@ export function isImageInputRejection(error: unknown): boolean {
 }
 
 export interface ToolImageContext extends ToolImageSelectionInput {
-  sessionId: string;
+  iteration?: number;
   executionProfileKind?: string;
   providerCompletesTurn?: boolean;
   provider?: string;
@@ -82,6 +96,8 @@ export interface ToolImageContext extends ToolImageSelectionInput {
 
 export interface ToolImagePlan {
   extra: ContextManagedLLMMessage[];
+  /** Index in the prepared history to insert `extra` at: before trailing real user messages (judge note 4). */
+  insertAt?: number;
   fallback?: { note: ContextManagedLLMMessage; key: string; paths: string[] };
 }
 
@@ -103,24 +119,35 @@ export class ToolImageInputService {
     if (refs.length === 0) return { extra: [] };
     const setting = await this.credentials.getToolImageInput();
     if (setting.mode === 'off') return { extra: [] };
+    const insertAt = insertionIndex(ctx.prepared);
     const key = `${ctx.provider ?? ''}|${ctx.credentialKey ?? ''}|${ctx.model ?? ''}`;
-    const note = this.noteMessage(refs.map((ref) => ref.path));
     const rejectedAt = this.rejected.get(key);
-    if (rejectedAt !== undefined && rejectedAt > setting.updatedAt && Date.now() - rejectedAt < REJECTION_TTL_MS) return { extra: [note] };
+    if (rejectedAt !== undefined && rejectedAt > setting.updatedAt && Date.now() - rejectedAt < REJECTION_TTL_MS) {
+      return { extra: [this.noteMessage(refs.slice(-MAX_TOOL_IMAGES).map((ref) => ref.path))], insertAt };
+    }
     const budget = getSafeContextTarget(await this.credentials.getContextWindowSize())
       - estimateToolTokens(ctx.toolMetas) - ctx.prepared.reduce((sum, message) => sum + estimateMessageTokens(message), 0);
-    const fit = Math.max(0, Math.min(refs.length, Math.floor(budget / IMAGE_TOKEN_RESERVE)));
-    const fitting = fit > 0 ? refs.slice(-fit) : []; // slice(-0) would return every ref
-    const where = `(session ${ctx.sessionId}, turn ${ctx.turnId ?? 'none'})`;
-    const dropped = refs.slice(0, refs.length - fitting.length).map((ref) => ref.path);
+    const fit = Math.max(0, Math.min(MAX_TOOL_IMAGES, Math.floor(budget / IMAGE_TOKEN_RESERVE)));
+    const { attached, notShown } = await this.hydrateNewestFirst(ctx.vfsSessionId, refs, fit);
+    const where = `(session ${ctx.sessionId}, turn ${ctx.turnId ?? 'none'}${ctx.iteration === undefined ? '' : `, iteration ${ctx.iteration}`})`;
+    const dropped = notShown.filter(({ reason }) => reason === 'context budget').map(({ ref }) => ref.path);
     if (dropped.length > 0) this.logger.warn(`Dropped ${dropped.length} tool image(s) over the context budget ${where}: ${JSON.stringify(dropped)}`);
-    const parts = await this.hydrate(ctx.vfsSessionId, fitting);
-    if (parts.length === 0) return { extra: [] };
-    this.logger.log(`Attached ${parts.length} tool image(s) to the model request ${where}: ${JSON.stringify(parts.map(({ ref }) => ref.path))}`);
-    const label = `${LABEL} Images returned by ${parts.map(({ ref }) => `${ref.toolName} (call ${JSON.stringify(ref.callId)}): ${JSON.stringify(ref.path)}`).join('; ')}. Use them to continue the task.`;
+    const lines = notShown.map(({ ref, reason }) => `Not shown now: ${JSON.stringify(ref.path)} (${reason}).${
+      reason === 'file unavailable' ? '' : attached.length > 0 ? ' Call image_view again if you need it.' : ' Pixels are unavailable in this context; work from the text in tool results.'}`);
+    if (attached.length === 0) return { extra: [{ role: 'user', syntheticToolImages: true, content: [LABEL, ...lines].join('\n') }], insertAt };
+    this.logger.log(`Attached ${attached.length} tool image(s) to the model request ${where}: ${JSON.stringify(attached.map(({ ref }) => ref.path))}`);
+    const label = [
+      `${LABEL} Pixels of images returned by tools in this turn are attached below. Tool results for these calls show the marker "[inline binary omitted; path=…]"; the images below are those files. Use them to continue the task.`,
+      ...lines,
+    ].join('\n');
     return {
-      extra: [{ role: 'user', syntheticToolImages: true, content: [{ type: 'text', text: label }, ...parts.map(({ part }) => part)] }],
-      fallback: { note, key, paths: parts.map(({ ref }) => ref.path) },
+      extra: [{ role: 'user', syntheticToolImages: true, content: [
+        { type: 'text', text: label },
+        ...attached.flatMap(({ ref, part }, index) => [
+          { type: 'text' as const, text: `Image ${index + 1}: ${ref.toolName} (call ${JSON.stringify(ref.callId)}): ${JSON.stringify(ref.path)}` }, part]),
+      ] }],
+      insertAt,
+      fallback: { note: this.noteMessage(attached.map(({ ref }) => ref.path)), key, paths: attached.map(({ ref }) => ref.path) },
     };
   }
 
@@ -132,14 +159,14 @@ export class ToolImageInputService {
     retry: { allowed: () => boolean; reset: () => void; sessionId: string; turnId?: string },
   ): Promise<void> {
     try {
-      await stream([...history, ...plan.extra]);
+      await stream(place(history, plan.extra, plan.insertAt));
       return;
     } catch (error) {
       if (!plan.fallback || !retry.allowed() || !isImageInputRejection(error)) throw error;
       retry.reset();
       this.logger.warn(`Provider rejected tool image input for ${plan.fallback.key}; retrying once without images`);
       try {
-        await stream([...history, plan.fallback.note]);
+        await stream(place(history, [plan.fallback.note], plan.insertAt));
       } catch (second) {
         // A structured-output parse error means the provider accepted the plain request: keep it for the repair retry.
         if ((second as { code?: unknown })?.code !== 'LLM_BAD_STRUCTURED_OUTPUT') {
@@ -170,16 +197,37 @@ export class ToolImageInputService {
     };
   }
 
-  private async hydrate(vfsSessionId: string, refs: ToolImageRef[]): Promise<Array<{ ref: ToolImageRef; part: LLMImagePart }>> {
-    const out: Array<{ ref: ToolImageRef; part: LLMImagePart }> = [];
-    for (const ref of refs) {
+  /** Newest first over every candidate, so a missing file falls back to the next older image (L5). Result is oldest first. */
+  private async hydrateNewestFirst(vfsSessionId: string, refs: ToolImageRef[], fit: number): Promise<{
+    attached: Array<{ ref: ToolImageRef; part: LLMImagePart }>;
+    notShown: Array<{ ref: ToolImageRef; reason: 'context budget' | 'limit of 2 images' | 'file unavailable' }>;
+  }> {
+    const attached: Array<{ ref: ToolImageRef; part: LLMImagePart }> = [];
+    const notShown: Array<{ ref: ToolImageRef; reason: 'context budget' | 'limit of 2 images' | 'file unavailable' }> = [];
+    for (const ref of [...refs].reverse()) {
+      if (attached.length >= fit) {
+        notShown.push({ ref, reason: fit === MAX_TOOL_IMAGES ? 'limit of 2 images' : 'context budget' });
+        continue;
+      }
       try {
         const [part] = await this.hydrator.hydrate(vfsSessionId, [{ path: ref.path, mimeType: ref.mimeType }]);
-        if (part) out.push({ ref, part });
+        if (part) attached.unshift({ ref, part });
+        else notShown.push({ ref, reason: 'file unavailable' });
       } catch (error) {
         this.logger.warn(`Skipping tool image ${ref.path}: ${error instanceof Error ? error.message : String(error)}`);
+        notShown.push({ ref, reason: 'file unavailable' });
       }
     }
-    return out;
+    return { attached, notShown: notShown.reverse() };
   }
+}
+
+function insertionIndex(history: readonly ContextManagedLLMMessage[]): number {
+  let index = history.length;
+  while (index > 0 && history[index - 1]?.role === 'user' && !history[index - 1]?.syntheticToolImages) index--;
+  return index;
+}
+
+function place(history: ContextManagedLLMMessage[], extra: ContextManagedLLMMessage[], at = history.length): ContextManagedLLMMessage[] {
+  return [...history.slice(0, at), ...extra, ...history.slice(at)];
 }

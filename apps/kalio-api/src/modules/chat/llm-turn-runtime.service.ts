@@ -245,7 +245,7 @@ export class LLMTurnRuntimeService {
       };
       // T-11b: current-turn image tool results reach the model after compaction (docs/spec/tool-image-vision.md).
       const imagePlan = await this.toolImages?.prepare({
-        rawMessages: rawMessages ?? [], prepared: history, turnId: request.turnId, sessionId: request.sessionId,
+        rawMessages: rawMessages ?? [], prepared: history, turnId: request.turnId, sessionId: request.sessionId, iteration,
         vfsSessionId: request.vfsSessionId ?? request.sessionId, executionProfileKind: request.executionProfile?.kind,
         providerCompletesTurn: request.providerCompletesTurn, provider: attribution?.provider, model: attribution?.model,
         credentialKey: request.executionProfile?.id, toolMetas: request.toolMetas,

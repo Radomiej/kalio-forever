@@ -22,10 +22,10 @@ function run(results: Array<{ id: string; name: string; content?: string }>, opt
 const preparedFor = (rows: ChatMessage[]): ContextManagedLLMMessage[] => rows.flatMap((row) => (
   row.role === 'tool_result' ? [{ role: 'tool' as const, content: '[marker]', toolCallId: row.toolCallId }] : []));
 const select = (rows: ChatMessage[], extra: Partial<Parameters<typeof selectToolImageRefs>[0]> = {}) => selectToolImageRefs({
-  rawMessages: rows, prepared: preparedFor(rows), turnId: 't1', vfsSessionId: 'vfs', ...extra,
+  rawMessages: rows, prepared: preparedFor(rows), turnId: 't1', vfsSessionId: 'vfs', sessionId: 's', ...extra,
 });
 
-describe('selectToolImageRefs (T-11b §9 J1/J2/J10)', () => {
+describe('selectToolImageRefs (T-11b §9, rev 5 §12–§13)', () => {
   it('selects native image results of a complete run in the current turn, cancelled siblings included', () => {
     const rows = run([
       { id: 'a', name: 'image_view', content: image() },
@@ -34,21 +34,75 @@ describe('selectToolImageRefs (T-11b §9 J1/J2/J10)', () => {
     expect(select(rows)).toEqual([{ callId: 'a', toolName: 'image_view', path: 'images/m.png', mimeType: 'image/png' }]);
   });
 
-  it('keeps the newest two images only', () => {
+  it('returns every eligible image of the turn oldest first; the cap of 2 is applied when preparing (W3)', () => {
     const rows = run(['1', '2', '3'].map((id) => ({ id, name: 'image_view', content: image(`images/${id}.png`) })));
-    expect(select(rows).map((ref) => ref.callId)).toEqual(['2', '3']);
+    expect(select(rows).map((ref) => ref.callId)).toEqual(['1', '2', '3']);
+  });
+
+  it('keeps an image from an earlier iteration of the same turn after later tool runs (W1, retest 4 shape)', () => {
+    const rows = [
+      ...run([{ id: 'v', name: 'image_view', content: image('images/design/mockup.png') }]),
+      msg({ role: 'assistant', turnId: 't1', toolCalls: [{ id: 'w1', name: 'vfs_write', args: {} }] }, 10),
+      msg({ role: 'tool_result', toolCallId: 'w1', content: '{"ok":true}', turnId: 't1' }, 11),
+      msg({ role: 'assistant', turnId: 't1', toolCalls: [{ id: 'w2', name: 'vfs_write', args: {} }] }, 12),
+      msg({ role: 'tool_result', toolCallId: 'w2', content: '{"ok":true}', turnId: 't1' }, 13),
+    ];
+    expect(select(rows).map((ref) => ref.path)).toEqual(['images/design/mockup.png']);
+  });
+
+  it('keeps the newest successful call per normalized path (W2, L5)', () => {
+    const rows = [
+      ...run([{ id: 'a', name: 'image_view', content: image('./images/m.png') }, { id: 'b', name: 'image_view', content: image('images/n.png') }]),
+      msg({ role: 'assistant', turnId: 't1', toolCalls: [{ id: 'c', name: 'image_view', args: {} }, { id: 'd', name: 'image_view', args: {} }] }, 10),
+      msg({ role: 'tool_result', toolCallId: 'c', content: image('images/m.png'), turnId: 't1' }, 11),
+      msg({ role: 'tool_result', toolCallId: 'd', content: JSON.stringify({ status: 'error', errorMessage: 'gone', path: 'images/n.png' }), turnId: 't1' }, 12),
+    ];
+    expect(select(rows).map((ref) => `${ref.callId}:${ref.path}`)).toEqual(['b:images/n.png', 'c:images/m.png']);
+  });
+
+  it('attaches images when the history ends with an in-turn user message (L3, W5 inverted)', () => {
+    const rows = run([{ id: 'a', name: 'image_view', content: image() }], { trailing: [msg({ role: 'user', content: 'approved', turnId: 't1' }, 9)] });
+    expect(select(rows)).toHaveLength(1);
+  });
+
+  it('pairs a result with the nearest preceding assistant call of this session and turn (L4 collisions)', () => {
+    const rows = [
+      msg({ role: 'assistant', turnId: 'old', toolCalls: [{ id: 'x', name: 'image_view', args: {} }] }, 0),
+      msg({ role: 'tool_result', toolCallId: 'x', content: image('images/old.png'), turnId: 'old' }, 1),
+      msg({ role: 'user', content: 'go', turnId: 't1' }, 2),
+      msg({ role: 'assistant', turnId: 't1', toolCalls: [{ id: 'x', name: 'vfs_read', args: {} }] }, 3),
+      msg({ role: 'tool_result', toolCallId: 'x', content: image('images/fake.png'), turnId: 't1' }, 4),
+    ];
+    expect(select(rows)).toEqual([]);
+  });
+
+  it('ignores parent-session rows that share the turn id (L4, judge note 6)', () => {
+    const parent = run([{ id: 'a', name: 'image_view', content: image() }]).map((row) => ({ ...row, sessionId: 'parent' }));
+    expect(select(parent)).toEqual([]);
+    const child = run([{ id: 'a', name: 'image_view', content: image('images/m.png', { vfs_session_id: 'child-vfs' }) }])
+      .map((row) => ({ ...row, sessionId: 'child' }));
+    expect(select([...parent, ...child], { sessionId: 'child', vfsSessionId: 'child-vfs' })).toHaveLength(1);
   });
 
   it.each([
     ['an incomplete run (HITL pending sibling)', run([{ id: 'a', name: 'image_view', content: image() }, { id: 'b', name: 'vfs_write' }])],
-    ['a text-only final answer', run([{ id: 'a', name: 'image_view', content: image() }], { trailing: [msg({ role: 'assistant', content: 'done', turnId: 't1' }, 9)] })],
-    ['a new user prompt after the run', run([{ id: 'a', name: 'image_view', content: image() }], { trailing: [msg({ role: 'user', content: 'next', turnId: 't2' }, 9)] })],
+    ['an incomplete later run whose call id collides with an earlier result (judge note 3)', [
+      ...run([{ id: 'a', name: 'image_view', content: image() }]),
+      msg({ role: 'assistant', turnId: 't1', toolCalls: [{ id: 'a', name: 'vfs_write', args: {} }] }, 10),
+    ]],
+    ['a history ending with an assistant row (judge note 5)', run([{ id: 'a', name: 'image_view', content: image() }], { trailing: [msg({ role: 'assistant', content: 'done', turnId: 't1' }, 9)] })],
     ['another turn', run([{ id: 'a', name: 'image_view', content: image() }], { turnId: 'old' })],
     ['a non-native tool name', run([{ id: 'a', name: 'mcp__x__image_view', content: image() }])],
     ['a foreign VFS session', run([{ id: 'a', name: 'image_view', content: image('images/m.png', { vfs_session_id: 'other' }) }])],
+    ['a result without vfs_session_id (required since T-08, L4)', run([{ id: 'a', name: 'image_generate', content: JSON.stringify({ output_type: 'image', path: 'images/l.jpg', image_url: 'data:image/jpeg;base64,AA==' }) }])],
     ['an error result', run([{ id: 'a', name: 'image_generate', content: JSON.stringify({ status: 'error', errorMessage: 'x' }) }])],
   ])('selects nothing for %s', (_label, rows) => {
     expect(select(rows)).toEqual([]);
+  });
+
+  it('selects nothing for an image of an earlier turn (W4)', () => {
+    const rows = run([{ id: 'a', name: 'image_view', content: image() }], { trailing: [msg({ role: 'user', content: 'next', turnId: 't2' }, 9)] });
+    expect(select(rows, { turnId: 't2' })).toEqual([]);
   });
 
   it('gives legacy assistant rows without a turn id no images', () => {
@@ -57,12 +111,7 @@ describe('selectToolImageRefs (T-11b §9 J1/J2/J10)', () => {
     expect(select(rows)).toEqual([]);
   });
 
-  it('reads legacy rows without vfs_session_id from the runtime VFS session', () => {
-    const rows = run([{ id: 'a', name: 'image_generate', content: JSON.stringify({ output_type: 'image', path: 'images/l.jpg', image_url: 'data:image/jpeg;base64,AA==' }) }]);
-    expect(select(rows)).toEqual([{ callId: 'a', toolName: 'image_generate', path: 'images/l.jpg', mimeType: 'image/jpeg' }]);
-  });
-
-  it('skips results that compaction removed from the prepared history', () => {
+  it('skips results that compaction removed from the prepared history (W7)', () => {
     const rows = run([{ id: 'a', name: 'image_view', content: image() }]);
     expect(select(rows, { prepared: [] })).toEqual([]);
   });
@@ -118,8 +167,8 @@ describe('ToolImageInputService', () => {
   it('logs which tool images reach the model and which the context budget drops (T-11 observability)', async () => {
     const info = vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
-    await service().svc.prepare(ctx());
-    expect(info).toHaveBeenCalledWith(expect.stringContaining('Attached 1 tool image(s) to the model request (session s, turn t1): ["images/m.png"]'));
+    await service().svc.prepare(ctx({ iteration: 3 }));
+    expect(info).toHaveBeenCalledWith(expect.stringContaining('Attached 1 tool image(s) to the model request (session s, turn t1, iteration 3): ["images/m.png"]'));
     await service({ window: 1_000 }).svc.prepare(ctx());
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('Dropped 1 tool image(s) over the context budget (session s, turn t1): ["images/m.png"]'));
     info.mockRestore();
@@ -133,24 +182,84 @@ describe('ToolImageInputService', () => {
     expect(plan.extra).toHaveLength(1);
   });
 
-  it('attaches a labelled synthetic image message hydrated from the runtime VFS', async () => {
+  it('attaches a labelled synthetic image message that names the marker, with one caption per image (W10, L9)', async () => {
     const { svc, hydrator } = service();
     const plan = await svc.prepare(ctx());
     expect(hydrator.hydrate).toHaveBeenCalledWith('vfs', [{ path: 'images/m.png', mimeType: 'image/png' }]);
     expect(plan.extra).toHaveLength(1);
     expect(plan.extra[0]).toMatchObject({ role: 'user', syntheticToolImages: true });
-    expect(JSON.stringify(plan.extra[0]?.content)).toContain('[Kalio tool output, not a user message] Images returned by image_view (call \\"a\\"): \\"images/m.png\\"');
+    const content = plan.extra[0]?.content as Array<{ type: string; text?: string }>;
+    expect(content.map((p) => p.type)).toEqual(['text', 'text', 'image_url']);
+    expect(content[0]?.text).toContain('[Kalio tool output, not a user message]');
+    expect(content[0]?.text).toContain('[inline binary omitted; path=');
+    expect(content[1]?.text).toBe('Image 1: image_view (call "a"): "images/m.png"');
+  });
+
+  it('attaches the newest two of three images and says which one is not shown and why (W3, L2)', async () => {
+    const three = run(['1', '2', '3'].map((id) => ({ id, name: 'image_view', content: image(`images/${id}.png`) })));
+    const { svc, hydrator } = service();
+    const plan = await svc.prepare(ctx({ rawMessages: three, prepared: preparedFor(three) }));
+    expect(hydrator.hydrate.mock.calls.map((call: unknown[]) => (call[1] as Array<{ path: string }>)[0]?.path)).toEqual(['images/3.png', 'images/2.png']);
+    const content = plan.extra[0]?.content as Array<{ type: string; text?: string }>;
+    expect(content.map((p) => p.text ?? p.type)).toEqual([expect.any(String), 'Image 1: image_view (call "2"): "images/2.png"', 'image_url', 'Image 2: image_view (call "3"): "images/3.png"', 'image_url']);
+    expect(content[0]?.text).toContain('Not shown now: "images/1.png" (limit of 2 images). Call image_view again if you need it.');
+    expect(plan.fallback?.paths).toEqual(['images/2.png', 'images/3.png']);
+  });
+
+  it('falls back to the next older image when the newest file is unavailable, without retry advice (L5, judge note 1)', async () => {
+    const two = run(['1', '2'].map((id) => ({ id, name: 'image_view', content: image(`images/${id}.png`) })));
+    const { svc } = service({ hydrate: async (...args: unknown[]) => {
+      if ((args[1] as Array<{ path: string }>)[0]?.path === 'images/2.png') throw new Error('missing');
+      return [part];
+    } });
+    const plan = await svc.prepare(ctx({ rawMessages: two, prepared: preparedFor(two) }));
+    const text = JSON.stringify(plan.extra[0]?.content);
+    expect(plan.fallback?.paths).toEqual(['images/1.png']);
+    expect(text).toContain('Not shown now: \\"images/2.png\\" (file unavailable).');
+    expect(text).not.toContain('file unavailable). Call image_view again');
+  });
+
+  it('keeps the newest image when the budget fits one of two and tells the model about the other (W8)', async () => {
+    const two = run(['1', '2'].map((id) => ({ id, name: 'image_view', content: image(`images/${id}.png`) })));
+    const { svc } = service({ window: 6_000 });
+    const plan = await svc.prepare(ctx({ rawMessages: two, prepared: preparedFor(two) }));
+    expect(plan.fallback?.paths).toEqual(['images/2.png']);
+    expect(JSON.stringify(plan.extra[0]?.content)).toContain('Not shown now: \\"images/1.png\\" (context budget). Call image_view again if you need it.');
+  });
+
+  it.each([
+    ['window too small for one image', { window: 4_000 }, 'Not shown now: "images/m.png" (context budget). Pixels are unavailable in this context; work from the text in tool results.'],
+    ['hydration failure', { hydrate: async () => { throw new Error('missing'); } }, 'Not shown now: "images/m.png" (file unavailable).'],
+  ])('sends exactly one text-only message with no retry advice for %s (judge note 1)', async (_label, opts, line) => {
+    const plan = await service(opts).svc.prepare(ctx());
+    expect(plan.extra).toHaveLength(1);
+    expect(typeof plan.extra[0]?.content).toBe('string');
+    expect(plan.extra[0]?.content).toContain(line);
+    expect(plan.extra[0]?.content).not.toContain('Call image_view again');
+    expect(plan.fallback).toBeUndefined();
   });
 
   it.each([
     ['setting off', { mode: 'off' as const }, {}],
     ['native runtime', {}, { executionProfileKind: 'codex-app-server' }],
     ['provider completes turn', {}, { providerCompletesTurn: true }],
-    ['window too small for one image', { window: 4_000 }, {}],
-    ['hydration failure', { hydrate: async () => { throw new Error('missing'); } }, {}],
   ])('attaches nothing for %s', async (_label, opts, extra) => {
     const { svc } = service(opts);
     expect((await svc.prepare(ctx(extra))).extra).toEqual([]);
+  });
+
+  it('places the images before a trailing real user message, also on the plain retry (judge note 4)', async () => {
+    const withUser = run([{ id: 'a', name: 'image_view', content: image() }], { trailing: [msg({ role: 'user', content: 'stop, do X instead', turnId: 't1' }, 9)] });
+    const prepared: ContextManagedLLMMessage[] = [...preparedFor(withUser), { role: 'user', content: 'stop, do X instead' }];
+    const { svc } = service();
+    const plan = await svc.prepare(ctx({ rawMessages: withUser, prepared }));
+    const stream = vi.fn(async (messages: ContextManagedLLMMessage[]) => {
+      if (messages.some((m) => Array.isArray(m.content))) throw providerRejection;
+    });
+    await svc.send(plan, prepared, stream, { allowed: () => true, reset: vi.fn(), sessionId: 's' });
+    for (const call of stream.mock.calls) {
+      expect(call[0].map((m) => (m.syntheticToolImages ? 'synthetic' : m.role))).toEqual(['tool', 'synthetic', 'user']);
+    }
   });
 
   it('retries once without images, tells the model, and remembers the model only after the plain attempt succeeds', async () => {
@@ -168,6 +277,7 @@ describe('ToolImageInputService', () => {
     const next = await svc.prepare(ctx());
     expect(next.fallback).toBeUndefined();
     expect(next.extra[0]?.content).toEqual(expect.stringContaining('This model rejected image input'));
+    expect(next.extra[0]?.content).not.toContain('Not shown now');
   });
 
   it('does not retry after output started, executions ran or a non-image error', async () => {

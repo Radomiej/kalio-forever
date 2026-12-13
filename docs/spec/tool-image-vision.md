@@ -1,6 +1,6 @@
 # Tool image vision (T-11b) — state model
 
-Status: IMPLEMENTED 2026-12-13 (as-built notes in §11); ACCEPTED rev 3 (judge round 2: ACCEPT; §9–§10 supersede §2.2, §2.7–2.8, §2.10 and any conflicting row in §3–§4). Date: 2026-12-13. Follows slice 1 `docs/spec/tool-image-references.md` (T-08, commit 1e10107f).
+Status: IMPLEMENTED rev 5 2026-12-13 (§12–§14, user decision D-21; judge round 2: ACCEPT with 8 notes, all folded in, §14). Rev 3 ACCEPTED and IMPLEMENTED earlier (§9–§11); §12–§14 supersede §2.2 selection and the trailing-run guard. Date: 2026-12-13. Follows slice 1 `docs/spec/tool-image-references.md` (T-08, commit 1e10107f).
 
 ## 0. Route
 
@@ -205,4 +205,93 @@ journey
 - Setting: `GET/PUT /api/credentials/settings/tool-image-input` (`{mode:'auto'|'off'}`), UI toggle "Show tool images to the model" in Settings → LLM runtime (`ToolImageInputSetting.tsx`).
 - Proof: `tool-image-input.service.spec.ts` (35), `tool-image-message-order.spec.ts` (4, Anthropic, Responses and OpenAI-compatible wire order), `__tests__/llm-turn-runtime.tool-images.spec.ts` (runtime refusal → single plain retry; it fails without the wiring), plus controller, service and web toggle tests. Live proof in plain chat: PASS (the model read a code word from the pixels; with the setting off it could not).
 - Observability (D-20): `prepare` logs `Attached N tool image(s) to the model request (session, turn): [paths]` at info and `Dropped N tool image(s) over the context budget …` at warn. Paths only, no bytes.
+
+## 12. Revision 4: images persist for the whole turn (D-21)
+
+### 12.1 Evidence (T-11 retest 4, 2026-12-13, build 2f50dcb1)
+
+- API log: `Attached 1 tool image(s) to the model request (session arch-…-frontend_2, turn rSskx…): ["images/design/mockup.png"]`. It appears exactly once for the frontend.
+- Frontend iterations:
+  1. `vfs_list`, `vfs_read`;
+  2. `image_view`;
+  3. `vfs_write index.html`, the only request with pixels;
+  4. `vfs_write styles.css`;
+  5. final message.
+- The final message says: "image_view … returned the image as omitted binary data, and I can't see its contents". Iterations 4–5 saw only the `[inline binary omitted; path=…]` marker.
+- Cause: the §2.2 rule "trailing run only". The next assistant message ends the image's life, so a slot that views an image and then writes several files loses sight after one call. In plain chat the answer came right after `image_view`, which is why the plain-chat check passed.
+
+### 12.2 Design (replaces §2.2 selection; the protocol guard is kept)
+
+1. **Protocol guard, unchanged.** Images are appended only when the raw history ends with a **complete** tool run of the current turn: the last assistant row has toolCalls, `turnId` matches, and every call has a row. The synthetic user message then follows tool results, an ordering already proven for Anthropic, Responses and OpenAI-compatible. If the history ends with anything else (a user message, a partial run), nothing is added, as today.
+2. **Selection: the whole current turn.**
+   - Rows: every `tool_result` row answering a native image tool call (`image_generate`, `image_edit`, `image_view`) of **any** assistant row with `turnId === request.turnId`.
+   - Each row must be a success image result (`output_type` image, same VFS), and its call must still be present in the prepared, compacted history.
+   - Duplicate paths keep the newest only. Take the newest `MAX_TOOL_IMAGES = 2`.
+3. **Every iteration re-decides.** The budget fit (`floor(budget / 3300)`, newest first), the rejection memory, the `off` setting and the retry stay per request, as today. A rejected model gets the note every iteration, as today.
+4. **Label instead of a marker change** (D-21 "+ marker"):
+   - The shared marker `[inline binary omitted; path=…]` stays. It is also the truthful text for older turns, legacy rows and images that do not fit, and the T-08 spec relies on it.
+   - The current-turn label becomes: `[Kalio tool output, not a user message] Pixels of images returned by tools in this turn: <tool> (call "<id>"): "<path>" …. Tool results above show these as "[inline binary omitted; …]"; the attached images below are those files. Use them to continue the task.`
+   - So the model, in every iteration of the turn, sees both the pixels and the link to the marker text.
+5. **Cost:** at most 2 × 3,300 reserved tokens per iteration, only in turns that viewed or generated an image, and only while they fit. The info log `Attached …` fires per iteration (observability, D-20).
+
+### 12.3 Edge cases (new or changed)
+
+| # | Case | Expected | Test |
+|---|---|---|---|
+| W1 | `image_view` at iteration 2, then 2 `vfs_write` iterations | the image is attached at iterations 3, 4 and 5 | service spec (rows shaped like retest 4) |
+| W2 | the same path viewed twice in the turn | 1 image (newest call) | service spec |
+| W3 | 3 image results in the turn | newest 2 | existing max test adapted |
+| W4 | image in an earlier turn | not attached | existing V-tests kept |
+| W5 | history ends with a user message (in-turn approval) | nothing attached | service spec |
+| W6 | trailing run incomplete | nothing attached (guard) | existing test kept |
+| W7 | image row compacted away | skipped | existing test kept |
+| W8 | budget fits 1 of 2 | newest kept, one warn `Dropped` | existing fit and log tests |
+| W9 | provider rejected earlier in the turn | note only, every iteration | existing memory test |
+| W10 | label text names the marker | label contains `inline binary omitted` and the path | service spec |
+| W11 | the runtime calls `prepare` every iteration | integration: 2 iterations after `image_view` both carry the image part | runtime spec (fake source captures both requests) |
+
+### 12.4 Proof
+
+- Unit and runtime specs above, red without the change.
+- Live: one more Accessibility Sprint (1 image). The `Attached` line must appear for every frontend iteration after `image_view`, and ≥ 3 of 5 "Mockup observations" must match the PNG and be absent from the notes.
+
+## 13. Revision 5: judge round 1 on rev 4 (REVISE, 10 gaps)
+
+| Gap | Verdict | Resolution |
+|---|---|---|
+| L1 budget after compaction | valid, partly accepted | Compaction stays unaware of images (a cross-module change to the history budget is out of scope). Mitigation: L2 tells the model why an image is missing and what to do. The frontend in retest 3/4 used ~9.9k of 32k, so this did not bite. Residual recorded. |
+| L2 silent "not attached" | **valid → fixed** | When the turn has eligible images that are **not** attached (budget, cap of 2, hydration failure), the synthetic message adds the line `Not shown now: "<path>" (<reason>). Call image_view again if you need it.` with reason `context budget`, `limit of 2 images` or `file unavailable`. The warn log keeps its current wording. A compacted-away call (W7) is not eligible: the model no longer sees that call either, so there is nothing to explain. |
+| L3 guard contradicts "every iteration" | **valid → guard narrowed** | Skip only when the last assistant row with toolCalls has a call without a result row (an incomplete run, W6). A history ending with a user message (approval, follow-up, repair re-ask) **gets** the images. Consecutive user messages are valid on all three providers (Anthropic merges same-role turns; the ordering spec already merges text+image after tool results). The structured-output repair is appended after the synthetic message (`[...attemptMessages, repair]`), so its order is defined. |
+| L4 call-id collisions / parent rows | **valid → fixed** | Walk rows in order and pair each `tool_result` with the **nearest preceding assistant row** that has that call id. Only rows whose `sessionId === ctx.sessionId` and `turnId === ctx.turnId` count, so parent rows of sub-agents are excluded. `vfs_session_id` becomes **required and equal** (every row since T-08 carries it); otherwise skip. Tests for both. |
+| L5 path / overwrite / hydration | valid → partly fixed | Paths are normalized (`./` stripped) for dedupe, and the newest successful call per path wins. Hydration goes **newest first over all candidates** until `fit` parts are attached, so a failure falls back to the next older image. Overwrite mid-turn (pixels newer than the call): residual, accepted. Hydration reads the current file. |
+| L6 turn boundaries | verified | HITL resume runs with the original `approved.turnId` (`chat-resumed-worker.ts:98-116`). Child continuation uses `child.parentTurnId` (`child-execution-continuation.service.ts:94-105`). Rows with a null turnId are never selected. |
+| L7 rejection amplified | accepted residual | The memory stays per `provider\|profile\|model`. Retry happens only on the strict image classifier before any chunk or execution, at any iteration. A per-path memory is deferred. Test: rejection at iteration ≥2 retries once without images. |
+| L8 prompt caching | verified not applicable | No `cache_control` breakpoints exist in `modules/llm` (grep). The synthetic message is the last element, so the cacheable prefix of the rest of the request is unchanged. VFS read + base64 per iteration is accepted (≤ 2 files). |
+| L9 two-image mapping | **valid → fixed** | Content becomes `[label, caption₁, image₁, caption₂, image₂]`. Each caption reads `Image <n>: <tool> (call "<id>"): "<path>"`. The label lists only attached parts and says: "Tool results for these calls show the marker `[inline binary omitted; path=…]`; the images below are those files." |
+| L10 tests/proof | **valid → added** | Tests: exactly one synthetic message per request and nothing persisted after several iterations (runtime spec); retry at iteration ≥ 2; newest result for a path is an error wrapper → the older success is kept. Log line adds `iteration <n>` (the runtime passes it). Live proof adds two checks: the final message makes **no** "omitted / can't see" claim, and `styles.css` reflects ≥ 1 mockup-only detail. |
+
+## 14. Revision 5 as-built (judge round 2: ACCEPT with 8 notes)
+
+| Note | Resolution in code | Test |
+|---|---|---|
+| 1 retry loop when zero images fit | `Call image_view again` only for `limit of 2 images`, or for `context budget` when ≥ 1 image is attached. With zero attached, the line says `Pixels are unavailable in this context; work from the text in tool results.` `file unavailable` gives no advice. With zero attached, exactly one text-only synthetic message is sent and there is no fallback. | `sends exactly one text-only message …` (2 cases), `falls back to the next older image …` |
+| 2 guard tests, provider order | W5 inverted (a history ending with an in-turn user message gets images). Order specs on Anthropic, Responses and OpenAI-compatible with a trailing user follow-up and with a structured-output repair after the images. | `attaches images when the history ends with an in-turn user message`, `tool-image-message-order.spec.ts` (9) |
+| 3 incomplete-run check scoped | The guard looks at the last assistant row of **this session and turn** with toolCalls, and counts only results paired to **that** row (nearest-preceding pairing). | `incomplete later run whose call id collides …` |
+| 4 placement after a user message | `plan.insertAt` puts the synthetic message (and the plain-retry note) before trailing real user messages, so a user correction stays last. | `places the images before a trailing real user message …` |
+| 5 trailing assistant row | Skipped: if this session's last raw row is an assistant row, nothing is added. | `a history ending with an assistant row` |
+| 6 `sessionId` scoping | Only rows with `sessionId === ctx.sessionId` (the runtime's own session; `historySessionId` rows are excluded). | `ignores parent-session rows …` (parent excluded, child selected) |
+| 7 rejection vs "Not shown now" | The remembered-rejection note stands alone (no "Not shown now" lines); `off` adds nothing. | memory test asserts no `Not shown now` |
+| 8 new turn after stop/follow-up | Residual, accepted with L1: the image belongs to the earlier turn; the marker remains (W4). | `image of an earlier turn (W4)` |
+
+Code:
+- `selectToolImageRefs` now returns every eligible image of the turn, oldest first. `vfs_session_id` is required and must be equal. Paths are normalized (`./` stripped) and the newest successful call per path wins.
+- `prepare` caps the count at 2, hydrates newest first with fallback, and builds `[label, caption₁, image₁, caption₂, image₂]`. The label names the `[inline binary omitted; path=…]` marker.
+- The log line is `(session, turn, iteration n)`. The runtime passes `iteration`.
+
+Proof:
+- `tool-image-input.service.spec.ts` (47);
+- `__tests__/llm-turn-runtime.tool-images.spec.ts` (2). The new test is red on the rev 3 code. It shows the image re-attached at iterations 3 and 4 with one synthetic message per request, a plain retry at a later iteration, and nothing persisted.
+- `tool-image-message-order.spec.ts` (9).
+- API full: 8436 pass.
+- Live retest 5: pending.
 
