@@ -57,6 +57,7 @@ export function PersonaEditorPanel(props: Props) {
   const [avatarManuallySelected, setAvatarManuallySelected] = useState(false);
   const [avatarModalOpen, setAvatarModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const initializedEditorKey = useRef<string | null>(null);
 
   useEffect(() => {
@@ -222,10 +223,18 @@ export function PersonaEditorPanel(props: Props) {
     }
   };
 
+  useEffect(() => { setDeleteError(null); }, [persona?.id]);
+
   const handleDelete = async () => {
     if (!persona || !onDelete) return;
     if (!window.confirm(`Delete persona "${persona.name}"?`)) return;
-    await onDelete(persona.id);
+    setDeleteError(null);
+    try {
+      await onDelete(persona.id);
+    } catch (err) {
+      // T-09B: the API refuses (409) a persona that HITL settings still use; show why.
+      setDeleteError(formatDeleteError(err));
+    }
   };
 
   const missingProfileBinding = Boolean(
@@ -344,6 +353,9 @@ export function PersonaEditorPanel(props: Props) {
             </button>
           </div>
         </div>
+        {deleteError && (
+          <p role="alert" className="mt-3 text-xs text-error" data-testid="persona-delete-error">{deleteError}</p>
+        )}
       </div>
 
       <div className="flex flex-col gap-5 p-5">
@@ -436,4 +448,12 @@ export function PersonaEditorPanel(props: Props) {
       )}
     </section>
   );
+}
+
+function formatDeleteError(err: unknown): string {
+  const response = typeof err === 'object' && err !== null && 'response' in err
+    ? (err as { response?: { data?: { message?: unknown } } }).response
+    : undefined;
+  const message = response?.data?.message;
+  return typeof message === 'string' && message.length > 0 ? message : 'Could not delete the persona. Try again.';
 }

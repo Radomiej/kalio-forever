@@ -181,4 +181,16 @@ describe('PersonaPanel', () => {
 
     errorSpy.mockRestore();
   });
+
+  it('keeps the persona listed and selected when delete is refused (T-09B)', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    setPersonaGetResponse([EXISTING_PERSONA]);
+    apiClientMock.delete.mockRejectedValueOnce({ response: { status: 409, data: { message: 'Persona "Existing Persona" is used by HITL as representative.' } } });
+    render(<PersonaPanel />);
+    fireEvent.click(await screen.findByTestId('persona-delete-btn'));
+    expect(await screen.findByTestId('persona-delete-error')).toHaveTextContent('used by HITL as representative');
+    expect(screen.getByText('1 persona')).toBeInTheDocument();
+    expect(screen.getByTestId('persona-name-input')).toHaveValue('Existing Persona');
+  });
 });
+

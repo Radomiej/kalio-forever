@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { PersonaService } from './persona.service';
 import { DrizzleService } from '../../database/drizzle.service';
+import { AppSettingsService } from '../../database/app-settings.service';
 
 function makeDb() {
   return {
@@ -25,6 +26,7 @@ describe('PersonaService bootstrap default persona regression', () => {
           provide: DrizzleService,
           useValue: { db: mockDb },
         },
+        { provide: AppSettingsService, useValue: { getAll: vi.fn().mockResolvedValue({}) } },
       ],
     }).compile();
 

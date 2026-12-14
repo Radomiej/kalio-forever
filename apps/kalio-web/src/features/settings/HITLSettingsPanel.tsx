@@ -6,6 +6,7 @@ import { HITLJevSettings } from './HITLSettingsPanel.Jev';
 import { HITLHardRules } from './HITLSettingsPanel.Rules';
 import { decisionSettingsRequest } from './decision-settings.transport';
 import type { HitlConfig } from './hitl-settings.types';
+import { approvalPersonaActive, DeletedPersonaWarning, HitlPersonaOptions } from './HITLSettingsPanel.PersonaOptions';
 
 const DEFAULT_CONFIG: HitlConfig = {
   mode: 'manual',
@@ -153,7 +154,7 @@ export function HITLSettingsPanel() {
         jevFallbackToPersona: config.mode === 'ollama' ? false : config.jevFallbackToPersona,
         rules: config.rules ?? [],
       };
-      if (config.mode === 'auto') {
+      if (approvalPersonaActive(config)) {
         payload.autoPersonaId = config.autoPersonaId;
       }
       const updated = await apiFetch<HitlConfig>('/hitl/config', {
@@ -308,7 +309,7 @@ export function HITLSettingsPanel() {
             aria-label="Approval persona"
             className="select select-sm select-bordered w-full"
             value={config.autoPersonaId ?? ''}
-            disabled={config.mode !== 'auto'}
+            disabled={!approvalPersonaActive(config)}
             onChange={(event) => {
               const nextPersonaId = event.target.value.trim();
               setConfig((current) => ({
@@ -320,11 +321,10 @@ export function HITLSettingsPanel() {
             }}
           >
             <option value="">Select a persona…</option>
-            {personas.map((persona) => (
-              <option key={persona.id} value={persona.id}>{persona.name}</option>
-            ))}
+            <HitlPersonaOptions personas={personas} selectedId={config.autoPersonaId} loaded={loaded} />
           </select>
         </label>
+        <DeletedPersonaWarning personas={personas} selectedId={config.autoPersonaId} loaded={loaded} active={approvalPersonaActive(config)} />
         <p className="text-xs text-base-content/50">
           The selected persona must return JSON in the shape <span className="font-mono">&#123;agree, reason&#125;</span>.
         </p>
@@ -339,6 +339,7 @@ export function HITLSettingsPanel() {
       <HITLUnattendedSection
         config={config}
         personas={personas}
+        loaded={loaded}
         timeoutMinutes={timeoutMinutes}
         setConfig={setConfig}
         clearStatus={() => {
@@ -391,11 +392,10 @@ export function HITLSettingsPanel() {
             }}
           >
             <option value="">Select a persona...</option>
-            {personas.map((persona) => (
-              <option key={persona.id} value={persona.id}>{persona.name}</option>
-            ))}
+            <HitlPersonaOptions personas={personas} selectedId={config.externalPolicyPersonaId} loaded={loaded} />
           </select>
         </label>
+        <DeletedPersonaWarning personas={personas} selectedId={config.externalPolicyPersonaId} loaded={loaded} active={config.externalPolicyEnabled} />
       </div>
 
       <div className="flex justify-end">

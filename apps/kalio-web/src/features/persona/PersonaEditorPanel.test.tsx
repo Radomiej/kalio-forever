@@ -269,4 +269,36 @@ describe('PersonaEditorPanel', () => {
     expect(screen.queryByTestId('persona-missing-profile-warning')).not.toBeInTheDocument();
     expect(onEditSave).not.toHaveBeenCalled();
   });
+
+  describe('delete errors (T-09B)', () => {
+    beforeEach(() => { vi.spyOn(window, 'confirm').mockReturnValue(true); });
+
+    it('shows the server message when delete is rejected and keeps the editor open', async () => {
+      const onDelete = vi.fn().mockRejectedValue({
+        response: { status: 409, data: { message: 'Persona "Existing Persona" is used by HITL as approval persona.' } },
+      });
+      render(<PersonaEditorPanel mode="edit" persona={PERSONA} onSave={vi.fn()} onDelete={onDelete} />);
+      fireEvent.click(screen.getByTestId('persona-delete-btn'));
+      expect(await screen.findByTestId('persona-delete-error')).toHaveTextContent('is used by HITL as approval persona');
+      expect(onDelete).toHaveBeenCalledWith(PERSONA.id);
+      expect(screen.getByTestId('persona-editor')).toBeInTheDocument();
+    });
+
+    it('shows a fallback message for a network error', async () => {
+      const onDelete = vi.fn().mockRejectedValue(new Error('Network Error'));
+      render(<PersonaEditorPanel mode="edit" persona={PERSONA} onSave={vi.fn()} onDelete={onDelete} />);
+      fireEvent.click(screen.getByTestId('persona-delete-btn'));
+      expect(await screen.findByTestId('persona-delete-error')).toHaveTextContent('Could not delete the persona. Try again.');
+    });
+
+    it('clears the error when another persona is selected', async () => {
+      const onDelete = vi.fn().mockRejectedValue({ response: { data: { message: 'in use' } } });
+      const { rerender } = render(<PersonaEditorPanel mode="edit" persona={PERSONA} onSave={vi.fn()} onDelete={onDelete} />);
+      fireEvent.click(screen.getByTestId('persona-delete-btn'));
+      expect(await screen.findByTestId('persona-delete-error')).toBeInTheDocument();
+      rerender(<PersonaEditorPanel mode="edit" persona={{ ...PERSONA, id: 'persona-other', name: 'Other' }} onSave={vi.fn()} onDelete={onDelete} />);
+      await waitFor(() => expect(screen.queryByTestId('persona-delete-error')).not.toBeInTheDocument());
+    });
+  });
 });
+

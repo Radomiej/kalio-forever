@@ -1,6 +1,6 @@
 # HITL persona delete guard (T-09 part B)
 
-Status: MODEL rev 2 (judge round 1: accept with conditions; conditions applied below). Owner: Claude. TODO: T-20261213-09. Decision D-31: "Block delete + warn".
+Status: AS-BUILT (rev 3). Judge round 1 and 2: accept with conditions; all conditions applied below.. Owner: Claude. TODO: T-20261213-09. Decision D-31: "Block delete + warn".
 
 ## 1. Problem
 
@@ -38,7 +38,7 @@ The stored id is trimmed before it is compared, as `normalizePersonaId` does. A 
 
 `DELETE /api/personas/:id`:
 - not found → 404 (unchanged);
-- in use → **409**, nothing deleted. Message: `Persona "<name>" is used by HITL as <roles>. Choose another persona in Settings → HITL first.`, where `<roles>` lists the labels above in table order, joined with `, `;
+- in use → **409**, nothing deleted. Message: `Persona "<name>" is used by HITL as <roles>. Choose another persona or turn that role off in Settings → HITL first.`, where `<roles>` lists the labels above in table order, joined with `, `;
 - otherwise → 204 (unchanged). A stored id whose role is inactive does not block. It stays stored and the UI marks it (§4). Enabling that role later fails with the existing 400 `Auto HITL persona "<id>" was not found.`; that message shows the id, not the name, for all three roles. This is known and unchanged.
 
 ```mermaid
@@ -138,3 +138,37 @@ flowchart TD
   - the approval select is enabled in `jev` with fallback, and the payload carries `autoPersonaId`.
 - **Existing `hitl-config.service.spec.ts`** stays green (keys moved, behaviour unchanged).
 - **Closing check**: before the TODO closes, one FE visual check on a QA stack of the 409 alert and the `Deleted persona` state.
+
+## 7. Judge round 2 conditions (applied)
+
+- **Defaults for missing rows.** `getConfig` defaults mode to `manual`, `jevFallbackToPersona` to `false` (a null row; a malformed one throws), `unattendedFallback` to `pause` and `externalPolicyEnabled` to `false`. All are inactive, so the guard's "missing means inactive" matches the readers. The parity spec asserts this.
+- **Enabled state of the other selects.** The representative select is enabled when `unattendedFallback = representative` (any mode). The external select is enabled when `externalPolicyEnabled`. Both equal their role's active condition, so every 409 points at a select the user can change. Jev with fallback on and a null `autoPersonaId` is rejected by `updateConfig` with the existing 400 "Jev persona fallback requires a configured persona."
+- **Inverse parity.** `hitl-persona-references.parity.spec.ts` checks a 120-case matrix: mode (5) × fallback × unattended × external × the missing role. In every case, `updateConfig` returns the not-found 400 exactly when `hitlRolesUsingPersona` names that role, and otherwise saves.
+- **Message.** The 409 message is `Persona "<name>" is used by HITL as <roles>. Choose another persona or turn that role off in Settings → HITL first.`
+
+## 8. As built
+
+**Backend**
+- `apps/kalio-api/src/database/hitl-persona-references.ts` holds the seven keys and `hitlRolesUsingPersona`.
+- `HitlConfigService` spreads those keys into its own key table.
+- `PersonaService.remove` throws `ConflictException`.
+- The rule sits in `database/` because `HitlModule` imports `PersonaModule`; no cross-module import was added.
+
+**Frontend**
+- `HITLSettingsPanel.PersonaOptions.tsx` provides `approvalPersonaActive` (FE sync note), `HitlPersonaOptions` and `DeletedPersonaWarning`. They are used by the approval, external and representative selects.
+- `PersonaEditorPanel` shows the delete error (`persona-delete-error`).
+
+**Tests**
+
+| Spec | Tests |
+|---|---|
+| `hitl-persona-references.spec.ts` | 17 |
+| `hitl-persona-references.parity.spec.ts` | 5 + 120 + 1 |
+| `persona.service.spec.ts` | 2 new |
+| `persona.tools.spec.ts` | 1 new |
+| `PersonaEditorPanel.test.tsx` | 3 new |
+| `PersonaPanel.test.tsx` | 1 new |
+| `HITLSettingsPanel.test.tsx` | 9 new |
+
+- The 11 new FE behaviour tests were red before the code.
+- The tests that pin the failed-fetch case and Jev without fallback passed before the code; they guard current behaviour.

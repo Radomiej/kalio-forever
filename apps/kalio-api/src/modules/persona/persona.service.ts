@@ -1,9 +1,11 @@
-import { BadRequestException, Injectable, Logger, NotFoundException, OnApplicationBootstrap } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, Logger, NotFoundException, OnApplicationBootstrap } from '@nestjs/common';
 import { nanoid } from 'nanoid';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import type { Persona, PersonaKV, PersonaSessionConfig, CreatePersonaDto, UpdatePersonaDto } from '@kalio/types';
 import { DrizzleService } from '../../database/drizzle.service';
+import { AppSettingsService } from '../../database/app-settings.service';
+import { hitlRolesUsingPersona } from '../../database/hitl-persona-references';
 import { personas, personaKV } from '../../database/schema';
 import { eq } from 'drizzle-orm';
 import type { PersonaGraphValidationResult } from './persona-graph-config';
@@ -15,7 +17,10 @@ import { resolveCreateAvatar, resolvePersonaAvatar } from './persona-avatar.util
 export class PersonaService implements OnApplicationBootstrap {
   private readonly logger = new Logger(PersonaService.name);
 
-  constructor(private readonly drizzle: DrizzleService) {}
+  constructor(
+    private readonly drizzle: DrizzleService,
+    private readonly appSettings: AppSettingsService,
+  ) {}
 
   async onApplicationBootstrap() {
     const now = new Date();
@@ -242,7 +247,13 @@ export class PersonaService implements OnApplicationBootstrap {
   }
 
   async remove(id: string): Promise<void> {
-    await this.findOne(id);
+    const persona = await this.findOne(id);
+    const hitlRoles = hitlRolesUsingPersona(await this.appSettings.getAll('hitl.'), id);
+    if (hitlRoles.length > 0) {
+      throw new ConflictException(
+        `Persona "${persona.name}" is used by HITL as ${hitlRoles.join(', ')}. Choose another persona or turn that role off in Settings → HITL first.`,
+      );
+    }
     await this.drizzle.db.delete(personas).where(eq(personas.id, id));
   }
 

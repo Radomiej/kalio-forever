@@ -2,7 +2,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { PersonaService } from './persona.service';
 import { DrizzleService } from '../../database/drizzle.service';
-import { NotFoundException } from '@nestjs/common';
+import { AppSettingsService } from '../../database/app-settings.service';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import type { PersonaGraphConfig } from './persona-graph-config';
 import { LAB_PERSONA_IDS } from './persona-lab-seeds';
 
@@ -14,8 +15,10 @@ describe('PersonaService', () => {
   let service: PersonaService;
   let drizzleService: DrizzleService;
   let mockDb: any;
+  let appSettings: { getAll: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
+    appSettings = { getAll: vi.fn().mockResolvedValue({}) };
     mockDb = {
       select: vi.fn(),
       insert: vi.fn().mockReturnValue({ values: vi.fn().mockResolvedValue(undefined) }),
@@ -32,6 +35,7 @@ describe('PersonaService', () => {
             db: mockDb,
           },
         },
+        { provide: AppSettingsService, useValue: appSettings },
       ],
     }).compile();
 
@@ -1344,6 +1348,32 @@ describe('PersonaService', () => {
           systemPrompt: 'new dev prompt: Use only the tools visible in the current runtime. In architecture graph slots, durable CLI children are the normal implementation backend.',
         }),
       );
+    });
+  });
+
+  describe('remove - HITL persona delete guard (T-09B)', () => {
+    beforeEach(() => {
+      vi.spyOn(service, 'findOne').mockResolvedValue({ id: 'p1', name: 'Reviewer' } as never);
+    });
+
+    it('refuses with 409 and deletes nothing when an active HITL role uses the persona', async () => {
+      appSettings.getAll.mockResolvedValue({
+        'hitl.mode': 'auto', 'hitl.autoPersonaId': 'p1',
+        'hitl.externalPolicyEnabled': 'true', 'hitl.externalPolicyPersonaId': 'p1',
+      });
+      const error = await service.remove('p1').catch((err: unknown) => err);
+      expect(error).toBeInstanceOf(ConflictException);
+      expect((error as ConflictException).message).toBe(
+        'Persona "Reviewer" is used by HITL as approval persona, external policy persona. Choose another persona or turn that role off in Settings → HITL first.',
+      );
+      expect(appSettings.getAll).toHaveBeenCalledWith('hitl.');
+      expect(mockDb.delete).not.toHaveBeenCalled();
+    });
+
+    it('deletes when the stored HITL id belongs to an inactive role', async () => {
+      appSettings.getAll.mockResolvedValue({ 'hitl.mode': 'manual', 'hitl.autoPersonaId': 'p1' });
+      await expect(service.remove('p1')).resolves.toBeUndefined();
+      expect(mockDb.delete).toHaveBeenCalledTimes(1);
     });
   });
 });

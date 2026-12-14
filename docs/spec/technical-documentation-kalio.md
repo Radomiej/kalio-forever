@@ -637,7 +637,7 @@ Adresy mają charakter referencyjny. Dokładny kontrakt powinien być weryfikowa
 |---|---|---|
 | `/api/sessions` | GET/POST/DELETE/PATCH | Lista sesji, tworzenie, usuwanie, aktualizacja tytułu/metadanych. |
 | `/api/sessions/{id}/messages` | GET | Pobranie historii sesji. |
-| `/api/personas` | GET/POST/PUT/DELETE | Zarządzanie personami i ich politykami. |
+| `/api/personas` | GET/POST/PUT/DELETE | Zarządzanie personami i ich politykami. DELETE zwraca 409, gdy persona pełni aktywną rolę HITL (`docs/spec/hitl-persona-delete-guard.md`). |
 | `/api/skills` | GET/POST/PUT/DELETE | Zarządzanie skills. |
 | `/api/architecture-runs/*` | GET/POST | Tworzenie uruchomień architektury oraz pobieranie ich run/chat/graph/events. |
 | `/api/agent-flows/runs/*` | GET/POST | Start, lista, snapshot, events, resume i stop dla trwałych AgentFlow runów. |
