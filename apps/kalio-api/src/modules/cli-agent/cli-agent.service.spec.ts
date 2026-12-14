@@ -592,9 +592,8 @@ describe('CLIAgentService', () => {
 
     const prompt = 'build salon site\n'.repeat(800);
     const p = service.run({ agentId: 'gemini', prompt, workdir: '/w', callId: 'callId', sessionId: 'sess-1' });
-    for (let i = 0; i < 20 && vi.mocked(childProcess.spawn).mock.calls.length === 0; i += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    }
+    // The prompt file is written to disk before spawn; emit 'close' only once the process exists.
+    await vi.waitFor(() => expect(childProcess.spawn).toHaveBeenCalled(), { timeout: 10_000 });
     fakeProc.emit('close', 0);
     await p;
 
