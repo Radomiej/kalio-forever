@@ -582,3 +582,31 @@ describe('sessionStore lifecycle, streaming, and queue actions', () => {
     useSessionStore.getState().markAgentTurnError('active-turn', { code: 'TEST', message: 'test' }, 's2');
   });
 });
+
+describe('T-23: a chat switch records discarded queued actions', () => {
+  beforeEach(() => {
+    resetStore();
+    useSessionStore.setState({ activeSessionId: 'A', discardedUserActionCount: 0 });
+  });
+
+  it('adds the cleared queue length to the pending count', () => {
+    useSessionStore.getState().enqueueUserAction('one');
+    useSessionStore.getState().enqueueUserAction('two');
+    useSessionStore.getState().setActiveSession('B');
+    expect(useSessionStore.getState().pendingUserActions).toEqual([]);
+    expect(useSessionStore.getState().discardedUserActionCount).toBe(2);
+    useSessionStore.getState().enqueueUserAction('three');
+    useSessionStore.getState().setActiveSession(null);
+    expect(useSessionStore.getState().discardedUserActionCount).toBe(3);
+  });
+
+  it('keeps the count on an empty-queue switch and on a same-chat re-select', () => {
+    useSessionStore.setState({ discardedUserActionCount: 1 });
+    useSessionStore.getState().setActiveSession('B');
+    expect(useSessionStore.getState().discardedUserActionCount).toBe(1);
+    useSessionStore.getState().enqueueUserAction('kept');
+    useSessionStore.getState().setActiveSession('B');
+    expect(useSessionStore.getState().discardedUserActionCount).toBe(1);
+    expect(useSessionStore.getState().pendingUserActions).toEqual(['kept']);
+  });
+});

@@ -16,6 +16,7 @@ import { useAwaitingFirstChunk } from './hooks/useAwaitingFirstChunk';
 import { computeAnsweredCallIds, buildConversationTimeline } from './chatUtils';
 import { useArchitectureRegistry, useConversationTitle } from './hooks/useChatInterfaceSetup';
 import { useQueuedUserActionFlush } from './hooks/useQueuedUserActionFlush';
+import { useDiscardedUserActionNotice } from './hooks/useDiscardedUserActionNotice';
 import type { TalkView } from '../../App.types';
 import { useChatLaunchSend } from './hooks/useChatLaunchSend';
 import { useLaunchPersonas } from './launch/useLaunchPersonas';
@@ -228,6 +229,7 @@ export function ChatInterface({ talkView = 'conversation', onTalkViewChange = ()
   }, [activeSessionId, connectionState]);
 
   useQueuedUserActionFlush(isStreamingForActiveSession, addMessage, setRecoveryNotice);
+  useDiscardedUserActionNotice(setRecoveryNotice); // after the flush hook: its notice must win (T-23)
 
   const {
     handleComposerSend,

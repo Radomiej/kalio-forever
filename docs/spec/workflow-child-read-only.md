@@ -327,44 +327,59 @@ stateDiagram-v2
 
 Behaviour change and limits:
 - `unknown` used to drop the actions silently (the loop found no session). It now keeps them. Nothing re-flushes when the record loads: the queue waits for the next streaming stop and is then judged against the session active at that time, like the offline branch. `pendingUserActions` is in-memory, so the realistic case is a session removed from `sessions` while active, not the F5 window.
-- Known limit (pre-existing, corrected after T-22 check): the queue is global, but `setActiveSession` clears it in the same store update as the switch, before the stop edge renders. Switching from a streaming chat A to chat B therefore sends nothing to B; A's queued actions are discarded silently. A per-session queue would keep them, but A would then need its own flush trigger while inactive. Proof: `useQueuedUserActionFlush.test.ts` "across a chat switch".
+- Known limit (pre-existing, corrected after T-22 check): the queue is global, but `setActiveSession` clears it in the same store update as the switch, before the stop edge renders. Switching from a streaming chat A to chat B therefore sends nothing to B; A's queued actions are discarded and, since T-23 (§13), a notice in the new chat says so. A per-session queue would keep them, but A would then need its own flush trigger while inactive. Proof: `useQueuedUserActionFlush.test.ts` "across a chat switch".
 - Pre-existing, out of scope: with no active session id, access is `host` and the loop drops one action silently.
 
 Tests: `useQueuedUserActionFlush.test.ts` (child drop with exact notice, unknown keeps order, empty queue sets no notice, subagent flushes, offline check first) and `RAAppRenderer.test.tsx` (child click neither queues nor sends). Red on HEAD: 3 tests.
 
-## 13. Follow-up T-23: notice when a chat switch discards queued clicks (MODEL rev 1)
+## 13. Follow-up T-23: notice when a chat switch discards queued clicks (AS-BUILT rev 2)
 
-Decision D-27 (user, option B): when switching chats discards queued RA-App clicks, say so. The clicks are still not sent (no per-chat queue).
+Decision D-27 (user, option B): when switching chats discards queued RA-App clicks, say so. The clicks are still not sent (no per-chat queue). Judge R1: ACCEPT WITH CONDITIONS; all 5 blocking items applied.
+
+Facts checked:
+- One `ChatInterface` is mounted (`App.tsx`, no `key`), so a switch does not remount it and its `recoveryNotice` state persists across chats.
+- Other `setRecoveryNotice` writers: `useQueuedUserActionFlush` (same commit as a switch) and socket handlers (reconnect states, an interrupted run in the active session). The socket writers run on later events, not in the switch commit. The only clearing effect is the reconnect-text check in `ChatInterface`. The notice is one slot: a later socket notice replaces this one, as for every other notice.
 
 Rule:
-- `setActiveSession(id)` already clears `pendingUserActions` (§12). When the cleared queue was non-empty, it also stores `discardedUserActions = { count, fromSessionId }`; when empty, it stores `null`.
-- A hook in the chat view (`useDiscardedUserActionNotice(setRecoveryNotice)`) watches that field. When it is non-null, it sets the recovery notice and then resets the field to `null` (consume once).
-- Copy: "1 queued action from the previous chat was not sent." / "N queued actions from the previous chat were not sent."
-- The field lives in the store, not in component state, so the notice survives a chat-view remount on switch.
+- `setActiveSession(id)` clears `pendingUserActions` (§12) and adds the cleared length to `discardedUserActionCount`. It never lowers the count, so two quick switches in one tick keep it.
+- `useDiscardedUserActionNotice(setRecoveryNotice)` runs in `ChatInterface` **after** `useQueuedUserActionFlush`, so its notice wins over the offline flush notice set in the same commit.
+  - When the count is above 0, it shows the notice and subtracts the count it showed (consume once; at least 0).
+  - On a later switch with nothing to show, it clears the recovery notice only if the notice is its own text (functional setter). Other notices stay.
+- Copy (`discardedUserActionsNotice`): "1 queued action from the previous chat was not sent. Repeat it there if still needed." / "N queued actions from the previous chat were not sent. Repeat them there if still needed."
 
 ```mermaid
 sequenceDiagram
     participant U as User
     participant S as sessionStore
+    participant F as useQueuedUserActionFlush
     participant H as useDiscardedUserActionNotice
-    participant V as Chat view (B)
+    participant V as ChatInterface notice
     U->>S: click while A streams (enqueueUserAction)
     U->>S: setActiveSession(B)
-    S->>S: clear queue, discardedUserActions = {count 1, from A}
-    S-->>H: field changed
-    H->>V: setRecoveryNotice("1 queued action ... was not sent.")
-    H->>S: discardedUserActions = null
+    S->>S: queue cleared, discardedUserActionCount += 1
+    F->>V: offline? "waiting for backend reconnect" (empty queue)
+    H->>V: "1 queued action ... was not sent ..." (runs last, wins)
+    H->>S: count -= 1
+    U->>S: setActiveSession(C)
+    H->>V: clear, only if the notice is still the discard text
 ```
 
 | Case | Result |
 |---|---|
-| switch with an empty queue | no notice; field `null` |
-| switch with N queued clicks | one notice with N; queue empty; nothing sent |
-| re-select the active chat | no-op (existing guard), no notice |
-| two quick switches, the second with an empty queue | the first notice may be replaced: field `null` and no new notice; acceptable, the first notice was already set if the view rendered |
+| switch with an empty queue | count unchanged; no notice |
+| switch with N queued clicks | one notice with N in the new chat; queue empty; nothing sent |
+| switch while offline | the discard notice replaces the offline notice in the same commit |
+| re-select the active chat | no-op (existing guard) |
+| two switches in one tick | counts add up; one notice in the final chat |
+| a later switch | the discard notice is cleared; other notices stay |
+| `setActiveSession(null)` with a queue | count recorded; notice shows in the empty chat view |
 | active chat deleted (`removeSession`) | unchanged: queue not cleared there (pre-existing, §12) |
 
-Tests (red first):
-- store: a switch with 2 queued sets `{count 2, fromSessionId A}`; with none, `null`; same-id re-select leaves the field.
-- hook: field set → exact notice and field reset to `null`; singular copy for 1; no call for `null`.
-- the existing "across a chat switch" test still proves nothing is sent.
+Tests: `sessionStore.test.ts` (count adds, `null` target, kept on empty switch and same-chat re-select) and `useDiscardedUserActionNotice.test.tsx`. The second file covers:
+- copy;
+- a harness with the real store and both hooks in `ChatInterface` order: switch while A streams gives the exact notice, an empty queue and no send;
+- offline ordering;
+- the later-switch clear keeps foreign notices;
+- a count pending before mount is shown once under StrictMode, and not again after a remount.
+
+All red before the change.
