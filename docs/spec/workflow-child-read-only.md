@@ -331,3 +331,40 @@ Behaviour change and limits:
 - Pre-existing, out of scope: with no active session id, access is `host` and the loop drops one action silently.
 
 Tests: `useQueuedUserActionFlush.test.ts` (child drop with exact notice, unknown keeps order, empty queue sets no notice, subagent flushes, offline check first) and `RAAppRenderer.test.tsx` (child click neither queues nor sends). Red on HEAD: 3 tests.
+
+## 13. Follow-up T-23: notice when a chat switch discards queued clicks (MODEL rev 1)
+
+Decision D-27 (user, option B): when switching chats discards queued RA-App clicks, say so. The clicks are still not sent (no per-chat queue).
+
+Rule:
+- `setActiveSession(id)` already clears `pendingUserActions` (§12). When the cleared queue was non-empty, it also stores `discardedUserActions = { count, fromSessionId }`; when empty, it stores `null`.
+- A hook in the chat view (`useDiscardedUserActionNotice(setRecoveryNotice)`) watches that field. When it is non-null, it sets the recovery notice and then resets the field to `null` (consume once).
+- Copy: "1 queued action from the previous chat was not sent." / "N queued actions from the previous chat were not sent."
+- The field lives in the store, not in component state, so the notice survives a chat-view remount on switch.
+
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant S as sessionStore
+    participant H as useDiscardedUserActionNotice
+    participant V as Chat view (B)
+    U->>S: click while A streams (enqueueUserAction)
+    U->>S: setActiveSession(B)
+    S->>S: clear queue, discardedUserActions = {count 1, from A}
+    S-->>H: field changed
+    H->>V: setRecoveryNotice("1 queued action ... was not sent.")
+    H->>S: discardedUserActions = null
+```
+
+| Case | Result |
+|---|---|
+| switch with an empty queue | no notice; field `null` |
+| switch with N queued clicks | one notice with N; queue empty; nothing sent |
+| re-select the active chat | no-op (existing guard), no notice |
+| two quick switches, the second with an empty queue | the first notice may be replaced: field `null` and no new notice; acceptable, the first notice was already set if the view rendered |
+| active chat deleted (`removeSession`) | unchanged: queue not cleared there (pre-existing, §12) |
+
+Tests (red first):
+- store: a switch with 2 queued sets `{count 2, fromSessionId A}`; with none, `null`; same-id re-select leaves the field.
+- hook: field set → exact notice and field reset to `null`; singular copy for 1; no call for `null`.
+- the existing "across a chat switch" test still proves nothing is sent.
