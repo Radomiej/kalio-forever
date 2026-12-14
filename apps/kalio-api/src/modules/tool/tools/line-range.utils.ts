@@ -37,15 +37,20 @@ export interface LineRange {
   note?: string;
 }
 
-/** Number of lines as both read tools report it: `raw.split('\n').length`. */
+/** A trailing newline ends the last line; it does not start a new one (T-24). */
+function hasTrailingNewline(raw: string): boolean {
+  return raw.length > 0 && raw.endsWith('\n');
+}
+
+/** Number of lines as both read tools report it: `"a\nb\n"` and `"a\nb"` are 2; `""` and `"\n"` are 1. */
 export function countLines(raw: string): number {
-  return raw.split('\n').length;
+  return Math.max(1, raw.split('\n').length - (hasTrailingNewline(raw) ? 1 : 0));
 }
 
 /** Call only when at least one bound was given; an unranged read returns the raw file. */
 export function selectLineRange(raw: string, startLine: number | undefined, endLine: number | undefined): LineRange {
-  const allLines = raw.split('\n');
-  const total = allLines.length;
+  const segments = raw.split('\n');
+  const total = countLines(raw);
 
   // Clamp instead of failing, but say so: a silent truncation (BUG-7) must stay visible.
   let requestedStart = startLine ?? 1;
@@ -63,7 +68,9 @@ export function selectLineRange(raw: string, startLine: number | undefined, endL
     notes.push(`endLine ${requestedEnd} clamped to file length`);
     requestedEnd = total;
   }
-  const content = allLines.slice(requestedStart - 1, requestedEnd).join('\n');
+  // The last page keeps the trailing newline, so pages joined with '\n' reproduce the file.
+  const sliceEnd = requestedEnd + (requestedEnd === total && hasTrailingNewline(raw) ? 1 : 0);
+  const content = segments.slice(requestedStart - 1, sliceEnd).join('\n');
   if (Buffer.byteLength(content, 'utf8') > MAX_RANGE_BYTES) {
     throw new Error(`RANGE_TOO_LARGE: lines ${requestedStart}-${requestedEnd} exceed 512KB; request a smaller range`);
   }

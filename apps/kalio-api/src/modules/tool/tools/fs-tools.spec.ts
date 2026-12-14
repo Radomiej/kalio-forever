@@ -245,6 +245,14 @@ describe('FsReadTool', () => {
       });
     });
 
+    it('does not count a trailing newline as a line (T-24)', async () => {
+      mockFile('line1\nline2\n');
+
+      expect(await tool.execute(makeRequest('fs_read', { path: `${ALLOWED_DIR}/f.ts` }))).toMatchObject({ lines: 2 });
+      expect(await tool.execute(makeRequest('fs_read', { path: `${ALLOWED_DIR}/f.ts`, startLine: 2, endLine: 3 })))
+        .toMatchObject({ content: 'line2\n', lines: 2, startLine: 2, endLine: 2, note: 'File has 2 lines; endLine 3 clamped to file length.' });
+    });
+
     it('reports a swap with the exact wording', async () => {
       mockFile('line1\nline2\nline3');
 

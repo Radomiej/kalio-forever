@@ -115,22 +115,22 @@ describe('VFSReadTool line ranges (T-15)', () => {
   const read = (args: Record<string, unknown>) => tool.execute(makeRequest('vfs_read', { filePath: 'a.ts', ...args }));
 
   it('reports the total line count on a whole read and keeps the whole content', async () => {
-    expect(await read({})).toEqual({ filePath: 'a.ts', content: file, lines: 6 });
+    expect(await read({})).toEqual({ filePath: 'a.ts', content: file, lines: 5 });
   });
 
   it('returns the requested inclusive range with its bounds', async () => {
-    expect(await read({ startLine: 2, endLine: 3 })).toEqual({ filePath: 'a.ts', content: 'l2\nl3', lines: 6, startLine: 2, endLine: 3 });
+    expect(await read({ startLine: 2, endLine: 3 })).toEqual({ filePath: 'a.ts', content: 'l2\nl3', lines: 5, startLine: 2, endLine: 3 });
   });
 
   it('accepts numeric strings and fs_read aliases', async () => {
-    expect(await read({ start_line: '4', to: 5 })).toMatchObject({ content: 'l4\nl5', startLine: 4, endLine: 5 });
+    expect(await read({ start_line: '4', to: 5 })).toMatchObject({ content: 'l4\nl5\n', startLine: 4, endLine: 5 });
   });
 
   it('swaps a reversed range and clamps past the end, with a note', async () => {
     const swapped = await read({ startLine: 3, endLine: 2 });
-    expect(swapped).toMatchObject({ content: 'l2\nl3', note: 'File has 6 lines; startLine and endLine were swapped.' });
+    expect(swapped).toMatchObject({ content: 'l2\nl3', note: 'File has 5 lines; startLine and endLine were swapped.' });
     const clamped = await read({ startLine: 5, endLine: 99 });
-    expect(clamped).toMatchObject({ startLine: 5, endLine: 6, note: 'File has 6 lines; endLine 99 clamped to file length.' });
+    expect(clamped).toMatchObject({ content: 'l5\n', startLine: 5, endLine: 5, note: 'File has 5 lines; endLine 99 clamped to file length.' });
   });
 
   it('rejects a value that is not a number', async () => {
@@ -151,7 +151,7 @@ describe('VFSReadTool line ranges (T-15)', () => {
   });
 
   it('reads from one bound only, and an empty file is one empty line', async () => {
-    expect(await read({ startLine: 5 })).toMatchObject({ content: 'l5\n', startLine: 5, endLine: 6 });
+    expect(await read({ startLine: 5 })).toMatchObject({ content: 'l5\n', startLine: 5, endLine: 5 });
     expect(await read({ endLine: 1 })).toMatchObject({ content: 'l1\r', startLine: 1, endLine: 1 });
     const empty = new VFSReadTool({ readFile: vi.fn(() => ({ sessionId: 's', filePath: 'e', content: '' })) } as unknown as VFSService);
     expect(await empty.execute(makeRequest('vfs_read', { filePath: 'e' }))).toEqual({ filePath: 'e', content: '', lines: 1 });

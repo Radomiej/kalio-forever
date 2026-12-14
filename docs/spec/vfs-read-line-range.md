@@ -62,7 +62,7 @@ sequenceDiagram
 
 `modules/tool/tools/line-range.utils.ts` (same module as both tools):
 - `getLineArg(args, key)`: moved unchanged from `fs-read.tool.ts`. `null` and `''` count as absent, the first defined alias wins, a whitespace-only string coerces to 1, and a non-number throws `INVALID_LINE: <key> must be a number`.
-- `countLines(raw)` = `raw.split('\n').length`.
+- `countLines(raw)`: the number of lines, where a trailing newline ends the last line (T-24, §7). Before T-24 it was `raw.split('\n').length`.
 - `selectLineRange(raw, startLine, endLine)`: called only when at least one bound is given. It swaps only when both are given, clamps with notes, and throws `RANGE_TOO_LARGE` for a slice over `MAX_RANGE_BYTES` (512 KB). Note and error strings moved byte for byte.
 
 An unranged read never calls `selectLineRange`. It returns `content: raw` and `lines: countLines(raw)`, with no `startLine`/`endLine`/`note` keys and no size limit in `vfs_read`. `fs_read` keeps its own `FILE_TOO_LARGE` checks (512 KB whole, 32 MB ranged) and its `path` field.
@@ -75,7 +75,7 @@ Before the extraction, characterization tests in `fs-tools.spec.ts` pinned the g
 
 | Input | Result |
 |---|---|
-| no range | whole `content`, `lines` = `raw.split('\n').length` (same count as `fs_read`) |
+| no range | whole `content`, `lines` = `countLines(raw)` (same count as `fs_read`; §7) |
 | `startLine` only | from it to the last line |
 | `endLine` only | from line 1 |
 | `endLine < startLine` | swapped, note says so |
@@ -84,7 +84,7 @@ Before the extraction, characterization tests in `fs-tools.spec.ts` pinned the g
 | `0`, negative, fractional | floored, then at least 1 (as `fs_read`) |
 | numeric string `"20"`, alias `start_line` | accepted (as `fs_read`) |
 | non-number (`"abc"`, `{}`) | `INVALID_LINE: startLine must be a number` |
-| empty file | `content ''`, `lines 1` (as `fs_read`: `''.split` gives one line) |
+| empty file | `content ''`, `lines 1` (an empty file is one empty line; §7) |
 | slice over 512 KB | `RANGE_TOO_LARGE` |
 | CRLF file | split on `\n`; `\r` stays in each line, so pages join back to the original |
 
@@ -114,27 +114,29 @@ Out of scope:
 - R5 13 tests in `vfs-read.tool.spec.ts`, red before the change: whole read, range, aliases, swap and clamp notes, invalid value before `readFile`, `vfsSessionId` precedence, one bound only, empty file, CRLF round trip, unranged over 512 KB, `RANGE_TOO_LARGE`, schema without bounds, dispatch schema check, cap survival through `sanitizeToolResultContentForLLM` (strict and wide), description text.
 - R6 Spec and `technical-documentation-kalio.md` updated in the same change.
 
-## 7. Follow-up T-24: trailing newline is not a line (MODEL rev 1)
+## 7. Follow-up T-24: trailing newline is not a line (AS-BUILT rev 2)
 
-Found by the T-15 live QA: a 1200-line file ending in `\n` reports `lines: 1201`, and the model told the user "1201 lines". `fs_read` always did this; since T-15 both tools share the rule. Decision D-29: fix both.
+Found by the T-15 live QA: a 1200-line file ending in `\n` reported `lines: 1201`, and the model told the user "1201 lines". `fs_read` always did this; since T-15 both tools share the rule. Decision D-29: fix both. Judge R1: ACCEPT WITH CONDITIONS; 3 blocking items applied (below).
 
 Rule (`line-range.utils.ts`):
 - `segments = raw.split('\n')`; `trailing = raw.length > 0 && raw.endsWith('\n')`.
 - `lines = max(1, segments.length - (trailing ? 1 : 0))`. So `"a\nb\n"` gives 2, `"a\nb"` 2, `"\n"` 1, `""` 1 (unchanged: an empty file is one empty line).
-- Clamping uses this `lines`.
-- Slicing still uses `segments`. When the returned range ends at the last line and the file has a trailing newline, the slice includes the final empty segment, so the page ends with `\n` and pages joined with `\n` still reproduce the file byte for byte.
+- `total = lines` everywhere in `selectLineRange`: the default end bound (`endLine ?? total`), both clamps, the "File has N lines" note, and the returned `lines` and `endLine`. A start-only or end-only read never gets a clamp note for a bound the caller did not give.
+- `segments` is used only for the slice: `segments.slice(start - 1, end + (trailing && end === total ? 1 : 0))`. A page that ends at the last line of a file with a trailing newline keeps that newline, so pages joined with `\n` reproduce the file byte for byte.
+- `RANGE_TOO_LARGE` checks the final page, trailing newline included. A page of exactly 512 KB passes, as the unranged cap does; the error names the clamped line numbers.
+- Accepted asymmetry: the last line of `a\nb\n` is returned as `b\n`, of `a\nb` as `b`. Anything that re-splits a page sees one extra empty segment. An empty file and `\n` both report 1 line (they differ only in content); a lone-`\r` file stays 1 line.
 
 ```mermaid
 flowchart TD
-    R[raw] --> S["segments = split('\n')"]
-    S --> T{"ends with \n and not empty?"}
+    R[raw] --> S["segments = split(LF)"]
+    S --> T{"ends with LF and not empty?"}
     T -- yes --> L1["lines = segments - 1"]
     T -- no --> L2["lines = segments"]
     L1 --> C[clamp start/end to lines]
     L2 --> C
     C --> E{"end == lines and trailing?"}
-    E -- yes --> P1["content = segments[start-1 .. end] (includes final '')"]
-    E -- no --> P2["content = segments[start-1 .. end-1]"]
+    E -- yes --> P1["content = slice(start-1, end+1) joined by LF"]
+    E -- no --> P2["content = slice(start-1, end) joined by LF"]
 ```
 
 | File | Request | lines | content |
@@ -146,7 +148,11 @@ flowchart TD
 | `a\nb` | 2–5 | 2 | `b`, note: end clamped |
 | `\n` | none / 1–1 | 1 | `\n` |
 | `` | none / 1–1 | 1 | `` |
+| `a\nb\n\n` | 3–3 | 3 | `\n` |
+| `\n\n` | 2–2 | 2 | `\n` |
+| `a\nb\n` | 9–1 | 2 | `a\nb\n`, notes: swapped, end clamped (returned 1–2) |
+| `a\nb\n` | start 2 only | 2 | `b\n`, no note (returned 2–2) |
 
-Impact: `fs_read` and `vfs_read` report one line fewer for files ending in `\n`; a request past the old N+1 now gets a clamp note. Codex `fs_read` returns raw text (unchanged); Devin compaction only copies `lines`. No other consumer computes with it.
+Impact: `fs_read` and `vfs_read` report one line fewer for files ending in `\n`; a request past the old N+1 now gets a clamp note. Consumer check (grep of `apps/*/src` and `apps/e2e`): only the two tools call `countLines`/`selectLineRange`. Other `lines` values in specs are hand-written fixtures passed through (MCP bridge, Devin compaction, the `fs_read` turn test). Codex `fs_read` returns raw text; Devin compaction only copies `lines`.
 
-Tests (red first): the table above through `selectLineRange`/`countLines`, both tools' `lines` on a trailing-newline file, the CRLF round trip (`l1\r\nl2\n...l5\n` → 5 lines), and the existing `fs_read` characterization updated only where the count changes.
+Tests (17 red before the change): `line-range.utils.spec.ts` (every table row, `countLines` cases, joins at every split point for CRLF, blank-last-line, newline-only and no-trailing-newline files, default bound without a note, the 512 KB boundary and its error text); `vfs-read.tool.spec.ts` and `fs-tools.spec.ts` updated where the count changes, plus an `fs_read` trailing-newline case.
