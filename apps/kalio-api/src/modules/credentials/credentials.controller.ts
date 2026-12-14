@@ -67,6 +67,19 @@ export class CredentialsController {
     this.logger.log(`Context window size updated via API: ${body.size}`);
   }
 
+  @Get('settings/tool-image-input')
+  async getToolImageInput(): Promise<{ mode: 'auto' | 'off' }> {
+    return { mode: (await this.credentialsService.getToolImageInput()).mode };
+  }
+
+  @Put('settings/tool-image-input')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async setToolImageInput(@Body() body: { mode?: unknown }): Promise<void> {
+    if (body?.mode !== 'auto' && body?.mode !== 'off') throw new BadRequestException('mode must be "auto" or "off"');
+    await this.credentialsService.setToolImageInput(body.mode);
+    this.logger.log(`Tool image input updated via API: ${body.mode}`);
+  }
+
   @Get('settings/max-tool-attempts')
   async getMaxToolAttempts(): Promise<{ size: number }> {
     const size = await this.credentialsService.getMaxToolAttempts();

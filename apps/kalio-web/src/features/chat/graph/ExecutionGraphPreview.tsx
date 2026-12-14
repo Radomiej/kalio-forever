@@ -1,6 +1,7 @@
 import type { RAAppBlock, RaAppNativeResult, RaAppPendingApproval } from '@kalio/types';
 import { RAAppRenderer } from '../../raapp/RAAppRenderer';
 import { extractImageResult, extractRAAppBlock } from '../ToolCallBubble.parsers';
+import { resolveToolImageSrc } from '../../../services/apiClient';
 import type { ExecutionGraphNode } from './executionGraphModel';
 
 type GraphNodePreview =
@@ -82,10 +83,11 @@ export function extractGraphNodePreview(node: ExecutionGraphNode): GraphNodePrev
   }
 
   const image = extractImageResult(data);
-  if (image) {
+  const imageSrc = image ? resolveToolImageSrc(image.image_url) : null;
+  if (image && imageSrc) {
     return {
       kind: 'image',
-      src: image.image_url,
+      src: imageSrc,
       alt: node.title,
     };
   }

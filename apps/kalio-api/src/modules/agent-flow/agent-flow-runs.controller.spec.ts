@@ -2,6 +2,7 @@ import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { describe, expect, it, vi } from 'vitest';
 import { AgentFlowRunsController } from './agent-flow-runs.controller';
 import type { AgentFlowRuntimeService } from './agent-flow-runtime.service';
+import { unknownSessions } from '../architecture/workflow-launch-host-guard.test-stub';
 
 describe('AgentFlowRunsController', () => {
   it('starts durable AgentFlow runs through the first-class API', async () => {
@@ -22,7 +23,7 @@ describe('AgentFlowRunsController', () => {
     const runtime = {
       start: vi.fn().mockResolvedValue(snapshot),
     };
-    const controller = new AgentFlowRunsController(runtime as unknown as AgentFlowRuntimeService);
+    const controller = new AgentFlowRunsController(runtime as unknown as AgentFlowRuntimeService, unknownSessions as never);
 
     const result = await controller.create({
       flowId: 'goal_guard_delivery_loop',
@@ -56,7 +57,7 @@ describe('AgentFlowRunsController', () => {
         events: [],
       }),
     };
-    const controller = new AgentFlowRunsController(runtime as unknown as AgentFlowRuntimeService);
+    const controller = new AgentFlowRunsController(runtime as unknown as AgentFlowRuntimeService, unknownSessions as never);
 
     await controller.create({
       flowId: 'goal_guard_delivery_loop',
@@ -87,7 +88,7 @@ describe('AgentFlowRunsController', () => {
         events: [],
       }),
     };
-    const controller = new AgentFlowRunsController(runtime as unknown as AgentFlowRuntimeService);
+    const controller = new AgentFlowRunsController(runtime as unknown as AgentFlowRuntimeService, unknownSessions as never);
 
     await expect(controller.create({
       flowId: 'goal_guard_delivery_loop',
@@ -143,7 +144,7 @@ describe('AgentFlowRunsController', () => {
         run: { ...snapshot.run, status: 'cancelled' as const, updatedAt: 4, finishedAt: 4 },
       }),
     };
-    const controller = new AgentFlowRunsController(runtime as unknown as AgentFlowRuntimeService);
+    const controller = new AgentFlowRunsController(runtime as unknown as AgentFlowRuntimeService, unknownSessions as never);
 
     await expect(controller.findOne('missing')).resolves.toBe(snapshot);
     await expect(controller.events('run-2')).resolves.toEqual(snapshot.events);
@@ -175,7 +176,7 @@ describe('AgentFlowRunsController', () => {
     const runtime = {
       resume: vi.fn().mockResolvedValue(snapshot),
     };
-    const controller = new AgentFlowRunsController(runtime as unknown as AgentFlowRuntimeService);
+    const controller = new AgentFlowRunsController(runtime as unknown as AgentFlowRuntimeService, unknownSessions as never);
 
     await controller.resume('run-message', { message: 'Continue with docs fix.' } as never);
 
@@ -204,7 +205,7 @@ describe('AgentFlowRunsController', () => {
     const runtime = {
       findByParentSessionId: vi.fn().mockResolvedValue(snapshots),
     };
-    const controller = new AgentFlowRunsController(runtime as unknown as AgentFlowRuntimeService);
+    const controller = new AgentFlowRunsController(runtime as unknown as AgentFlowRuntimeService, unknownSessions as never);
     const parentListApi = controller as unknown as {
       find(parentSessionId?: string): Promise<typeof snapshots>;
     };
@@ -233,7 +234,7 @@ describe('AgentFlowRunsController', () => {
     const runtime = {
       findAll: vi.fn().mockResolvedValue(snapshots),
     };
-    const controller = new AgentFlowRunsController(runtime as unknown as AgentFlowRuntimeService);
+    const controller = new AgentFlowRunsController(runtime as unknown as AgentFlowRuntimeService, unknownSessions as never);
     const listApi = controller as unknown as {
       find(parentSessionId?: string): Promise<typeof snapshots>;
     };
@@ -246,8 +247,17 @@ describe('AgentFlowRunsController', () => {
     const runtime = {
       getSnapshot: vi.fn().mockResolvedValue(null),
     };
-    const controller = new AgentFlowRunsController(runtime as unknown as AgentFlowRuntimeService);
+    const controller = new AgentFlowRunsController(runtime as unknown as AgentFlowRuntimeService, unknownSessions as never);
 
     await expect(controller.findOne('missing')).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('T-17: refuses a launch whose parent is a workflow child before the runtime is called', async () => {
+    const runtime = { start: vi.fn() };
+    const sessions = { get: vi.fn(async () => ({ id: 'arch-r-frontend_2', runtimeContext: { runtimeKind: 'agent-flow-branch' } })) };
+    const controller = new AgentFlowRunsController(runtime as unknown as AgentFlowRuntimeService, sessions as never);
+    await expect(controller.create({ flowId: 'goal_guard_delivery_loop', goal: 'x', parentSessionId: 'arch-r-frontend_2', parentToolCallId: 'forged' }))
+      .rejects.toBeInstanceOf(BadRequestException);
+    expect(runtime.start).not.toHaveBeenCalled();
   });
 });

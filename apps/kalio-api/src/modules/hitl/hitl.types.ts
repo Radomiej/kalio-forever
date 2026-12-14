@@ -39,10 +39,24 @@ export interface HitlApprovalRequest {
   promptMessageId?: string;
 }
 
+/** Who/what produced an automated decision, recorded in the audit trail (never credentials). */
+export interface HitlApprovalEvaluator {
+  personaId: string;
+  executionProfileId?: string;
+  executionProfileKind?: string;
+  provider?: string;
+  model?: string;
+  risk?: string;
+  latencyMs: number;
+  /** Set when the evaluator failed and the request fell back to manual review. */
+  error?: string;
+}
+
 export interface HitlApprovalResolution {
   status: HitlApprovalStatus;
   source: HitlApprovalSource;
   reason?: string;
+  evaluator?: HitlApprovalEvaluator;
   /** In-process, one-use recheck; never serialized as approval authority. */
   validateBeforeExecution?: () => Promise<boolean>;
 }
@@ -57,6 +71,7 @@ export interface HitlDecisionResult {
   reason: string;
   risk?: 'low' | 'medium' | 'high' | 'critical';
   decision?: HitlRuleDecision;
+  evaluator?: Pick<HitlApprovalEvaluator, 'executionProfileId' | 'executionProfileKind' | 'provider' | 'model'>;
 }
 
 export function isHitlMode(value: string | null | undefined): value is HitlMode {

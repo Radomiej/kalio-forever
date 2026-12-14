@@ -18,12 +18,12 @@ const workflow: ChatSession = {
   ...single, id: 'workflow',
   runtimeContext: { runtimeKind: 'chat', architectureContext: { schemaId: workflowId } },
 };
-function mountComposer() {
+function mountComposer(setError = vi.fn()) {
   return renderHook(() => useChatComposerActions({
     architectures: [],
     lastSentContentRef: { current: '' }, projectPath: '',
     requestGeneratedTitleIfNeeded: vi.fn(), setAwaitingFirstChunk: vi.fn(),
-    setDraftUserMessage: vi.fn(), setError: vi.fn(), setRetryError: vi.fn(),
+    setDraftUserMessage: vi.fn(), setError, setRetryError: vi.fn(),
   }));
 }
 
@@ -92,6 +92,57 @@ describe('existing-chat composer mode', () => {
       expect(launch.workflow).toHaveBeenCalledWith(expect.objectContaining({ schemaId: workflowId }));
       expect(launch.single).not.toHaveBeenCalled();
     }
+    composer.unmount();
+  });
+});
+
+describe('T-17: composer access for workflow children', () => {
+  const child: ChatSession = { ...single, id: 'child', runtimeContext: {
+    runtimeKind: 'agent-flow-branch', architectureSlotId: 'designer',
+    architectureContext: { architectureRunId: 'run-1', schemaId: workflowId, hostSessionId: workflow.id },
+  } };
+  beforeEach(() => {
+    vi.clearAllMocks();
+    useSessionStore.setState({ sessions: [workflow, single, child], activeSessionId: child.id, messages: [], sessionMessages: {} });
+  });
+
+  it('refuses a send from a workflow child without launching anything', async () => {
+    const setError = vi.fn();
+    const composer = mountComposer(setError);
+    let result: unknown;
+    await act(async () => { result = await composer.result.current.handleSendRef.current('Hi', 'default'); });
+    expect(result).toBe(false);
+    expect(setError).toHaveBeenCalledWith('This is a workflow step. Send messages in the host chat.');
+    expect(launch.workflow).not.toHaveBeenCalled();
+    expect(launch.single).not.toHaveBeenCalled();
+    composer.unmount();
+  });
+
+  it('refuses every send while the active session record is not loaded (F5 window)', async () => {
+    useSessionStore.setState({ sessions: [], activeSessionId: 'not-loaded-yet' });
+    useSessionStore.getState().setMessages([{
+      id: 'run-card', sessionId: 'not-loaded-yet', role: 'assistant', content: '', createdAt: 1,
+      architectureRun: { runId: 'run-1', schemaId: workflowId, status: 'completed', trace: [], routeHops: [] },
+    }], 'not-loaded-yet');
+    const setError = vi.fn();
+    const composer = mountComposer(setError);
+    await act(async () => composer.result.current.handleComposerSend('Hi', 'default'));
+    await act(async () => composer.result.current.handleComposerSend('Plain', 'default', { interrupt: true }));
+    expect(setError).toHaveBeenCalledWith('Session is still loading. Try again in a moment.');
+    expect(launch.workflow).not.toHaveBeenCalled();
+    expect(launch.single).not.toHaveBeenCalled();
+    composer.unmount();
+  });
+
+  it('sends plain chat from a subagent session even when it inherited a workflow schemaId', async () => {
+    const subagent: ChatSession = { ...single, id: 'sub', runtimeContext: {
+      runtimeKind: 'subagent', architectureContext: { schemaId: workflowId },
+    } };
+    useSessionStore.setState({ sessions: [subagent], activeSessionId: subagent.id });
+    const composer = mountComposer();
+    await act(async () => composer.result.current.handleComposerSend('Hi', 'default'));
+    expect(launch.single).toHaveBeenCalledWith(expect.objectContaining({ session: subagent }));
+    expect(launch.workflow).not.toHaveBeenCalled();
     composer.unmount();
   });
 });

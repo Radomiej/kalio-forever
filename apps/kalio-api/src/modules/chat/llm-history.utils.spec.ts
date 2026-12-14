@@ -2,6 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { sanitizeToolResultContentForLLM } from './llm-history.utils';
 
 describe('sanitizeToolResultContentForLLM', () => {
+  it('gives the model the same marker for a stored image reference as for legacy inline bytes (T-08)', () => {
+    const base = { output_type: 'image', path: 'images/a.png', download_url: '/api/sessions/s1/vfs/download?path=images%2Fa.png' };
+    const stored = sanitizeToolResultContentForLLM(JSON.stringify({ ...base, image_url: '/api/sessions/s1/vfs/serve?path=images%2Fa.png' }));
+    const legacy = sanitizeToolResultContentForLLM(JSON.stringify({ ...base, image_url: 'data:image/png;base64,aGVsbG8=' }));
+    expect(stored).toBe(legacy);
+    expect(stored).toContain('inline binary omitted; path=images/a.png');
+  });
+
   it('keeps bounded web_search chunk previews with citations instead of raw oversized payloads', () => {
     const content = JSON.stringify({
       answer: 'summary',

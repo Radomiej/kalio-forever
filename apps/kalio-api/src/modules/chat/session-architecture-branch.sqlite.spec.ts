@@ -19,13 +19,14 @@ afterEach(() => clients.splice(0).forEach(db => db.close()));
 async function fixture() {
   const client = new Database(':memory:'); clients.push(client); client.pragma('foreign_keys=ON');
   const db = drizzle(client, { schema }); migrate(db, { migrationsFolder: resolve(__dirname, '../../database/migrations') });
-  for (const id of ['sol', 'swe', 'flash']) {
+  for (const id of ['sol', 'swe', 'flash', 'worker']) {
     client.prepare('INSERT INTO personas(id,name,model,created_at,updated_at) VALUES (?,?,?,1,1)').run(id, id, '');
   }
   const profileMap = {
     sol: { id: 'sol', kind: 'codex-app-server', model: 'gpt-6.1-sol' },
     swe: { id: 'swe', kind: 'devin-cli-acp', model: 'swe-2-high' },
     flash: { id: 'flash', kind: 'devin-cli-acp', model: 'swe-2-flash-medium' },
+    'local-direct-default': { id: 'local-direct-default', kind: 'direct-llm', provider: 'anthropic', model: 'claude-sonnet-5-5' },
   };
   const profiles = { getDefaultId: async () => 'sol', resolveId: resolveExecutionProfileId,
     assertEnabled: async (id: string) => {
@@ -36,12 +37,13 @@ async function fixture() {
   Object.assign(sessions, {
     drizzle: Object.assign(Object.create(DrizzleService.prototype) as DrizzleService, { db }),
     sessionEvents: new SessionEventsService(), executionProfiles: profiles,
-    personas: { getSessionConfig: async (id: string) => ({ executionProfileId: id }) },
+    // T-19: 'worker' keeps the DB default profile, i.e. it is not pinned.
+    personas: { getSessionConfig: async (id: string) => ({ executionProfileId: id === 'worker' ? 'local-direct-default' : id }) },
     profileAdmission: new SessionProfileAdmissionService(),
   });
   await sessions.createWithId('root', { personaId: 'sol', executionProfileId: 'sol',
     runtimeContext: { runtimeKind: 'agent-flow-root', architectureContext: { architectureRunId: 'run', schemaId: 'mixed' } } });
-  const runtimeSchema = { id: 'mixed', roleSlots: ['sol', 'swe', 'flash'].map(id => ({ id, defaultPersonaId: id })) } as Pick<ArchitectureSchema, 'id' | 'roleSlots'>;
+  const runtimeSchema = { id: 'mixed', roleSlots: ['sol', 'swe', 'flash', 'worker'].map(id => ({ id, defaultPersonaId: id })) } as Pick<ArchitectureSchema, 'id' | 'roleSlots'>;
   const dto = (personaId: string): CreateSessionDto => ({ personaId, kind: 'subagent', parentSessionId: 'root',
     runtimeContext: { runtimeKind: 'agent-flow-branch', parentSessionId: 'root', architectureSlotId: personaId,
       architectureContext: { architectureRunId: 'run', schemaId: 'mixed', roleSlotId: personaId } } });
@@ -64,6 +66,17 @@ describe('real SQLite mixed architecture profiles', () => {
       expect(prepared.executionProfile?.id).toBe(id);
       expect(prepared.executionProfile?.model).toBe(id === 'sol' ? 'gpt-6.1-sol' : id === 'swe' ? 'swe-2-high' : 'swe-2-flash-medium');
     }
+  });
+  it('T-19: an unpinned persona inherits the host profile and runtime resolves the host model after reload', async () => {
+    const f = await fixture();
+    await f.create('worker');
+    const child = await f.sessions.get('child-worker');
+    expect(child.executionProfileId).toBe('sol');
+    const prepared = await prepareSubagentExecution({ sessions: f.sessions, executionProfiles: f.profiles as unknown as ExecutionProfileService,
+      requestedChildSessionId: child.id, childSessionId: child.id, personaId: 'worker', objective: 'Work',
+      parentSessionId: 'root', runtimeContext: child.runtimeContext! });
+    expect(prepared.executionProfile?.id).toBe('sol');
+    expect(prepared.executionProfile?.model).toBe('gpt-6.1-sol');
   });
   it('does not admit a mixed profile via ordinary creation or a forged DTO field', async () => {
     const f = await fixture();

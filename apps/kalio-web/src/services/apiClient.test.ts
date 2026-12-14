@@ -32,6 +32,7 @@ import {
   getRAApps,
   getRAAppGroupDownloadUrl,
   getSessionVfsServeUrl,
+  resolveToolImageSrc,
   rollbackRAApp,
   uploadRAApp,
 } from './apiClient';
@@ -214,6 +215,18 @@ describe('apiClient helpers', () => {
     expect(getRAAppGroupDownloadUrl('cats-suite', '1.0.0')).toBe(
       `${window.location.origin}/api/ra-apps/groups/cats-suite/download/1.0.0`,
     );
+  });
+
+  it('resolves tool image sources: VFS serve references get the API base, legacy and absolute URLs pass, unsafe ones are refused (T-08)', () => {
+    setApiClientDefaults('/backend');
+    const serve = '/api/sessions/arch-run_1-frontend_2/vfs/serve?path=images%2Fm.png';
+    expect(resolveToolImageSrc(serve)).toBe(`${window.location.origin}/backend${serve}`);
+    expect(resolveToolImageSrc('data:image/png;base64,aGVsbG8=')).toBe('data:image/png;base64,aGVsbG8=');
+    expect(resolveToolImageSrc('https://cdn.example/a.png')).toBe('https://cdn.example/a.png');
+    for (const unsafe of ['//evil.example/a.png', '/api/sessions/../vfs/serve?path=x', 'javascript:alert(1)', 'data:text/html;base64,PGI+',
+      '/api/sessions/a/vfs/download?path=x', '/\\evil.example/a.png', '[inline binary omitted; path=images/a.png]']) {
+      expect(resolveToolImageSrc(unsafe)).toBeNull();
+    }
   });
 
   it('preserves relative api base path prefixes in helper urls', () => {

@@ -208,6 +208,7 @@ const { mockIdentifySession } = vi.hoisted(() => ({
 
 vi.mock('../../services/apiClient', () => ({
   apiClient: { get: mockApiGet, post: mockApiPost },
+  resolveToolImageSrc: (url: string) => url,
 }));
 
 vi.mock('../../services/eventBus', () => ({

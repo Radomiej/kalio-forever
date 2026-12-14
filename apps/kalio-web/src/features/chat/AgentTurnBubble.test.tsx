@@ -1116,6 +1116,66 @@ describe('AgentTurnBubble', () => {
     expect(screen.getByTestId('architecture-final-answer')).toHaveTextContent('Compact final body');
   });
 
+  it('T-14: keeps a historical router pause above the final answer of a completed run', () => {
+    mockMessages.push(makeMsg({ id: 'pause-msg', content: '### Router\n\nDesigner paused for human input.' }));
+    mockMessages.push(makeMsg({
+      id: 'final-msg',
+      content: '### Finalizer\n\nThe landing page is built.',
+      architectureRun: {
+        runId: 'run-1', schemaId: 'lab-accessibility-sprint', status: 'completed', finalArtifact: 'The landing page is built.',
+        trace: [
+          { speaker: 'router', content: 'Designer paused for human input.', nodeId: 'designer' },
+          { speaker: 'finalizer', content: 'The landing page is built.', nodeId: 'final-artifact' },
+        ],
+        routeHops: [],
+      },
+    }));
+
+    render(<AgentTurnBubble turn={makeTurn([{ kind: 'text', messageId: 'pause-msg' }, { kind: 'text', messageId: 'final-msg' }])} toolActivities={[]} />);
+
+    const pause = screen.getByTestId('workflow-trace-router');
+    const finalAnswer = screen.getByTestId('architecture-final-answer');
+    expect(pause).toHaveTextContent('Designer paused for human input.');
+    expect(pause.compareDocumentPosition(finalAnswer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('T-14: renders the final answer once when a run stop follows the finalizer', () => {
+    mockMessages.push(makeMsg({ id: 'final-msg', content: '### Finalizer\n\nThe landing page is built.' }));
+    mockMessages.push(makeMsg({
+      id: 'stop-msg',
+      content: '### Run stopped\n\nStatus: stopped',
+      architectureRun: {
+        runId: 'run-1', schemaId: 'lab-accessibility-sprint', status: 'cancelled', finalArtifact: 'The landing page is built.',
+        trace: [{ speaker: 'finalizer', content: 'The landing page is built.', nodeId: 'final-artifact' }],
+        routeHops: [],
+      },
+    }));
+
+    render(<AgentTurnBubble turn={makeTurn([{ kind: 'text', messageId: 'final-msg' }, { kind: 'text', messageId: 'stop-msg' }])} toolActivities={[]} />);
+
+    expect(screen.getAllByTestId('architecture-final-answer')).toHaveLength(1);
+    expect(screen.getByTestId('architecture-final-answer')).toHaveTextContent('The landing page is built.');
+    expect(screen.queryByTestId('workflow-trace-finalizer')).not.toBeInTheDocument();
+  });
+
+  it('T-14: hides the current router pause while the run waits (the timeline shows the wait)', () => {
+    mockMessages.push(makeMsg({
+      id: 'pause-msg',
+      content: '### Router\n\nDesigner paused for human input.',
+      architectureRun: {
+        runId: 'run-1', schemaId: 'lab-accessibility-sprint', status: 'running',
+        trace: [{ speaker: 'router', content: 'Designer paused for human input.', nodeId: 'designer' }],
+        routeHops: [],
+      },
+    }));
+
+    render(<AgentTurnBubble turn={makeTurn([{ kind: 'text', messageId: 'pause-msg' }], false)} toolActivities={[]} />);
+
+    expect(screen.getByTestId('architecture-run-timeline')).toBeInTheDocument();
+    expect(screen.queryByTestId('workflow-trace-router')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('architecture-final-answer')).not.toBeInTheDocument();
+  });
+
   it('hides architecture fallback summary text when the route timeline is present', () => {
     mockMessages.push(makeMsg({
       id: 'summary-msg',

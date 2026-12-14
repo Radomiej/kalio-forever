@@ -2,7 +2,7 @@ import type { DecisionPurpose, DecisionSettings, DecisionSettingsPort } from '@k
 import { createDecisionProtectedFetcher } from './decision-protected-fetch';
 
 type SettingsPath = `/api/decision/config?purpose=${DecisionPurpose}` | '/api/decision/config' | '/api/hitl/config' | '/api/runtime/default-profile'
-  | '/api/updates/apply' | '/api/decision/ollama/models' | '/api/decision/ollama/install' | `/api/decision/ollama/install/${string}`;
+  | '/api/updates/apply' | '/api/audit-log/retention' | '/api/audit-log/retention/run' | '/api/audit-log/clear' | '/api/decision/ollama/models' | '/api/decision/ollama/install' | `/api/decision/ollama/install/${string}`;
 type Fetcher = typeof fetch;
 
 export class DecisionSettingsTransportError extends Error {
@@ -37,7 +37,7 @@ export function createDecisionSettingsRequest(rawFetcher: Fetcher = (...args) =>
     const jobPath = /^\/api\/decision\/ollama\/install\/[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}(\/cancel)?$/.exec(path);
     const modelRoute = path === '/api/decision/ollama/models' || path === '/api/decision/ollama/install' || jobPath !== null;
     const updateRoute = path === '/api/updates/apply';
-    if (!updateRoute && !modelRoute && !/^\/api\/decision\/config(?:\?purpose=(?:tools|goals))?$/.test(path) && !['/api/hitl/config', '/api/runtime/default-profile'].includes(path)) throw new Error('Unsupported settings route.');
+    if (!updateRoute && !modelRoute && !/^\/api\/decision\/config(?:\?purpose=(?:tools|goals))?$/.test(path) && !['/api/hitl/config', '/api/runtime/default-profile', '/api/audit-log/retention', '/api/audit-log/retention/run', '/api/audit-log/clear'].includes(path)) throw new Error('Unsupported settings route.');
     const method = init.method ?? 'GET';
     if (method !== 'GET' && method !== 'PUT' && !(updateRoute && method === 'POST')) throw new Error('Unsupported settings method.');
     if (modelRoute && method !== (path === '/api/decision/ollama/install' || jobPath?.[1] ? 'PUT' : 'GET')) throw new Error('Unsupported settings method.');

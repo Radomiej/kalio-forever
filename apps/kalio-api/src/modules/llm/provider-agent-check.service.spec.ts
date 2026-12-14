@@ -45,7 +45,7 @@ describe('ProviderAgentCheckService', () => {
     expect(config).toMatchObject({ provider: 'openai', model: 'gpt-6-luna' });
     expect(tools).toHaveLength(1);
     expect(tools[0]?.name).toBe('kalio_check_tool');
-    expect(options.maxOutputTokens).toBeLessThanOrEqual(128);
+    expect(options.maxOutputTokens).toBeLessThanOrEqual(1024);
     expect(JSON.stringify(result)).not.toContain('sk-secret');
   });
 

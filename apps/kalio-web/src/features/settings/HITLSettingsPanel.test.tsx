@@ -527,4 +527,78 @@ it('saves explicit Ollama mode with no persona fallback or probability controls'
   expect(getPutBody()).not.toHaveProperty('jevApprovalThreshold');
   expect(getPutBody()).not.toHaveProperty('jevProductionApprovalThreshold');
   expect(getPutBody()).not.toHaveProperty('jevInstructions');
+
 });
+
+describe('HITLSettingsPanel deleted persona ids (T-09B)', () => {
+    beforeEach(() => { vi.restoreAllMocks(); });
+    const base: HitlConfig = {
+      mode: 'manual', autoPersonaId: null, unattendedFallback: 'pause', representativePersonaId: null,
+      notificationChannel: 'none', externalPolicyEnabled: false, externalPolicyPersonaId: null, raAppApprovalTimeoutMs: 600_000,
+    };
+    const WARNING = 'The selected persona no longer exists. Choose another persona.';
+    const optionText = (label: string) => {
+      const select = screen.getByLabelText(label) as HTMLSelectElement;
+      return select.selectedOptions[0]?.textContent ?? '';
+    };
+
+    it.each([
+      ['Approval persona', { mode: 'auto', autoPersonaId: 'gone' }],
+      ['Representative persona', { unattendedFallback: 'representative', representativePersonaId: 'gone' }],
+      ['External policy persona', { externalPolicyEnabled: true, externalPolicyPersonaId: 'gone' }],
+    ] as const)('%s: an active role with a missing id shows "Deleted persona" and the warning', async (label, patch) => {
+      installFetchMock({ ...base, ...patch });
+      render(<HITLSettingsPanel />);
+      await waitFor(() => expect(optionText(label)).toBe('Deleted persona'));
+      expect(screen.getByLabelText(label)).toHaveValue('gone');
+      expect(screen.getByLabelText(label)).toBeEnabled();
+      expect(screen.getAllByText(WARNING)).toHaveLength(1);
+    });
+
+    it.each([
+      ['Approval persona', { autoPersonaId: 'gone' }],
+      ['Representative persona', { representativePersonaId: 'gone' }],
+      ['External policy persona', { externalPolicyPersonaId: 'gone' }],
+    ] as const)('%s: an inactive role keeps "Deleted persona" without a warning', async (label, patch) => {
+      installFetchMock({ ...base, ...patch });
+      render(<HITLSettingsPanel />);
+      await waitFor(() => expect(optionText(label)).toBe('Deleted persona'));
+      expect(screen.getByLabelText(label)).toBeDisabled();
+      expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
+    });
+
+    it('does not mark ids as deleted when the personas fetch fails', async () => {
+      installFetchMock({ ...base, mode: 'auto', autoPersonaId: 'reviewer-persona' });
+      const inner = vi.mocked(fetch).getMockImplementation();
+      vi.mocked(fetch).mockImplementation(async (url, init) => {
+        if (url === '/api/personas') return new Response(null, { status: 500 });
+        return inner!(url as string, init);
+      });
+      render(<HITLSettingsPanel />);
+      expect(await screen.findByRole('alert')).toBeInTheDocument();
+      expect(screen.queryByText('Deleted persona')).not.toBeInTheDocument();
+      expect(screen.queryByText(WARNING)).not.toBeInTheDocument();
+    });
+
+    it('enables the approval persona in Jev with persona fallback and saves it', async () => {
+      installFetchMock({ ...base, mode: 'jev', jevFallbackToPersona: true, autoPersonaId: 'gone' });
+      const user = userEvent.setup();
+      render(<HITLSettingsPanel />);
+      await waitFor(() => expect(screen.getByLabelText('Approval persona')).toBeEnabled());
+      expect(screen.getByText(WARNING)).toBeInTheDocument();
+      fireEvent.change(screen.getByLabelText('Approval persona'), { target: { value: 'ops-persona' } });
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(getPutBody()).toMatchObject({ mode: 'jev', jevFallbackToPersona: true, autoPersonaId: 'ops-persona' }));
+    });
+
+    it('keeps the approval persona disabled and unsent in Jev without fallback', async () => {
+      installFetchMock({ ...base, mode: 'jev', jevFallbackToPersona: false, autoPersonaId: 'ops-persona' });
+      const user = userEvent.setup();
+      render(<HITLSettingsPanel />);
+      await waitFor(() => expect(screen.getByLabelText('Approval persona')).toHaveValue('ops-persona'));
+      expect(screen.getByLabelText('Approval persona')).toBeDisabled();
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(getPutBody()).not.toBeNull());
+      expect(getPutBody()).not.toHaveProperty('autoPersonaId');
+    });
+  });

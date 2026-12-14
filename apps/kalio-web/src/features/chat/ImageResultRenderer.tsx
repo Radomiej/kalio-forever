@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Download, Maximize2 } from 'lucide-react';
+import { resolveToolImageSrc } from '../../services/apiClient';
 
 export interface ImageResultData {
   image_url: string;
@@ -17,15 +18,27 @@ export interface ImageResultData {
 export function ImageResultRenderer({ data }: { data: ImageResultData }) {
   const [expanded, setExpanded] = useState(false);
   const fileName = data.path?.split('/').pop() ?? 'image.png';
-  const downloadHref = data.image_url.startsWith('data:') ? data.image_url : data.download_url;
+  const [failed, setFailed] = useState(false);
+  const src = resolveToolImageSrc(data.image_url);
+  // Inline bytes and VFS references download from the rendered source; absolute URLs keep using download_url as before.
+  const downloadHref = src && !/^https?:\/\//i.test(data.image_url) ? src : data.download_url;
   const showManualLink = Boolean(data.download_url && downloadHref !== data.download_url);
+
+  if (!src || failed) {
+    return (
+      <div className="mt-2 rounded-lg border border-base-300/30 px-2 py-1.5 text-[11px] text-base-content/50">
+        Image file unavailable{data.path ? <span className="font-mono"> · {data.path}</span> : null}
+      </div>
+    );
+  }
 
   return (
     <div className="mt-2 space-y-1">
       <div className="relative group inline-block">
         <img
-          src={data.image_url}
+          src={src}
           alt={data.message ?? 'Generated image'}
+          onError={() => setFailed(true)}
           className="rounded-lg max-w-xs max-h-64 object-cover border border-base-300/30 cursor-pointer hover:opacity-95 transition-opacity"
           onClick={() => setExpanded(true)}
         />
@@ -67,7 +80,7 @@ export function ImageResultRenderer({ data }: { data: ImageResultData }) {
         <dialog className="modal modal-open" onClick={() => setExpanded(false)}>
           <div className="modal-box max-w-4xl p-2" onClick={(e) => e.stopPropagation()}>
             <img
-              src={data.image_url}
+              src={src}
               alt={data.message ?? 'Generated image'}
               className="w-full h-auto rounded-lg"
             />

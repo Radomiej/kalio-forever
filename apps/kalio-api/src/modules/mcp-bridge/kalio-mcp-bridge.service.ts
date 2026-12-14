@@ -13,7 +13,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { isKalioMcpBridgeEnabled } from '../../common/kalio-mcp-bridge-config';
 import { KalioMcpBridgeTokenService } from '../../database/kalio-mcp-bridge-token.service';
 import { KalioMcpBridgeContextRegistry, type KalioMcpBridgeTurnContext } from '../../common/kalio-mcp-bridge-context';
-import { readToolImage } from '../../common/utils/tool-image-content';
+import { readToolImage, toStoredToolImageData } from '../../common/utils/tool-image-content';
 
 const BLOCKED_CHILD_TOOL_NAMES = new Set([
   'run_cli_agent',
@@ -290,7 +290,7 @@ export class KalioMcpBridgeService {
       });
       try {
         const result = await this.toolDispatch.dispatch(callId, toolName, args, streamContext, visible);
-        emit('tool:result', { ...result, sessionId: context.sessionId, toolName });
+        emit('tool:result', { ...result, data: toStoredToolImageData(toolName, result.data), sessionId: context.sessionId, toolName });
         await notifications;
         return toMcpResult(result, toolName);
       } finally {

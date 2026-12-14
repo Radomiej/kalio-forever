@@ -94,11 +94,12 @@ describe('ObservabilityPage', () => {
 
     fireEvent.click(screen.getByTitle('Clear all audit log entries'));
     expect(confirmSpy).toHaveBeenCalled();
-    expect(fetchMock).not.toHaveBeenCalledWith('/api/audit-log?confirm=true', expect.anything());
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/audit-log/clear', expect.anything());
 
     confirmSpy.mockReturnValue(true);
     fireEvent.click(screen.getByTitle('Clear all audit log entries'));
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/audit-log?confirm=true', { method: 'DELETE' }));
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/audit-log/clear', expect.objectContaining({
+      method: 'PUT', body: '{"confirm":true}', credentials: 'same-origin' })));
     confirmSpy.mockRestore();
   }, 15_000);
 

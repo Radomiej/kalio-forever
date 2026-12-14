@@ -12,6 +12,7 @@ import type { ToolDispatchService } from './tool-dispatch.service';
 import type { RunJournalService } from './run-journal.service';
 import type { EmitFn, StreamContext } from './interfaces/stream-context.interface';
 import { Logger } from '@nestjs/common';
+import { toStoredToolImageData } from '../../common/utils/tool-image-content';
 import { approvedToolContext, readExecutionCwd } from './chat-input.helpers';
 import { createExternalAuditCallback, createNativeApprovalCallback } from './runtime-provider-callbacks';
 import type { NativeApprovalPolicyService } from './native-approval-policy.service';
@@ -108,7 +109,7 @@ export async function runApprovedToolContinuation(input: NonNullable<ReturnType<
     });
     const committed = await input.hitlRequests.markContinuationToolResult(claimed.id, claimed.revision, { status: result.status });
     if (!committed) throw new Error('Unable to persist approved tool result continuation state');
-    emit('tool:result', result);
+    emit('tool:result', { ...result, data: toStoredToolImageData(toolName, result.data) });
     controller.signal.throwIfAborted();
     const sessionId = claimed.sessionId;
     const loopResult = await input.llmTurnRuntime.runAgentLoop({

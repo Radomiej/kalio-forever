@@ -37,6 +37,8 @@ describe('CredentialsController', () => {
     setContextWindowSize: vi.fn(),
     getMaxToolAttempts: vi.fn(),
     setMaxToolAttempts: vi.fn(),
+    getToolImageInput: vi.fn(),
+    setToolImageInput: vi.fn(),
     getGenerationSettings: vi.fn(),
     setGenerationSettings: vi.fn(),
     getConversationTitleSettings: vi.fn(),
@@ -470,6 +472,23 @@ describe('CredentialsController', () => {
       expect(mockService.setConversationTitleSettings).toHaveBeenCalledWith({ autoRenameEnabled: true, renameEveryReplies: 6 });
       expect(mockTimeoutSettings.setTimeoutSettings).toHaveBeenCalledWith({ providerRemoteTimeoutMs: 25000 });
     });
+
+    it('reads the tool image input mode without its timestamp and accepts only auto or off', async () => {
+      mockService.getToolImageInput.mockResolvedValue({ mode: 'off', updatedAt: 123 });
+      mockService.setToolImageInput.mockResolvedValue(undefined);
+      const port = await startHttpApp();
+      const url = `http://127.0.0.1:${port}/credentials/settings/tool-image-input`;
+      const put = (body: unknown) => fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+      const read = await fetch(url);
+      expect(read.status).toBe(200);
+      await expect(read.json()).resolves.toEqual({ mode: 'off' });
+      expect((await put({ mode: 'auto' })).status).toBe(204);
+      expect(mockService.setToolImageInput).toHaveBeenCalledWith('auto');
+      expect((await put({ mode: 'on' })).status).toBe(400);
+      expect((await put({})).status).toBe(400);
+      expect(mockService.setToolImageInput).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('getContextWindow()', () => {
@@ -770,7 +789,7 @@ describe('CredentialsController', () => {
         }),
         expect.arrayContaining([expect.objectContaining({ role: 'user' })]),
         [expect.objectContaining({ name: 'kalio_check_tool' })],
-        expect.objectContaining({ maxOutputTokens: 128 }),
+        expect.objectContaining({ maxOutputTokens: 1024 }),
       );
       expect(result.checks.chat).toEqual({ ok: false, error: 'stream failure' });
       expect(result.checks.toolCalling).toEqual({ ok: false, skipped: true });

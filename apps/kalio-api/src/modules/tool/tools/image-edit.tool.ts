@@ -186,6 +186,7 @@ export class ImageEditTool {
     return {
       image_url: dataUrl,
       path: vfsPath,
+      vfs_session_id: vfsSessionId,
       model: modelId,
       refCount: refs.length,
       durationMs,

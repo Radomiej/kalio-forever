@@ -238,10 +238,16 @@ export class RemoteRelayService implements OnModuleInit, OnModuleDestroy, Remote
       try { result = await this.launch.create(parsed.value); } finally { this.activeCreates -= 1; }
       if (result.status !== 'created') return reject(result.reason);
       if (!stale()) this.send('session.created', { requestId, deviceId, sessionId: result.sessionId });
-      await this.refreshProjection(false);
     } catch (error) {
       this.logger.error(`Remote ${type} failed: ${error instanceof Error ? error.message : 'unknown error'}`);
       reject('launch_failed');
+      return;
+    }
+    // Projection refresh is best-effort after creation: a failure here must not reject an already created session.
+    if (type === 'session.create') {
+      await this.refreshProjection(false).catch((error: unknown) => {
+        this.logger.warn(`Remote projection refresh after create failed: ${error instanceof Error ? error.message : 'unknown error'}`);
+      });
     }
   }
 

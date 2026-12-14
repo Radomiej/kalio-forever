@@ -10,6 +10,7 @@ import { useSessionStore } from '../../store/sessionStore';
 import { useAgentStore } from '../../store/agentStore';
 import { eventBus } from '../../services/eventBus';
 import { resolveLiveTurnState } from '../chat/liveTurnState';
+import { isWorkflowChildRuntimeContext } from '../sessions/architectureSessionContext';
 import { selectQueuedDepth } from '../../store/agentRuntimeSelectors';
 import { projectInteractiveQAOptionVisibility, validateInteractiveQA } from './qaInteractiveValidation';
 
@@ -107,7 +108,8 @@ export function RAAppRenderer({ block, result, sessionId }: RAAppRendererProps) 
     (action: string) => {
       if (!actionSessionId || actionSessionId !== activeSessionId) return;
       const session = sessions.find((s) => s.id === actionSessionId);
-      if (!session) return;
+      // T-21: a workflow child is read-only; its composer notice already points to the host chat.
+      if (!session || isWorkflowChildRuntimeContext(session.runtimeContext)) return;
 
       if (shouldQueueGuiAction) {
         const { enqueueUserAction } = useSessionStore.getState();

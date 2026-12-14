@@ -52,7 +52,7 @@ function contentToText(content: ContextManagedLLMMessage['content']): string {
 
 export function getLastUserMessageText(messages: ContextManagedLLMMessage[]): string {
   for (let index = messages.length - 1; index >= 0; index -= 1) {
-    if (messages[index]?.role === 'user') {
+    if (messages[index]?.role === 'user' && !messages[index]?.syntheticToolImages) {
       return contentToText(messages[index].content);
     }
   }

@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { nanoid } from 'nanoid';
 import type {
   ChatRemoteSupervisionPort, RemoteSupervisionApproval, RemoteSupervisionDecision,
@@ -12,6 +12,8 @@ import { HitlRequestService } from '../hitl/hitl-request.service';
 import { NativeApprovalService } from '../agent-runtime/native-approval.service';
 import { SessionPipelineService } from './session-pipeline.service';
 import type { EmitFn } from './interfaces/stream-context.interface';
+import { ChatGateway } from './chat.gateway';
+import { isWorkflowChildRuntimeContext } from '../../common/utils/workflow-child-session.util';
 
 /** chat:error codes the pipeline emits when it refuses a prompt at admission (see SessionPipelineService.submit). */
 const ADMISSION_REJECTION_CODES = new Set(['QUEUE_FULL', 'QUEUE_DROPPED', 'RUNTIME_PERSISTENCE_FAILED']);
@@ -70,10 +72,12 @@ export class RemoteSupervisionChatAdapter implements ChatRemoteSupervisionPort {
     private readonly dispatch: ToolDispatchService,
     private readonly nativeApprovals: NativeApprovalService,
     private readonly pipeline: SessionPipelineService,
+    @Optional() private readonly gateway?: ChatGateway,
   ) {}
 
   /**
-   * Same admission path as the web gateway's chat:send (queueing, HITL and persistence unchanged); no socket emits.
+   * Same admission path as the web gateway's chat:send (queueing, HITL and persistence unchanged).
+   * Turn events are broadcast to web sockets subscribed to the session, so an open web view stays live.
    * Resolves once the pipeline admits or refuses the prompt (its first emit), never after the whole turn.
    */
   async submitPrompt(input: { sessionId: string; content: string }): Promise<'accepted' | 'session_not_found' | 'session_busy'> {
@@ -82,10 +86,15 @@ export class RemoteSupervisionChatAdapter implements ChatRemoteSupervisionPort {
       throw error;
     });
     if (!session) return 'session_not_found';
+    if (isWorkflowChildRuntimeContext(session.runtimeContext)) { // T-17: not a prompt target; the result union is frozen in @kalio/types.
+      this.logger.warn(`Remote prompt refused for workflow child session ${session.id}`);
+      return 'session_not_found';
+    }
     return new Promise((resolve) => {
       let settled = false;
       const settle = (result: 'accepted' | 'session_busy') => { if (!settled) { settled = true; resolve(result); } };
       const send: EmitFn = (event, data) => {
+        this.gateway?.emitSessionEvent(session.id, event, data);
         const code = typeof data === 'object' && data !== null && 'code' in data ? String(data.code) : '';
         settle(event === 'chat:error' && ADMISSION_REJECTION_CODES.has(code) ? 'session_busy' : 'accepted');
       };

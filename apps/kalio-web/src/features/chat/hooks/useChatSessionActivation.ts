@@ -62,6 +62,8 @@ export function useChatSessionActivation({
   updateAgentTurn,
 }: UseChatSessionActivationParams) {
   const pendingMessage = useSessionStore((state) => state.pendingMessage);
+  // T-17: a send to a session whose record is not loaded is refused, so a pending message waits for the record.
+  const activeSessionKnown = useSessionStore((state) => state.sessions.some((session) => session.id === state.activeSessionId));
   const pendingRAAppLaunchIntent = useSessionStore((state) => state.pendingRAAppLaunchIntent);
   const activeArchitectureRunId = useSessionStore((state) => {
     if (!activeSessionId) {
@@ -200,11 +202,11 @@ export function useChatSessionActivation({
     const toSend = launchIntent
       ? buildDeterministicRaAppLaunchPrompt(launchIntent)
       : pendingMessage;
-    if (!toSend) return;
+    if (!toSend || !activeSessionKnown) return;
 
     setPendingMessage(null);
     setPendingRAAppLaunchIntent(null);
     const pendingSession = sessions.find((session) => session.id === activeSessionId);
     handleSendRef.current(toSend, launchIntent?.personaId ?? pendingSession?.personaId ?? 'default');
-  }, [activeSessionId, handleSendRef, pendingMessage, pendingRAAppLaunchIntent]);
+  }, [activeSessionId, activeSessionKnown, handleSendRef, pendingMessage, pendingRAAppLaunchIntent]);
 }

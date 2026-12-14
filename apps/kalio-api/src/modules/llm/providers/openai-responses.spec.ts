@@ -64,7 +64,7 @@ describe('buildResponsesInput', () => {
       { maxOutputTokens: 50, structuredOutput: { name: 'out', schema: { type: 'object' }, strict: true } },
     )) as Record<string, unknown>;
     expect(body).toMatchObject({
-      model: 'gpt-6-luna', stream: true, max_output_tokens: 50,
+      model: 'gpt-6-luna', stream: true, store: false, max_output_tokens: 50,
       tools: [{ type: 'function', name: 't', description: 'd', parameters: { type: 'object' }, strict: false }],
       text: { format: { type: 'json_schema', name: 'out', schema: { type: 'object' }, strict: true } },
     });

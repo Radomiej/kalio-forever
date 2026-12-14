@@ -26,6 +26,7 @@ interface ProviderSettingsSectionProps {
   testState: ProviderTestState;
   testError: string | null;
   testChecks: ProviderAgentChecks | null;
+  saving?: boolean;
   emptyStateMessage: string;
   onActivate: (credentialId: string) => void;
   onRemove: (credentialId: string) => void;
@@ -65,6 +66,7 @@ export function ProviderSettingsSection({
   testState,
   testError,
   testChecks,
+  saving,
   emptyStateMessage,
   onActivate,
   onRemove,
@@ -107,6 +109,7 @@ export function ProviderSettingsSection({
             <EnvProviderCard
               isActive={envFallbackActive}
               isSyncing={syncing === '__env__'}
+              locked={syncing !== null}
               providerId={envFallbackProviderId}
               providerLabel={envFallbackProviderLabel}
               model={envFallbackModel}
@@ -124,6 +127,7 @@ export function ProviderSettingsSection({
                   isActive={credential.id === activeId}
                   inUse={credential.id === inUseCredentialId}
                   isSyncing={syncing === credential.id}
+                  locked={syncing !== null}
                   onActivate={onActivate}
                   onRemove={onRemove}
                   onModelSave={onModelSave}
@@ -144,6 +148,7 @@ export function ProviderSettingsSection({
               testState={testState}
               testError={testError}
               testChecks={testChecks}
+              saving={saving}
               onCancelAdd={onCancelAdd}
               onSubmit={onSubmit}
               onSaveOnly={onSaveOnly}

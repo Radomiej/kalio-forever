@@ -1,18 +1,21 @@
 import type { Dispatch, SetStateAction } from 'react';
 import type { Persona } from '@kalio/types';
 import type { HitlConfig } from './hitl-settings.types';
+import { DeletedPersonaWarning, HitlPersonaOptions } from './HITLSettingsPanel.PersonaOptions';
 
 export const MAX_RAAPP_APPROVAL_TIMEOUT_MINUTES = 24 * 60;
 
 export function HITLUnattendedSection({
   config,
   personas,
+  loaded,
   timeoutMinutes,
   setConfig,
   clearStatus,
 }: {
   config: HitlConfig;
   personas: Persona[];
+  loaded: boolean;
   timeoutMinutes: number;
   setConfig: Dispatch<SetStateAction<HitlConfig>>;
   clearStatus: () => void;
@@ -79,11 +82,15 @@ export function HITLUnattendedSection({
           }}
         >
           <option value="">Select a persona...</option>
-          {personas.map((persona) => (
-            <option key={persona.id} value={persona.id}>{persona.name}</option>
-          ))}
+          <HitlPersonaOptions personas={personas} selectedId={config.representativePersonaId} loaded={loaded} />
         </select>
       </label>
+      <DeletedPersonaWarning
+        personas={personas}
+        selectedId={config.representativePersonaId}
+        loaded={loaded}
+        active={config.unattendedFallback === 'representative'}
+      />
 
       <label className="form-control gap-1">
         <span className="text-xs font-semibold uppercase tracking-wide text-base-content/60">Notification channel</span>

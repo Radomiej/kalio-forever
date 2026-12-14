@@ -5,6 +5,7 @@ import * as schema from '../../database/schema';
 import { DrizzleService } from '../../database/drizzle.service';
 import { AppSettingsService } from '../../database/app-settings.service';
 import { AuditLogController } from './audit-log.controller';
+import { DecisionAuthGuard } from '../../common/decision-auth.guard';
 import { AuditService } from './audit.service';
 
 function makeTestDrizzle(): DrizzleService {
@@ -238,14 +239,14 @@ describe('AuditLogController', () => {
   describe('clear()', () => {
     it('rejects without confirm=true', async () => {
       await expect(controller.clear()).rejects.toThrow();
-      await expect(controller.clear('false')).rejects.toThrow();
+      await expect(controller.clear({ confirm: 'true' })).rejects.toThrow();
     });
 
     it('deletes all entries when confirm=true', async () => {
       const before = await controller.list();
       expect(before.length).toBeGreaterThan(0);
 
-      const result = await controller.clear('true');
+      const result = await controller.clear({ confirm: true });
       expect(result).toEqual({ deleted: true });
 
       const after = await controller.list(undefined, undefined, undefined, undefined, undefined, 'all');
@@ -279,11 +280,11 @@ describe('AuditLogController', () => {
   describe('runRetention()', () => {
     it('rejects without confirm=true', () => {
       expect(() => controller.runRetention()).toThrow();
-      expect(() => controller.runRetention('false')).toThrow();
+      expect(() => controller.runRetention({ confirm: 'true' })).toThrow();
     });
 
     it('runs retention and returns updated status when confirmed', async () => {
-      const status = await controller.runRetention('true');
+      const status = await controller.runRetention({ confirm: true });
 
       expect(status.hotRows).toBe(0);
       expect(status.archivedRows).toBe(3);
@@ -313,5 +314,15 @@ describe('AuditLogController', () => {
       expect(status.pruneEveryWrites).toBe(25);
       expect(status.pruneIntervalHours).toBe(12);
     });
+  });
+});
+
+describe('AuditLogController mutation protection (REGRESSION)', () => {
+  it('guards retention changes, retention runs and clearing with decision auth', () => {
+    for (const method of ['updateRetention', 'runRetention', 'clear'] as const) {
+      const guards = Reflect.getMetadata('__guards__', AuditLogController.prototype[method]) as unknown[] | undefined;
+      expect(guards, method).toContain(DecisionAuthGuard);
+    }
+    expect(Reflect.getMetadata('__guards__', AuditLogController.prototype.list)).toBeUndefined();
   });
 });

@@ -1,7 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { VFSReadTool } from './vfs-read.tool';
 import { VFSListTool } from './vfs-list.tool';
+import { Reflector } from '@nestjs/core';
 import type { VFSService } from '../../vfs/vfs.service';
+import { TOOL_METADATA } from '../../../common/decorators/tool.decorator';
+import { sanitizeToolResultContentForLLM } from '../../chat/llm-history.utils';
+import { toolArgumentValidationError } from '../../chat/tool-argument-validation';
 import type { ToolCallRequest } from '@kalio/types';
 
 function makeRequest(toolName: string, args: Record<string, unknown> = {}, sessionId = 'sess-abc'): ToolCallRequest {
@@ -95,6 +99,109 @@ describe('VFSReadTool', () => {
         'PATH_TRAVERSAL_DENIED',
       );
     });
+  });
+});
+
+// ── VFSReadTool line ranges (T-15) ─────────────────────────────────────────────
+
+describe('VFSReadTool line ranges (T-15)', () => {
+  const file = 'l1\r\nl2\nl3\nl4\nl5\n';
+  let tool: VFSReadTool;
+
+  beforeEach(() => {
+    const vfs = { readFile: vi.fn(() => ({ sessionId: 'sess-abc', filePath: 'a.ts', content: file })) };
+    tool = new VFSReadTool(vfs as unknown as VFSService);
+  });
+  const read = (args: Record<string, unknown>) => tool.execute(makeRequest('vfs_read', { filePath: 'a.ts', ...args }));
+
+  it('reports the total line count on a whole read and keeps the whole content', async () => {
+    expect(await read({})).toEqual({ filePath: 'a.ts', content: file, lines: 5 });
+  });
+
+  it('returns the requested inclusive range with its bounds', async () => {
+    expect(await read({ startLine: 2, endLine: 3 })).toEqual({ filePath: 'a.ts', content: 'l2\nl3', lines: 5, startLine: 2, endLine: 3 });
+  });
+
+  it('accepts numeric strings and fs_read aliases', async () => {
+    expect(await read({ start_line: '4', to: 5 })).toMatchObject({ content: 'l4\nl5\n', startLine: 4, endLine: 5 });
+  });
+
+  it('swaps a reversed range and clamps past the end, with a note', async () => {
+    const swapped = await read({ startLine: 3, endLine: 2 });
+    expect(swapped).toMatchObject({ content: 'l2\nl3', note: 'File has 5 lines; startLine and endLine were swapped.' });
+    const clamped = await read({ startLine: 5, endLine: 99 });
+    expect(clamped).toMatchObject({ content: 'l5\n', startLine: 5, endLine: 5, note: 'File has 5 lines; endLine 99 clamped to file length.' });
+  });
+
+  it('rejects a value that is not a number', async () => {
+    await expect(read({ startLine: 'abc' })).rejects.toThrow('INVALID_LINE: startLine must be a number');
+  });
+
+  it('pages join back to the original file, CRLF included', async () => {
+    const first = await read({ startLine: 1, endLine: 3 });
+    const rest = await read({ startLine: 4 });
+    expect(`${first.content}\n${rest.content}`).toBe(file);
+  });
+
+  it('declares the range parameters without numeric bounds', () => {
+    const meta = new Reflector().get<{ parameters: { properties: Record<string, unknown> } }>(TOOL_METADATA, VFSReadTool);
+    const props = meta.parameters.properties;
+    expect(Object.keys(props)).toEqual(['filePath', 'startLine', 'endLine']);
+    expect(JSON.stringify(props)).not.toMatch(/minimum|maximum/);
+  });
+
+  it('reads from one bound only, and an empty file is one empty line', async () => {
+    expect(await read({ startLine: 5 })).toMatchObject({ content: 'l5\n', startLine: 5, endLine: 5 });
+    expect(await read({ endLine: 1 })).toMatchObject({ content: 'l1\r', startLine: 1, endLine: 1 });
+    const empty = new VFSReadTool({ readFile: vi.fn(() => ({ sessionId: 's', filePath: 'e', content: '' })) } as unknown as VFSService);
+    expect(await empty.execute(makeRequest('vfs_read', { filePath: 'e' }))).toEqual({ filePath: 'e', content: '', lines: 1 });
+  });
+
+  it('keeps an unranged read unlimited (no 512KB cap) with exactly filePath, content and lines', async () => {
+    const big = 'x'.repeat(600 * 1024);
+    const bigTool = new VFSReadTool({ readFile: vi.fn(() => ({ sessionId: 's', filePath: 'b', content: big })) } as unknown as VFSService);
+    const result = await bigTool.execute(makeRequest('vfs_read', { filePath: 'b' }));
+    expect(Object.keys(result)).toEqual(['filePath', 'content', 'lines']);
+    expect(result.content).toHaveLength(600 * 1024);
+    await expect(bigTool.execute(makeRequest('vfs_read', { filePath: 'b', startLine: 1 }))).rejects.toThrow('RANGE_TOO_LARGE');
+  });
+
+  it('validates bounds before reading and keeps vfsSessionId precedence', async () => {
+    const readFile = vi.fn(() => ({ sessionId: 's', filePath: 'a.ts', content: file }));
+    const spied = new VFSReadTool({ readFile } as unknown as VFSService);
+    await expect(spied.execute(makeRequest('vfs_read', { filePath: 'a.ts', endLine: {} }))).rejects.toThrow('INVALID_LINE: endLine must be a number');
+    expect(readFile).not.toHaveBeenCalled();
+    await spied.execute({ ...makeRequest('vfs_read', { filePath: 'a.ts', startLine: 2 }), vfsSessionId: 'shared' });
+    expect(readFile).toHaveBeenCalledWith('shared', 'a.ts');
+  });
+
+  it('passes the dispatch schema check for integers and aliases, as fs_read does', () => {
+    const schema = new Reflector().get<{ parameters: unknown }>(TOOL_METADATA, VFSReadTool).parameters;
+    expect(toolArgumentValidationError(schema, { filePath: 'a.ts', startLine: 2, endLine: 9 })).toBeUndefined();
+    expect(toolArgumentValidationError(schema, { filePath: 'a.ts', start_line: '2' })).toBeUndefined();
+    // coerceTypes is off in dispatch: a numeric string under the canonical key is refused before execute.
+    expect(toolArgumentValidationError(schema, { filePath: 'a.ts', startLine: '2' })).toContain('must be integer');
+  });
+
+  it('keeps lines and the returned range next to the cap marker in LLM history', async () => {
+    const long = Array.from({ length: 4000 }, (_, index) => `line ${index + 1}`).join('\n');
+    const longTool = new VFSReadTool({ readFile: vi.fn(() => ({ sessionId: 's', filePath: 'l', content: long })) } as unknown as VFSService);
+    const whole = JSON.stringify(await longTool.execute(makeRequest('vfs_read', { filePath: 'l' })));
+    const ranged = JSON.stringify(await longTool.execute(makeRequest('vfs_read', { filePath: 'l', startLine: 100, endLine: 3000 })));
+    for (const projected of [sanitizeToolResultContentForLLM(whole), sanitizeToolResultContentForLLM(whole, { stringCap: 12800 })]) {
+      const parsed = JSON.parse(projected) as Record<string, unknown>;
+      expect(parsed['lines']).toBe(4000);
+      expect(parsed['content']).toMatch(/\.\.\.\[truncated \d+ chars for context safety\]$/);
+    }
+    const page = JSON.parse(sanitizeToolResultContentForLLM(ranged)) as Record<string, unknown>;
+    expect(page).toMatchObject({ lines: 4000, startLine: 100, endLine: 3000 });
+    expect(page['content']).toMatch(/truncated/);
+  });
+
+  it('tells the model how to page in the tool description', () => {
+    const meta = new Reflector().get<{ description: string }>(TOOL_METADATA, VFSReadTool);
+    expect(meta.description).toContain('startLine/endLine');
+    expect(meta.description).toContain('...[truncated');
   });
 });
 

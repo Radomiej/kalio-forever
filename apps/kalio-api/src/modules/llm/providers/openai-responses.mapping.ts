@@ -82,6 +82,8 @@ export function buildResponsesRequestBody(
     model,
     input: buildResponsesInput(messages),
     stream: true,
+    // Stateless: full input is sent every turn, so OpenAI must not retain conversations (API default is store: true).
+    store: false,
     max_output_tokens: options.maxOutputTokens,
     tools: buildResponsesTools(tools),
     text: structuredOutput

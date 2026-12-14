@@ -16,7 +16,9 @@ test(`REST architecture child approval ${decision} clears Home live without F5`,
   const guardPersonaResponse = await request.get(`${API_BASE}/personas/agent-release-guard`);
   expect(guardPersonaResponse.ok()).toBe(true);
   const guardPersona = await guardPersonaResponse.json() as { executionProfileId?: string };
-  const expectedGuardProfileId = guardPersona.executionProfileId ?? profile.id;
+  // T-19: an unpinned step (no profile, or the seed 'local-direct-default') inherits the host chat's profile.
+  const guardPinned = guardPersona.executionProfileId !== undefined && guardPersona.executionProfileId !== 'local-direct-default';
+  const expectedGuardProfileId = guardPinned ? guardPersona.executionProfileId : profile.id;
   await page.route('**/api/architecture-runs/async', async route => {
     await launchBarrier;
     await route.continue();

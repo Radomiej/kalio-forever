@@ -1,3 +1,4 @@
+import { ConflictException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { Reflector } from '@nestjs/core';
 import { PersonaCreateTool, PersonaUpdateTool, PersonaDeleteTool } from './persona.tools';
@@ -86,4 +87,11 @@ describe('Persona tools validation regressions', () => {
 
     expect(personaService.remove).not.toHaveBeenCalled();
   });
+
+  it('surfaces the HITL delete guard conflict to the agent (T-09B)', async () => {
+    const conflict = new ConflictException('Persona "Builder" is used by HITL as representative. Choose another persona or turn that role off in Settings → HITL first.');
+    personaService.remove.mockRejectedValueOnce(conflict);
+    await expect(deleteTool.execute(makeRequest('persona_delete', { id: 'persona-1' }))).rejects.toBe(conflict);
+  });
 });
+

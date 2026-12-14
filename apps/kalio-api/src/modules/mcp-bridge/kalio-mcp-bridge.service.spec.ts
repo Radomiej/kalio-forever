@@ -197,16 +197,21 @@ describe('KalioMcpBridgeService', () => {
     const client = new Client({ name: 'image-result-test', version: '1.0.0' });
     try {
       dispatchSpy.mockResolvedValueOnce({ callId: 'image', status: 'success', data: {
-        output_type: 'image', path: 'images/fixture.png', image_url: 'data:image/png;base64,aGVsbG8=',
+        output_type: 'image', path: 'images/fixture.png', vfs_session_id: 'vfs-1', image_url: 'data:image/png;base64,aGVsbG8=',
       } });
       await client.connect(new StreamableHTTPClientTransport(new URL(baseUrl), {
         requestInit: { headers: { Authorization: 'Bearer test-bridge-token', 'x-kalio-tool-names': 'image_view' } },
       }));
       const result = await client.callTool({ name: 'image_view', arguments: { filePath: 'images/fixture.png' } });
       expect(result.content).toEqual([
-        { type: 'text', text: JSON.stringify({ output_type: 'image', path: 'images/fixture.png' }) },
+        { type: 'text', text: JSON.stringify({ output_type: 'image', path: 'images/fixture.png', vfs_session_id: 'vfs-1' }) },
         { type: 'image', data: 'aGVsbG8=', mimeType: 'image/png' },
       ]);
+      // T-08: the live MCP response keeps the bytes; the UI broadcast carries only the VFS reference.
+      const emitted = emitSessionEvent.mock.calls.filter((call) => call[1] === 'tool:result');
+      expect(emitted).toHaveLength(1);
+      expect(JSON.stringify(emitted)).not.toContain('data:image');
+      expect(emitted[0]?.[2]).toMatchObject({ data: { image_url: '/api/sessions/vfs-1/vfs/serve?path=images%2Ffixture.png' } });
     } finally {
       tools.pop();
       await client.close();

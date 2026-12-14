@@ -40,6 +40,8 @@ export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'run
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [syncing, setSyncing] = useState<string | null>(null);
+  // Synchronous mirror of `syncing`: one provider mutation at a time, so a slow failed switch cannot roll back a newer one.
+  const syncingRef = useRef(false);
   const [maxToolAttemptsSaveStatus, setMaxToolAttemptsSaveStatus] = useState<MaxToolAttemptsSaveStatus>('idle');
   const persistedContextWindow = useRef(32000);
   const contextWindowSaveInFlight = useRef(false);
@@ -134,7 +136,10 @@ export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'run
     }
   }, []);
 
-  const handleActivate = async (credentialId: string) => {
+  const handleActivate = async (credentialId: string, knownName?: string) => {
+    if (syncingRef.current) return;
+    syncingRef.current = true;
+    setError(null);
     const previousActiveId = activeId;
     setSyncing(credentialId);
     // Optimistic: show the new provider as in use right away; roll back if the server refuses.
@@ -143,7 +148,7 @@ export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'run
     try {
       await apiFetch(`/credentials/active/${credentialId}`, { method: 'PUT' });
       await refreshBackendConfig();
-      const name = credentials.find((c) => c.id === credentialId)?.name;
+      const name = knownName ?? credentials.find((c) => c.id === credentialId)?.name;
       showToast('success', `${name ?? 'Provider'} is now in use`);
     } catch (err) {
       setActiveId(previousActiveId);
@@ -153,6 +158,7 @@ export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'run
     } finally {
       setPendingActivation(null);
       setSyncing(null);
+      syncingRef.current = false;
     }
   };
 
@@ -160,7 +166,7 @@ export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'run
     onCreated: async (created, activate) => {
       setCredentials((prev) => [...prev, created]);
       showToast('success', `${created.name} saved`);
-      if (activate) await handleActivate(created.id);
+      if (activate) await handleActivate(created.id, created.name);
     },
     onError: setError,
   });
@@ -206,6 +212,9 @@ export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'run
   }, [requestRuntimeModelFocus, requestSettingsTab]);
 
   const handleUseEnvFallback = useCallback(async () => {
+    if (syncingRef.current) return;
+    syncingRef.current = true;
+    setError(null);
     const previousActiveId = activeId;
     setSyncing('__env__');
     setPendingActivation('__env__');
@@ -225,10 +234,14 @@ export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'run
     } finally {
       setPendingActivation(null);
       setSyncing(null);
+      syncingRef.current = false;
     }
   }, [activeId, applyRuntimeConfig, lastEnvRuntimeConfig, refreshBackendConfig, showToast]);
 
   const handleRemove = async (credentialId: string) => {
+    if (syncingRef.current) return;
+    syncingRef.current = true;
+    setError(null);
     setSyncing(credentialId);
     try {
       await apiFetch(`/credentials/${credentialId}`, { method: 'DELETE' });
@@ -244,6 +257,7 @@ export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'run
       setError(err instanceof Error ? err.message : 'Failed to remove');
     } finally {
       setSyncing(null);
+      syncingRef.current = false;
     }
   };
 
@@ -419,6 +433,7 @@ export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'run
           testState={addForm.testState}
           testError={addForm.testError}
           testChecks={addForm.testChecks}
+          saving={addForm.saving}
           emptyStateMessage={derived.providerEmptyStateMessage}
           onActivate={(credentialId) => void handleActivate(credentialId)}
           onRemove={(credentialId) => void handleRemove(credentialId)}
@@ -427,8 +442,8 @@ export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'run
           onModelSave={handleCredentialModelSave}
           onShowAdd={() => addForm.setShowForm(true)}
           onCancelAdd={addForm.handleCancelAdd}
-          onSubmit={(event) => void addForm.handleAdd(event, true)}
-          onSaveOnly={() => void addForm.handleAdd(undefined, false)}
+          onSubmit={(event) => { setError(null); void addForm.handleAdd(event, true); }}
+          onSaveOnly={() => { setError(null); void addForm.handleAdd(undefined, false); }}
           onProviderTypeChange={addForm.handleProviderChange}
           onNameChange={(value) => addForm.setForm((current) => ({ ...current, name: value, nameEdited: true }))}
           onApiKeyChange={(value) => addForm.setForm((current) => ({ ...current, apiKey: value }))}

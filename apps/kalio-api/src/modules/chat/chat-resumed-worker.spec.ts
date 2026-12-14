@@ -83,6 +83,21 @@ async function fixture() {
 }
 
 describe('restored HITL shared admission (isolated SQLite)', () => {
+  it('persists and emits an approved image_generate result without image bytes (T-08)', async () => {
+    const f = await fixture();
+    f.sqlite.prepare("UPDATE hitl_requests SET payload = ? WHERE id = 'approval'")
+      .run(JSON.stringify({ toolName: 'image_generate', args: { prompt: 'mockup' } }));
+    f.dispatch.dispatchApproved.mockResolvedValue({ ...f.toolResult, toolName: 'image_generate', data: {
+      output_type: 'image', path: 'images/m.png', vfs_session_id: 'vfs', image_url: 'data:image/png;base64,aGVsbG8=',
+    } });
+    expect(await f.approve()).toBe(true);
+    expect(JSON.stringify(f.manager.saveToolResult.mock.calls)).not.toContain('data:image');
+    const emitted = f.emit.mock.calls.filter(([event]) => event === 'tool:result');
+    expect(emitted).toHaveLength(1);
+    expect(JSON.stringify(emitted)).not.toContain('data:image');
+    expect(emitted[0]?.[1]).toMatchObject({ data: { image_url: '/api/sessions/vfs/vfs/serve?path=images%2Fm.png' } });
+  });
+
   it('labels a lost Devin continuation without incorrectly naming Codex', async () => {
     const f = await fixture();
     f.loop.runAgentLoop.mockImplementation(async (params: Parameters<LLMTurnRuntimeService['runAgentLoop']>[0]) => {

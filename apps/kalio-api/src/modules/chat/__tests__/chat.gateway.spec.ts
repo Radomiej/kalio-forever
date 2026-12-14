@@ -281,6 +281,27 @@ describe('ChatGateway', () => {
     expect(observer.emit).toHaveBeenCalledWith('chat:chunk', expect.objectContaining({ sessionId: 'child-session' }));
   });
 
+  it('T-17: rejects chat:send to a workflow child before the pipeline and replies only to the sender', async () => {
+    await gateway.handleSessionIdentify(observer as never, { sessionId: 'arch-r-frontend_2' });
+    (sessions.get as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ id: 'arch-r-frontend_2', personaId: 'lab-frontend', title: 'Frontend', createdAt: 1, updatedAt: 1,
+      runtimeContext: { runtimeKind: 'agent-flow-branch', architectureContext: { architectureRunId: 'r', schemaId: 'lab_a11y' } } });
+
+    await gateway.handleChatSend(client as never, { sessionId: 'arch-r-frontend_2', content: 'follow-up', personaId: 'default' });
+
+    expect(pipeline.submit).not.toHaveBeenCalled();
+    expect(client.emit).toHaveBeenCalledWith('chat:error', expect.objectContaining({ sessionId: 'arch-r-frontend_2', code: 'QUEUE_DROPPED', hadContent: false }));
+    expect(observer.emit).not.toHaveBeenCalledWith('chat:error', expect.anything());
+  });
+
+  it('T-17: a subagent session with inherited workflow fields still reaches the pipeline', async () => {
+    (sessions.get as ReturnType<typeof vi.fn>).mockResolvedValueOnce({ id: 'sub-1', personaId: 'default', title: 'Sub', createdAt: 1, updatedAt: 1,
+      runtimeContext: { runtimeKind: 'subagent', architectureContext: { architectureRunId: 'r', sessionSurface: 'conversation-branch' } } });
+
+    await gateway.handleChatSend(client as never, { sessionId: 'sub-1', content: 'hi', personaId: 'default' });
+
+    expect(pipeline.submit).toHaveBeenCalledTimes(1);
+  });
+
   it('broadcasts external MCP confirmation requests to sockets subscribed to the session', async () => {
     await gateway.handleSessionIdentify(observer as never, { sessionId: 'session-1' });
     const request = {

@@ -13,6 +13,7 @@ import {
   type HitlUnattendedFallback,
   type UpdateHitlConfigDto,
 } from './hitl.types';
+import { HITL_PERSONA_RULE_KEYS } from '../../database/hitl-persona-references';
 
 const DEFAULT_HITL_CONFIG: ResolvedHitlConfig = {
   mode: 'manual',
@@ -33,18 +34,14 @@ const DEFAULT_HITL_CONFIG: ResolvedHitlConfig = {
 };
 
 const HITL_SETTING_KEYS = {
-  mode: 'hitl.mode',
-  autoPersonaId: 'hitl.autoPersonaId',
-  unattendedFallback: 'hitl.unattendedFallback',
-  representativePersonaId: 'hitl.representativePersonaId',
+  // SYNC NOTE (T-09B): persona-role keys are shared with the persona delete guard; the persona checks in
+  // updateConfig must stay in step with hitlRolesUsingPersona (parity spec: hitl-persona-references.parity.spec.ts).
+  ...HITL_PERSONA_RULE_KEYS,
   notificationChannel: 'hitl.notificationChannel',
-  externalPolicyEnabled: 'hitl.externalPolicyEnabled',
-  externalPolicyPersonaId: 'hitl.externalPolicyPersonaId',
   raAppApprovalTimeoutMs: 'hitl.raAppApprovalTimeoutMs',
   jevInstructions: 'hitl.jevInstructions',
   jevApprovalThreshold: 'hitl.jevApprovalThreshold',
   jevProductionApprovalThreshold: 'hitl.jevProductionApprovalThreshold',
-  jevFallbackToPersona: 'hitl.jevFallbackToPersona',
   rules: 'hitl.rules',
 } as const;
 

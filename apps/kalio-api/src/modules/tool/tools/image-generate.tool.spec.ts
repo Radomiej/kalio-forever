@@ -74,6 +74,13 @@ describe('ImageGenerateTool', () => {
     expect(result).not.toHaveProperty('notice');
   });
 
+  it('REGRESSION: provider openai behind an OpenAI-compatible proxy keeps the requested model', async () => {
+    mockGetConfig.mockResolvedValue({ provider: 'openai', model: 'flux-pro', baseUrl: 'https://my-proxy.example/v1' });
+    const result = await tool.execute(makeRequest());
+    expect(mockGenerate).toHaveBeenCalledWith(expect.objectContaining({ model: 'flux-pro' }));
+    expect(result).not.toHaveProperty('notice');
+  });
+
   it('provider openai: an explicit OpenAI model is used unchanged', async () => {
     mockGetConfig.mockResolvedValue({ provider: 'openai', model: 'flux-schnell' });
     const result = await tool.execute(makeRequest({ model: 'gpt-image-2', quality: 'high' }));

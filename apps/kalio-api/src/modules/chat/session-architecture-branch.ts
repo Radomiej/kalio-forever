@@ -11,6 +11,7 @@ export interface ArchitectureBranchSessionBinding {
   personaId: string;
   goalProtocol: boolean;
 }
+const LOCAL_DIRECT_DEFAULT_PROFILE_ID = 'local-direct-default';
 type Scope = { projectId: string; executionProfileId: string; runtimeContext?: SessionRuntimeContext | null };
 
 export async function createArchitectureBranchSession(id: string, dto: CreateSessionDto,
@@ -29,10 +30,14 @@ export async function createArchitectureBranchSession(id: string, dto: CreateSes
     if (!id.trim() || !ports.profiles) throw new ConflictException('Architecture branch profile lookup is unavailable.');
     const personaProfile = await ports.personaProfile(dto.personaId);
     if (personaProfile !== undefined && !personaProfile.trim()) throw new ConflictException('Architecture persona profile is invalid.');
-    const selectedId = personaProfile ?? parent.executionProfileId!;
+    // T-19 (docs/spec/workflow-branch-profile-inherit.md): personas store the DB default when nobody pinned a profile,
+    // so only another profile counts as a pin; otherwise the step inherits the host's choice via the root.
+    const pinned = personaProfile !== undefined && personaProfile !== LOCAL_DIRECT_DEFAULT_PROFILE_ID;
+    const selectedId = pinned ? personaProfile : parent.executionProfileId!;
     const profile = await ports.profiles.assertEnabled(selectedId);
     if (profile.id !== selectedId) throw new ConflictException('Architecture profile lookup returned another profile.');
-    if (profile.kind === 'direct-llm' && profile.provider === 'mock') throw new ConflictException('Mock architecture profiles are unavailable.');
+    // A persona may not pin a mock profile; an inherited one is the profile the root (host) already runs on.
+    if (pinned && profile.kind === 'direct-llm' && profile.provider === 'mock') throw new ConflictException('Mock architecture profiles are unavailable.');
     if (binding.goalProtocol && profile.id !== parent.executionProfileId) {
       throw new ConflictException('Goal receipt branches must retain their host execution profile.');
     }

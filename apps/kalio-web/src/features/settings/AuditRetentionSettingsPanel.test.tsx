@@ -20,7 +20,7 @@ describe('AuditRetentionSettingsPanel', () => {
           maxArchivedRows: 250_000,
         });
       }
-      if (url === '/api/audit-log/retention/run?confirm=true') {
+      if (url === '/api/audit-log/retention/run' && init?.method === 'PUT') {
         return okJson(makeStatus({ hotRows: 3, archivedRows: 12, lastRetentionRunAt: 1_779_000_000_000 }));
       }
       if (url === '/api/audit-log/retention') {
@@ -55,9 +55,11 @@ describe('AuditRetentionSettingsPanel', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /run retention now/i }));
 
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/audit-log/retention/run?confirm=true', expect.objectContaining({
-      method: 'POST',
+    // REGRESSION: mutations go through the decision-auth transport (same-origin cookie, JSON PUT), not a bare POST.
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith('/api/audit-log/retention/run', expect.objectContaining({
+      method: 'PUT', body: '{"confirm":true}', credentials: 'same-origin',
     })));
+    expect(fetchMock).toHaveBeenCalledWith('/api/audit-log/retention', expect.objectContaining({ method: 'PUT', credentials: 'same-origin' }));
     expect(await screen.findByText(/Cold rows:/)).toBeTruthy();
     expect(screen.getByText('12')).toBeTruthy();
   });

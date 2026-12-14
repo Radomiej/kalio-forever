@@ -97,9 +97,10 @@ export class DecisionAuthService {
     return `${this.cookieName}=${token}; HttpOnly; SameSite=Strict; Path=/api; Max-Age=${maxAge}${origin?.startsWith('https:') ? '; Secure' : ''}`;
   }
 
-  isAuthorized(request: DecisionAuthRequest): boolean {
-    if (request.headers[DESKTOP_DECISION_HEADER] !== undefined) return this.desktop.isAuthorized(request);
-    if (!['GET', 'PUT'].includes(request.method) || !loopback(request.ip)) return false;
+  /** `methods` widens GET/PUT only for guards that also enforce JSON on writes (DecisionAuthGuard: POST /api/updates/apply). */
+  isAuthorized(request: DecisionAuthRequest, methods: readonly string[] = ['GET', 'PUT']): boolean {
+    if (request.headers[DESKTOP_DECISION_HEADER] !== undefined) return this.desktop.isAuthorized(request, methods);
+    if (!methods.includes(request.method) || !loopback(request.ip)) return false;
     const authorization = request.headers['authorization'];
     if (authorization !== undefined) {
       const host = request.headers['host'];

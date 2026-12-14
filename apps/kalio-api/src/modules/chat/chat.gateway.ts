@@ -28,6 +28,7 @@ import {
 import { SUBAGENT_RUNTIME, type SubagentRuntimePort } from '../tool/subagent-runtime.port';
 import { ChatGatewayRuntime, nextApprovedBudgetLimit } from './chat.gateway.runtime';
 import { SessionRuntimeStopService } from './session-runtime-stop.service';
+import { rejectWorkflowChildSend } from './workflow-child-send-guard';
 import { getSocketEventSessionId, isActionableSessionEvent } from './chat.gateway.event-routing';
 import { emitSessionLifecycleEventToSubscribers } from './chat.gateway.lifecycle';
 import { SessionIdentifyReplay } from './chat.gateway.identify';
@@ -192,6 +193,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
     @ConnectedSocket() client: Socket,
     @MessageBody() payload: SocketEvents['chat:send'],
   ): Promise<void> {
+    if (await rejectWorkflowChildSend(this.sessionsService, payload.sessionId, (data) => client.emit('chat:error', data), this.logger)) return;
     const emit: EmitFn = (event, data) => {
       this.emitToInitiatorAndSessionSubscribers(client.id, payload.sessionId, event, data);
     };

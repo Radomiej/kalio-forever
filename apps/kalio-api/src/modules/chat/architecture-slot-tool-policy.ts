@@ -15,6 +15,11 @@ const ARCHITECTURE_TOOL_EXECUTOR_TOOL_NAMES = new Set([
   ...ARCHITECTURE_BRANCH_TOOL_NAMES,
   'vfs_write',
 ]);
+const ARCHITECTURE_DESIGNER_TOOL_NAMES = new Set([
+  ...ARCHITECTURE_BRANCH_TOOL_NAMES,
+  'vfs_write',
+  'image_generate',
+]);
 const ARCHITECTURE_PROJECT_READ_TOOL_NAMES = new Set(['fs_list', 'fs_read']);
 const ARCHITECTURE_PROJECT_WRITE_TOOL_NAMES = new Set(['fs_write', 'fs_edit']);
 const ARCHITECTURE_TERMINAL_TOOL_NAMES = new Set(['terminal_spawn', 'terminal_output', 'terminal_list']);
@@ -80,6 +85,9 @@ export function buildArchitectureSlotToolPolicy(
         allowed.add(name);
       }
     }
+    if (isFrontendSlot(input.slot)) {
+      allowed.add('image_view');
+    }
     return { allowedToolNames: [...allowed], applyCliDescriptionPreferences: true };
   }
 
@@ -142,6 +150,20 @@ export function buildArchitectureSlotToolPolicy(
     return { allowedToolNames: [...allowed], applyCliDescriptionPreferences: true };
   }
 
+  if (isDesignerSlot(input.slot)) {
+    // Designers produce artifacts: VFS writes plus image_generate (mockups). Confirmation is NOT stripped,
+    // so every paid image still goes through the normal HITL approval card.
+    for (const name of ARCHITECTURE_DESIGNER_TOOL_NAMES) {
+      allowed.add(name);
+    }
+    if (hasLocalProjectContext) {
+      for (const name of ARCHITECTURE_PROJECT_READ_TOOL_NAMES) {
+        allowed.add(name);
+      }
+    }
+    return { allowedToolNames: [...allowed], applyCliDescriptionPreferences: true };
+  }
+
   // Default participant slots inherit host read tools when launch context carries a local
   // project path. VFS-only is the fallback when no path is present or orchestrator scope
   // explicitly restricts the run (see orchestratorScopeRestriction in architecture context).
@@ -152,6 +174,9 @@ export function buildArchitectureSlotToolPolicy(
     for (const name of ARCHITECTURE_PROJECT_READ_TOOL_NAMES) {
       allowed.add(name);
     }
+  }
+  if (isFrontendSlot(input.slot)) {
+    allowed.add('image_view');
   }
   return {
     allowedToolNames: [...allowed].filter((name) => !requiresConfirmationByDefault(name)),
@@ -231,6 +256,16 @@ function isMergeOnlyRouterSlot(
     return false;
   }
   return context?.['allowArchitectureRouterEvidenceTools'] !== true;
+}
+
+/** Participant design slots (lab presets `designer_<n>`, deep `ux_designer`, game `designer`). Keep in sync with ArchitectureRoleExecutionPolicy.isDesignerSlot (auto-approve side). */
+function isDesignerSlot(slot: ArchitectureRoleSlot): boolean {
+  return slot.slotType === 'participant' && /(^|_)designer(_\d+)?$/.test(slot.id);
+}
+
+/** Frontend slots (lab presets `frontend[_<n>]` tool executors, deep `frontend` participant) may look at designer mockups; image_view is read-only. */
+function isFrontendSlot(slot: ArchitectureRoleSlot): boolean {
+  return /(^|_)frontend(_\d+)?$/.test(slot.id);
 }
 
 function isImplementationWriterSlot(slot: ArchitectureRoleSlot): boolean {

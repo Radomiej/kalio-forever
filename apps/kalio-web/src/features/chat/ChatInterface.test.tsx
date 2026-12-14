@@ -2541,16 +2541,15 @@ describe('auto-send pending message uses session personaId (not hardcoded defaul
     );
   });
 
-  it('falls back to default personaId when session is not found', async () => {
+  it('T-17: keeps the pending message unsent while the session record is not loaded', async () => {
     mockActiveSessionId = 'unknown-session-id';
     mockPendingMessage = 'Some pending message';
 
     await renderChatInterface();
 
-    // session not in list → falls back to 'default'
-    expect(mockSendMessage).toHaveBeenCalledWith(
-      expect.objectContaining({ personaId: 'default' }),
-    );
+    // The record decides host vs workflow child, so nothing is sent (or dropped) before it loads.
+    expect(mockSendMessage).not.toHaveBeenCalled();
+    expect(mockSetPendingMessage).not.toHaveBeenCalledWith(null);
   });
 });
 

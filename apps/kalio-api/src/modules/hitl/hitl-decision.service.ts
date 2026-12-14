@@ -132,11 +132,17 @@ export class HitlDecisionService {
       },
     ];
 
-    const rawResponse = await this.evaluateWithConfiguredProfile(personaConfig.executionProfileId, messages, input);
+    const profile = await this.resolveEvaluationProfile(personaConfig.executionProfileId);
+    const rawResponse = await this.evaluateWithConfiguredProfile(profile, messages, input);
     input.request.abortSignal?.throwIfAborted();
 
     try {
-      return parseDecision(rawResponse);
+      return {
+        ...parseDecision(rawResponse),
+        evaluator: profile
+          ? { executionProfileId: profile.id, executionProfileKind: profile.kind, provider: profile.provider, model: profile.model }
+          : { executionProfileKind: 'active-llm' },
+      };
     } catch (err) {
       const error = err instanceof Error ? err : new Error(String(err));
       this.logger.error('Failed to parse auto HITL evaluator response', error);
@@ -155,11 +161,10 @@ export class HitlDecisionService {
   }
 
   private async evaluateWithConfiguredProfile(
-    profileId: string | undefined,
+    profile: Awaited<ReturnType<HitlDecisionService['resolveEvaluationProfile']>>,
     messages: ContextManagedLLMMessage[],
     input: HitlDecisionInput,
   ): Promise<string> {
-    const profile = await this.resolveEvaluationProfile(profileId);
     if (profile?.kind === 'codex-app-server') {
       if (!this.codexSource) throw new Error('Codex App Server evaluator is not configured.');
       let response = '';
@@ -177,15 +182,21 @@ export class HitlDecisionService {
     }
 
     let response = '';
-    await this.llmService.streamChat(messages, [], {
+    const options = {
       sessionId: `hitl:${input.request.sessionId}`,
       messageId: nanoid(),
       abortSignal: input.request.abortSignal,
-      ...(profile?.kind === 'direct-llm' && profile.model ? { modelOverride: profile.model } : {}),
-      onChunk: (chunk) => {
+      onChunk: (chunk: { delta: string; thinking?: boolean }) => {
         if (!chunk.thinking) response += chunk.delta;
       },
-    });
+    };
+    // A direct-llm profile carries its own provider + credential: route through it, not the active provider
+    // (a model-only override sent e.g. an OpenAI model to the active Anthropic provider).
+    if (profile?.kind === 'direct-llm') {
+      await this.llmService.streamChatWithExecutionProfile(profile, messages, [], options);
+    } else {
+      await this.llmService.streamChat(messages, [], options);
+    }
     return response;
   }
 }

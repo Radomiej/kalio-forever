@@ -6,7 +6,7 @@ describe('HitlDecisionService', () => {
   let service: HitlDecisionService;
   let personaService: { getSessionConfig: ReturnType<typeof vi.fn> };
   let skillsService: { findByIds: ReturnType<typeof vi.fn> };
-  let llmService: { streamChat: ReturnType<typeof vi.fn> };
+  let llmService: { streamChat: ReturnType<typeof vi.fn>; streamChatWithExecutionProfile: ReturnType<typeof vi.fn> };
   let executionProfiles: { assertEnabled: ReturnType<typeof vi.fn> };
   let codexSource: { stream: ReturnType<typeof vi.fn> };
 
@@ -26,6 +26,10 @@ describe('HitlDecisionService', () => {
       findByIds: vi.fn().mockResolvedValue([]),
     };
     llmService = {
+      streamChatWithExecutionProfile: vi.fn().mockImplementation(async (_profile, _messages, _tools, options) => {
+        options.onChunk({ delta: '{"agree":false,"decision":"deny","reason":"Profile evaluator."}', done: false, thinking: false });
+        return [];
+      }),
       streamChat: vi.fn().mockImplementation(async (_messages, _tools, options) => {
         options.onChunk({
           delta: '{"agree":true,"reason":"Looks safe."}',
@@ -90,7 +94,7 @@ describe('HitlDecisionService', () => {
     await expect(service.evaluateApproval({
       personaId: 'reviewer-persona',
       request: { kind: 'tool', sessionId: 'sess-1', name: 'terminal_exec', args: {} } as never,
-    })).resolves.toEqual({ agree: false, decision: 'deny', risk: 'critical', reason: 'Destructive operation.' });
+    })).resolves.toEqual({ agree: false, decision: 'deny', risk: 'critical', reason: 'Destructive operation.', evaluator: { executionProfileKind: 'active-llm' } });
   });
 
   it('uses the persona-bound Codex profile for a fresh no-tools security review', async () => {
@@ -118,11 +122,27 @@ describe('HitlDecisionService', () => {
     await expect(service.evaluateApproval({
       personaId: 'reviewer-persona',
       request: { kind: 'tool', sessionId: 'sess-1', name: 'fs_write', args: {} } as never,
-    })).resolves.toEqual({ agree: false, decision: 'deny', risk: 'high', reason: 'Unsafe path.' });
+    })).resolves.toEqual({ agree: false, decision: 'deny', risk: 'high', reason: 'Unsafe path.',
+      evaluator: { executionProfileId: 'codex-guard', executionProfileKind: 'codex-app-server', provider: undefined, model: 'gpt-5.4' } });
     expect(codexSource.stream).toHaveBeenCalledWith(expect.objectContaining({
       tools: [],
       executionProfile: expect.objectContaining({ id: 'codex-guard' }),
     }));
+    expect(llmService.streamChat).not.toHaveBeenCalled();
+  });
+
+  it('REGRESSION: a direct-llm profile evaluates through its own provider/credential, not the active provider', async () => {
+    personaService.getSessionConfig.mockResolvedValueOnce({
+      systemPrompt: 'Review.', model: 'm', executionProfileId: 'direct-openai',
+      allowedTools: [], skillIds: [], mcpPolicy: 'allow_all', kv: {},
+    });
+    const profile = { id: 'direct-openai', kind: 'direct-llm', model: 'gpt-6.1-terra', provider: 'openai', enabled: true };
+    executionProfiles.assertEnabled.mockResolvedValueOnce(profile);
+    await expect(service.evaluateApproval({
+      personaId: 'reviewer-persona',
+      request: { kind: 'tool', sessionId: 'sess-1', name: 'vfs_write', args: {} } as never,
+    })).resolves.toMatchObject({ decision: 'deny', reason: 'Profile evaluator.' });
+    expect(llmService.streamChatWithExecutionProfile).toHaveBeenCalledWith(profile, expect.any(Array), [], expect.any(Object));
     expect(llmService.streamChat).not.toHaveBeenCalled();
   });
 

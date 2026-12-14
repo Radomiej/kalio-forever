@@ -232,6 +232,49 @@ describe('FsReadTool', () => {
         tool.execute(makeRequest('fs_read', { path: `${ALLOWED_DIR}/f.ts`, startLine: 'abc' })),
       ).rejects.toThrow('INVALID_LINE');
     });
+
+    // Characterization before the T-15 helper extraction: exact strings and shapes must not move.
+    it('reports both clamp notes together with the exact wording', async () => {
+      mockFile('line1\nline2');
+
+      const result = await tool.execute(makeRequest('fs_read', { path: `${ALLOWED_DIR}/f.ts`, startLine: 5, endLine: 9 }));
+
+      expect(result).toEqual({
+        path: expect.any(String), content: 'line2', lines: 2, startLine: 2, endLine: 2,
+        note: 'File has 2 lines; startLine 5 is past the end of the file; returned the last line; endLine 9 clamped to file length.',
+      });
+    });
+
+    it('does not count a trailing newline as a line (T-24)', async () => {
+      mockFile('line1\nline2\n');
+
+      expect(await tool.execute(makeRequest('fs_read', { path: `${ALLOWED_DIR}/f.ts` }))).toMatchObject({ lines: 2 });
+      expect(await tool.execute(makeRequest('fs_read', { path: `${ALLOWED_DIR}/f.ts`, startLine: 2, endLine: 3 })))
+        .toMatchObject({ content: 'line2\n', lines: 2, startLine: 2, endLine: 2, note: 'File has 2 lines; endLine 3 clamped to file length.' });
+    });
+
+    it('reports a swap with the exact wording', async () => {
+      mockFile('line1\nline2\nline3');
+
+      const result = await tool.execute(makeRequest('fs_read', { path: `${ALLOWED_DIR}/f.ts`, startLine: 3, endLine: 2 }));
+
+      expect(result.note).toBe('File has 3 lines; startLine and endLine were swapped.');
+    });
+
+    it('treats null and empty-string bounds as absent and returns exactly path, content and lines', async () => {
+      mockFile('line1\nline2');
+
+      const result = await tool.execute(makeRequest('fs_read', { path: `${ALLOWED_DIR}/f.ts`, startLine: null, endLine: '' }));
+
+      expect(Object.keys(result).sort()).toEqual(['content', 'lines', 'path']);
+      expect(result).toMatchObject({ content: 'line1\nline2', lines: 2 });
+    });
+
+    it('names the bound and the range in the error messages', async () => {
+      mockFile('line1');
+      await expect(tool.execute(makeRequest('fs_read', { path: `${ALLOWED_DIR}/f.ts`, end_line: {} })))
+        .rejects.toThrow('INVALID_LINE: endLine must be a number');
+    });
   });
 });
 

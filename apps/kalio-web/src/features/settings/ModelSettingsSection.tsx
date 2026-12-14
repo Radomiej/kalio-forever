@@ -118,20 +118,34 @@ export function ModelSettingsSection({
       .finally(() => setGenLoading(false));
   }, []);
 
+  // A saved-provider selection that the server does not use yet has no credentialId (transient while a switch is
+  // syncing); fetching then would list the old provider's models, so wait for the settled config.
+  const hasActiveConfig = activeRuntimeConfig !== null && !(activeRuntimeConfig.source === 'db' && !activeRuntimeConfig.credentialId);
+  const activeProvider = activeRuntimeConfig?.provider;
+  const activeCredentialId = activeRuntimeConfig?.credentialId;
+  const activeSource = activeRuntimeConfig?.source;
+  const modelsRequestSeq = useRef(0);
+
+  // Keyed on primitives so a config refresh with identical identity does not refetch; stale responses are ignored.
   const fetchModels = useCallback(async () => {
-    if (!activeRuntimeConfig) return;
+    if (!hasActiveConfig) return;
+    const requestId = ++modelsRequestSeq.current;
     setModelsLoading(true);
     setModelsError(null);
     try {
       const { models: list, provider } = await apiFetch<{ models: string[]; provider?: string }>('/llm/active/models');
+      if (requestId !== modelsRequestSeq.current) return;
       setModels(list);
       setModelsProvider(provider ?? null);
     } catch (e) {
+      if (requestId !== modelsRequestSeq.current) return;
       setModelsError(e instanceof Error ? e.message : 'Failed to load models');
     } finally {
-      setModelsLoading(false);
+      if (requestId === modelsRequestSeq.current) setModelsLoading(false);
     }
-  }, [activeRuntimeConfig]);
+    // activeProvider/activeCredentialId/activeSource are deliberate refetch triggers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hasActiveConfig, activeProvider, activeCredentialId, activeSource]);
 
   useEffect(() => {
     void fetchModels();

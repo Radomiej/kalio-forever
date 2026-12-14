@@ -7,6 +7,7 @@ import type { AuditType, AuditLogEntry, AuditRetentionStatus } from '@kalio/type
 import { FriendlyId } from '../../components/ui/FriendlyId';
 import { useSessionStore } from '../../store/sessionStore';
 import { TruthBoard, laneForEntry } from './TruthBoard';
+import { decisionSettingsRequest } from '../settings/decision-settings.transport';
 
 // ─── Config ───────────────────────────────────────────────────────────────────
 
@@ -563,7 +564,7 @@ export function ObservabilityPage() {
     if (!window.confirm('Clear all audit log entries? This cannot be undone.')) return;
     setClearing(true);
     try {
-      await fetch('/api/audit-log?confirm=true', { method: 'DELETE' });
+      await decisionSettingsRequest('/api/audit-log/clear', { method: 'PUT', body: JSON.stringify({ confirm: true }) });
       await load();
     } catch (err) {
       console.warn('[ObservabilityPage] Failed to clear audit log', err);

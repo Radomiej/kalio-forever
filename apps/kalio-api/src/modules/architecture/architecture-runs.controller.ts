@@ -8,19 +8,24 @@ import type {
 } from '@kalio/types';
 import { ArchitectureRuntimeService } from './architecture-runtime.service';
 import { ARCHITECTURE_RUNTIME_EVENTS, type ArchitectureRuntimeEmit } from './architecture-runtime-events.port';
+import { SessionsService } from '../chat/sessions.service';
+import { assertLaunchHostIsNotWorkflowChild } from './workflow-launch-host-guard';
 
 @Controller('architecture-runs')
 export class ArchitectureRunsController {
   constructor(private readonly runtime: ArchitectureRuntimeService,
-    @Inject(ARCHITECTURE_RUNTIME_EVENTS) private readonly publish: ArchitectureRuntimeEmit) {}
+    @Inject(ARCHITECTURE_RUNTIME_EVENTS) private readonly publish: ArchitectureRuntimeEmit,
+    private readonly sessions: SessionsService) {}
 
   @Post()
-  create(@Body() dto: CreateArchitectureRunDto): Promise<ArchitectureRun> {
+  async create(@Body() dto: CreateArchitectureRunDto): Promise<ArchitectureRun> {
+    await assertLaunchHostIsNotWorkflowChild(this.sessions, dto.context); // T-17
     return this.runtime.createRun(dto, this.publish);
   }
 
   @Post('async')
-  createAsync(@Body() dto: CreateArchitectureRunDto): Promise<ArchitectureRun> {
+  async createAsync(@Body() dto: CreateArchitectureRunDto): Promise<ArchitectureRun> {
+    await assertLaunchHostIsNotWorkflowChild(this.sessions, dto.context); // T-17
     return this.runtime.createRunAsync(dto, this.publish);
   }
 

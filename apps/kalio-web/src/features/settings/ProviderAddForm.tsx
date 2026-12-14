@@ -11,6 +11,8 @@ export interface ProviderAddFormProps {
   testState: ProviderTestState;
   testError: string | null;
   testChecks: ProviderAgentChecks | null;
+  /** True while the credential POST is in flight; disables both save actions. */
+  saving?: boolean;
   onCancelAdd: () => void;
   /** Primary form action (Enter or "Save and use"): save and make the provider selected. */
   onSubmit: (event: React.FormEvent) => void;
@@ -31,6 +33,7 @@ export function ProviderAddForm({
   testState,
   testError,
   testChecks,
+  saving = false,
   onCancelAdd,
   onSubmit,
   onSaveOnly,
@@ -69,7 +72,6 @@ export function ProviderAddForm({
           placeholder="e.g. My OpenAI Key"
           value={form.name}
           onChange={(event) => onNameChange(event.target.value)}
-          required
         />
       </label>
 
@@ -143,8 +145,8 @@ export function ProviderAddForm({
         <div className="flex gap-2">
           <button type="button" className="btn btn-ghost btn-sm" onClick={onCancelAdd}>Cancel</button>
           {/* data-testid="add-provider-submit" stays on the non-activating "Save only" action so legacy specs never change the active provider. */}
-          <button type="button" className="btn btn-outline btn-sm" onClick={onSaveOnly} data-testid="add-provider-submit">Save only</button>
-          <button type="submit" className="btn btn-primary btn-sm" data-testid="add-provider-submit-use">Save and use</button>
+          <button type="button" className="btn btn-outline btn-sm" onClick={onSaveOnly} disabled={saving} data-testid="add-provider-submit">Save only</button>
+          <button type="submit" className="btn btn-primary btn-sm" disabled={saving} data-testid="add-provider-submit-use">Save and use</button>
         </div>
       </div>
     </form>

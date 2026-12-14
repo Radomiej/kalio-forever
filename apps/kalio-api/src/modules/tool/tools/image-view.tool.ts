@@ -89,6 +89,7 @@ export class ImageViewTool {
     return {
       image_url: dataUrl,
       path: filePath,
+      vfs_session_id: vfsSessionId,
       quality,
       size: buffer.length,
       message: `Image loaded from ${filePath}. Vision LLM can now analyze this image.`,

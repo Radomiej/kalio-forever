@@ -27,6 +27,8 @@ export interface SessionState {
   pendingMessage: string | null;
   pendingRAAppLaunchIntent: RAAppLaunchIntent | null;
   pendingUserActions: string[];
+  /** Queued actions a chat switch discarded and no notice has shown yet (T-23). */
+  discardedUserActionCount: number;
 
   // Agent turns (unified chronological rendering)
   agentTurns: AgentTurn[];
@@ -91,6 +93,7 @@ export const useSessionStore = create<SessionState>((set, get) => ({
   pendingMessage: null,
   pendingRAAppLaunchIntent: null,
   pendingUserActions: [],
+  discardedUserActionCount: 0,
 
   // Agent turns
   agentTurns: [],
@@ -145,6 +148,7 @@ export const useSessionStore = create<SessionState>((set, get) => ({
       activeSessionId: id,
       messages: slice.messages,
       pendingUserActions: [],
+      discardedUserActionCount: get().discardedUserActionCount + get().pendingUserActions.length,
       agentTurns: slice.agentTurns,
       activeTurnId: slice.activeTurnId,
     });
@@ -166,6 +170,7 @@ export const useSessionStore = create<SessionState>((set, get) => ({
         s.streamingChunks,
         thinkingChunks,
         s.chunkSessionIds,
+        s.sessionMessages[targetSessionId],
       );
 
       return {

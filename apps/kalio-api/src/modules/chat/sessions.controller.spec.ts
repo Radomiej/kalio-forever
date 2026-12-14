@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { SessionsController } from './sessions.controller';
-import type { ChatSession, ChatMessage, RuntimeWatchTarget } from '@kalio/types';
+import type { ChatSession, ChatMessage, RuntimeWatchTarget, SessionRuntimeContext } from '@kalio/types';
+import { isWorkflowChildRuntimeContext } from '../../common/utils/workflow-child-session.util';
 import { readPendingRAAppLaunchInputs } from './raapp-launch-intent';
 
 const mockSession: ChatSession = {
@@ -401,6 +402,20 @@ describe('SessionsController', () => {
           },
         },
       });
+    });
+
+    it('T-17 judge condition 2: a public write cannot turn a host into a workflow child', async () => {
+      const forged = {
+        runtimeKind: 'agent-flow-branch', architectureSlotId: 'designer',
+        architectureContext: { architectureRunId: 'run-1', roleSlotId: 'designer', sessionSurface: 'conversation-branch', schemaId: 'lab' },
+      } as SessionRuntimeContext;
+      await controller.update('host-1', { runtimeContext: forged });
+      await controller.create({ title: 'Host', personaId: 'default', runtimeContext: forged });
+      const stored = [svc.update.mock.calls.at(-1)?.[1].runtimeContext, svc.create.mock.calls.at(-1)?.[0].runtimeContext];
+      for (const runtimeContext of stored) {
+        expect(runtimeContext).toEqual({ runtimeKind: 'chat', architectureContext: { schemaId: 'lab' } });
+        expect(isWorkflowChildRuntimeContext(runtimeContext)).toBe(false);
+      }
     });
   });
 

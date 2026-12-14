@@ -244,7 +244,7 @@ Narzędzia natywne są klasami NestJS dekorowanymi przez `@Tool()` albo `@Confir
 
 | Rodzina | Przykładowe narzędzia | Główna odpowiedzialność |
 |---|---|---|
-| Session VFS | `vfs_read`, `vfs_write`, `vfs_list`, search helpers | Praca w izolowanym katalogu sesji. |
+| Session VFS | `vfs_read`, `vfs_write`, `vfs_list`, search helpers | Praca w izolowanym katalogu sesji. `vfs_read` i `fs_read` mają wspólny kontrakt zakresu linii `startLine`/`endLine` i pole `lines` (`line-range.utils.ts`, T-15, `docs/spec/vfs-read-line-range.md`). |
 | Host FS | `fs_read`, `fs_list`, `fs_write`, `grep_search`, `file_search` | Praca na dozwolonych ścieżkach hosta. |
 | KV | `kv_read`, `kv_write`, `kv_list`, `kv_delete` | Mały persistent state per sesja. |
 | Terminal | `terminal_spawn`, `terminal_output`, `terminal_kill` | Procesy hosta z kontrolą sesji i UI. |
@@ -377,6 +377,8 @@ Precedence `maxToolAttempts` jest zależna od trybu runtime:
 - zwykły chat: `persona.maxToolAttempts` -> globalne ustawienie runtime,
 - wykonanie slotu workflow/architecture: `node.maxToolAttempts` -> `persona.maxToolAttempts` -> `run.context.maxArchitectureSubagentIterationsBySlot[slotId]` / `run.context.maxArchitectureSubagentIterations` -> globalne ustawienie runtime -> domyślny limit wykonawczy `30` dla wszystkich slotów, w tym `tool_executor`.
 
+Polityka narzędzi slotów workflow (`architecture-slot-tool-policy.ts`): zwykłe sloty `participant` dostają tylko odczyt VFS (narzędzia wymagające potwierdzenia są usuwane przez `stripRequiresConfirmation`). Wyjątek: sloty projektowe (`designer`, `*_designer`, typ `participant`) dostają dodatkowo `vfs_write` i `image_generate` bez usuwania potwierdzeń — każda płatna grafika (mockup) przechodzi przez zwykłą kartę HITL (decyzja użytkownika 2026-12-13). Sloty frontendowe (`frontend`, `frontend_<n>`; `tool_executor` w presetach lab albo `participant` w schemacie deep) dostają tylko do odczytu `image_view`, żeby obejrzeć mockup projektanta z `images/` (decyzja użytkownika 2026-12-13, T-11). Sam dostęp nie wystarcza (test na żywo: frontend zbudował stronę z notatek i nie otworzył mockupu), więc cel slotu frontendowego zawiera instrukcję `mockupViewInstruction` (`architecture-role-execution-policy.ts`): obejrzyj mockupy z `images/` przez `image_view` przed implementacją. Instrukcja jest pomijana, gdy override narzędzi węzła usuwa `image_view`.
+
 ### 3.12. Observability i audyt
 
 Kalio rejestruje istotne zdarzenia runtime:
@@ -503,6 +505,10 @@ Tryby VFS:
 | `shared` | Sub-agent pracuje na VFS rodzica. | Szybkie, zaufane zadania z mniejszą separacją. |
 
 Sesje podrzędne uruchamiane przez sub-agent, CLI agent albo runtime graph są prezentowane w UI jako zwykłe child sessions oraz jako preview/karty w czacie i canvasie. Frontend subskrybuje ich standardowe eventy przez `session:identify`, dzięki czemu child conversation zachowuje się jak normalna sesja, a nie osobny kanał protokołu.
+
+Profil wykonania kroku workflow (T-19, `docs/spec/workflow-branch-profile-inherit.md`): krok dziedziczy profil wybrany dla czatu (przez root), chyba że persona przypina inny profil. Wartość `local-direct-default` w personie oznacza „nie przypięto”. Mock można odziedziczyć, ale persona nie może go przypiąć. Przy hoście CLI każdy nieprzypięty krok staje się dzieckiem CLI.
+
+Sesje workflow (`runtimeKind` `agent-flow-branch` / `agent-flow-root`, a dla starszych rekordów bez `runtimeKind` pola slotu/runu) są tylko do odczytu (T-17, `docs/spec/workflow-child-read-only.md`). Zamiast composera pokazują `WorkflowChildComposerNotice` z przyciskami Open host chat i Stop. Odmawiają: composer i helpery launch w FE, `chat:send` w gatewayu (`chat:error` `QUEUE_DROPPED` tylko do nadawcy), relay zdalny (`session_not_found`) oraz `POST /api/architecture-runs(/async)` i `/api/agent-flows/runs` z hostem będącym child (400 `WORKFLOW_CHILD_READ_ONLY`). Akcje GUI RA-App w child nie są wysyłane ani kolejkowane, a flush kolejki akcji (`useQueuedUserActionFlush`) odrzuca kolejkę child z komunikatem i zachowuje ją, gdy rekord sesji nie jest załadowany (T-21). Sesje `subagent` zachowują composer, a zagnieżdżony `run_sub_agentflow` działa w procesie bez zmian.
 
 ### 4.6. CLI agent
 
@@ -631,7 +637,7 @@ Adresy mają charakter referencyjny. Dokładny kontrakt powinien być weryfikowa
 |---|---|---|
 | `/api/sessions` | GET/POST/DELETE/PATCH | Lista sesji, tworzenie, usuwanie, aktualizacja tytułu/metadanych. |
 | `/api/sessions/{id}/messages` | GET | Pobranie historii sesji. |
-| `/api/personas` | GET/POST/PUT/DELETE | Zarządzanie personami i ich politykami. |
+| `/api/personas` | GET/POST/PUT/DELETE | Zarządzanie personami i ich politykami. DELETE zwraca 409, gdy persona pełni aktywną rolę HITL (`docs/spec/hitl-persona-delete-guard.md`). |
 | `/api/skills` | GET/POST/PUT/DELETE | Zarządzanie skills. |
 | `/api/architecture-runs/*` | GET/POST | Tworzenie uruchomień architektury oraz pobieranie ich run/chat/graph/events. |
 | `/api/agent-flows/runs/*` | GET/POST | Start, lista, snapshot, events, resume i stop dla trwałych AgentFlow runów. |
@@ -646,8 +652,15 @@ Adresy mają charakter referencyjny. Dokładny kontrakt powinien być weryfikowa
 | `/api/ra-apps/groups/*` | GET/POST/DELETE | Draft/current/history/rollback/delete dla RA-App groups. |
 | `/api/cli-agents` | GET | Probe adapterów CLI. |
 | `/api/cli-agents/{id}/config` | GET/PUT | Konfiguracja adaptera CLI. |
-| `/api/audit-log` | GET/DELETE | Lista i czyszczenie audit logu. |
+| `/api/audit-log` | GET | Lista audit logu. |
+| `/api/audit-log/retention`, `/api/audit-log/retention/run`, `/api/audit-log/clear` | GET (retention) / PUT | Polityka retencji, ręczne uruchomienie i czyszczenie; PUT wymaga `DecisionAuthGuard` (cookie decyzji lub sesja desktop) i JSON `{"confirm":true}` dla run/clear. |
 | `/api/health` | GET | Healthcheck deploymentu. |
+
+**Image tool results store references, not bytes (as-built, 2026-12-13, T-08).** `image_generate`/`image_edit`/`image_view` write the image only to the session VFS. Before a result is persisted (`serializeToolResultContent`), emitted (`tool:result` in the turn runtime, HITL resume and MCP bridge) or replayed, `toStoredToolImageData` (`common/utils/tool-image-content.ts`) replaces the data URL with a server-built `/api/sessions/<vfsSessionId>/vfs/serve?path=…`; live MCP/Codex responses keep the bytes. The web resolves it with `resolveToolImageSrc` (API base + strict allowlist; legacy `data:` rows still render). The history keeps the `[inline binary omitted; path=…]` marker. **Slice 2 (T-11b):** on the direct-LLM path, `ToolImageInputService` adds one synthetic user message (`syntheticToolImages: true`) after compaction. On every iteration of the turn it carries up to 2 images, read back from the VFS, from any tool run of the current turn (newest call per path). It is skipped only while the latest tool run is incomplete or the history ends with an assistant row. It is inserted before trailing real user messages and reserves 3,300 tokens per image. Each image has a caption. Images that are not shown are listed with a reason (`limit of 2 images`, `context budget`, `file unavailable`). If the provider refuses images before streaming anything, the turn retries once without them and adds a note; the refusal is remembered for 1 h per provider/profile/model. The `tool_image_input` setting (`auto`/`off`) is the user's manual switch. Spec: `docs/spec/tool-image-vision.md`.
+
+**Tool results of the running turn get a context-scaled cap (as-built, 2026-12-13, T-13).** History tool results stay strict for the model (1,500 chars per string, 4,000 per row). For the tool_result rows of the running turn (`loadHistoryForLLM({ activeTurnId })`, not Devin ACP), `projectActiveToolResults` caps strings at a quarter of the safe context target in chars at 2 chars/token (1,500–48,000; 12,800 for a 32k window) with no row cap. All active rows share one budget (the safe target in chars), newest first, stepping down by halves and then to strict. Binary-looking strings keep 1,500. If the wide projection would make compaction fail, the history is reloaded strict. Spec: `docs/spec/tool-result-context-caps.md`.
+
+**Workflow host turn order (as-built, 2026-12-13, T-14).** In Talk, a workflow host turn renders the run timeline first, then the turn items (router trace cards, tools, text) in event order, then the Final answer card last. A historical router card such as "<slot> paused for human input." therefore never appears below the final answer. Spec: `docs/spec/workflow-final-answer-order.md`. Model and judge record: `docs/spec/tool-image-references.md`.
 
 **Image generation, provider `openai` (as-built, 2026-12-12).** Requests to api.openai.com are built by `modules/image/openai-image.helpers.ts`: gpt-image-* receive only `model, prompt, n, size, quality, output_format` (never `width`/`height`/`response_format`); `size` is mapped to the nearest of 1024x1024 / 1536x1024 / 1024x1536 and `quality` to low|medium|high|xhigh|max|auto; dall-e-* receive no `response_format` and the response is parsed as `b64_json` or URL. Selectable models: gpt-image-2.6-flare (default, fast), gpt-image-2.6-sunburst, gpt-image-2.5-flare/-sunburst, gpt-image-2, legacy gpt-image-1/dall-e-3 (static list in `ImageSettingsPanel`; the account's `/v1/models` may not list legacy ones). Routing: with provider `openai`, `image_generate` replaces a non-OpenAI model (flux-*, kling-*) by the configured OpenAI model, else gpt-image-2.6-flare, and returns a `notice`; `ImageGenerationService` itself rejects non-OpenAI models on direct OpenAI with a clear error. `image_edit` default model is gpt-image-2.
 

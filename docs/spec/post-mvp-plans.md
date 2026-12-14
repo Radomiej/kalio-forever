@@ -33,3 +33,9 @@ Ten dokument zbiera kierunki rozwoju celowo wyjęte z dokumentacji MVP/as-built.
 - Firefox wymaga osobnego adaptera WebDriver BiDi albo rozszerzenia; nie oferować dla niego opcji CDP jako działającej integracji.
 - Weryfikacja: agent sam otwiera testową aplikację, wykonuje akcje, zapisuje PNG, otrzymuje rzeczywiste dane obrazu, rozpoznaje kontrolowany szczegół wizualny i zamyka swoją sesję. Oddzielnie sprawdzić odrzucenie zgody, utratę połączenia, anulowanie i izolację równoległych agentów.
 - Źródła do projektu adaptera: [Chrome DevTools MCP](https://developer.chrome.com/docs/devtools/agents/get-started/configuration), [Playwright CDP](https://playwright.dev/docs/api/class-browsertype#browser-type-connect-over-cdp), [Firefox Remote Protocols](https://firefox-source-docs.mozilla.org/remote/index.html). To plan, nie deklaracja wdrożonej obsługi.
+
+## 6. Autoryzacja API poza localhost — decyzja 2026-12-14 (T-16)
+
+- MVP działa tylko na localhost. Większość tras HTTP (VFS, w tym `POST /api/sessions/:id/vfs/upload`, sesje, chat) nie ma guarda; guardy mają tylko wybrane trasy ustawień, decyzji, relay i speech.
+- Dodanie guarda do pojedynczej trasy upload nie daje realnej ochrony, więc T-16 przeniesiono tutaj.
+- Przed wystawieniem Kalio poza localhost potrzebny jest jeden model autoryzacji dla wszystkich tras mutujących i dla Socket.IO, ze zmianą klienta FE i relay zdalnego.

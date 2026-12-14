@@ -260,6 +260,19 @@ describe('CredentialsService', () => {
     });
   });
 
+  describe('tool image input setting', () => {
+    it('defaults to auto and stores off with a fresh timestamp that clears remembered refusals', async () => {
+      expect((await svc.getToolImageInput()).mode).toBe('auto');
+      const before = Date.now();
+      await svc.setToolImageInput('off');
+      const stored = await svc.getToolImageInput();
+      expect(stored.mode).toBe('off');
+      expect(stored.updatedAt).toBeGreaterThanOrEqual(before - 1000);
+      await svc.setToolImageInput('auto');
+      expect((await svc.getToolImageInput()).mode).toBe('auto');
+    });
+  });
+
   describe('max tool attempts settings', () => {
     it('returns 30 as default', async () => {
       expect(await svc.getMaxToolAttempts()).toBe(30);
