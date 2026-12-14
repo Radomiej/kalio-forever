@@ -1,6 +1,6 @@
 # HITL persona delete guard (T-09 part B)
 
-Status: MODEL rev 1 (judge pending). Owner: Claude. TODO: T-20261213-09. Decision D-31: "Block delete + warn".
+Status: MODEL rev 2 (judge round 1: accept with conditions; conditions applied below). Owner: Claude. TODO: T-20261213-09. Decision D-31: "Block delete + warn".
 
 ## 1. Problem
 
@@ -17,24 +17,35 @@ Part A of T-09 (a run completing during a pending approval) did not reproduce; s
 
 ## 2. Rule
 
-A persona is **in use by HITL** when a role that reads its id is active. These are the same conditions `HitlConfigService.updateConfig` uses to call `ensurePersonaExists`:
+A persona is **in use by HITL** when a role that reads its id is active. The rule is the write-side check in `HitlConfigService.updateConfig` (`ensurePersonaExists`). The runtime readers were checked against it:
 
-| Role | Setting | Active when |
+| Reader | Reads | When |
 |---|---|---|
-| Approval persona | `hitl.autoPersonaId` | `hitl.mode = auto`, or `hitl.mode = jev` and `hitl.jevFallbackToPersona = true` |
-| Representative | `hitl.representativePersonaId` | `hitl.unattendedFallback = representative` |
-| External policy | `hitl.externalPolicyPersonaId` | `hitl.externalPolicyEnabled = true` |
+| `HitlPolicyService.resolveApproval` | `autoPersonaId` | mode `auto` |
+| `HitlPolicyService.resolveWithJev` | `autoPersonaId` | mode `jev`, `jevFallbackToPersona === true`, Jev undecided or failed. This includes `confirmationAuthority = human_then_decision`, which still goes through `resolveWithJev`. |
+| `HitlPolicyService.resolveUnattendedApproval` | `representativePersonaId` | `unattendedFallback = representative` and mode `manual` or `auto` (`bypass`, `jev`, `ollama` return earlier) |
+| `SecurityPolicyService` | `externalPolicyPersonaId` | `externalPolicyEnabled` |
+
+Mode `ollama` never reads `autoPersonaId`. No reader is active under a condition `updateConfig` does not validate. The representative write rule is broader than its reader: it ignores the mode. The guard follows the write rule, because a config that keeps the deleted id would fail its next save with the existing 400.
+
+| Role label (message order) | Setting | Active when (exact string match on the stored value) |
+|---|---|---|
+| `approval persona` | `hitl.autoPersonaId` | `hitl.mode = 'auto'`, or `hitl.mode = 'jev'` and `hitl.jevFallbackToPersona = 'true'` |
+| `representative` | `hitl.representativePersonaId` | `hitl.unattendedFallback = 'representative'` |
+| `external policy persona` | `hitl.externalPolicyPersonaId` | `hitl.externalPolicyEnabled = 'true'` |
+
+The stored id is trimmed before it is compared, as `normalizePersonaId` does. A missing or malformed value means the role is inactive. (`parseStoredJevFallback` throws on a malformed value; the guard treats it as inactive instead. Both sides carry this in the sync note.)
 
 `DELETE /api/personas/:id`:
 - not found → 404 (unchanged);
-- in use by one or more active roles → **409**, nothing deleted. Message: `Persona "<name>" is used by HITL as <role>[, <role>]. Choose another persona in Settings → HITL first.`;
-- otherwise → 204 (unchanged). A stored id whose role is inactive does not block. It stays stored; the UI flags it (below), and enabling the role later fails with the existing 400 "not found".
+- in use → **409**, nothing deleted. Message: `Persona "<name>" is used by HITL as <roles>. Choose another persona in Settings → HITL first.`, where `<roles>` lists the labels above in table order, joined with `, `;
+- otherwise → 204 (unchanged). A stored id whose role is inactive does not block. It stays stored and the UI marks it (§4). Enabling that role later fails with the existing 400 `Auto HITL persona "<id>" was not found.`; that message shows the id, not the name, for all three roles. This is known and unchanged.
 
 ```mermaid
 flowchart TD
     D[DELETE /api/personas/:id] --> F{persona exists?}
     F -- no --> E404[404]
-    F -- yes --> R[read hitl.* settings]
+    F -- yes --> R["read getAll('hitl.')"]
     R --> A{any active role uses this id?}
     A -- yes --> E409["409: used by HITL as role(s)"]
     A -- no --> X[delete] --> E204[204]
@@ -42,34 +53,88 @@ flowchart TD
 
 ## 3. Where the code goes
 
-- Module rule: `HitlModule` imports `PersonaModule`, so persona code cannot import HITL services. The rule lives in the shared database layer, which both modules already use:
-  - `database/hitl-persona-references.ts` exports `HITL_PERSONA_SETTING_KEYS` and `hitlRolesUsingPersona(settings, personaId)`.
-  - `settings` is the record from `AppSettingsService.getAll('hitl.')`.
-- `HitlConfigService` takes its three persona keys from `HITL_PERSONA_SETTING_KEYS`, so the key strings exist once. The "active when" conditions are the same rule as `updateConfig`; both places carry a sync note.
-- `PersonaService.remove` reads `getAll('hitl.')` after `findOne`, and throws `ConflictException` when roles are returned.
-- Race: a config change between the check and the delete is not locked. Single-user localhost; the worst case is today's behaviour (manual fallback with an audit row).
+**Module boundaries**
+- `HitlModule` imports `PersonaModule`, so persona code cannot import HITL services.
+- The rule therefore lives in the shared database layer: `DatabaseModule` is `@Global` and provides `AppSettingsService`, so `PersonaService` injects it directly.
+
+**New file `database/hitl-persona-references.ts`**
+- `HITL_PERSONA_RULE_KEYS` holds the seven keys the rule reads: `mode`, `autoPersonaId`, `jevFallbackToPersona`, `unattendedFallback`, `representativePersonaId`, `externalPolicyEnabled`, `externalPolicyPersonaId`.
+- `hitlRolesUsingPersona(settings, personaId): string[]` takes `settings` from `AppSettingsService.getAll('hitl.')`.
+
+**`HitlConfigService`**
+- `HITL_SETTING_KEYS` spreads `HITL_PERSONA_RULE_KEYS`, so those seven key strings exist once.
+- `updateConfig` and the helper both carry a sync note.
+
+**`PersonaService`**
+- The constructor gains `AppSettingsService`.
+- `remove` reads `getAll('hitl.')` after `findOne` and throws `ConflictException` when roles are returned.
+
+**Specs that need `AppSettingsService` provided**
+- The persona specs build `PersonaService` through `Test.createTestingModule`: `persona.service.spec.ts` and `persona-service-race-condition.spec.ts`. They need an `AppSettingsService` provider.
+- Other specs that list `PersonaService` mock it with `useValue`, so they are unaffected. The full API suite confirms this.
+
+**Race**
+- A config change between the check and the delete is not locked. This is acceptable: it is a single-user localhost app, and the worst case is today's behaviour (manual fallback plus an audit row).
+
+**Delete call sites (whole `apps/*/src` grep)**
+
+| Path | Through `remove`? |
+|---|---|
+| `PersonaController` `DELETE /personas/:id` | yes, so guarded |
+| `persona_delete` native tool (`persona.tools.ts`, `requiresConfirmation`) | yes, so guarded; the 409 reaches the agent as a tool error |
+| Any other `delete(personas)` | none; the only one is inside `remove` |
+| Seed bootstrap (`onApplicationBootstrap`) | inserts or updates only, never deletes; no reset or reseed path exists |
 
 ## 4. Frontend
 
-- `PersonaEditorPanel` delete: on failure, show the server message in an error alert next to the Delete button and keep the editor open. Today the rejection is unhandled and nothing shows.
-- HITL settings, all three persona selects (approval, representative, external): when the stored id is not in the personas list, add an option `Deleted persona` for that id, so the select does not look empty, and show a warning: "The selected persona no longer exists. Choose another persona." Saving with an active role still gets the existing 400.
+**Persona editor**
+- `PersonaEditorPanel.handleDelete` catches the rejection and sets an error state (no empty catch).
+- The message is `response.data.message` when that is a non-empty string; otherwise `Could not delete the persona. Try again.`
+- The error shows as an alert next to Delete. The editor stays open, and `PersonaPanel` keeps the persona listed and selected.
+- The error clears when `persona.id` changes.
+
+**HITL settings: approval select enabled state**
+- The approval select is enabled when `mode === 'auto' || (mode === 'jev' && jevFallbackToPersona)`.
+- Under the same condition, the save payload sends `autoPersonaId`.
+- This mirrors the backend rule and carries a sync note.
+- Without it, a 409 in `jev` with fallback would tell the user to change a select they cannot use.
+
+**HITL settings: stale-id handling (all three selects)**
+- A shared helper renders the extra option and the warning, which keeps `HITLSettingsPanel.tsx` under 500 LOC.
+- When the personas fetch has succeeded and the stored id is not in the list:
+  - the select always gets an option `Deleted persona` for that id, so the value matches;
+  - the warning "The selected persona no longer exists. Choose another persona." shows only when that select's role is active and the select is enabled.
+- Nothing is marked before the personas fetch succeeds. The marking is gated on `loaded`, which `load()` sets only after both the config and personas fetches succeed; before that the ids are the `DEFAULT_CONFIG` nulls. A failed load shows the error and leaves `loaded` false. A test covers the failed fetch.
 
 ## 5. Edge cases
 
 | Case | Result |
 |---|---|
-| Persona is the approval persona, mode `manual` | 204 (role inactive); HITL settings flag the stale id if shown |
-| Mode `jev`, fallback on, persona is approval persona | 409 |
-| Same persona in two active roles | 409 naming both roles |
+| Approval persona, mode `manual` or `ollama` | 204 (role inactive); the select keeps `Deleted persona`, no warning (disabled) |
+| Mode `jev`, fallback `'true'`, approval persona | 409; the approval select is enabled so the user can change it |
+| Mode `jev`, fallback missing or malformed | 204 |
+| Same persona in two active roles | 409 naming both, in table order |
 | Representative id set, fallback `pause` | 204 |
+| Representative fallback on, mode `jev` | 409 (write rule; see §2) |
 | External id set, external disabled | 204 |
-| Seed persona deleted while unused | 204 (unchanged) |
-| Settings rows missing | defaults apply: nothing active, 204 |
+| Stored id with surrounding spaces | trimmed; matches |
+| Settings rows missing | nothing active, 204 |
+| `persona_delete` tool on an in-use persona | tool error carrying the 409 message |
 
 ## 6. Tests (red first)
 
-- `hitl-persona-references.spec.ts`: each row of the role table, inactive roles, two roles, missing settings, malformed values (`jevFallbackToPersona` not `true`).
-- `persona.service.spec.ts`: remove → `ConflictException` with the exact message and no `delete` call when in use; 204 path still deletes.
-- `PersonaEditorPanel.test.tsx`: a rejected delete shows the server message; the editor stays.
-- `HITLSettingsPanel` test: a stored id missing from personas shows "Deleted persona" and the warning, for each of the three selects.
-- Existing `hitl-config.service.spec.ts` stays green (keys moved, behaviour unchanged).
+- **`hitl-persona-references.spec.ts`**: each table row, inactive roles, two roles with order, missing settings, malformed values, a trimmed id, `ollama` with an approval id.
+- **Parity test** (`hitl-persona-references.parity.spec.ts`):
+  - runs `HitlConfigService.updateConfig` against an in-memory `AppSettingsService` stand-in with `get`/`set`/`delete`/`getAll`, and a persona lookup that finds the ids;
+  - asserts `hitlRolesUsingPersona(getAll('hitl.'), id)` for each active role, for `jev` with fallback, and for `ollama` with a stored approval id (no roles).
+- **`persona.service.spec.ts`**:
+  - in use: `ConflictException` with the exact message, and no `delete` call;
+  - unused: still deletes.
+- **`PersonaEditorPanel.test.tsx`**: a rejected delete shows the server message; a network error shows the fallback; the error clears on persona change.
+- **`PersonaPanel.test.tsx`**: after a rejected delete the persona stays listed and selected.
+- **`HITLSettingsPanel.test.tsx`**:
+  - a missing id shows `Deleted persona` for each of the three selects;
+  - the warning shows only when the role is active;
+  - the approval select is enabled in `jev` with fallback, and the payload carries `autoPersonaId`.
+- **Existing `hitl-config.service.spec.ts`** stays green (keys moved, behaviour unchanged).
+- **Closing check**: before the TODO closes, one FE visual check on a QA stack of the 409 alert and the `Deleted persona` state.
