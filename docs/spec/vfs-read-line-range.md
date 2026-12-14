@@ -113,3 +113,40 @@ Out of scope:
 - R4 `fs_read` behaviour unchanged: characterization first, then `fs-tools.spec.ts` (53) and `tool-args-validation.spec.ts` green without edits to existing cases.
 - R5 13 tests in `vfs-read.tool.spec.ts`, red before the change: whole read, range, aliases, swap and clamp notes, invalid value before `readFile`, `vfsSessionId` precedence, one bound only, empty file, CRLF round trip, unranged over 512 KB, `RANGE_TOO_LARGE`, schema without bounds, dispatch schema check, cap survival through `sanitizeToolResultContentForLLM` (strict and wide), description text.
 - R6 Spec and `technical-documentation-kalio.md` updated in the same change.
+
+## 7. Follow-up T-24: trailing newline is not a line (MODEL rev 1)
+
+Found by the T-15 live QA: a 1200-line file ending in `\n` reports `lines: 1201`, and the model told the user "1201 lines". `fs_read` always did this; since T-15 both tools share the rule. Decision D-29: fix both.
+
+Rule (`line-range.utils.ts`):
+- `segments = raw.split('\n')`; `trailing = raw.length > 0 && raw.endsWith('\n')`.
+- `lines = max(1, segments.length - (trailing ? 1 : 0))`. So `"a\nb\n"` gives 2, `"a\nb"` 2, `"\n"` 1, `""` 1 (unchanged: an empty file is one empty line).
+- Clamping uses this `lines`.
+- Slicing still uses `segments`. When the returned range ends at the last line and the file has a trailing newline, the slice includes the final empty segment, so the page ends with `\n` and pages joined with `\n` still reproduce the file byte for byte.
+
+```mermaid
+flowchart TD
+    R[raw] --> S["segments = split('\n')"]
+    S --> T{"ends with \n and not empty?"}
+    T -- yes --> L1["lines = segments - 1"]
+    T -- no --> L2["lines = segments"]
+    L1 --> C[clamp start/end to lines]
+    L2 --> C
+    C --> E{"end == lines and trailing?"}
+    E -- yes --> P1["content = segments[start-1 .. end] (includes final '')"]
+    E -- no --> P2["content = segments[start-1 .. end-1]"]
+```
+
+| File | Request | lines | content |
+|---|---|---|---|
+| `a\nb\n` | none | 2 | `a\nb\n` |
+| `a\nb\n` | 2–2 | 2 | `b\n` |
+| `a\nb\n` | 1–1 | 2 | `a` |
+| `a\nb\n` | 3–9 | 2 | `b\n`, notes: start past end, end clamped |
+| `a\nb` | 2–5 | 2 | `b`, note: end clamped |
+| `\n` | none / 1–1 | 1 | `\n` |
+| `` | none / 1–1 | 1 | `` |
+
+Impact: `fs_read` and `vfs_read` report one line fewer for files ending in `\n`; a request past the old N+1 now gets a clamp note. Codex `fs_read` returns raw text (unchanged); Devin compaction only copies `lines`. No other consumer computes with it.
+
+Tests (red first): the table above through `selectLineRange`/`countLines`, both tools' `lines` on a trailing-newline file, the CRLF round trip (`l1\r\nl2\n...l5\n` → 5 lines), and the existing `fs_read` characterization updated only where the count changes.
