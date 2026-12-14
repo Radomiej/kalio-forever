@@ -439,6 +439,16 @@ describe('PersonaService', () => {
       expect(mockDb.insert).not.toHaveBeenCalled();
     });
 
+    it('REGRESSION: accepts an empty model, which means the profile or active model (seed personas use it)', async () => {
+      const outcome = await service.create({ name: 'Clone', systemPrompt: 'Review.', model: '', allowedTools: [] })
+        .catch((error: unknown) => error);
+      expect(outcome).not.toMatchObject({ status: 400 });
+      expect(mockDb.insert).toHaveBeenCalled();
+      mockDb.insert.mockClear();
+      await expect(service.create({ name: 'Guard', systemPrompt: 'Review.', model: null, allowedTools: [] } as never))
+        .rejects.toMatchObject({ status: 400 });
+    });
+
     it('findAll resolves avatar fallback for legacy rows without stored token', async () => {
       mockDb.select.mockReturnValue({
         from: vi.fn().mockResolvedValue([{

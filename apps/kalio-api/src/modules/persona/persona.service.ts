@@ -207,9 +207,9 @@ export class PersonaService implements OnApplicationBootstrap {
 
   async create(dto: CreatePersonaDto): Promise<Persona> {
     // NOT NULL columns: reject missing values as 400 instead of a SQLite constraint 500.
-    for (const field of ['name', 'model'] as const) {
-      if (typeof dto[field] !== 'string' || !dto[field].trim()) throw new BadRequestException(`Persona ${field} is required.`);
-    }
+    if (typeof dto.name !== 'string' || !dto.name.trim()) throw new BadRequestException('Persona name is required.');
+    // An empty model is valid: the persona then uses its profile's or the active model (seed personas rely on it).
+    if (typeof dto.model !== 'string') throw new BadRequestException('Persona model is required.');
     if (typeof dto.systemPrompt !== 'string') throw new BadRequestException('Persona systemPrompt is required.');
     const now = new Date();
     const id = nanoid();
