@@ -212,4 +212,4 @@ Fable review, 2026-12-17: ACCEPT WITH CONDITIONS. Implementation is not done unt
 
 Non-blocking, adopted: run the admission sweep inside the `startRun`/`claimQueuedRun` transaction; close a session's rows in `SessionsService.delete`; log a per-`staleCode` count before the first bootstrap sweep; confirm `database/` may use `isProtectedGoalRequest` without a cross-module import (else move the predicate to `@kalio/types` via PR review); test approving under `interrupted_needs_retry`.
 
-Judge recommendations for §11 (pending user confirmation): Q1 report only, plus a test that Stop and delete succeed with a stale protected row and a follow-up TODO; Q2 bootstrap only, subject to J8; Q3 no synthetic message, subject to J7.
+User decisions for §11 (D-39, 2026-12-17, accepted): Q1 report only, plus a test that Stop and delete succeed with a stale protected row and a follow-up TODO; Q2 bootstrap only, subject to J8; Q3 no synthetic message, subject to J7.
