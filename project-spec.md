@@ -198,6 +198,7 @@ classDiagram
 - Provider context excludes every message owned by a terminal `failed`, `cancelled`, or `interrupted` chat run. Selection uses the durable `turnId -> chat_runs.status` relation; text, message wording, and elapsed time are forbidden inputs.
 - `completed`, active, `waiting_for_human`, and safely recoverable turns remain eligible for provider context. Legacy messages without a durable `turnId` remain visible through the compatibility path until migrated.
 - A later successful turn must never answer unresolved prompts from terminal failed turns or attach those answers to the new turn's `promptMessageId`.
+- A provider response cut off at the output-token limit (`max_tokens`, `length`, `incomplete/max_output_tokens`) is never a final answer: the cut tool call is dropped, the loop retries with a non-persisted nudge (2 retries), then the turn fails with an output-limit error. Details: `docs/spec/llm-output-truncation.md`.
 - Persona/slot model selection is a request-scoped override of the active credential model. Paid readiness must prove the effective model used by the tested persona/slot, not only the global credential model.
 
 ## Response Attribution

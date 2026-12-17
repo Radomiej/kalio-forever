@@ -48,6 +48,12 @@ export interface StructuredOutputChunk {
   value: unknown;
 }
 
+/** Provider stopped at its output-token limit; any cut-off tool call was dropped (docs/spec/llm-output-truncation.md). */
+export interface OutputTruncatedChunk {
+  type: 'output_truncated';
+  providerReason: string;
+}
+
 export type InternalLLMChunk =
   | TextDeltaChunk
   | ThinkingDeltaChunk
@@ -55,4 +61,5 @@ export type InternalLLMChunk =
   | DoneChunk
   | ToolArgProgressChunk
   | UsageChunk
-  | StructuredOutputChunk;
+  | StructuredOutputChunk
+  | OutputTruncatedChunk;

@@ -107,6 +107,7 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
     const toolCalls: LLMToolCall[] = [];
     const toolCallBuffers: Record<string, { name: string; argsRaw: string }> = {};
     let structuredOutputRaw = '';
+    let finishReason: string | undefined;
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
@@ -146,6 +147,8 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
           }
 
           const choices = parsed['choices'] as Array<Record<string, unknown>> | undefined;
+          const choiceFinish = choices?.[0]?.['finish_reason'];
+          if (typeof choiceFinish === 'string') finishReason = choiceFinish;
           const delta = choices?.[0]?.['delta'] as Record<string, unknown> | undefined;
           if (!delta) continue;
 
@@ -198,6 +201,8 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
           ? JSON.parse(buf.argsRaw) as Record<string, unknown>
           : {};
       } catch {
+        // finish_reason 'length' cuts the last call short: drop it (docs/spec/llm-output-truncation.md).
+        if (finishReason === 'length') continue;
         throw new LLMProviderError(
           'LLM_BAD_TOOL_ARGS',
           `[${this.providerName}] Tool call ${buf.name || 'unknown'} streamed malformed JSON arguments`,
@@ -219,7 +224,9 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
       );
     }
 
+    if (finishReason === 'length' && !abortSignal?.aborted) options.onOutputTruncated?.({ providerReason: 'length' });
     this.logger.debug(`[${this.providerName}] Streaming complete`, {
+      finishReason,
       toolCallsCount: toolCalls.length,
     });
 

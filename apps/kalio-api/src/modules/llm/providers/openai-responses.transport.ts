@@ -62,6 +62,7 @@ export async function streamOpenAIResponses(
   const pending = new Map<number, PendingCall>();
   let structuredRaw = '';
   let terminal = false;
+  let truncated = false;
 
   const slot = (event: SseEvent): PendingCall => {
     const index = typeof event['output_index'] === 'number' ? event['output_index'] : 0;
@@ -122,7 +123,9 @@ export async function streamOpenAIResponses(
         const usage = parseResponsesUsage(resp?.['usage']);
         if (usage) onChunk({ delta: '', done: false, sessionId, messageId, usage });
         if (type === 'response.incomplete') {
-          ctx.warn(`[${ctx.providerName}] Response incomplete: ${str(rec(resp?.['incomplete_details'])?.['reason']) ?? 'unknown'}`);
+          const reason = str(rec(resp?.['incomplete_details'])?.['reason']);
+          truncated = reason === 'max_output_tokens';
+          ctx.warn(`[${ctx.providerName}] Response incomplete: ${reason ?? 'unknown'}`);
         }
         terminal = true;
         onChunk({ delta: '', done: true, sessionId, messageId });
@@ -185,6 +188,8 @@ export async function streamOpenAIResponses(
     try {
       args = call.argsRaw.trim().length > 0 ? JSON.parse(call.argsRaw) as Record<string, unknown> : {};
     } catch {
+      // max_output_tokens cuts the last call short: drop it (docs/spec/llm-output-truncation.md).
+      if (truncated) continue;
       throw new LLMProviderError(
         'LLM_BAD_TOOL_ARGS',
         `[${ctx.providerName}] Tool call ${call.name || 'unknown'} streamed malformed JSON arguments`,
@@ -200,6 +205,7 @@ export async function streamOpenAIResponses(
   } else if (structuredOutput && !abortSignal?.aborted && toolCalls.length === 0) {
     throw new LLMProviderError('LLM_BAD_STRUCTURED_OUTPUT', `[${ctx.providerName}] Structured output response was empty`);
   }
+  if (truncated && !abortSignal?.aborted) options.onOutputTruncated?.({ providerReason: 'max_output_tokens' });
 
   return toolCalls;
 }

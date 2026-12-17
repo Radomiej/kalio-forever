@@ -32,6 +32,7 @@ export class AnthropicStreamAccumulator {
   private inputTokens = 0;
   private outputTokens = 0;
   private sawUsage = false;
+  private malformedToolName: string | undefined;
 
   constructor(
     private readonly providerName: string,
@@ -39,7 +40,18 @@ export class AnthropicStreamAccumulator {
   ) {}
 
   get calls(): LLMToolCall[] {
+    if (this.malformedToolName !== undefined && !this.truncated) {
+      throw new LLMProviderError(
+        'LLM_BAD_TOOL_ARGS',
+        `[${this.providerName}] Tool call ${this.malformedToolName || 'unknown'} streamed malformed JSON arguments`,
+      );
+    }
     return this.toolCalls;
+  }
+
+  /** max_tokens cuts the last tool_use short; such a call is dropped, never run (docs/spec/llm-output-truncation.md). */
+  get truncated(): boolean {
+    return this.stopReason === 'max_tokens';
   }
 
   get usage(): AnthropicUsage | null {
@@ -127,10 +139,9 @@ export class AnthropicStreamAccumulator {
         const parsed: unknown = JSON.parse(state.argsRaw);
         args = asRecord(parsed) ?? {};
       } catch {
-        throw new LLMProviderError(
-          'LLM_BAD_TOOL_ARGS',
-          `[${this.providerName}] Tool call ${state.toolName || 'unknown'} streamed malformed JSON arguments`,
-        );
+        // stop_reason arrives after content_block_stop; `calls` decides between drop (max_tokens) and LLM_BAD_TOOL_ARGS.
+        this.malformedToolName ??= state.toolName ?? '';
+        return;
       }
     }
     this.toolCalls.push({ id: state.toolId ?? `toolu_${this.toolCalls.length}`, name: state.toolName ?? '', args });

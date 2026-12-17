@@ -90,16 +90,17 @@ export class AnthropicProvider implements ILLMProvider {
       throw new LLMProviderError('LLM_PROVIDER_DOWN', `[${PROVIDER_NAME}] Stream ended before message_stop`);
     }
 
+    const toolCalls = accumulator.calls;
     const usage = accumulator.usage;
     if (usage) {
       onChunk({ delta: '', done: false, sessionId, messageId, usage });
     }
     onChunk({ delta: '', done: true, sessionId, messageId });
 
-    const toolCalls = accumulator.calls;
     if (structuredOutput && toolCalls.length === 0) {
       this.deliverStructuredOutput(structuredRaw, accumulator.stopReason, structuredOutput, options);
     }
+    if (accumulator.truncated) options.onOutputTruncated?.({ providerReason: 'max_tokens' });
     this.logger.debug(`[${PROVIDER_NAME}] Streaming complete`, {
       stopReason: accumulator.stopReason,
       toolCallsCount: toolCalls.length,

@@ -11,16 +11,17 @@ import { RuntimeAuditLogger } from './runtime-audit-logger.service';
 import { HostDispatchReceiptService } from './host-dispatch-receipt.service';
 import { LLM_SOURCE } from './chat.tokens';
 import type { ILLMSource } from './interfaces/llm-source.interface';
-import type { ToolResult, WorkflowErrorCode } from '@kalio/types';
+import type { ToolResult } from '@kalio/types';
 import type { StreamContext } from './interfaces/stream-context.interface';
 import type { ContextManagedLLMMessage } from '../../common/utils/context-managed-llm-message.util';
 import { buildAuditRequestData, buildAuditResponseData } from './llm-turn-audit-data';
 import { TurnExecutionLane, hostReceiptIdentity } from './llm-turn-tool-execution';
 import { createRuntimeToolDispatcher, detachHostReceiptArgs } from './llm-turn-runtime-dispatch';
 export { serializeToolResultContent } from './llm-turn-tool-execution';
-import { buildEmptyNoToolRuntimeAuditEvent } from './llm-turn-runtime-audit.events';
+import { buildEmptyNoToolRuntimeAuditEvent, workflowErrorCodeFromThrown } from './llm-turn-runtime-audit.events';
 import { errorMessage, isStructuredOutputError, structuredOutputRepairMessage } from './llm-turn-structured-output.utils';
 import { ToolImageInputService } from './tool-image-input.service';
+import { OUTPUT_TRUNCATION_NUDGE, recordOutputTruncation } from './llm-turn-output-truncation';
 import {
   estimateTextTokens,
   type LLMAgentLoopRequest,
@@ -58,6 +59,8 @@ export class LLMTurnRuntimeService {
     let currentLimit = request.resumeState?.currentLimit ?? request.maxIterations;
     let emptyNoToolRetries = 0;
     let emptyNoToolRetriesExhausted = false;
+    let outputTruncations = 0;
+    let truncationNudge = false;
     let latestText = '';
     let latestStructuredOutput: unknown;
     let hasStructuredOutput = false;
@@ -91,6 +94,9 @@ export class LLMTurnRuntimeService {
       check?.();
 
       const lane = new TurnExecutionLane();
+      const nudgeThisIteration = truncationNudge;
+      truncationNudge = false;
+      let truncatedReason: string | undefined;
       const turnFailure = new AbortController();
       // Per generation: the active config is re-read for every request, so the label must be too.
       const attribution = await resolveResponseAttribution(request, this.llmSource);
@@ -183,7 +189,7 @@ export class LLMTurnRuntimeService {
         for await (const chunk of this.llmSource.stream({
           ...(check ? { assertExecutionCurrent: check } : {}),
           ...(toolsDisabled ? { toolsDisabled: true as const } : {}),
-          messages: messagesForAttempt,
+          messages: nudgeThisIteration ? [...messagesForAttempt, OUTPUT_TRUNCATION_NUDGE] : messagesForAttempt,
           tools: request.toolMetas,
            sessionId: request.sessionId,
            messageId,
@@ -210,6 +216,10 @@ export class LLMTurnRuntimeService {
           if (chunk.type === 'structured_output') {
             latestStructuredOutput = chunk.value;
             hasStructuredOutput = true;
+            continue;
+          }
+          if (chunk.type === 'output_truncated') {
+            truncatedReason = chunk.providerReason;
             continue;
           }
           if (chunk.type === 'usage') {
@@ -239,6 +249,7 @@ export class LLMTurnRuntimeService {
         ctx = { ...ctx, state };
         chunkCount = 0;
         usage = undefined;
+        truncatedReason = undefined;
         lastAuditUpdate = performance.now();
         hasStructuredOutput = structuredOutputBeforeAttempt.hasStructuredOutput;
         latestStructuredOutput = structuredOutputBeforeAttempt.latestStructuredOutput;
@@ -379,6 +390,22 @@ export class LLMTurnRuntimeService {
         },
       });
 
+      // T-20261217-40: an output-limit cut is never a final answer (docs/spec/llm-output-truncation.md).
+      if (truncatedReason !== undefined) {
+        const retry = state.toolCalls.length === 0;
+        if (retry) outputTruncations++;
+        await recordOutputTruncation({ runtimeAudit: this.runtimeAudit, logger: this.logger, request, iteration,
+          providerReason: truncatedReason, retryCount: outputTruncations, state }); // throws once retries are exhausted
+        truncationNudge = true;
+        if (retry) {
+          hasStructuredOutput = structuredOutputBeforeAttempt.hasStructuredOutput;
+          latestStructuredOutput = structuredOutputBeforeAttempt.latestStructuredOutput;
+          iteration--;
+          continue;
+        }
+      }
+      outputTruncations = 0;
+
       if (!request.abortSignal.aborted && state.toolCalls.length > 0) {
         emptyNoToolRetries = 0;
         for (const toolCall of state.toolCalls) {
@@ -470,24 +497,4 @@ export class LLMTurnRuntimeService {
     await this.audit.update(auditResponseId, patch);
   }
 
-}
-
-function workflowErrorCodeFromThrown(error: unknown): WorkflowErrorCode {
-  const code = typeof (error as { code?: unknown })?.code === 'string'
-    ? (error as { code: string }).code
-    : undefined;
-  switch (code) {
-    case 'LLM_AUTH':
-      return 'PROVIDER_UNAUTHORIZED';
-    case 'LLM_RATE_LIMIT':
-      return 'RATE_LIMITED';
-    case 'LLM_TIMEOUT':
-      return 'TIMEOUT';
-    case 'LLM_PROVIDER_DOWN':
-      return 'PROVIDER_UNAVAILABLE';
-    case 'LLM_BAD_STRUCTURED_OUTPUT':
-      return 'CONTRACT_VIOLATION';
-    default:
-      return 'UNKNOWN';
-  }
 }
