@@ -28,6 +28,13 @@ const tools: ToolMeta[] = [
     requiresConfirmation: true,
   },
   {
+    name: 'blender_render',
+    description: 'Run a model-written Blender script after Kalio confirmation.',
+    domain: 'image',
+    parameters: { type: 'object', properties: { name: { type: 'string' }, code: { type: 'string' } } },
+    requiresConfirmation: true,
+  },
+  {
     name: 'mcp_playwright_browser_click',
     description: 'Click a browser element through the authorized Kalio turn.',
     domain: 'mcp',
@@ -111,6 +118,8 @@ describe('KalioMcpBridgeService', () => {
 
     const listed = await client.listTools();
     expect(listed.tools.map((tool) => tool.name)).toEqual(['vfs_read']);
+    // blender_render (code execution) stays hidden without an explicit caller allow-list.
+    expect(listed.tools.map((tool) => tool.name)).not.toContain('blender_render');
     const result = await client.callTool({ name: 'vfs_read', arguments: { filePath: 'notes.txt' } });
     expect(result).toMatchObject({ content: [{ type: 'text' }] });
     const textContent = findTextContent(result.content);

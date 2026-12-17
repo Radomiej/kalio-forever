@@ -252,7 +252,7 @@ Narzędzia natywne są klasami NestJS dekorowanymi przez `@Tool()` albo `@Confir
 | Sub-agent | `run_subagent`, `spawn_subagent`, `message_subagent` | Delegacja do child sessions. |
 | CLI Agent | `run_cli_agent` | Uruchamianie zewnętrznych agentów kodujących. |
 | RA-App | `raapp_create`, `raapp_compile`, `run_raapp`, `list_raapps`, `raapp_get`, `raapp_edit`, `raapp_delete` | Mini-aplikacje, katalog, drafty, testowanie. |
-| Image | `image_generate`, `image_edit`, `image_view` | Obrazy w VFS sesji. |
+| Image | `image_generate`, `image_edit`, `image_view`, `blender_render` | Obrazy w VFS sesji. `blender_render` (zawsze z potwierdzeniem) uruchamia skrypt bpy w headless Blenderze i zapisuje `models/<name>.py` oraz `renders/<name>/` (siatka 2×2 `views.png`, 4 widoki, `model.glb`, `facts.json`); spec: `docs/spec/blender-render-tool.md`. |
 | Discovery | `list_tools`, `get_tool_details` | Samoopis narzędzi dla modelu. |
 | Search | `web_search` | Wyszukiwanie przez skonfigurowanego providera. |
 | Settings | `skill_*`, `persona_*` | Zarządzanie konfiguracją runtime. |
