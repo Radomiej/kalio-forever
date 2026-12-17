@@ -83,7 +83,7 @@ stateDiagram-v2
 ```
 
 - Every terminal state has a typed `reasonCode`; failed states additionally carry `errorCode` or `failure`.
-- Manual tool, RA-App, and budget approvals are durable unbounded waits. They end only through an explicit decision, a user/system stop, or typed workflow cancellation.
+- Manual tool, RA-App, and budget approvals are durable unbounded waits. They end only through an explicit decision, a user/system stop, typed workflow cancellation, or durable staleness (the run that asked is dead, missing or superseded by a newer user turn; never age). See `docs/spec/hitl-stale-approvals.md`.
 
 ```mermaid
 flowchart LR
@@ -227,7 +227,7 @@ classDiagram
 - A tool-executor timeout carries partial evidence to its configured continuation router, or fails the run when that route is unavailable. Only a later successful attempt can take the normal success edge.
 - Project terminal commands do not inherit the backend's `NODE_ENV`.
 
-- Manual HITL waits are durable and do not expire by timeout. They end only by approve, deny, explicit user/system stop, or workflow cancellation.
+- Manual HITL waits are durable and do not expire by timeout. They end only by approve, deny, explicit user/system stop, workflow cancellation, or durable staleness. A stale `tool_confirmation` row is closed at bootstrap, new user-turn admission, Stop or approve, and approving it never resumes the dead turn (`replay_stale`). Protected goal-launch rows are reported only.
 - Tool confirmation state and its typed continuation cursor must survive backend process restart. Approval uses CAS before dispatch, commits one durable tool result, and resumes the same turn and iteration budget; denial uses CAS and cannot leave an orphaned pending request.
 - Chat and subagent continuations share the typed cursor contract, but a chat journal `runId` must not be fabricated for subagent runtime. Runtime-specific journal behavior is selected from `runtimeKind`.
 - A resumed child turn is not sufficient proof that its parent workflow resumed. Parent orchestration must persist an explicit wait id and graph continuation cursor; after restart it must continue from the waiting node exactly once rather than recreate the child or restart root nodes.

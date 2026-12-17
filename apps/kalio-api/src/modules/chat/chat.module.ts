@@ -40,6 +40,7 @@ import { ToolImageInputService } from './tool-image-input.service';
 import { SubagentRuntimeService } from './subagent-runtime.service';
 import { SubagentResultReplayService } from './subagent-result-replay.service';
 import { ChildExecutionContinuationService } from './child-execution-continuation.service';
+import { StaleApprovalReconciler } from './stale-approval-reconciler';
 import { ToolPolicyService } from './tool-policy.service';
 import { ChatTestSupportService } from './chat-test-support.service';
 import { RunJournalService } from './run-journal.service';
@@ -148,6 +149,7 @@ import {
     SubagentRuntimeService,
     SubagentResultReplayService,
     ChildExecutionContinuationService,
+    StaleApprovalReconciler,
 
     // CHUNK_HANDLERS: ordered array injected into StreamProcessorService
     {

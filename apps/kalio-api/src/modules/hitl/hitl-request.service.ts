@@ -7,9 +7,16 @@ import { hitlRequests, type HitlRequestRow } from '../../database/schema';
 import { isProtectedGoalRequest } from '../../common/goal-launch-request-family';
 import { commitOrdinaryContinuationCancellationBatch, type OrdinaryCancellationBatchInput,
   type OrdinaryCancellationResult } from '../../database/ordinary-continuation-cancellation';
+import type { ApprovalStaleCode } from '../../database/hitl-approval-staleness';
+import { classifyRow, filterLivePendingRows, settleClosedRow, sweepStalePendingApprovals, writeStaleClose,
+  type StaleApprovalSweepInput, type StaleApprovalSweepResult } from '../../database/hitl-approval-stale-sweep';
 
 export type HitlRequestKind = 'tool_confirmation' | 'raapp_native' | 'tool_budget';
 export type HitlRequestResolution = 'approved' | 'denied' | 'cancelled' | 'expired';
+export type ApproveIfLiveResult =
+  | { status: 'approved'; row: HitlRequestRow }
+  | { status: 'stale'; staleCode: ApprovalStaleCode }
+  | { status: 'not_approved' };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -66,19 +73,70 @@ export class HitlRequestService {
     return this.getRequired(id);
   }
 
+  /** Raw pending rows, stale ones included: Stop must see every row it has to cancel. */
   async listPending(sessionId: string): Promise<HitlRequestRow[]> {
-    return this.listPendingForSessions([sessionId]);
+    return this.listRawPending([sessionId]);
   }
 
-  async listPendingForSessions(sessionIds: readonly string[]): Promise<HitlRequestRow[]> {
+  /** Pending rows without stale ones (T-27 read filter; never writes). */
+  async listPendingForSessions(sessionIds: readonly string[], liveWaiterIds: ReadonlySet<string> = new Set()): Promise<HitlRequestRow[]> {
+    return filterLivePendingRows(this.drizzle.db, await this.listRawPending(sessionIds), liveWaiterIds);
+  }
+
+  private async listRawPending(sessionIds: readonly string[]): Promise<HitlRequestRow[]> {
     const ids = [...new Set(sessionIds)].filter(Boolean).slice(0, 500);
     if (ids.length === 0) return [];
     return this.drizzle.db.select().from(hitlRequests)
       .where(and(inArray(hitlRequests.sessionId, ids), eq(hitlRequests.status, 'pending')));
   }
 
-  async listPendingToolConfirmations(sessionId: string): Promise<ToolConfirmationRequest[]> {
-    const requests = await this.listPending(sessionId);
+  /** Closes stale pending approvals at a defined point (bootstrap, admission, Stop); see hitl-stale-approvals.md §5. */
+  reconcileStalePendingApprovals(input: StaleApprovalSweepInput): StaleApprovalSweepResult {
+    return sweepStalePendingApprovals(this.drizzle.db, input);
+  }
+
+  /**
+   * Approve without a live waiter (§6): classification and the approved CAS share one immediate
+   * transaction, so a stale row is closed instead of resumed. `resumable: false` means the caller
+   * has no way to resume the row; it is then closed as `unresumable` unless it is protected.
+   */
+  async approveIfLive(input: { id: string; revision: number; sessionId: string; liveWaiterIds: ReadonlySet<string>;
+    resumable: boolean; outcome?: Record<string, unknown> }): Promise<ApproveIfLiveResult> {
+    return this.approveIfLiveSync(input);
+  }
+
+  private approveIfLiveSync(input: Parameters<HitlRequestService['approveIfLive']>[0]): ApproveIfLiveResult {
+    return this.drizzle.db.transaction((tx): ApproveIfLiveResult => {
+      const row = tx.select().from(hitlRequests).where(eq(hitlRequests.id, input.id)).get();
+      if (!row || row.sessionId !== input.sessionId || row.status !== 'pending' || row.revision !== input.revision) return { status: 'not_approved' };
+      const verdict = classifyRow(tx, row, 'approve', input.liveWaiterIds, input.resumable);
+      const now = new Date();
+      if (verdict.kind === 'stale') {
+        if (!writeStaleClose(tx, row, verdict.code, verdict.status, now)) return { status: 'not_approved' };
+        settleClosedRow(tx, row, now, new Set());
+        return { status: 'stale', staleCode: verdict.code };
+      }
+      if (verdict.kind !== 'live' || hasHostRequirement(row)) return { status: 'not_approved' };
+      const changed = tx.update(hitlRequests).set({ status: 'approved', outcome: input.outcome ?? null,
+        revision: sql`${hitlRequests.revision} + 1`, updatedAt: now, resolvedAt: now,
+      }).where(and(eq(hitlRequests.id, row.id), eq(hitlRequests.status, 'pending'), eq(hitlRequests.revision, row.revision))).run();
+      if (changed.changes !== 1) return { status: 'not_approved' };
+      const approved = tx.select().from(hitlRequests).where(eq(hitlRequests.id, row.id)).get();
+      return approved ? { status: 'approved', row: approved } : { status: 'not_approved' };
+    }, { behavior: 'immediate' });
+  }
+
+  /** Lost-race readback (§6): was this row closed by the staleness rule? */
+  async readStaleCode(id: string, sessionId: string): Promise<ApprovalStaleCode | null> {
+    const row = await this.getById(id);
+    const outcome = row?.outcome;
+    return row && row.sessionId === sessionId && (row.status === 'expired' || row.status === 'cancelled')
+      && isRecord(outcome) && outcome['reason'] === 'stale' && typeof outcome['staleCode'] === 'string'
+      ? outcome['staleCode'] as ApprovalStaleCode : null;
+  }
+
+  async listPendingToolConfirmations(sessionId: string, liveWaiterIds: ReadonlySet<string> = new Set()): Promise<ToolConfirmationRequest[]> {
+    const requests = filterLivePendingRows(this.drizzle.db, await this.listPending(sessionId), liveWaiterIds);
     return requests.flatMap((request) => {
       // Goal approval has a separate protected projection. Keep raw listPending
       // unchanged so preparing/malformed requests remain cancellable by Stop.
@@ -123,7 +181,12 @@ export class HitlRequestService {
     return result.changes === 1;
   }
 
-  async claimApprovedContinuation(id: string, revision: number): Promise<HitlRequestRow | null> {
+  /**
+   * `requireLive` (resumed continuations without a waiter, J3): re-check liveness in the claim
+   * transaction and fail closed: a stale approved row becomes `expired` and nothing is claimed.
+   */
+  async claimApprovedContinuation(id: string, revision: number, options?: { requireLive?: boolean }): Promise<HitlRequestRow | null> {
+    if (options?.requireLive) return this.claimLiveApprovedContinuation(id, revision);
     const request = await this.getById(id);
     if (
       !request
@@ -148,6 +211,27 @@ export class HitlRequestService {
       sql`json_type(${hitlRequests.continuation}, '$.hostConfirmationRequirement') IS NULL`,
     )).run();
     return result.changes === 1 ? this.getRequired(id) : null;
+  }
+
+  private claimLiveApprovedContinuation(id: string, revision: number): HitlRequestRow | null {
+    return this.drizzle.db.transaction((tx): HitlRequestRow | null => {
+      const request = tx.select().from(hitlRequests).where(eq(hitlRequests.id, id)).get();
+      if (!request || hasHostRequirement(request) || request.status !== 'approved' || request.revision !== revision
+        || !isRecord(request.continuation) || request.continuation['executionState'] !== 'pending') return null;
+      const now = new Date();
+      // Judge the approved row as if still pending: same rules as an approve without a waiter.
+      const verdict = classifyRow(tx, { ...request, status: 'pending' }, 'approve', new Set(), true);
+      if (verdict.kind === 'stale') {
+        if (writeStaleClose(tx, request, verdict.code, 'expired', now, 'approved')) settleClosedRow(tx, request, now, new Set());
+        return null;
+      }
+      const result = tx.update(hitlRequests).set({
+        continuation: { ...request.continuation, executionState: 'claimed' },
+        revision: sql`${hitlRequests.revision} + 1`, updatedAt: now,
+      }).where(and(eq(hitlRequests.id, id), eq(hitlRequests.status, 'approved'), eq(hitlRequests.revision, revision),
+        sql`json_type(${hitlRequests.continuation}, '$.hostConfirmationRequirement') IS NULL`)).run();
+      return result.changes === 1 ? tx.select().from(hitlRequests).where(eq(hitlRequests.id, id)).get() ?? null : null;
+    }, { behavior: 'immediate' });
   }
 
   async markContinuationToolResult(

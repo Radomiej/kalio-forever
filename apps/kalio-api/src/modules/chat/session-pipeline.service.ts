@@ -6,6 +6,7 @@ import type { EmitFn } from './interfaces/stream-context.interface';
 import { PerKeyMutex } from './per-key-mutex';
 import { SessionProfileAdmissionService } from './session-profile-admission.service';
 import { RunJournalService } from './run-journal.service';
+import { StaleApprovalReconciler } from './stale-approval-reconciler';
 import { ActiveSessionRegistry } from './active-session-registry.service';
 import { SessionExecutionAdmission, type SessionExecutionReservation, type SessionStopLease } from './session-execution-admission';
 import {
@@ -41,6 +42,7 @@ export class SessionPipelineService {
     @Optional() @Inject(RunJournalService) private readonly runJournal: RunJournalService | undefined,
     @Optional() @Inject(ActiveSessionRegistry) private readonly activeSessionRegistry: ActiveSessionRegistry | undefined,
     private readonly profileAdmission: SessionProfileAdmissionService,
+    @Optional() @Inject(StaleApprovalReconciler) private readonly staleApprovals?: StaleApprovalReconciler,
   ) {
     this.chat.setContinuationAdmission?.({
       capture: () => this.active.capture(),
@@ -464,6 +466,9 @@ export class SessionPipelineService {
         return;
       }
 
+      // T-27: a new user turn supersedes older approvals; commit that before its first LLM call (J7).
+      await this.staleApprovals?.reconcileSession(sid, { mode: 'runtime', heldTurnIds: new Set([current.turnId]), emit: current.emit })
+        .catch((error: unknown) => this.logger.error(`Stale approval sweep failed for session ${sid}: ${error instanceof Error ? error.message : String(error)}`));
       const executionPromise = this.chat
         .handleTurn(
           sid,

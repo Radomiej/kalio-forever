@@ -1,5 +1,7 @@
 import Database from 'better-sqlite3';
 import { drizzle } from 'drizzle-orm/better-sqlite3';
+import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
+import { resolve } from 'node:path';
 import { describe, expect, it, afterEach } from 'vitest';
 import { DrizzleService } from '../../database/drizzle.service';
 import * as schema from '../../database/schema';
@@ -7,6 +9,7 @@ import { HitlRequestService } from './hitl-request.service';
 import type { ToolConfirmationRequest } from '@kalio/types';
 import { persistToolConfirmation } from '../chat/tool-confirmation.persistence';
 import { TurnState } from '../chat/turn-state';
+import { RunJournalService } from '../chat/run-journal.service';
 
 const databases: Database.Database[] = [];
 afterEach(() => { for (const database of databases.splice(0)) database.close(); });
@@ -321,5 +324,95 @@ describe('HitlRequestService', () => {
     const [request] = await service.listPendingToolConfirmations('s1');
     expect(request).not.toHaveProperty('promptMessageId');
     expect(request).not.toHaveProperty('turnId');
+  });
+});
+
+describe('T-27 stale pending approvals (migrated SQLite)', () => {
+  function migratedFixture() {
+    const sqlite = new Database(':memory:');
+    databases.push(sqlite);
+    const db = drizzle(sqlite, { schema });
+    migrate(db, { migrationsFolder: resolve(__dirname, '../../database/migrations') });
+    sqlite.exec(`INSERT INTO personas(id,name,model,created_at,updated_at) VALUES ('persona','test','mock',1,1);
+      INSERT INTO sessions(id,persona_id,created_at,updated_at) VALUES ('s','persona',1,1);`);
+    const drizzleService = Object.assign(Object.create(DrizzleService.prototype) as DrizzleService, { db });
+    const service = new HitlRequestService(drizzleService);
+    const journal = new RunJournalService(drizzleService);
+    const seed = async (id: string, turnId: string, status: 'waiting_for_human' | 'completed' = 'waiting_for_human') => {
+      const run = await journal.startRun({ sessionId: 's', turnId });
+      await journal.checkpoint(run.id, { status });
+      await service.create({ id, kind: 'tool_confirmation', sessionId: 's', runId: run.id, turnId, toolCallId: `call-${id}`,
+        payload: { toolName: 'image_generate', args: { prompt: 'x' } },
+        continuation: { version: 1, kind: 'approved_tool_then_resume_turn', executionState: 'pending', runtimeKind: 'chat',
+          runId: run.id, sessionId: 's', turnId, promptMessageId: 'prompt', iteration: 1, currentLimit: 8 } });
+      return run;
+    };
+    return { sqlite, service, journal, seed };
+  }
+  const approve = (service: HitlRequestService, id: string, liveWaiterIds = new Set<string>()) =>
+    service.approveIfLive({ id, revision: 1, sessionId: 's', liveWaiterIds, resumable: true });
+
+  it('E1: listPendingToolConfirmations hides a row whose run is completed', async () => {
+    const f = migratedFixture();
+    await f.seed('dead', 'old', 'completed');
+    await f.seed('live', 'current');
+    expect((await f.service.listPendingToolConfirmations('s')).map(request => request.requestId)).toEqual(['live']);
+    expect((await f.service.listPendingForSessions(['s'])).map(row => row.id)).toEqual(['live']);
+    expect((await f.service.listPending('s')).map(row => row.id)).toEqual(['dead', 'live']);
+    expect((await f.service.getById('dead'))?.status).toBe('pending');
+  });
+
+  it('J5: a row with a live waiter is never hidden', async () => {
+    const f = migratedFixture();
+    await f.seed('dead', 'old', 'completed');
+    expect((await f.service.listPendingToolConfirmations('s', new Set(['dead']))).map(request => request.requestId)).toEqual(['dead']);
+  });
+
+  it('approveIfLive closes a stale row instead of approving it', async () => {
+    const f = migratedFixture();
+    const old = await f.seed('stale', 'old');
+    await f.journal.startRun({ sessionId: 's', turnId: 'new' });
+    expect(await approve(f.service, 'stale')).toEqual({ status: 'stale', staleCode: 'turn_superseded' });
+    expect(await f.service.getById('stale')).toMatchObject({ status: 'expired', revision: 2,
+      outcome: { reason: 'stale', staleCode: 'turn_superseded' } });
+    expect(f.sqlite.prepare('SELECT status,error_code FROM chat_runs WHERE id=?').get(old.id))
+      .toEqual({ status: 'interrupted', error_code: 'APPROVAL_STALE' });
+    expect(await f.service.readStaleCode('stale', 's')).toBe('turn_superseded');
+  });
+
+  it('approveIfLive approves a live row, including under interrupted_needs_retry', async () => {
+    const f = migratedFixture();
+    const run = await f.seed('live', 'turn');
+    await f.journal.checkpoint(run.id, { status: 'interrupted_needs_retry' });
+    expect(await approve(f.service, 'live')).toMatchObject({ status: 'approved', row: { status: 'approved', revision: 2 } });
+  });
+
+  it('race: a sweep first makes the later approve lose with a stale code', async () => {
+    const f = migratedFixture();
+    await f.seed('stale', 'old');
+    await f.journal.startRun({ sessionId: 's', turnId: 'new' });
+    expect(f.service.reconcileStalePendingApprovals({ mode: 'runtime', sessionId: 's' }).closed).toHaveLength(1);
+    expect(await approve(f.service, 'stale')).toEqual({ status: 'not_approved' });
+    expect(await f.service.readStaleCode('stale', 's')).toBe('turn_superseded');
+  });
+
+  it('J3: approve, admit a new turn, then claim fails closed and expires the row', async () => {
+    const f = migratedFixture();
+    const old = await f.seed('approval', 'old');
+    const approved = await approve(f.service, 'approval');
+    expect(approved.status).toBe('approved');
+    await f.journal.startRun({ sessionId: 's', turnId: 'new' });
+    expect(await f.service.claimApprovedContinuation('approval', 2, { requireLive: true })).toBeNull();
+    expect(await f.service.getById('approval')).toMatchObject({ status: 'expired', revision: 3,
+      outcome: { reason: 'stale', staleCode: 'turn_superseded' }, continuation: { executionState: 'pending' } });
+    expect(f.sqlite.prepare('SELECT status FROM chat_runs WHERE id=?').get(old.id)).toEqual({ status: 'interrupted' });
+  });
+
+  it('J3: a live approved row is still claimed', async () => {
+    const f = migratedFixture();
+    await f.seed('approval', 'turn');
+    await approve(f.service, 'approval');
+    expect(await f.service.claimApprovedContinuation('approval', 2, { requireLive: true }))
+      .toMatchObject({ status: 'approved', continuation: { executionState: 'claimed' } });
   });
 });

@@ -3,6 +3,7 @@ import { types } from 'node:util';
 import { and, eq, inArray, or, sql } from 'drizzle-orm';
 import type { ChatRunStatus } from '@kalio/types';
 import { isProtectedGoalRequest } from '../common/goal-launch-request-family';
+import { classifyRow } from './hitl-approval-stale-sweep';
 import { chatRuns, hitlRequests, messages, type ChatRunRow, type HitlRequestRow } from './schema';
 import type { KalioDrizzleDatabase } from './sqlite-runtime';
 
@@ -91,8 +92,12 @@ export function commitOrdinaryContinuationCancellationBatch(db: OrdinaryCancella
     return db.transaction(tx => {
       const pendingScope = and(eq(hitlRequests.sessionId, selected.sessionId), eq(hitlRequests.kind, 'tool_confirmation'),
         eq(hitlRequests.status, 'pending'));
-      const pending = tx.select().from(hitlRequests).where(pendingScope).all();
       const selectors = new Map(selected.requests.map(request => [request.requestId, request]));
+      // T-27 Q1 (report only): an unselected protected goal row whose run is dead stays pending
+      // and no longer blocks Stop; every other pending row must still be selected.
+      const tolerated = (row: HitlRequestRow) => !selectors.has(row.id) && isProtectedGoalRequest(row)
+        && classifyRow(tx, row, 'stop', new Set()).kind === 'protected_stale';
+      const pending = tx.select().from(hitlRequests).where(pendingScope).all().filter(row => !tolerated(row));
       if (pending.length !== selectors.size || pending.some(row => !selectors.has(row.id) || isProtectedGoalRequest(row))) reject();
       // Same durable admission-order predicate as journal recovery; heartbeats are not admission.
       const currentAdmission = sql`NOT EXISTS (
@@ -188,7 +193,7 @@ export function commitOrdinaryContinuationCancellationBatch(db: OrdinaryCancella
             || message.thinking !== null || message.toolCalls !== null || message.attachments !== null) throw new Error('readback');
         }
       }
-      if (tx.select({ id: hitlRequests.id }).from(hitlRequests).where(pendingScope).get()) reject();
+      if (tx.select().from(hitlRequests).where(pendingScope).all().some(row => !tolerated(row))) reject();
       return 'committed';
     }, { behavior: 'immediate' });
   } catch {

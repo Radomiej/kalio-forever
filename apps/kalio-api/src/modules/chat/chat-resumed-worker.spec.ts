@@ -286,9 +286,10 @@ describe('restored HITL shared admission (isolated SQLite)', () => {
   it('retires approval committed across Stop without executing or leaving its cursor replayable', async () => {
     const f = await fixture();
     const approving = barrier<void>();
-    vi.spyOn(f.requests, 'resolve').mockImplementation(async (...args) => {
-      if (args[2] === 'approved') await approving.promise;
-      return HitlRequestService.prototype.resolve.apply(f.requests, args);
+    // T-27: the no-waiter approve CAS is approveIfLive (classification + CAS in one transaction).
+    vi.spyOn(f.requests, 'approveIfLive').mockImplementation(async (...args) => {
+      await approving.promise;
+      return HitlRequestService.prototype.approveIfLive.apply(f.requests, args);
     });
     const approval = f.approve();
     await flush();
@@ -448,5 +449,57 @@ describe('restored HITL shared admission (isolated SQLite)', () => {
     expect(f.manager.persistUserMessage).not.toHaveBeenCalled();
     expect(f.loop.runAgentLoop).not.toHaveBeenCalled();
     expect(f.journal.interrupt).toHaveBeenCalledWith('new-run', expect.any(String));
+  });
+});
+
+describe('T-27 approving a stale row (isolated SQLite)', () => {
+  const notFound = { resolveConfirmation: vi.fn().mockResolvedValue('not_found') };
+  const confirm = (f: Awaited<ReturnType<typeof fixture>>) => resolveToolConfirmation({
+    payload: { requestId: 'approval', sessionId: 'session', approved: true } as never,
+    toolDispatch: notFound as never, chatService: f.chat, emit: f.emit,
+  });
+  const staleInvalidation = ['tool:confirmation_invalidated', { requestId: 'approval', sessionId: 'session', reason: 'replay_stale',
+    message: 'This approval belongs to a run that is no longer waiting, so nothing was run. Start a new message to try again.' }];
+
+  it('E3: approving a superseded row emits replay_stale and never dispatches or resumes the turn', async () => {
+    const f = await fixture();
+    await f.durableJournal.startRun({ sessionId: 'session', turnId: 'newer-user-turn' });
+    await confirm(f);
+    expect(f.dispatch.dispatchApproved).not.toHaveBeenCalled();
+    expect(f.loop.runAgentLoop).not.toHaveBeenCalled();
+    expect(f.emit.mock.calls).toEqual([staleInvalidation]);
+    expect(await f.requests.getById('approval')).toMatchObject({ status: 'expired', outcome: { reason: 'stale', staleCode: 'turn_superseded' } });
+    expect(f.sqlite.prepare("SELECT status,error_code FROM chat_runs WHERE id='original-run'").get())
+      .toEqual({ status: 'interrupted', error_code: 'APPROVAL_STALE' });
+  });
+
+  it('E7: a codex native row without its waiter is invalidated instead of ignored', async () => {
+    const f = await fixture();
+    f.sqlite.prepare("UPDATE hitl_requests SET continuation=? WHERE id='approval'")
+      .run(JSON.stringify({ version: 1, kind: 'codex_native_approval', executionState: 'pending' }));
+    await confirm(f);
+    expect(f.emit.mock.calls).toEqual([staleInvalidation]);
+    expect(await f.requests.getById('approval')).toMatchObject({ status: 'expired', outcome: { reason: 'stale', staleCode: 'unresumable' } });
+  });
+
+  it('J3: a new turn admitted between approve and claim makes the claim fail closed; no tool runs', async () => {
+    const f = await fixture();
+    vi.spyOn(f.requests, 'approveIfLive').mockImplementation(async (...args) => {
+      const result = await HitlRequestService.prototype.approveIfLive.apply(f.requests, args);
+      await f.durableJournal.startRun({ sessionId: 'session', turnId: 'newer-user-turn' });
+      return result;
+    });
+    await confirm(f);
+    expect(f.dispatch.dispatchApproved).not.toHaveBeenCalled();
+    expect(f.loop.runAgentLoop).not.toHaveBeenCalled();
+    expect(f.emit.mock.calls).toEqual([staleInvalidation]);
+    expect(await f.requests.getById('approval')).toMatchObject({ status: 'expired', continuation: { executionState: 'pending' } });
+  });
+
+  it('keeps a live row approvable and resumes it as before', async () => {
+    const f = await fixture();
+    await confirm(f);
+    expect(f.dispatch.dispatchApproved).toHaveBeenCalledTimes(1);
+    expect(f.loop.runAgentLoop).toHaveBeenCalledTimes(1);
   });
 });

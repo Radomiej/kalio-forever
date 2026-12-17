@@ -35,6 +35,7 @@ import {
 import { normalizeClientMessageId, readExecutionCwd, runCheckpoint } from './chat-input.helpers';
 import type { SessionContinuationAdmission } from './session-execution-admission';
 import { readApprovedContinuation, runApprovedToolContinuation } from './chat-resumed-worker';
+import { StaleApprovalReconciler } from './stale-approval-reconciler';
 
 /** Socket-facing orchestrator; persists drafts and delegates the journalled LLM loop. */
 @Injectable()
@@ -58,6 +59,7 @@ export class ChatService {
     @Optional() private readonly executionProfiles?: ExecutionProfileService,
     @Optional() private readonly nativeApprovals?: NativeApprovalService,
     @Optional() private readonly nativeApprovalPolicy?: NativeApprovalPolicyService,
+    @Optional() private readonly staleApprovals?: StaleApprovalReconciler,
   ) {}
 
   async approveAndResumeTool(
@@ -74,11 +76,24 @@ export class ChatService {
     const pending = await this.hitlRequests.getById(requestId);
     if (!pending || pending.sessionId !== sessionId || pending.status !== 'pending') return false;
     const continuation = readApprovedContinuation({ ...pending, status: 'approved' });
-    if (!continuation) return false;
+    // T-27 §6: classification and the approved CAS share one transaction; a stale or
+    // unresumable row is closed there (the caller then sees its stale code), never resumed.
+    const approveIfLive = (resumable: boolean) => this.hitlRequests!.approveIfLive({ id: pending.id, revision: pending.revision,
+      sessionId, resumable, liveWaiterIds: this.staleApprovals?.liveWaiterIds(sessionId) ?? new Set(),
+      ...(message ? { outcome: { message } } : {}) });
+    if (!continuation) {
+      await approveIfLive(false);
+      return false;
+    }
     return this.resumeContinuation(continuation, emit, version, async () => {
-      const approved = await this.hitlRequests!.resolve(pending.id, pending.revision, 'approved', message ? { message } : undefined);
-      return approved ? this.hitlRequests!.getById(requestId) : null;
+      const result = await approveIfLive(true);
+      return result.status === 'approved' ? result.row : null;
     });
+  }
+
+  /** Non-null when the row was closed by the staleness rule (T-27); used after a failed approve. */
+  async getStaleApprovalCode(requestId: string, sessionId: string): Promise<string | null> {
+    return this.hitlRequests ? this.hitlRequests.readStaleCode(requestId, sessionId) : null;
   }
 
   async cancelPendingTool(requestId: string, sessionId: string, message?: string): Promise<boolean> {
@@ -108,7 +123,11 @@ export class ChatService {
   /** Called after worker cleanup, while the pipeline still fences new admission. */
   async cancelPendingContinuations(sessionId: string): Promise<void> {
     if (!this.hitlRequests) throw new Error('ORDINARY_CANCELLATION_UNAVAILABLE');
-    const pending = (await this.hitlRequests.listPending(sessionId)).filter(request => request.kind === 'tool_confirmation');
+    // T-27: close rows whose run is dead first, so the batch sees only rows it can cancel (E9).
+    const swept = await this.staleApprovals?.reconcileSession(sessionId, { mode: 'stop' });
+    const reportedOnly = new Set(swept?.protectedStale.map(row => row.requestId));
+    const pending = (await this.hitlRequests.listPending(sessionId))
+      .filter(request => request.kind === 'tool_confirmation' && !reportedOnly.has(request.id));
     const requests: OrdinaryCancellationBatchInput['requests'][number][] = [];
     const runs = new Map<string, OrdinaryCancellationBatchInput['requests'][number]['expectedRun']>();
     for (const request of pending) {

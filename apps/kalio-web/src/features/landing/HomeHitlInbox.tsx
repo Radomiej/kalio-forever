@@ -6,6 +6,7 @@ import { useSessionStore } from '../../store/sessionStore';
 import type { PendingRaAppApprovalItem } from '../../store/agentRuntimeRaAppApprovals';
 import { eventBus } from '../../services/eventBus';
 import { HomeHitlToolCard } from './HomeHitlToolCard';
+import { HomeStaleApprovalNotices } from './HomeHitlInbox.staleNotices';
 
 interface HomeHitlInboxProps {
   onOpenSession: (sessionId: string) => void;
@@ -113,6 +114,7 @@ export function HomeHitlInbox({
         </div>
       </div>
 
+      <HomeStaleApprovalNotices />
       {pendingActionCount === 0 ? (
         <div className="px-1 py-2 text-sm text-base-content/50" data-testid="home-hitl-empty">
           Nothing to do. Waiting for agents that need your approval.

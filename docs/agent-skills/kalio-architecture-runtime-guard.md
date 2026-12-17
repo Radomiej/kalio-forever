@@ -27,7 +27,7 @@ Treat Kalio architecture and appflow changes as runtime-contract work, not local
 - Treat Socket.IO recovery as best-effort only. Reconnect must still re-identify watched sessions and rebuild state from backend snapshots.
 - `chat:stop` is not complete until the active root and descendants are drained and a terminal runtime snapshot lands. Do not rely on fire-and-forget stop semantics.
 - `chat:stop` must stop active `ArchitectureRuntime` runs through `ARCHITECTURE_RUNTIME_STOP` / `ArchitectureRuntimeStopPort` for the root session and descendant session tree before terminal snapshots are trusted.
-- Manual HITL approvals are durable waits, not timed failures. Tool and RA-App approvals may end only by approve, deny, user/system stop, or explicit workflow cancellation.
+- Manual HITL approvals are durable waits, not timed failures. Tool and RA-App approvals may end only by approve, deny, user/system stop, explicit workflow cancellation, or durable staleness from run/turn/session state (never age; `docs/spec/hitl-stale-approvals.md`).
 - RA-App approvals must be projected into Need Attention from the backend durable pending snapshot; parsing active transcript messages is only a fallback for already loaded sessions.
 - Global RA-App approve/deny actions must identify/watch the owning session before emitting socket events, because backend approval handling enforces socket session ownership.
 - RA-App inline pending overlays must settle only from typed approval resolution (`raapp:native_result`, approval id, session id) or refreshed durable state, never from display text.
