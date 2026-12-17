@@ -321,6 +321,8 @@ flowchart TD
   - render queue: the tool's own cap of 4 waiting calls, unchanged; body and head can queue at the same time;
   - steps: a round is lead/assembler + parallel + body + head + outfit + assembler + judge ≈ 7 steps, so `maxArchitectureSteps = 24` (3 rounds) and `maxArchitectureNodeVisits = 3`;
   - money: a **stage cap of $3** (driver `--run-budget 3`) stops the run with `POST /:id/stop` once its own spend passes $3, besides the shared $9.5 abort.
+  - as built (D-38): the user raised the live budget to about $14; the shared abort is now $13.8 and the elf run uses `--run-budget 3.5 --budget 13.5`. Render approvals are counted per branch session and judge visit (`approvalKey(sessionId, visitIndex)`), so parallel specialists each get 3.
+  - as built: the lead slot type is `participant` (`planner` is not a valid slot type); driver flag `--schema character`, schema and personas in `scripts/blender-harness/character-schema.mjs`.
 - **Reference:** `references/elf-character.png|.txt` (gpt-image-2, front view, T-pose, large pointed ears, tunic, belt, bag).
 - **Acceptance:** a run reaches the judge with an assembled character; hard checks: the three prefixes are present in `facts.objects` and the run stays within $3; renders, verdicts, cost and a comparison image in the report; known gaps listed honestly. A single-agent baseline on the same reference is optional and runs only if budget remains.
 

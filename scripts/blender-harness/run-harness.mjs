@@ -4,13 +4,15 @@
 //
 // Usage:
 //   node scripts/blender-harness/run-harness.mjs --modeler anthropic:claude-haiku-4-5 --judge openai:gpt-5.4-mini \
-//     --objects stool,rocket [--budget 8] [--timeout-min 20]
+//     --objects stool,rocket [--budget 8] [--timeout-min 20] [--run-budget 3] [--schema object|character]
+//   --schema character runs the specialist team of spec §12 on --objects elf-character.
 import { createRequire } from 'node:module';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { assertQaStack, decideConfirmation } from './approval-policy.mjs';
+import { approvalKey, assertQaStack, decideConfirmation } from './approval-policy.mjs';
 import { harnessSchema, JUDGE_TOOLS, MODELER_TOOLS } from './harness-schema.mjs';
+import { characterPersonas, characterSchema, CHARACTER_LIMITS } from './character-schema.mjs';
 import { JUDGE_PROMPT, MODELER_PROMPT, taskPrompt } from './prompts.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -29,16 +31,18 @@ const PRICES = {
   'gpt-6-luna': [1, 5],
   'gpt-6.2-sol': [2, 10],
 };
-const RUN_ABORT_USD = 9.5;
+// Hard abort on the shared ledger: the user raised the live budget from ~$10 to ~$14 (D-38, 2026-12-17).
+const RUN_ABORT_USD = 13.8;
 
 function args() {
-  const out = { budget: 8, timeoutMin: 20, objects: ['stool'] };
+  const out = { budget: 8, timeoutMin: 20, objects: ['stool'], schema: 'object', runBudget: Infinity };
   const argv = process.argv.slice(2);
   for (let i = 0; i < argv.length; i += 2) {
     const [key, value] = [argv[i].replace(/^--/, ''), argv[i + 1]];
     if (key === 'objects') out.objects = value.split(',');
     else if (key === 'budget') out.budget = Number(value);
     else if (key === 'timeout-min') out.timeoutMin = Number(value);
+    else if (key === 'run-budget') out.runBudget = Number(value);
     else out[key] = value;
   }
   for (const role of ['modeler', 'judge']) {
@@ -115,7 +119,7 @@ function readLedger() {
 
 /** Approves blender_render confirmations of this run only; everything else is left pending and reported. */
 function watchConfirmations(origin, run, log) {
-  const state = { sessionIds: new Set([run.rootSessionId, ...Object.values(run.branchSessionIds ?? {})]), visitIndex: 0, approvalsByVisit: new Map() };
+  const state = { sessionIds: new Set([run.rootSessionId, ...Object.values(run.branchSessionIds ?? {})]), visitIndex: 0, approvals: new Map() };
   const seen = new Set();
   const pending = [];
   const socket = io(origin, { transports: ['websocket'] });
@@ -127,7 +131,8 @@ function watchConfirmations(origin, run, log) {
     const decision = decideConfirmation({ type: 'tool_confirmation', ...request }, state);
     log(`confirmation ${request.toolName} in ${request.sessionId}: ${decision.action}`);
     if (decision.action === 'approve') {
-      state.approvalsByVisit.set(state.visitIndex, (state.approvalsByVisit.get(state.visitIndex) ?? 0) + 1);
+      const key = approvalKey(request.sessionId, state.visitIndex);
+      state.approvals.set(key, (state.approvals.get(key) ?? 0) + 1);
       socket.emit('tool:confirm', { requestId: request.requestId, sessionId: request.sessionId });
     } else if (decision.action === 'deny') {
       socket.emit('tool:cancel', { requestId: request.requestId, sessionId: request.sessionId, message: decision.message });
@@ -143,13 +148,17 @@ async function runOne(origin, opts, personas, profiles, object, spentBefore) {
   const staging = await api(origin, 'POST', '/sessions', { personaId: personas.judge.id, title: `blender-harness refs ${object}` });
   const uploaded = await uploadReference(origin, staging.id, object);
   const referencePath = `refs/${uploaded}`;
-  const schema = harnessSchema({ modelerPersonaId: personas.modeler.id, judgePersonaId: personas.judge.id });
+  const character = opts.schema === 'character';
+  const schema = character
+    ? characterSchema(Object.fromEntries(Object.entries(personas).map(([key, p]) => [key, p.id])))
+    : harnessSchema({ modelerPersonaId: personas.modeler.id, judgePersonaId: personas.judge.id });
+  const limits = character ? CHARACTER_LIMITS : { maxArchitectureNodeVisits: 4, maxArchitectureSteps: 12 };
   let run = await api(origin, 'POST', '/architecture-runs/async', {
     schemaId: 'deep-five-minds', executionMode: 'subagent_execution', schema, prompt: taskPrompt(object, description, referencePath),
     executionProfileId: profiles.judge.id,
     context: {
       hydrateFromSessionId: staging.id, hydrateTargetPrefix: 'refs', hydrateFilePaths: [uploaded],
-      maxArchitectureNodeVisits: 4, maxArchitectureSteps: 12,
+      ...limits,
     },
   });
   const outDir = join(outRoot, run.id);
@@ -158,7 +167,9 @@ async function runOne(origin, opts, personas, profiles, object, spentBefore) {
   const log = (line) => { const entry = `${new Date().toISOString()} ${line}`; logLines.push(entry); console.log(`[${object}] ${line}`); };
   log(`run ${run.id} started (${opts.modeler.model} modeler, ${opts.judge.model} judge)`);
   const watcher = watchConfirmations(origin, run, log);
-  const models = { root: opts.judge.model, modeler: opts.modeler.model, judge: opts.judge.model, finalizer: opts.judge.model };
+  // Usage is priced per slot: judge-side slots use the judge model, every other slot the modeler model.
+  const models = { root: opts.judge.model, judge: opts.judge.model, finalizer: opts.judge.model };
+  for (const slotId of schema.roleSlots.map((s) => s.id)) models[slotId] ??= opts.modeler.model;
   const deadline = Date.now() + opts.timeoutMin * 60_000;
   try {
     while (!['completed', 'failed', 'cancelled'].includes(run.status)) {
@@ -169,8 +180,8 @@ async function runOne(origin, opts, personas, profiles, object, spentBefore) {
       watcher.state.visitIndex = events.filter((e) => e.nodeId === 'judge' && e.type === 'node_completed').length;
       const usage = await runUsage(origin, run, models);
       const usd = Object.values(usage).reduce((sum, u) => sum + u.usd, 0);
-      if (spentBefore + usd > RUN_ABORT_USD || Date.now() > deadline) {
-        log(`stopping run: spent ${(spentBefore + usd).toFixed(2)} USD total or timeout`);
+      if (spentBefore + usd > RUN_ABORT_USD || usd > opts.runBudget || Date.now() > deadline) {
+        log(`stopping run: run ${usd.toFixed(2)} USD (cap ${opts.runBudget}), total ${(spentBefore + usd).toFixed(2)} USD, or timeout`);
         await api(origin, 'POST', `/architecture-runs/${run.id}/stop`, {});
         break;
       }
@@ -212,10 +223,15 @@ async function main() {
 
   const profiles = { modeler: await ensureProfile(origin, opts.modeler), judge: await ensureProfile(origin, opts.judge) };
   const tag = `${opts.modeler.model}/${opts.judge.model}`;
-  const personas = {
-    modeler: await ensurePersona(origin, `Blender Modeler (${tag})`, MODELER_PROMPT, profiles.modeler, MODELER_TOOLS),
-    judge: await ensurePersona(origin, `Blender Judge (${tag})`, JUDGE_PROMPT, profiles.judge, JUDGE_TOOLS),
-  };
+  const personas = {};
+  if (opts.schema === 'character') {
+    for (const [key, spec] of Object.entries(characterPersonas())) {
+      personas[key] = await ensurePersona(origin, `Blender ${spec.label} (${tag})`, spec.prompt, profiles[spec.profile], spec.tools);
+    }
+  } else {
+    personas.modeler = await ensurePersona(origin, `Blender Modeler (${tag})`, MODELER_PROMPT, profiles.modeler, MODELER_TOOLS);
+    personas.judge = await ensurePersona(origin, `Blender Judge (${tag})`, JUDGE_PROMPT, profiles.judge, JUDGE_TOOLS);
+  }
 
   for (const object of opts.objects) {
     if (ledger.totalUsd >= opts.budget) { console.log(`Budget reached (${ledger.totalUsd.toFixed(2)} USD); skipping ${object}`); break; }

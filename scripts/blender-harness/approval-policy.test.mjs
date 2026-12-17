@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { decideConfirmation, assertQaStack, RENDER_CAP_PER_VISIT } from './approval-policy.mjs';
+import { decideConfirmation, assertQaStack, approvalKey, RENDER_CAP_PER_VISIT } from './approval-policy.mjs';
 
-const run = (over = {}) => ({ sessionIds: new Set(['root', 'branch-m']), visitIndex: 0, approvalsByVisit: new Map(), ...over });
+const run = (over = {}) => ({ sessionIds: new Set(['root', 'branch-m']), visitIndex: 0, approvals: new Map(), ...over });
 const req = (over = {}) => ({ type: 'tool_confirmation', toolName: 'blender_render', sessionId: 'branch-m', requestId: 'r1', ...over });
 
 test('approves blender_render of a run session under the cap', () => {
@@ -10,15 +10,21 @@ test('approves blender_render of a run session under the cap', () => {
 });
 
 test('denies the render past the cap in the same visit, with hand-over text', () => {
-  const state = run({ approvalsByVisit: new Map([[0, RENDER_CAP_PER_VISIT]]) });
+  const state = run({ approvals: new Map([[approvalKey('branch-m', 0), RENDER_CAP_PER_VISIT]]) });
   const decision = decideConfirmation(req(), state);
   assert.equal(decision.action, 'deny');
   assert.match(decision.message, /hand over to the judge/);
 });
 
 test('counts the cap per visit index', () => {
-  const state = run({ visitIndex: 1, approvalsByVisit: new Map([[0, RENDER_CAP_PER_VISIT]]) });
+  const state = run({ visitIndex: 1, approvals: new Map([[approvalKey('branch-m', 0), RENDER_CAP_PER_VISIT]]) });
   assert.deepEqual(decideConfirmation(req(), state), { action: 'approve' });
+});
+
+test('counts the cap per branch session, so parallel specialists each get their own renders', () => {
+  const state = run({ sessionIds: new Set(['root', 'branch-m', 'branch-h']), approvals: new Map([[approvalKey('branch-m', 0), RENDER_CAP_PER_VISIT]]) });
+  assert.equal(decideConfirmation(req(), state).action, 'deny');
+  assert.deepEqual(decideConfirmation(req({ sessionId: 'branch-h' }), state), { action: 'approve' });
 });
 
 for (const [label, over] of [

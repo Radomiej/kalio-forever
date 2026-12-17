@@ -5,14 +5,17 @@ export const RENDER_CAP_MESSAGE = 'Render cap reached for this visit; hand over 
 
 /**
  * request: { type, toolName, sessionId }
- * run: { sessionIds: Set<string>, visitIndex: number, approvalsByVisit: Map<number, number> }
+ * run: { sessionIds: Set<string>, visitIndex: number, approvals: Map<string, number> } keyed by approvalKey(sessionId, visitIndex),
+ * so parallel specialists (separate branch sessions) each get their own cap per judge visit (spec §12 C5).
  * Returns { action: 'approve' } | { action: 'deny', message } | { action: 'leave_pending' }.
  */
+export const approvalKey = (sessionId, visitIndex) => `${sessionId}#${visitIndex}`;
+
 export function decideConfirmation(request, run) {
   if (request?.type !== 'tool_confirmation') return { action: 'leave_pending' };
   if (request.toolName !== 'blender_render') return { action: 'leave_pending' };
   if (!run.sessionIds.has(request.sessionId)) return { action: 'leave_pending' };
-  const used = run.approvalsByVisit.get(run.visitIndex) ?? 0;
+  const used = run.approvals.get(approvalKey(request.sessionId, run.visitIndex)) ?? 0;
   if (used >= RENDER_CAP_PER_VISIT) return { action: 'deny', message: RENDER_CAP_MESSAGE };
   return { action: 'approve' };
 }
