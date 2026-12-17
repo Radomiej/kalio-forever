@@ -84,7 +84,7 @@ Name `blender_render`, `requiresConfirmation: true`: the tool runs model-written
 ```
 { ok: true, mesh_objects: number, overall_size_xyz: [x,y,z], overall_min_z: number,
   total_triangles: number,
-  objects: [{ name, size_xyz:[x,y,z], center_xyz:[x,y,z], materials: string[], triangles: number }],   // first 40 by name
+  objects: [{ name, size_xyz:[x,y,z], center_xyz:[x,y,z], materials: string[], base_colors: [r,g,b][], triangles: number }],   // first 40 by name
   floating_objects: string[],                // at most 40
   flat_objects: string[],                    // at most 40 (rev 5)
   pair_checks_skipped: boolean,             // true when there are more than 60 mesh objects
@@ -275,3 +275,48 @@ Non-blocking items adopted: realpath containment in the VFS root, Windows env va
 - **Stage 1 (this spec):** the tool, plus a single modeler/judge loop on objects.
 - **Stage 2:** a low-poly humanoid character with specialist personas (body, head and ears, clothing and accessories) plus a judge. The parts are separate named objects, so `facts` (triangles, floating parts, intersections) and close-ups can be checked per part. It gets its own spec addendum and judge round before code. Possible tool extensions there: `focus` close-ups on named parts, and a backlit render for checking translucency.
 - **Later:** SSS or translucent ear materials, LOD and decimation reports, posed or animated frame sheets for intersection checks, and hair. Each is a follow-up, not in this round's budget.
+
+## 12. Stage 2 addendum: humanoid character with specialist agents (rev 2)
+
+Judge round 1 on this addendum: ACCEPT WITH CONDITIONS; the six blocking items are applied below (marked C1–C6).
+
+Goal (user direction D-35): a low-poly humanoid with ears, built by specialist agents with their own skills, coordinated by a lead, judged against a reference. "Low poly, but with potential for AAA" means: named parts, clean joins and real thickness now, with materials, LOD and animation checks as later layers.
+
+**Product change: one line in the wrapper.** Model scripts run with `__file__` set to their own path (`models/<name>.py`), so one script can load another part file from the same folder. Everything else reuses `blender_render`, `vfs_read`, `vfs_list` and `image_view`; a specialist's code persists automatically as `models/<part>_v<n>.py`.
+
+```mermaid
+flowchart TD
+    L[lead: part contract + body envelope] --> P{{specialists: parallel}}
+    P --> B[body specialist]
+    P --> H[head and ears specialist]
+    B --> O[outfit specialist: after body]
+    H --> O
+    O --> A[assembler: exec part files, render]
+    A --> J{judge}
+    J -->|default: pass| F[final report]
+    J -->|continuation: blocking issues| P
+```
+
+- **Part contract (lead):** fixes the shared frame: height 1.8 m, feet on Z = 0, facing -Y (the FRONT view looks along +Y at the face), T-pose; named anchors (neck, shoulders L/R, hips, ears L/R) with coordinates; **a body envelope (C1)** with a radius and length per segment (neck, torso, upper/lower arm, upper/lower leg); the triangle budgets below; a palette.
+- **Part script rules (C2):** no scene clearing, no cameras, lights or render settings (the wrapper owns the empty scene); one function with a unique name, `build_body()`, `build_head()`, `build_outfit()`; the file ends with `if __name__ == "__main__": build_<part>()` so it can render alone; object names start with the part prefix (`Body_`, `Head_`, `Outfit_`).
+- **Specialists:** body and head run in parallel. Outfit runs after body and builds its shells 1–2 cm outside the body envelope (C1). Each renders its part alone, at most 3 approved renders per visit, and ends with `PART: <name>` naming **its last render with `ok: true`** (C3). The specialist picks `n` as its previous `PART` number + 1. A specialist not named in the judge's blocking issues replies `PART: <same name>` with no tool calls.
+- **Assembler (lead slot, its own node):** reads the three `PART:` lines from the hand-over (never `vfs_list` order, C3); checks name prefixes against the contract before rendering; renders `character_v<n>` with a script that `exec`s the three part files via `os.path.join(os.path.dirname(__file__), '<part>.py')` and calls the three build functions; hands over `RENDER: character_v<n>`.
+- **Judge (C4), measurable checks:**
+  - from `facts.objects`, all three prefixes present; triangles: body ≤ 1500, head ≤ 600, outfit ≤ 800, total ≤ 2900;
+  - `floating_objects` and `flat_objects` empty;
+  - `intersecting_pairs` allow-list: Body↔Body, Head↔Head, Head↔Body (neck joint), Outfit↔Body, Outfit↔Outfit; any Head↔Outfit pair blocks;
+  - ears: each ear's height is 0.3–0.6 × the head's height, one per side, mirrored in FRONT;
+  - limbs: two arms and two legs, mirrored in FRONT;
+  - visual checks against the reference by colour and silhouette; ignore the pose difference (T-pose vs. reference pose);
+  - `blocking_issues[].part` names the specialist (`body`, `head`, `outfit`) that must fix it.
+- **Limits (C5, C6):**
+  - approvals: at most 3 per specialist visit, counted by the driver per branch session and judge-visit index;
+  - render queue: the tool's own cap of 4 waiting calls, unchanged; body and head can queue at the same time;
+  - steps: a round is lead/assembler + parallel + body + head + outfit + assembler + judge ≈ 7 steps, so `maxArchitectureSteps = 24` (3 rounds) and `maxArchitectureNodeVisits = 3`;
+  - money: a **stage cap of $3** (driver `--run-budget 3`) stops the run with `POST /:id/stop` once its own spend passes $3, besides the shared $9.5 abort.
+- **Reference:** `references/elf-character.png|.txt` (gpt-image-2, front view, T-pose, large pointed ears, tunic, belt, bag).
+- **Acceptance:** a run reaches the judge with an assembled character; hard checks: the three prefixes are present in `facts.objects` and the run stays within $3; renders, verdicts, cost and a comparison image in the report; known gaps listed honestly. A single-agent baseline on the same reference is optional and runs only if budget remains.
+
+**Edge cases:** a part that fails alone is not assembled; the assembler uses that part's last `PART:` name and says so. A name collision is caught by the assembler's prefix check before rendering. A continuation edge into a parallel node is assumed to be supported by the workflow engine; the first run checks it, and a failure there is reported instead of being worked around silently.
+
+**Later layers (not this round):** SSS/translucent ear material with a backlit render, LOD reports (decimate ratios with triangle counts), posed frames for intersection checks, hair cards.

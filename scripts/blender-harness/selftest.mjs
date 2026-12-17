@@ -58,6 +58,7 @@ try {
   check('6 mesh objects', ok.facts?.mesh_objects === 6, String(ok.facts?.mesh_objects));
   check('no floating objects', Array.isArray(ok.facts?.floating_objects) && ok.facts.floating_objects.length === 0);
   check('no flat objects', Array.isArray(ok.facts?.flat_objects) && ok.facts.flat_objects.length === 0);
+  check('base colours reported', JSON.stringify(ok.facts?.objects?.find((o) => o.name === 'Back')?.base_colors) === '[[0.45,0.25,0.1]]', JSON.stringify(ok.facts?.objects?.[0]?.base_colors));
   check('triangle count reported', ok.facts?.total_triangles === 72, String(ok.facts?.total_triangles));
   check('4 single views', ok.singleViews.length === 4);
   check('single views are 512x512', ok.singleViews.every((p) => pngSize(p).join('x') === '512x512'));
@@ -76,6 +77,21 @@ try {
     'bpy.ops.mesh.primitive_cube_add(size=0.2, location=(0, 0, -0.1))',
   ].join('\n'));
   check('zero-thickness disc is reported flat', JSON.stringify(disc.facts?.flat_objects) === '["Disc"]', JSON.stringify(disc.facts?.flat_objects));
+
+  await render('part_a', [
+    'import bpy',
+    'def build_part_a():',
+    '    bpy.ops.mesh.primitive_cube_add(size=0.5, location=(0, 0, 0.25)); bpy.context.active_object.name = "PartA_Box"',
+    'if __name__ == "__main__":',
+    '    build_part_a()',
+  ].join('\n'));
+  const assembled = await render('assembled', [
+    'import bpy, os',
+    'ns = {"__name__": "part", "bpy": bpy}',
+    'exec(open(os.path.join(os.path.dirname(__file__), "part_a.py")).read(), ns)',
+    'ns["build_part_a"]()',
+  ].join('\n'));
+  check('a script can exec a sibling part via __file__', assembled.ok && assembled.facts?.objects?.[0]?.name === 'PartA_Box', assembled.error ?? '');
 
   const empty = await render('empty', 'import bpy');
   check('no mesh is reported', empty.error === 'The script created no visible mesh objects.');

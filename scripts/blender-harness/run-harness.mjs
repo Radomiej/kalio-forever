@@ -19,12 +19,15 @@ const { io } = createRequire(join(repoRoot, 'apps/e2e/package.json'))('socket.io
 const outRoot = join(repoRoot, 'outputs/blender-harness');
 const ledgerPath = join(outRoot, 'spend.json');
 
-// USD per 1M tokens [input, output]. Anthropic: list prices. OpenAI gpt-5.4-mini: not verified here, so an
-// assumed upper bound is used; the report labels it as an estimate.
+// USD per 1M tokens [input, output]. Anthropic: list prices. OpenAI: unverified (secondary sources, Terra $1/$5,
+// Sol $2/$10; nothing found for Luna or gpt-5.4-mini), so cautious estimates are used; the report says so.
 const PRICES = {
   'claude-haiku-4-5': [1, 5],
   'claude-sonnet-5-5': [2, 10],
   'gpt-5.4-mini': [2, 10],
+  'gpt-6.1-terra': [1, 5],
+  'gpt-6-luna': [1, 5],
+  'gpt-6.2-sol': [2, 10],
 };
 const RUN_ABORT_USD = 9.5;
 

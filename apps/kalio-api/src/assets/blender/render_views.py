@@ -64,6 +64,15 @@ def evaluated_mesh_data(meshes):
     return data
 
 
+def base_color(material):
+    """Principled BSDF base colour as sRGB-ish 0-1 floats, or None when the material has no such node."""
+    nodes = material.node_tree.nodes if material.use_nodes and material.node_tree else []
+    for node in nodes:
+        if node.type == 'BSDF_PRINCIPLED':
+            return [round(v, 3) for v in node.inputs['Base Color'].default_value[:3]]
+    return [round(v, 3) for v in material.diffuse_color[:3]]
+
+
 def geometry_facts(meshes):
     lo, hi = world_bbox(meshes)
     size = hi - lo
@@ -93,6 +102,7 @@ def geometry_facts(meshes):
             'size_xyz': [round(v, 3) for v in obj.dimensions],
             'center_xyz': [round(v, 3) for v in (boxes[obj.name][0] + boxes[obj.name][1]) / 2],
             'materials': [slot.material.name for slot in obj.material_slots if slot.material],
+            'base_colors': [base_color(slot.material) for slot in obj.material_slots if slot.material],
             'triangles': mesh_data[obj.name][0],
         } for obj in sorted(meshes, key=lambda o: o.name)[:40]],
         'floating_objects': sorted(floating)[:40],
@@ -162,7 +172,7 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     try:
         code = open(model_path, encoding='utf-8').read()
-        exec(compile(code, model_path, 'exec'), {'__name__': '__main__', 'bpy': bpy})
+        exec(compile(code, model_path, 'exec'), {'__name__': '__main__', '__file__': os.path.abspath(model_path), 'bpy': bpy})
     except Exception:  # report the model's error to the agent instead of crashing silently
         write_facts(out_dir, {'ok': False, 'stage': 'model_script', 'error': traceback.format_exc(limit=6)})
         sys.exit(1)
