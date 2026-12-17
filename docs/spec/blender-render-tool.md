@@ -86,11 +86,13 @@ Name `blender_render`, `requiresConfirmation: true`: the tool runs model-written
   total_triangles: number,
   objects: [{ name, size_xyz:[x,y,z], center_xyz:[x,y,z], materials: string[], triangles: number }],   // first 40 by name
   floating_objects: string[],                // at most 40
+  flat_objects: string[],                    // at most 40 (rev 5)
   pair_checks_skipped: boolean,             // true when there are more than 60 mesh objects
   intersecting_pairs: [[nameA, nameB]] }   // at most 20, sorted
 ```
 
 - `floating_objects` lists mesh objects whose world bounding box, grown by `0.01 × the largest overall dimension`, touches no other mesh object's box. With one mesh object the list is `[]`.
+- `flat_objects` (rev 5, from the first paid run) lists mesh objects whose world bounding box is thinner than `0.005 × the largest overall dimension` on some axis: zero-thickness discs or planes that vanish in the orthographic views. The first run's modeler built a seat with `bmesh.ops.create_circle` and the judge could not see it from FRONT/RIGHT.
 - `triangles` are counted from the evaluated mesh (modifiers applied), so they work as a poly budget for low-poly targets.
 - `intersecting_pairs` lists pairs of mesh objects whose evaluated surfaces overlap, using `mathutils.bvhtree.BVHTree.overlap`. The judge uses it to spot parts that pass through each other; parts that are meant to touch will usually also overlap, so this is a hint, not a failure.
 - The all-pairs checks (`floating_objects`, `intersecting_pairs`) run only for up to 60 mesh objects; above that both are `[]` and `pair_checks_skipped` is `true`, so big scenes cannot eat the timeout.

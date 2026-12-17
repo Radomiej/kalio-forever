@@ -73,6 +73,8 @@ def geometry_facts(meshes):
     floating = [] if skip_pairs else [
         name for name, box in boxes.items()
         if len(boxes) > 1 and not any(boxes_touch(box, other, eps) for n, other in boxes.items() if n != name)]
+    flat_eps = max(size) * 0.005
+    flat = [obj.name for obj in meshes if min(boxes[obj.name][1] - boxes[obj.name][0]) < flat_eps]
     mesh_data = evaluated_mesh_data(meshes)
     names = [] if skip_pairs else sorted(mesh_data)
     pairs = []
@@ -94,6 +96,7 @@ def geometry_facts(meshes):
             'triangles': mesh_data[obj.name][0],
         } for obj in sorted(meshes, key=lambda o: o.name)[:40]],
         'floating_objects': sorted(floating)[:40],
+        'flat_objects': sorted(flat)[:40],  # zero-thickness parts: invisible edge-on, usually a modelling mistake
         'intersecting_pairs': pairs[:20],
         'pair_checks_skipped': skip_pairs,
     }

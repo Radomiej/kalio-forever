@@ -1,0 +1,235 @@
+// Blender modeler/judge harness driver (docs/spec/blender-render-tool.md §6).
+// Runs ONLY against the managed QA stack (scripts/stack-manager.mjs); auto-approves only blender_render
+// confirmations of the run it started, at most 3 per modeler visit. Keys come from env `ant` / `openai`.
+//
+// Usage:
+//   node scripts/blender-harness/run-harness.mjs --modeler anthropic:claude-haiku-4-5 --judge openai:gpt-5.4-mini \
+//     --objects stool,rocket [--budget 8] [--timeout-min 20]
+import { createRequire } from 'node:module';
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { assertQaStack, decideConfirmation } from './approval-policy.mjs';
+import { harnessSchema, JUDGE_TOOLS, MODELER_TOOLS } from './harness-schema.mjs';
+import { JUDGE_PROMPT, MODELER_PROMPT, taskPrompt } from './prompts.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repoRoot = resolve(here, '../..');
+const { io } = createRequire(join(repoRoot, 'apps/e2e/package.json'))('socket.io-client');
+const outRoot = join(repoRoot, 'outputs/blender-harness');
+const ledgerPath = join(outRoot, 'spend.json');
+
+// USD per 1M tokens [input, output]. Anthropic: list prices. OpenAI gpt-5.4-mini: not verified here, so an
+// assumed upper bound is used; the report labels it as an estimate.
+const PRICES = {
+  'claude-haiku-4-5': [1, 5],
+  'claude-sonnet-5-5': [2, 10],
+  'gpt-5.4-mini': [2, 10],
+};
+const RUN_ABORT_USD = 9.5;
+
+function args() {
+  const out = { budget: 8, timeoutMin: 20, objects: ['stool'] };
+  const argv = process.argv.slice(2);
+  for (let i = 0; i < argv.length; i += 2) {
+    const [key, value] = [argv[i].replace(/^--/, ''), argv[i + 1]];
+    if (key === 'objects') out.objects = value.split(',');
+    else if (key === 'budget') out.budget = Number(value);
+    else if (key === 'timeout-min') out.timeoutMin = Number(value);
+    else out[key] = value;
+  }
+  for (const role of ['modeler', 'judge']) {
+    const [provider, model] = String(out[role] ?? '').split(':');
+    if (!provider || !model) throw new Error(`--${role} provider:model is required`);
+    out[role] = { provider, model };
+  }
+  return out;
+}
+
+const KEY_ENV = { anthropic: 'ant', openai: 'openai' };
+
+async function api(origin, method, path, body) {
+  const res = await fetch(`${origin}/api${path}`, {
+    method,
+    headers: body === undefined ? {} : { 'content-type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await res.text();
+  if (!res.ok) throw new Error(`${method} ${path} -> ${res.status}: ${text.slice(0, 400)}`);
+  return text ? JSON.parse(text) : null;
+}
+
+async function ensureProfile(origin, { provider, model }) {
+  const name = `blender-harness-${provider}`;
+  const existing = (await api(origin, 'GET', '/credentials')).find((c) => c.name === name);
+  const apiKey = process.env[KEY_ENV[provider]];
+  if (!existing && !apiKey) throw new Error(`env ${KEY_ENV[provider]} is not set`);
+  const credential = existing ?? await api(origin, 'POST', '/credentials', { name, provider, apiKey, model });
+  return api(origin, 'POST', '/runtime/profiles/direct/resolve', { credentialId: credential.id, model });
+}
+
+async function ensurePersona(origin, name, systemPrompt, profile, tools) {
+  const body = { name, systemPrompt, model: profile.model, executionProfileId: profile.id, allowedTools: tools, mcpPolicy: 'deny_all' };
+  const existing = (await api(origin, 'GET', '/personas')).find((p) => p.name === name);
+  return existing ? api(origin, 'PUT', `/personas/${existing.id}`, body) : api(origin, 'POST', '/personas', body);
+}
+
+async function uploadReference(origin, sessionId, object) {
+  const form = new FormData();
+  form.append('file', new Blob([readFileSync(join(here, 'references', `${object}.png`))], { type: 'image/png' }), `${object}.png`);
+  const res = await fetch(`${origin}/api/sessions/${sessionId}/vfs/upload`, { method: 'POST', body: form });
+  if (!res.ok) throw new Error(`reference upload -> ${res.status}`);
+  return (await res.json()).path;
+}
+
+function priceOf(model, usage) {
+  const [inPrice, outPrice] = PRICES[model] ?? [5, 25];
+  return (usage.promptTokens * inPrice + usage.completionTokens * outPrice) / 1e6;
+}
+
+async function runUsage(origin, run, models) {
+  const usage = {};
+  const sessions = { root: run.rootSessionId, ...(run.branchSessionIds ?? {}) };
+  for (const [slot, sessionId] of Object.entries(sessions)) {
+    if (!sessionId) continue;
+    const rows = await api(origin, 'GET', `/audit-log?sessionId=${encodeURIComponent(sessionId)}&type=llm_response&limit=2000`);
+    const model = models[slot] ?? models.judge;
+    const total = (Array.isArray(rows) ? rows : rows.items ?? []).reduce((acc, row) => {
+      const u = row.data?.usage ?? {};
+      return {
+        promptTokens: acc.promptTokens + (u.promptTokens ?? row.data?.estimatedInputTokens ?? 0),
+        completionTokens: acc.completionTokens + (u.completionTokens ?? row.data?.estimatedOutputTokens ?? 0),
+      };
+    }, { promptTokens: 0, completionTokens: 0 });
+    usage[slot] = { model, ...total, usd: priceOf(model, total) };
+  }
+  return usage;
+}
+
+function readLedger() {
+  return existsSync(ledgerPath) ? JSON.parse(readFileSync(ledgerPath, 'utf8')) : { totalUsd: 0, runs: [] };
+}
+
+/** Approves blender_render confirmations of this run only; everything else is left pending and reported. */
+function watchConfirmations(origin, run, log) {
+  const state = { sessionIds: new Set([run.rootSessionId, ...Object.values(run.branchSessionIds ?? {})]), visitIndex: 0, approvalsByVisit: new Map() };
+  const seen = new Set();
+  const pending = [];
+  const socket = io(origin, { transports: ['websocket'] });
+  socket.on('connect', () => socket.emit('session:identify', { sessionId: run.rootSessionId }));
+  socket.on('tool:confirmation_required', (request) => {
+    if (seen.has(request.requestId)) return;
+    seen.add(request.requestId);
+    if (request.sessionId?.startsWith(`arch-${run.id}-`)) state.sessionIds.add(request.sessionId);
+    const decision = decideConfirmation({ type: 'tool_confirmation', ...request }, state);
+    log(`confirmation ${request.toolName} in ${request.sessionId}: ${decision.action}`);
+    if (decision.action === 'approve') {
+      state.approvalsByVisit.set(state.visitIndex, (state.approvalsByVisit.get(state.visitIndex) ?? 0) + 1);
+      socket.emit('tool:confirm', { requestId: request.requestId, sessionId: request.sessionId });
+    } else if (decision.action === 'deny') {
+      socket.emit('tool:cancel', { requestId: request.requestId, sessionId: request.sessionId, message: decision.message });
+    } else {
+      pending.push({ toolName: request.toolName, sessionId: request.sessionId });
+    }
+  });
+  return { state, pending, close: () => socket.close() };
+}
+
+async function runOne(origin, opts, personas, profiles, object, spentBefore) {
+  const description = readFileSync(join(here, 'references', `${object}.txt`), 'utf8').trim();
+  const staging = await api(origin, 'POST', '/sessions', { personaId: personas.judge.id, title: `blender-harness refs ${object}` });
+  const uploaded = await uploadReference(origin, staging.id, object);
+  const referencePath = `refs/${uploaded}`;
+  const schema = harnessSchema({ modelerPersonaId: personas.modeler.id, judgePersonaId: personas.judge.id });
+  let run = await api(origin, 'POST', '/architecture-runs/async', {
+    schemaId: 'deep-five-minds', executionMode: 'subagent_execution', schema, prompt: taskPrompt(object, description, referencePath),
+    executionProfileId: profiles.judge.id,
+    context: {
+      hydrateFromSessionId: staging.id, hydrateTargetPrefix: 'refs', hydrateFilePaths: [uploaded],
+      maxArchitectureNodeVisits: 4, maxArchitectureSteps: 12,
+    },
+  });
+  const outDir = join(outRoot, run.id);
+  mkdirSync(outDir, { recursive: true });
+  const logLines = [];
+  const log = (line) => { const entry = `${new Date().toISOString()} ${line}`; logLines.push(entry); console.log(`[${object}] ${line}`); };
+  log(`run ${run.id} started (${opts.modeler.model} modeler, ${opts.judge.model} judge)`);
+  const watcher = watchConfirmations(origin, run, log);
+  const models = { root: opts.judge.model, modeler: opts.modeler.model, judge: opts.judge.model, finalizer: opts.judge.model };
+  const deadline = Date.now() + opts.timeoutMin * 60_000;
+  try {
+    while (!['completed', 'failed', 'cancelled'].includes(run.status)) {
+      await new Promise((r) => setTimeout(r, 5000));
+      run = await api(origin, 'GET', `/architecture-runs/${run.id}`);
+      for (const id of Object.values(run.branchSessionIds ?? {})) watcher.state.sessionIds.add(id);
+      const events = await api(origin, 'GET', `/architecture-runs/${run.id}/events`);
+      watcher.state.visitIndex = events.filter((e) => e.nodeId === 'judge' && e.type === 'node_completed').length;
+      const usage = await runUsage(origin, run, models);
+      const usd = Object.values(usage).reduce((sum, u) => sum + u.usd, 0);
+      if (spentBefore + usd > RUN_ABORT_USD || Date.now() > deadline) {
+        log(`stopping run: spent ${(spentBefore + usd).toFixed(2)} USD total or timeout`);
+        await api(origin, 'POST', `/architecture-runs/${run.id}/stop`, {});
+        break;
+      }
+    }
+  } finally {
+    watcher.close();
+  }
+  run = await api(origin, 'GET', `/architecture-runs/${run.id}`);
+  const usage = await runUsage(origin, run, models);
+  const chat = await api(origin, 'GET', `/architecture-runs/${run.id}/chat`);
+  const verdicts = chat.messages.filter((m) => m.roleSlotId === 'judge').map((m) => m.content);
+  const files = await api(origin, 'GET', `/sessions/${run.rootSessionId}/vfs`);
+  writeFileSync(join(outDir, 'chat.json'), JSON.stringify(chat, null, 2));
+  writeFileSync(join(outDir, 'run.json'), JSON.stringify({ run, usage, pendingLeft: watcher.pending, files }, null, 2));
+  writeFileSync(join(outDir, 'log.txt'), logLines.join('\n'));
+  copyRenders(run.rootSessionId, outDir);
+  return { object, runId: run.id, status: run.status, usage, verdicts, pendingLeft: watcher.pending, outDir };
+}
+
+/** Copies render grids from the QA workspace (the stack's workspaceRoot) for the report. */
+function copyRenders(rootSessionId, outDir) {
+  const state = JSON.parse(readFileSync(join(repoRoot, '.tmp/qa-stack/qa-stack-state.json'), 'utf8'));
+  const renders = join(state.workspaceRoot, 'sessions', rootSessionId, 'files', 'renders');
+  if (!existsSync(renders)) return;
+  for (const name of readdirSync(renders)) {
+    const grid = join(renders, name, 'views.png');
+    if (existsSync(grid)) copyFileSync(grid, join(outDir, `${name}.views.png`));
+  }
+}
+
+async function main() {
+  const opts = args();
+  const stackState = JSON.parse(readFileSync(join(repoRoot, '.tmp/qa-stack/qa-stack-state.json'), 'utf8'));
+  const origin = assertQaStack(stackState);
+  await api(origin, 'GET', '/health');
+  mkdirSync(outRoot, { recursive: true });
+  const ledger = readLedger();
+  if (ledger.totalUsd >= opts.budget) throw new Error(`Budget reached: ${ledger.totalUsd.toFixed(2)} USD >= ${opts.budget}`);
+
+  const profiles = { modeler: await ensureProfile(origin, opts.modeler), judge: await ensureProfile(origin, opts.judge) };
+  const tag = `${opts.modeler.model}/${opts.judge.model}`;
+  const personas = {
+    modeler: await ensurePersona(origin, `Blender Modeler (${tag})`, MODELER_PROMPT, profiles.modeler, MODELER_TOOLS),
+    judge: await ensurePersona(origin, `Blender Judge (${tag})`, JUDGE_PROMPT, profiles.judge, JUDGE_TOOLS),
+  };
+
+  for (const object of opts.objects) {
+    if (ledger.totalUsd >= opts.budget) { console.log(`Budget reached (${ledger.totalUsd.toFixed(2)} USD); skipping ${object}`); break; }
+    const result = await runOne(origin, opts, personas, profiles, object, ledger.totalUsd);
+    const usd = Object.values(result.usage).reduce((sum, u) => sum + u.usd, 0);
+    ledger.totalUsd += usd;
+    ledger.runs.push({ runId: result.runId, object, pair: tag, status: result.status, usd });
+    writeFileSync(ledgerPath, JSON.stringify(ledger, null, 2));
+    appendFileSync(join(outRoot, 'report.md'), [
+      `## ${object} — ${tag} — ${result.status}`,
+      `Run \`${result.runId}\`, cost ≈ $${usd.toFixed(3)} (OpenAI price is an assumed upper bound), outputs \`${result.outDir}\``,
+      `Pending confirmations left untouched: ${result.pendingLeft.length}`,
+      ...result.verdicts.map((v, i) => `- judge visit ${i + 1}: ${v.replace(/\s+/g, ' ').slice(0, 600)}`),
+      '',
+    ].join('\n'));
+    console.log(`[${object}] ${result.status}, ≈$${usd.toFixed(3)}; ledger total ≈$${ledger.totalUsd.toFixed(2)}`);
+  }
+}
+
+main().catch((error) => { console.error(error.message); process.exit(1); });

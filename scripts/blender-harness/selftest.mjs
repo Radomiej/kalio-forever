@@ -57,6 +57,7 @@ try {
   check('chair renders ok', ok.ok, ok.error ?? `${ok.durationMs}ms`);
   check('6 mesh objects', ok.facts?.mesh_objects === 6, String(ok.facts?.mesh_objects));
   check('no floating objects', Array.isArray(ok.facts?.floating_objects) && ok.facts.floating_objects.length === 0);
+  check('no flat objects', Array.isArray(ok.facts?.flat_objects) && ok.facts.flat_objects.length === 0);
   check('triangle count reported', ok.facts?.total_triangles === 72, String(ok.facts?.total_triangles));
   check('4 single views', ok.singleViews.length === 4);
   check('single views are 512x512', ok.singleViews.every((p) => pngSize(p).join('x') === '512x512'));
@@ -67,6 +68,14 @@ try {
   const broken = await render('chair', 'import bpy\nraise ValueError("selftest boom")');
   check('model error returns the traceback', !broken.ok && /selftest boom/.test(broken.error ?? ''));
   check('stale views.png removed after a failing re-render', broken.views === null && broken.singleViews.length === 0);
+
+  const disc = await render('disc', [
+    'import bpy, bmesh',
+    'me = bpy.data.meshes.new("Disc"); ob = bpy.data.objects.new("Disc", me); bpy.context.collection.objects.link(ob)',
+    'bm = bmesh.new(); bmesh.ops.create_circle(bm, cap_ends=True, segments=12, radius=0.5); bm.to_mesh(me); bm.free()',
+    'bpy.ops.mesh.primitive_cube_add(size=0.2, location=(0, 0, -0.1))',
+  ].join('\n'));
+  check('zero-thickness disc is reported flat', JSON.stringify(disc.facts?.flat_objects) === '["Disc"]', JSON.stringify(disc.facts?.flat_objects));
 
   const empty = await render('empty', 'import bpy');
   check('no mesh is reported', empty.error === 'The script created no visible mesh objects.');
