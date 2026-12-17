@@ -9,6 +9,8 @@ import {
   sessionStatusSnapshotToRuntimeState,
   visibleConversationParentId,
 } from './sessionTreeDisplay';
+import { workflowEnvelopeRuntimeStateForSession } from './sessionWorkflowRuntimeState';
+import { findArchitectureRunInMessages } from '../chat/architectureChatSummary';
 
 function createSession(overrides: Partial<ChatSession> = {}): ChatSession {
   return {
@@ -295,6 +297,40 @@ describe('buildArchitectureSessionRuntimeStates', () => {
 
     expect(states.get(untouched.id)).toBe('pending');
     expect(states.has(started.id)).toBe(false);
+  });
+
+  it('does not derive run-level live states from a summary inferred from tool calls', () => {
+    const rootId = 'arch-run-inferred-root';
+    const architectureContext = (roleSlotId?: string) => ({ architectureRunId: 'run-inferred', ...(roleSlotId ? { roleSlotId } : {}) });
+    const root = createSession({ id: rootId, runtimeContext: { runtimeKind: 'agent-flow-root', architectureContext: architectureContext() } });
+    const finalizer = createSession({
+      id: 'arch-run-inferred-finalizer',
+      kind: 'subagent',
+      parentSessionId: rootId,
+      runtimeContext: { runtimeKind: 'agent-flow-branch', architectureContext: architectureContext('finalizer') },
+    });
+    const inferred = findArchitectureRunInMessages([{
+      id: 'tool-calls',
+      sessionId: rootId,
+      role: 'assistant',
+      content: '',
+      toolCalls: [{
+        id: 'call-modeler',
+        name: 'run_subagent',
+        args: { architectureRunId: 'run-inferred', nodeId: 'modeler', roleSlotId: 'modeler', childSessionId: 'arch-run-inferred-modeler' },
+      }],
+      createdAt: 1,
+    }]);
+    expect(inferred).not.toBeNull();
+    const messages: Record<string, ChatMessage[]> = {
+      [rootId]: [{ id: 'summary', sessionId: rootId, role: 'assistant', content: '', architectureRun: inferred ?? undefined, createdAt: 2 }],
+    };
+
+    const states = buildArchitectureSessionRuntimeStates([root, finalizer], messages);
+
+    expect(states.has(finalizer.id)).toBe(false);
+    expect(states.has(rootId)).toBe(false);
+    expect(workflowEnvelopeRuntimeStateForSession(messages[rootId], [])).toBeNull();
   });
 
   it('does not let display-only incompleteReason override typed branch stream status', () => {

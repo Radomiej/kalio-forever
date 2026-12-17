@@ -10,6 +10,7 @@ import { buildArchitectureSessionRuntimeStates } from './sessionTreeDisplay';
 const RUN_ID = 'RYEOUKkAT-ylUyFQG5xVQ';
 const ROOT_ID = `arch-${RUN_ID}-root`;
 const MODELER_ID = `arch-${RUN_ID}-modeler`;
+const FINALIZER_ID = `arch-${RUN_ID}-finalizer`;
 const ROOT_TURN_ID = `architecture-turn-${RUN_ID}`;
 const MODELER_TURN_ID = 'modeler-turn-1';
 
@@ -52,6 +53,7 @@ const rootSession: ChatSession = {
   updatedAt: 3,
 };
 const modelerSession = branchSession(MODELER_ID, 'modeler');
+const finalizerSession = branchSession(FINALIZER_ID, 'finalizer');
 
 const rootMessages: ChatMessage[] = [
   {
@@ -109,7 +111,7 @@ async function hydrateLikeBackgroundPreload(sessionId: string, messages: ChatMes
 describe('sessionRuntimeState after F5 rehydration of an async architecture run', () => {
   beforeEach(() => {
     useSessionStore.setState({
-      sessions: [rootSession, modelerSession],
+      sessions: [rootSession, modelerSession, finalizerSession],
       activeSessionId: null,
       sessionMessages: {},
       hydratedSessionIds: {},
@@ -139,5 +141,51 @@ describe('sessionRuntimeState after F5 rehydration of an async architecture run'
       sessionMessages,
       buildArchitectureSessionRuntimeStates(sessions, sessionMessages),
     )).toBe('done');
+  });
+
+  function rowState(sessionId: string): ReturnType<typeof sessionRuntimeState> {
+    const state = useSessionStore.getState();
+    const sessions = [rootSession, modelerSession, finalizerSession];
+    const sessionMessages = Object.fromEntries(sessions.map((session) => [session.id, state.getSessionMessages(session.id)]));
+    const sessionAgentTurns = Object.fromEntries(sessions.map((session) => [session.id, state.getSessionAgentTurns(session.id)]));
+    return sessionRuntimeState(
+      sessions.find((session) => session.id === sessionId) ?? null,
+      sessionId,
+      {},
+      {},
+      new Set(),
+      {},
+      {},
+      sessionAgentTurns,
+      sessionMessages,
+      buildArchitectureSessionRuntimeStates(sessions, sessionMessages),
+    );
+  }
+
+  it('does not show a never-started branch as pending from the tool-call-inferred run summary', async () => {
+    // Live shape of failed run k8YCwkqwyRhBs0Q_y735u: the finalizer session exists with zero messages and the
+    // root history carries no persisted run status, so the client cannot know the run is still live.
+    await hydrateLikeBackgroundPreload(ROOT_ID, rootMessages, []);
+    await hydrateLikeBackgroundPreload(FINALIZER_ID, [], []);
+
+    expect(rowState(FINALIZER_ID)).toBeNull();
+    // The hidden root keeps its history-turn evidence; it must just not be driven live by the inferred summary.
+    expect(['running', 'pending']).not.toContain(rowState(ROOT_ID));
+  });
+
+  it('shows a completed branch whose only stored message is the prompt as done', async () => {
+    const finalizerTurnId = 'finalizer-turn-1';
+    const finalizerPrompt: ChatMessage = {
+      id: 'finalizer-user', sessionId: FINALIZER_ID, role: 'user', content: 'Slot: Finalizer',
+      turnId: finalizerTurnId, promptMessageId: 'finalizer-user', createdAt: 4,
+    };
+    const completedFinalizerRun: ChatRunSnapshot = {
+      ...completedModelerRun, id: 'finalizer-run', sessionId: FINALIZER_ID, turnId: finalizerTurnId,
+      outcome: { finalText: 'The stool passed review.' },
+    };
+    await hydrateLikeBackgroundPreload(ROOT_ID, rootMessages, []);
+    await hydrateLikeBackgroundPreload(FINALIZER_ID, [finalizerPrompt], [completedFinalizerRun]);
+
+    expect(rowState(FINALIZER_ID)).toBe('done');
   });
 });
