@@ -172,8 +172,10 @@ export function buildArchitectureSessionRuntimeStates(
         statusBySession.set(session.id, statusFromArchitectureGraphNode(node.status, run.status));
         continue;
       }
+      // The run-level fallback only describes untouched placeholders. A branch with persisted
+      // messages has started, so its own durable turn outcomes and live snapshots decide its state.
       const fallbackState = fallbackArchitectureBranchState(run.status);
-      if (fallbackState) {
+      if (fallbackState && (sessionMessages[session.id] ?? []).length === 0) {
         statusBySession.set(session.id, fallbackState);
       }
     }

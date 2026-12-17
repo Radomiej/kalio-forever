@@ -260,6 +260,43 @@ describe('displayTitleForSession', () => {
 });
 
 describe('buildArchitectureSessionRuntimeStates', () => {
+  it('limits the run-level pending fallback to branches without persisted messages', () => {
+    const branchFor = (slotId: string) => createSession({
+      id: `arch-run-live-${slotId}`,
+      kind: 'subagent',
+      parentSessionId: 'arch-run-live-root',
+      runtimeContext: {
+        runtimeKind: 'agent-flow-branch',
+        architectureContext: { architectureRunId: 'run-live', roleSlotId: slotId },
+      },
+    });
+    const started = branchFor('modeler');
+    const untouched = branchFor('judge');
+    const messages: Record<string, ChatMessage[]> = {
+      'arch-run-live-root': [{
+        id: 'summary',
+        sessionId: 'arch-run-live-root',
+        role: 'assistant',
+        content: '',
+        architectureRun: {
+          runId: 'run-live',
+          schemaId: 'blender-harness',
+          status: 'running',
+          hostProjectionKind: 'workflow-envelope',
+          trace: [],
+          routeHops: [],
+        },
+        createdAt: 1,
+      }],
+      [started.id]: [{ id: 'm1', sessionId: started.id, role: 'user', content: 'Slot: modeler', createdAt: 2 }],
+    };
+
+    const states = buildArchitectureSessionRuntimeStates([started, untouched], messages);
+
+    expect(states.get(untouched.id)).toBe('pending');
+    expect(states.has(started.id)).toBe(false);
+  });
+
   it('does not let display-only incompleteReason override typed branch stream status', () => {
     const messages: Record<string, ChatMessage[]> = {
       host: [{
