@@ -4,7 +4,7 @@ import {
 } from 'lucide-react';
 import { ChatInterface } from './features/chat/ChatInterface';
 import { CanvasPanel } from './features/chat/CanvasPanel';
-import { ExecutionGraphView } from './features/chat/graph/ExecutionGraphView';
+import { ExecutionGraphModeSwitch as ExecutionGraphView } from './features/chat/graph/ExecutionGraphModeSwitch';
 import { ConversationPanel } from './features/sessions/ConversationPanel';
 import { ConversationManagerPanel } from './features/sessions/ConversationManagerPanel';
 import { PersonaPanel } from './features/persona/PersonaPanel';
