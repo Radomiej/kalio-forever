@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { and, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, eq, or, sql } from 'drizzle-orm';
 import { hasNewerUserAdmittedTurnSince } from './chat-run-admission.sql';
 import {
   classifyPendingApproval, type ApprovalClassificationMode, type ApprovalStaleCode, type ApprovalVerdict,
@@ -11,8 +11,7 @@ type Tx = Parameters<Parameters<KalioDrizzleDatabase['transaction']>[0]>[0];
 type Reader = Pick<Tx, 'select'>;
 
 export const APPROVAL_STALE_RUN_MESSAGE = 'The approval this turn was waiting for is no longer valid.';
-export const STALE_TOOL_RESULT_MESSAGE = 'Approval expired: the run that asked for it is no longer waiting.';
-const NON_REPLAYABLE_RUN_STATUSES = ['failed', 'cancelled', 'interrupted'] as const;
+export const STALE_TOOL_RESULT_MESSAGE = 'Closed as stale: the turn that asked for this approval is no longer active, so the tool did not run.';
 
 export interface StaleApprovalClose {
   requestId: string; sessionId: string; runId: string | null; toolCallId: string | null;
@@ -78,17 +77,14 @@ export function closeRunIfUnheld(tx: Tx, runId: string, now: Date, heldTurnIds: 
 }
 
 /**
- * J7 fallback (D-39 Q3 "no synthetic message, subject to J7"): a closed row whose turn is still
- * replayable (its run is not failed/cancelled/interrupted, or it has no run) would leave the
- * assistant's tool call without a result in the next provider request. Only then, write a
- * cancelled tool_result as Stop does, placed right after the call. Interrupted turns get nothing.
+ * D-41 (supersedes the D-39 Q3 J7-only fallback): every closed stale row whose tool call has no result gets a
+ * durable cancelled tool_result, as Stop writes, so the call shows as cancelled ("closed as stale") live and after
+ * F5. Dead (failed/cancelled/interrupted) turns stay excluded from provider context by the run status, so this only
+ * fills the UI record there; replayable turns also keep a valid provider history (J7).
  */
 export function closeDanglingToolCall(tx: Tx, row: HitlRequestRow, now: Date): boolean {
   const callId = row.toolCallId;
   if (!callId || !row.turnId || typeof row.payload?.['toolName'] !== 'string') return false;
-  const excluded = tx.select({ id: chatRuns.id }).from(chatRuns).where(and(eq(chatRuns.sessionId, row.sessionId),
-    eq(chatRuns.turnId, row.turnId), inArray(chatRuns.status, [...NON_REPLAYABLE_RUN_STATUSES]))).get();
-  if (excluded) return false;
   const answered = tx.select({ id: messages.id }).from(messages).where(and(eq(messages.sessionId, row.sessionId),
     eq(messages.role, 'tool_result'), eq(messages.toolCallId, callId))).get();
   if (answered) return false;

@@ -237,3 +237,12 @@ Deviations from §2-§10, with reasons:
 ## 14. Correction (2026-12-17, after the first QA-stack bootstrap)
 
 §1 said the two observed `image_generate` approvals belonged to a run that was "no longer waiting". That was wrong. On the QA database both runs (`odsmr6ejbTH7V4CBMRCVk`, `Y1DGr6sEtP9anLapWOxR7`) are `waiting_for_human` and are the only turn in their sessions, so they are live durable waits. The bootstrap sweep correctly leaves them pending: this spec has no time-based expiry. They are closed only by the user (approve, reject, Stop) or by a newer user turn. If old live waits should age out, that is a new product decision, not a T-27 bug.
+
+## 15. D-41: one display for stale approvals (2026-12-17, supersedes D-39 Q3)
+
+User: "Jeśli jakiś approval będzie stale to pokaż go jako canceled czy właśnie stale i tyle, zostaw wpis w audycie."
+
+- Every closed stale row whose tool call has no result gets a durable cancelled tool_result (`Closed as stale: the turn that asked for this approval is no longer active, so the tool did not run.`), as Stop writes. This replaces the J7-only fallback in §13: the tool card reads **cancelled** with the stale reason live and after F5. Dead turns (failed/cancelled/interrupted runs) stay out of provider context by run status, so the extra row only fills the UI record.
+- Live: `tool:confirmation_invalidated` with `reason: 'replay_stale'` sets the activity to `cancelled` (not `expired`, whose text says "timed out").
+- The row itself keeps `expired`/`cancelled` with `outcome { reason: 'stale', staleCode }`; the audit keeps `hitl.approval.stale_closed` (and `stale_bootstrap`, `stale_protected`).
+- Tests: `stale-approval-history.spec.ts` (durable cancelled result in the main, run_terminal and run_unbound cases), `ChatInterface.test.tsx` "D-41: a replay_stale invalidation shows the tool call as cancelled with the stale reason".

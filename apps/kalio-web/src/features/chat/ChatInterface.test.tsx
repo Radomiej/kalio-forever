@@ -1643,6 +1643,25 @@ describe('ChatInterface event wiring', () => {
     );
   });
 
+  it('D-41: a replay_stale invalidation shows the tool call as cancelled with the stale reason', async () => {
+    await renderChatInterface();
+    agentStoreState.toolActivities = [{
+      callId: 'call-old', requestId: 'req-old', toolName: 'image_generate', args: { prompt: 'poster' },
+      sessionId: 'session-1', status: 'awaiting_confirmation', startedAt: Date.now(),
+    }];
+    agentStoreState.pendingConfirmations = {};
+    updateToolActivity.mockClear();
+
+    await emitEvent('tool:confirmation_invalidated', {
+      requestId: 'req-old', sessionId: 'session-1', reason: 'replay_stale', message: 'Closed as stale.',
+    });
+
+    expect(updateToolActivity).toHaveBeenCalledWith('call-old', expect.objectContaining({
+      status: 'cancelled',
+      result: expect.objectContaining({ status: 'cancelled', errorMessage: 'Closed as stale.' }),
+    }));
+  });
+
   it('REGRESSION: fs_write confirmation expiry remains visible as a settled tool activity', async () => {
     await renderChatInterface();
     agentStoreState.toolActivities = [

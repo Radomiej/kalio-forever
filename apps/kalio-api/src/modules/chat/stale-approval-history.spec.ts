@@ -60,6 +60,8 @@ async function fixture() {
   return { client, requests, journal, manager, reconciler, chat, pipeline, oldTurn, danglingToolCalls };
 }
 
+const STALE_RESULT = '{"status":"cancelled","errorMessage":"Closed as stale: the turn that asked for this approval is no longer active, so the tool did not run."}';
+
 describe('T-27 J7: provider history after a stale approval sweep', () => {
   it('commits the admission sweep before the new turn starts and leaves no tool call without a result', async () => {
     const f = await fixture();
@@ -78,7 +80,8 @@ describe('T-27 J7: provider history after a stale approval sweep', () => {
     await f.pipeline.submit({ sessionId: 'session', personaId: 'persona', content: 'new message' }, emit);
     expect(seenAtFirstLlmCall).toEqual({ approval: 'expired', oldRun: { status: 'interrupted' }, dangling: [] });
     expect(emit).toHaveBeenCalledWith('tool:confirmation_invalidated', expect.objectContaining({ requestId: 'approval', reason: 'replay_stale' }));
-    expect(f.client.prepare("SELECT count(*) AS n FROM messages WHERE role='tool_result'").get()).toEqual({ n: 0 });
+    // D-41: a stale approval is shown as cancelled after F5 too, so its call always gets a durable cancelled result.
+    expect(f.client.prepare("SELECT content FROM messages WHERE role='tool_result'").all()).toEqual([{ content: STALE_RESULT }]);
   });
 
   it.each([
@@ -91,7 +94,7 @@ describe('T-27 J7: provider history after a stale approval sweep', () => {
     await f.reconciler.onModuleInit();
     expect(await f.danglingToolCalls()).toEqual([]);
     expect(f.client.prepare("SELECT content,turn_id,prompt_message_id FROM messages WHERE role='tool_result'").get()).toEqual({
-      content: '{"status":"cancelled","errorMessage":"Approval expired: the run that asked for it is no longer waiting."}',
+      content: STALE_RESULT,
       turn_id: 'old', prompt_message_id: 'old-prompt' });
   });
 
