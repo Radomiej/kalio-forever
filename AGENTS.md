@@ -284,6 +284,7 @@ When the user corrects your approach, append a one-line rule here before ending 
 - A green provider "Test" only proves key + endpoint; prove a provider with a real chat turn (tools are always sent). OpenAI gpt-6.x rejects tools on `/v1/chat/completions` unless `reasoning_effort: none` (Terra/Luna only); Sol/Astra need `/v1/responses`.
 - Structured-output schemas sent to Anthropic must not use `minimum`/`maximum` on numbers or `maxItems` on arrays; express limits in instructions and validate after parsing. Treat a non-`end_turn` stop as invalid output, even with strict schemas.
 - Before calling an exploration result final, grep the whole `apps/*/src` tree; a scoped grep missed an existing sort in `credentials/` and produced a false "not implemented".
+- When a working assumption proves wrong (a contract, label, default, threshold, price, or the cause of a symptom), record it immediately with the disproving evidence, correct every spec or doc that stated it, and list it under "Wrong assumptions (for review)" in the session record and the final report; add a concrete rule here when it can recur.
 - Before declaring a PR blocked only on approval, enumerate and validate its inline review threads as well as review submissions; a green CI or a short review summary does not close unresolved findings.
 
 ---
