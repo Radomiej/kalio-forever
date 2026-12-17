@@ -329,3 +329,5 @@ flowchart TD
 **Edge cases:** a part that fails alone is not assembled; the assembler uses that part's last `PART:` name and says so. A name collision is caught by the assembler's prefix check before rendering. A continuation edge into a parallel node is assumed to be supported by the workflow engine; the first run checks it, and a failure there is reported instead of being worked around silently.
 
 **Later layers (not this round):** SSS/translucent ear material with a backlit render, LOD reports (decimate ratios with triangle counts), posed frames for intersection checks, hair cards.
+
+- Driver recovery (2026-12-17): `run-harness.mjs --attach <runId>` re-attaches the budget guard and render auto-approval to a live run whose driver died (e.g. a shell time limit); it never starts a run. Per-visit render caps restart from zero on attach; the per-run and total budget guards still apply. Run the driver with a timeout longer than `--timeout-min`.

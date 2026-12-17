@@ -144,6 +144,11 @@ function watchConfirmations(origin, run, log) {
 }
 
 async function runOne(origin, opts, personas, profiles, object, spentBefore) {
+  if (opts.attach) {
+    // --attach <runId>: resume watching a run whose driver died (budget guard + render approvals), never start one.
+    const run = await api(origin, 'GET', `/architecture-runs/${opts.attach}`);
+    return watchRun(origin, opts, run, { roleSlots: Object.keys(run.branchSessionIds ?? {}).map((id) => ({ id })) }, object, spentBefore);
+  }
   const description = readFileSync(join(here, 'references', `${object}.txt`), 'utf8').trim();
   const staging = await api(origin, 'POST', '/sessions', { personaId: personas.judge.id, title: `blender-harness refs ${object}` });
   const uploaded = await uploadReference(origin, staging.id, object);
@@ -161,6 +166,10 @@ async function runOne(origin, opts, personas, profiles, object, spentBefore) {
       ...limits,
     },
   });
+  return watchRun(origin, opts, run, schema, object, spentBefore);
+}
+
+async function watchRun(origin, opts, run, schema, object, spentBefore) {
   const outDir = join(outRoot, run.id);
   mkdirSync(outDir, { recursive: true });
   const logLines = [];
