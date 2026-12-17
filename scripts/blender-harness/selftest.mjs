@@ -58,7 +58,7 @@ try {
   check('6 mesh objects', ok.facts?.mesh_objects === 6, String(ok.facts?.mesh_objects));
   check('no floating objects', Array.isArray(ok.facts?.floating_objects) && ok.facts.floating_objects.length === 0);
   check('no flat objects', Array.isArray(ok.facts?.flat_objects) && ok.facts.flat_objects.length === 0);
-  check('base colours reported', JSON.stringify(ok.facts?.objects?.find((o) => o.name === 'Back')?.base_colors) === '[[0.45,0.25,0.1]]', JSON.stringify(ok.facts?.objects?.[0]?.base_colors));
+  check('base colours reported', JSON.stringify(ok.facts?.objects?.find((o) => o.name === 'Back')?.base_colors) === '[{"linear":[0.45,0.25,0.1],"srgb_hex":"#b38959"}]', JSON.stringify(ok.facts?.objects?.[0]?.base_colors));
   check('triangle count reported', ok.facts?.total_triangles === 72, String(ok.facts?.total_triangles));
   check('4 single views', ok.singleViews.length === 4);
   check('single views are 512x512', ok.singleViews.every((p) => pngSize(p).join('x') === '512x512'));

@@ -84,7 +84,7 @@ Name `blender_render`, `requiresConfirmation: true`: the tool runs model-written
 ```
 { ok: true, mesh_objects: number, overall_size_xyz: [x,y,z], overall_min_z: number,
   total_triangles: number,
-  objects: [{ name, size_xyz:[x,y,z], center_xyz:[x,y,z], materials: string[], base_colors: [r,g,b][], triangles: number }],   // first 40 by name
+  objects: [{ name, size_xyz:[x,y,z], center_xyz:[x,y,z], materials: string[], base_colors: [{ linear:[r,g,b], srgb_hex }], triangles: number }],   // first 40 by name
   floating_objects: string[],                // at most 40
   flat_objects: string[],                    // at most 40 (rev 5)
   pair_checks_skipped: boolean,             // true when there are more than 60 mesh objects
@@ -175,6 +175,13 @@ Rows are checked in this order (rev 4); the first match wins:
   4. Answer the checks yes/no, citing a named view: FRONT, RIGHT, TOP or ISO.
   5. Put a JSON verdict in `response`: `{score 0-10, pass, checks:[{check, answer, view}], blocking_issues ≤3 [{part, problem, fix}]}`.
   6. Route back to the modeler unless every check is yes.
+- **Judge prompt as built (rev 6, D-37, judge-only A/B):** the checklist judge above (V0) accepted every tested stool, including one the user rejected (A) and one with legs that do not splay (C). It was replaced by the client-acceptance review `CLIENT_REVIEW` in `scripts/blender-harness/judge-variants.mjs`, shared verbatim by `prompts.mjs`:
+  - the judge is the client who ordered the model and decides whether to accept and pay;
+  - five scores (silhouette, construction, colour, detail, technical), each fix with `severity` `blocking|polish`, part, view, observed, expected and an exact change (metres, degrees, colour as `#rrggbb` plus linear floats);
+  - accept exactly when no fix is blocking; blocking means a player would notice it (wrong part count, a ratio more than 15% off measured in pixels, visible gap or poke-through, floating/flat parts, off the floor, wrong colour family);
+  - measure ratios in reference and render pixels before claiming a proportion; never ask for lights, camera or render changes;
+  - facts expose `base_colors` `{linear, srgb_hex}` so colour is compared numerically.
+  - Evidence (`judge-eval.mjs`, cases: three accepted stools A/B/C from earlier runs plus a close-match control E): V0 Sonnet accepted 3/3 (wrong on A and C); V1/V2 (all scores ≥ 8) rejected everything including the control; V3 with `gpt-6.1-terra` rejected A and C 4/4 and accepted E 3/4 (one reject at the old 10% threshold, after which it became 15%). Sonnet 5.5 with V3 accepted C (legs without splay). Terra is the judge for the next loop.
 - **Modeler prompt:**
   - a bpy cheat-sheet: Blender 4.x data and bmesh API over operators, primitives, Principled BSDF `Base Color`, metres with Z up, no camera, lights or render settings;
   - on later visits: `vfs_read` the previous `models/<name>.py`, edit it, and submit the full script under a new name (`<object>_v<n>`);

@@ -64,13 +64,23 @@ def evaluated_mesh_data(meshes):
     return data
 
 
+def linear_to_srgb_hex(rgb):
+    """Gamma-encode linear 0-1 floats (as stored in Blender) to the #rrggbb a viewer sees in the render."""
+    def encode(c):
+        c = min(max(c, 0.0), 1.0)
+        return 12.92 * c if c <= 0.0031308 else 1.055 * c ** (1 / 2.4) - 0.055
+    return '#' + ''.join(f'{round(encode(c) * 255):02x}' for c in rgb)
+
+
 def base_color(material):
-    """Principled BSDF base colour as sRGB-ish 0-1 floats, or None when the material has no such node."""
+    """Principled BSDF base colour: linear floats as set in the script, plus the sRGB hex seen in renders."""
     nodes = material.node_tree.nodes if material.use_nodes and material.node_tree else []
+    rgb = list(material.diffuse_color[:3])
     for node in nodes:
         if node.type == 'BSDF_PRINCIPLED':
-            return [round(v, 3) for v in node.inputs['Base Color'].default_value[:3]]
-    return [round(v, 3) for v in material.diffuse_color[:3]]
+            rgb = list(node.inputs['Base Color'].default_value[:3])
+            break
+    return {'linear': [round(v, 3) for v in rgb], 'srgb_hex': linear_to_srgb_hex(rgb)}
 
 
 def geometry_facts(meshes):
