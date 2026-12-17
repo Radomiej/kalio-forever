@@ -1,5 +1,9 @@
 # Bug Log
 
+## 2026-12-17
+
+- Fixed (T-20261217-39): `runtimeContext.architectureContext.architectureVfsEvidence.files[]` decoded hydrated binary files (e.g. PNG refs) as UTF-8 text excerpts, bloating `GET /api/sessions`. `buildArchitectureVfsEvidenceContext` now sniffs the first 1024 bytes; a NUL byte or invalid UTF-8 (a cut trailing character is allowed) marks the file `{ path, sizeBytes, binary: true }` with no `excerpt`/`truncated`, and it does not consume the excerpt byte budget. Text excerpts are unchanged.
+
 ## 2026-07-01
 
 - Fixed: recovered chat turns with `ChatRunSnapshot.status === 'interrupted_needs_retry'` now surface in frontend Runtime Attention from typed runtime snapshots. The selector emits a `runtime_error` item with recovery detail derived from `run.safeResume`, not from `errorMessage` or assistant prose, so restart/hot-reload recovery no longer silently disappears from the shared runtime attention path.

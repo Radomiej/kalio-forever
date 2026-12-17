@@ -68,4 +68,45 @@ describe('architecture runtime context utils', () => {
       },
     });
   });
+
+  it('omits text excerpts for binary files and keeps their budget for text files', () => {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d]);
+    const nulBinary = Buffer.from('abc\u0000def');
+    const hydration: ArchitectureVfsHydrationResult = {
+      fromSessionId: 'source-session',
+      targetPrefix: 'refs',
+      requestedPaths: [],
+      copiedFiles: [
+        { fromPath: 'img.png', toPath: 'refs/img.png', sizeBytes: png.length },
+        { fromPath: 'blob.dat', toPath: 'refs/blob.dat', sizeBytes: nulBinary.length },
+        { fromPath: 'notes.md', toPath: 'refs/notes.md', sizeBytes: 6 },
+      ],
+      skippedPaths: [],
+    };
+    const files = new Map([
+      ['refs/img.png', png],
+      ['refs/blob.dat', nulBinary],
+      ['refs/notes.md', Buffer.from('zażółć')],
+    ]);
+
+    const result = buildArchitectureVfsEvidenceContext(undefined, {
+      rootSessionId: 'root-session',
+      hydration,
+      readFile: (path) => files.get(path) ?? Buffer.alloc(0),
+      maxExcerptBytes: 5,
+      maxTotalBytes: 5,
+    });
+
+    expect(result?.['architectureVfsEvidence']).toEqual({
+      rootSessionId: 'root-session',
+      sourceSessionId: 'source-session',
+      totalCopiedFiles: 3,
+      files: [
+        { path: 'refs/img.png', sizeBytes: png.length, binary: true },
+        { path: 'refs/blob.dat', sizeBytes: nulBinary.length, binary: true },
+        // Cut mid-character at byte 5: still text, decoded without throwing.
+        { path: 'refs/notes.md', sizeBytes: 6, excerpt: 'zaż\uFFFD', truncated: true },
+      ],
+    });
+  });
 });
