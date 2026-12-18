@@ -360,3 +360,17 @@ One loop for props, buildings and characters: the object schema (`--schema objec
 Visual review of both sets (sheet `outputs/blender-harness/spike-openai-vs-anthropic.png`): Sol output is equal or better on every asset (tiled roof and stone chimney on the cottage, face and boots on the elf) at about half the cost. Sample size is one run per cell; the Terra judge accepted on its first verdict each time, so leniency is not yet ruled out. Keep Sonnet modeler + Opus judge as the cross-vendor fallback (sheet `outputs/blender-harness/spike-recommended-config.png`).
 
 Rejected alternatives, with evidence: gpt-6.1-terra judge before the reasoning-replay fix (42-call image loop, 120 s timeouts; root cause was the harness dropping reasoning items, not the model); Sonnet 5.5 judge (accepted a boxy elf at 8/10 in one visit); the three-specialist character team (three runs failed or cancelled on orchestration, v1 cost $1.18 against $0.19 for one modeler); Dust/Sandflow models (non-commercial weights, no API, no characters).
+
+## Reference views, judges and Dust/sand3d spike (T-50..T-56, 2026-12-18)
+Evidence for the next recommendation update; one run per cell, so treat as indicative.
+
+| Question | Result | Evidence |
+|---|---|---|
+| Do judges see a character's face? | No: in the 2x2 grid the face is about 40 px tall. With `camera.target` + `frameM` on the head the ISO tile is a 512 px face close-up; the Terra judge then blocked on brows, fringe direction and mouth, and the Sol modeler's face moved visibly toward the reference (v3 → v5). | run se7vMefCo1Rxt1UnHvubH, `outputs/blender-harness/spike-face-closeup.png` |
+| Which reference works best for characters? | A 2x2 turnaround (front, side, back, face close-up) generated with gpt-image-2 *edits* from the single reference keeps the same character and pairs tile-for-tile with the render grid. | `scripts/blender-harness/references/elf-turnaround.*` |
+| Matched 3/4 camera for props/buildings | `references/<object>.camera.json` (chest 30°/12°, cottage 35°/14°) makes the ISO tile directly comparable with the reference photo. | run 4QFh_u90XvMCcEnt40oPI |
+| Judge strictness on fixed samples (good cottage, cottage without chimney, boxy elf) | Terra 2/3 (false reject of the good cottage), $0.02/verdict; Opus 5.5 2/3 (false accept of the boxy elf), $0.07; Fable 5.2 3/3, $0.23; Astra 6.3 2/3 (strictest on face details), $0.12. | `outputs/blender-harness/judge-eval/2026-12-18T14-02-46-383Z/results.json` |
+| Dust (Sandflow) locally | Dust 2B runs on 4 CPU cores without GPU (transformers 5.27, torch CPU): about 4.8 tokens/s, about 6 minutes and $0 for a chest program. Weights CC BY-NC 4.0; no creatures or humans. | `scripts` not committed; scratch `dustgen/` |
+| Dust draft → agent refines in sand3d | Sol, given the Dust draft and the sand3d API (`--lang sand3d --draft`), produced the chest closest to the reference in the spike (v3), but the sand3d API and guidelines (~17K tokens) in every modeler turn cost $0.76 for 3 renders; capped before the judge's second visit. | `outputs/blender-harness/spike-dust-draft-chest.png` |
+
+Follow-ups: cached input tokens are dropped from OpenAI usage, so the guards over-count (T-56); trim the sand3d prompt to the verbs used for an asset class, or rely on prompt caching once usage reports it, before making sand3d the default.

@@ -89,10 +89,20 @@ async function ensurePersona(origin, name, systemPrompt, profile, tools) {
   return existing ? api(origin, 'PUT', `/personas/${existing.id}`, body) : api(origin, 'POST', '/personas', body);
 }
 
-async function uploadReference(origin, sessionId, object, file = join(here, 'references', `${object}.png`)) {
+/** Text files (a draft program) go through upload-text; it writes to the given path and returns it. */
+async function uploadDraft(origin, sessionId, file) {
+  const name = `draft-${file.split('/').at(-1)}`;
   const form = new FormData();
-  const name = file.split('/').at(-1);
-  form.append('file', new Blob([readFileSync(file)], { type: file.endsWith('.png') ? 'image/png' : 'text/plain' }), name);
+  form.append('file', new Blob([readFileSync(file)], { type: 'text/plain' }), name);
+  form.append('filePath', name);
+  const res = await fetch(`${origin}/api/sessions/${sessionId}/vfs/upload-text`, { method: 'POST', body: form });
+  if (!res.ok) throw new Error(`draft upload -> ${res.status}`);
+  return (await res.json()).path;
+}
+
+async function uploadReference(origin, sessionId, object) {
+  const form = new FormData();
+  form.append('file', new Blob([readFileSync(join(here, 'references', `${object}.png`))], { type: 'image/png' }), `${object}.png`);
   const res = await fetch(`${origin}/api/sessions/${sessionId}/vfs/upload`, { method: 'POST', body: form });
   if (!res.ok) throw new Error(`reference upload -> ${res.status}`);
   return (await res.json()).path;
@@ -160,7 +170,7 @@ async function runOne(origin, opts, personas, profiles, object, spentBefore) {
   const staging = await api(origin, 'POST', '/sessions', { personaId: personas.judge.id, title: `blender-harness refs ${object}` });
   const uploaded = await uploadReference(origin, staging.id, object);
   const referencePath = `refs/${uploaded}`;
-  const draft = opts.draft ? await uploadReference(origin, staging.id, object, resolve(opts.draft)) : null;
+  const draft = opts.draft ? await uploadDraft(origin, staging.id, resolve(opts.draft)) : null;
   const cameraFile = join(here, 'references', `${object}.camera.json`);
   const camera = existsSync(cameraFile) ? JSON.parse(readFileSync(cameraFile, 'utf8')) : null;
   const character = opts.schema === 'character';
