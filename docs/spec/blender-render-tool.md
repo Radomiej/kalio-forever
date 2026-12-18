@@ -76,7 +76,8 @@ Name `blender_render`, `requiresConfirmation: true`: the tool runs model-written
 ```
 
 - `durationMs` covers the spawn to the exit and excludes queue time.
-- `logTail` is the last 4000 characters of stdout and stderr combined.
+- `logTail` is the last 4000 characters of stdout and stderr combined. On a successful render (T-59) Blender and glTF progress lines (`Fra:`, `HH:MM:SS | INFO:`, `Saved:`, `Time:`, `Blender quit`, the wrapper's `HARNESS_OK` line, blank lines) are removed, so only the script's own output remains; a failure keeps the full tail.
+- History (T-59): when a session holds several `blender_render` calls, the LLM history keeps only the newest call and result whole. Older calls have `code` replaced by a pointer to `models/<name>.py`. Their results keep `ok`, `name`, `script`, `views`, `glb`, `error`, and a facts summary (`mesh_objects`, `total_triangles`, `overall_size_xyz`, path of `facts.json`). Stored messages are unchanged; only the provider request is smaller (`chat/superseded-blender-history.utils.ts`, applied in `prepareHistoryForLLM`).
 - Each single view is 512×512 px; `views.png` is 1024×1024.
 - In the 2×2 grid, top-left is FRONT (looking along +Y), top-right RIGHT (looking along -X), bottom-left TOP (looking down), bottom-right ISO (perspective 3/4 view from +X, -Y, above: azimuth 45°, elevation about 30°; with `camera`, from that angle instead, so the tile matches a reference photo's viewpoint).
 

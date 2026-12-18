@@ -8,7 +8,7 @@ import { VFSService } from '../vfs/vfs.service';
 import {
   appendLogTail, blenderWrapperPath, buildBlenderEnv, classifyBlenderOutcome, formatBlenderCamera,
   BLENDER_BUSY_ERROR, BLENDER_INSTALL_HINT, BLENDER_MAX_WAITING, BLENDER_OUTPUT_FILES,
-  type BlenderCamera, type BlenderRenderResult,
+  quietSuccessLogTail, type BlenderCamera, type BlenderRenderResult,
 } from './blender-render.helpers';
 
 export interface BlenderRenderRequest {
@@ -112,7 +112,7 @@ export class BlenderRenderService implements OnModuleDestroy {
       const durationMs = Date.now() - startedAt;
       this.logger.log(`[blender_render] ${name} exit=${exit.signal ?? exit.code} ok=${outcome.ok} ${durationMs}ms`);
       return {
-        ...outcome, name, script, outDir, logTail: exit.logTail,
+        ...outcome, name, script, outDir, logTail: outcome.ok ? quietSuccessLogTail(exit.logTail) : exit.logTail,
         codeSha256: createHash('sha256').update(code).digest('hex'), queueMs, durationMs,
       };
     } finally {

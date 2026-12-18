@@ -51,7 +51,7 @@ function finish(s: Spawned, opts: { facts?: object | string | null; files?: stri
   }
   const facts = opts.facts === undefined ? { ok: true, mesh_objects: 1 } : opts.facts;
   if (facts !== null) writeFileSync(join(out, 'facts.json'), typeof facts === 'string' ? facts : JSON.stringify(facts));
-  s.child.stdout.emit('data', Buffer.from('log line\n'));
+  s.child.stdout.emit('data', Buffer.from('Fra:1 Mem:11.04M (Peak 12.51M) | Time:00:00.00 | Scene\n12:00:01 | INFO: Primitives created: 3\nlog line\n'));
   s.child.emit('close', opts.code === undefined ? 0 : opts.code, opts.signal ?? null);
 }
 
@@ -109,6 +109,7 @@ describe('BlenderRenderService', () => {
     });
     expect(result.singleViews).toHaveLength(4);
     expect(result.logTail).toContain('log line');
+    expect(result.logTail).not.toContain('Fra:1');
     expect(result.codeSha256).toMatch(/^[0-9a-f]{64}$/);
   });
 
@@ -187,6 +188,7 @@ describe('BlenderRenderService', () => {
     finish(spawned[0], { facts: { ok: false, error: 'Traceback: boom' }, files: [], code: 1 });
     const result = await pending;
     expect(result).toMatchObject({ ok: false, views: null, error: 'Traceback: boom', facts: { ok: false } });
+    expect(result.logTail).toContain('Fra:1'); // failures keep the full log
   });
 
   describe('classification', () => {

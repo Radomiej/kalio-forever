@@ -157,3 +157,11 @@ export function appendLogTail(current: string, chunk: string): string {
   const next = current + chunk;
   return next.length > BLENDER_LOG_TAIL_CHARS ? next.slice(-BLENDER_LOG_TAIL_CHARS) : next;
 }
+
+/** Blender/glTF progress lines carry no information for the model once a render succeeded (T-59). */
+const BLENDER_NOISE_LINE = /^(Fra:\d|\d\d:\d\d:\d\d(?:\.\d+)? \| INFO:|INFO Draco|Saved: '|\s*Time: \d|Blender quit|HARNESS_OK |\s*$)/;
+
+/** Keeps the script's own output (prints, warnings) of a successful render; failures keep the full tail. */
+export function quietSuccessLogTail(logTail: string): string {
+  return logTail.split('\n').filter((line) => !BLENDER_NOISE_LINE.test(line)).join('\n');
+}
