@@ -25,6 +25,7 @@ from mathutils.bvhtree import BVHTree
 
 VIEW_SIZE = 512
 SAMPLES = 16
+ORTHO_MARGIN = 1.12  # 6% free space on each side of an orthographic view
 MAX_PAIR_CHECK_OBJECTS = 60  # all-pairs checks are O(n^2); skip them for big scenes
 VIEWS = [  # name, direction from the object centre, orthographic
     ('front', Vector((0, -1, 0)), True),
@@ -144,9 +145,16 @@ def setup_scene(center, radius):
     return scene, cam
 
 
-def render_view(scene, cam, center, radius, direction, ortho, path):
+def ortho_extent(size, direction):
+    """Largest model extent across the screen of an axis-aligned orthographic view (front: X/Z, right: Y/Z, top: X/Y)."""
+    axes = [i for i in range(3) if abs(direction[i]) < 0.5]
+    return max(size[i] for i in axes)
+
+
+def render_view(scene, cam, center, radius, size, direction, ortho, path):
     cam.data.type = 'ORTHO' if ortho else 'PERSP'
-    cam.data.ortho_scale = radius * 2.4
+    # Fit each orthographic view to the model's silhouette in that view (a bounding sphere leaves tall or wide models small).
+    cam.data.ortho_scale = max(ortho_extent(size, direction) * ORTHO_MARGIN, 1e-3)
     cam.data.lens = 50
     distance = radius * (4.0 if ortho else 3.2)
     cam.location = center + direction * distance
@@ -199,7 +207,7 @@ def main():
     paths = []
     for name, direction, ortho in VIEWS:
         path = os.path.join(out_dir, f'view_{name}.png')
-        render_view(scene, cam, center, radius, direction, ortho, path)
+        render_view(scene, cam, center, radius, hi - lo, direction, ortho, path)
         paths.append(path)
     grid(paths, os.path.join(out_dir, 'views.png'))
     bpy.ops.object.select_all(action='DESELECT')

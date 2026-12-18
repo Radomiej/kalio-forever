@@ -66,3 +66,5 @@ stateDiagram-v2
 - `apps/kalio-api/src/modules/architecture/architecture-graph-branch-events.utils.ts`: projects `agent:budget_invalidated`.
 - `apps/kalio-web/src/features/chat/architectureBudgetApprovalProjection.ts`: skips settled gates on reload.
 - Tests: `__tests__/agent-budget-gate.timeout.spec.ts`, `architecture-role-executor.spec.ts`, `architecture-graph-branch-events.utils.spec.ts`, `session-runtime-watchlist.service.spec.ts`, `architectureBudgetApprovalProjection.test.ts`.
+
+Emitter failures (2026-12-18): `emitInvalidated` runs inside abort listeners and timers. A run emitter that throws (a stopped architecture run throws "Architecture run was stopped by the user.") is logged as a warning and swallowed there; before this, stopping a run with an open budget gate crashed the API process. The gate still settles (`null` on abort, timeout error on timeout). Regression: `agent-budget-gate.emit-failure.spec.ts`.

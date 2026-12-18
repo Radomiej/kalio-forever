@@ -22,7 +22,7 @@ export function harnessSchema({ modelerPersonaId, judgePersonaId }) {
     nodes: [
       { id: 'modeler', label: 'Modeler', kind: 'role', roleSlotId: 'modeler', maxToolAttempts: 12,
         toolOverride: { allowedToolNames: MODELER_TOOLS }, x: 360, y: 40 },
-      { id: 'judge', label: 'Judge', kind: 'router', roleSlotId: 'judge',
+      { id: 'judge', label: 'Judge', kind: 'router', roleSlotId: 'judge', maxToolAttempts: 8,
         toolOverride: { allowedToolNames: JUDGE_TOOLS },
         behavior: { mode: 'choose_one', fanOut: 'sequential', scoringPolicy: 'confidence',
           description: 'Finish only when every check passes; otherwise set routerOutput.nextAction="route_to" and routerOutput.targetNodeId="modeler".' },

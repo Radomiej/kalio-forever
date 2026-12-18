@@ -340,3 +340,9 @@ Workflow upgrades from web research (D-46, 2026-12-18), applied to the character
 - Fix checklist (LL3M-style verification): judge fixes carry ids F1..Fn; later verdicts report `previousFixes` done/not_done and repeat open fixes.
 
 Output cap (T-48, 2026-12-18): the harness driver sets the app generation setting `maxTokens` to 32000 at start (`PUT /api/credentials/settings/generation`). The app default of 4096 caused the repeated `max_tokens` truncations of the outfit specialist and lead (elf runs 1 and 3), because adaptive thinking and the part script share that cap. Shared abort raised to 26.5 USD (D-47).
+
+Spike changes (D-48/D-49, 2026-12-18, after Fable review):
+- Framing: each orthographic view fits the model's extent across that view (`ortho_extent`, margin 1.12) instead of the bounding sphere, so tall or wide models (T-pose characters, buildings) fill their tile; ISO keeps the sphere framing.
+- Modeler: no Mirror/Subdivision/Skin modifiers (faceted look; pairs built by one function for side = -1/+1); first render per visit is a self-checked blockout; never hand over a render with flat/floating objects or an exceeded budget; budgets props <= 3000 tris/40 objects, buildings <= 5000 tris/30 objects; building kit rules (pentagon gable walls, two roof slabs from ROOF_PITCH/overhang constants, proud trim); hand-overs carry a `FIXES:` line so the judge's checklist does not depend on its memory.
+- Character team: no body under clothes (outfit builds solid torso/legs/feet volumes, body only bare forearms and hands), the lead measures envelope radii from reference pixels, budgets body 700 / head 700 / outfit 1800 / total 3200.
+- Judge: three tool calls per visit, each once (D-49), node `maxToolAttempts: 8`; the gpt-6.1-terra judge re-viewed the same images 42 times on the treasure chest.

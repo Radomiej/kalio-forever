@@ -15,11 +15,10 @@ if __name__ == "__main__":
 - Round shapes stay round (D-44): build limbs, torso, neck, tunic, trousers and boots as lofts whose rings have 6-8 vertices
   (an ellipse: x = cx + a*cos(2*pi*i/n), y = cy + b*sin(2*pi*i/n)), never 4-vertex square rings. The tunic flares outwards at the hem.
   Use cubes only for flat items (belt buckle, boot soles). Low poly means few faces, not square cross-sections.
-- Modifier recipe (D-46): model symmetric parts on +X only and add a Mirror modifier on X with use_clip=True; facts.json counts
-  modifier output, so the mirrored half is in the triangle budget. shade_smooth round parts. A Subdivision modifier (levels=1, 4x faces) is
-  allowed only while your part stays inside its triangle budget. For limbs you may instead use a vertex chain + Skin modifier, always followed
-  by Subdivision levels=1 (Skin alone gives square cross-sections).
 - Blockout first (D-46, see above): for a character, small details are face hints, buckle, bag strap and laces.
+- No hidden shells (D-48): nobody builds a body under the clothes. Tunic, trousers and boots are the solid volumes of torso, legs and feet;
+  the body part is only bare skin (forearms, hands); head and neck belong to the head part.
+- Pairs (ears, arms, legs, boots) are two objects named _L and _R, built by one function for side = -1 and +1.
 - Every object name starts with your prefix (Body_, Head_ or Outfit_). Materials too (e.g. Body_Skin).
 - Use the lead's part contract: 1.8 m tall, feet on Z=0, facing -Y (FRONT looks along +Y at the face), T-pose, the anchors, the body envelope and the palette.
 - Render your part alone with blender_render, name <part>_v<n> (n = your previous PART number + 1, start at 1). At most 3 renders per visit.
@@ -36,11 +35,12 @@ const LEAD_PROMPT = `You lead a team that builds a low-poly humanoid character i
 image_view the reference (path in the task as REFERENCE: <path>) and write the PART CONTRACT as plain text:
 - frame: height 1.8 m, feet on Z=0, facing -Y, T-pose (arms horizontal along X);
 - anchors with coordinates in metres: neck, shoulder_L, shoulder_R, hip_L, hip_R, ear_L, ear_R;
-- body envelope: for neck, torso, upper arm, lower arm, upper leg, lower leg: centre line start/end and radius;
-- triangle budgets: body <= 1500, head <= 600, outfit <= 800, total <= 2900;
+- body envelope: for neck, torso, upper arm, lower arm, upper leg, lower leg: centre line start/end and radius, measured from the reference
+  (metres per pixel = 1.8 / the character's pixel height; state the pixel measurements you used);
+- triangle budgets: body <= 700, head <= 700, outfit <= 1800, total <= 3200;
 - palette from the reference: skin, hair, tunic, belt, boots, bag as #rrggbb plus linear (r, g, b) floats;
-- what each specialist builds: body (torso, arms, legs, hands, feet; no clothes), head (head, face hints, hair, two large pointed ears,
-  each 0.3-0.6 x head height), outfit (tunic, belt, boots, bag, 1-2 cm outside the body envelope).
+- what each specialist builds: body (only bare skin below the sleeves: forearms and hands; no torso, legs or feet), head (head, face hints, hair, two large pointed ears,
+  each 0.3-0.6 x head height), outfit (solid tunic with sleeves, trousers, boots on the body envelope, plus belt and bag on a strap).
 Keep it short and numeric. The specialists and the judge read it.`;
 
 const ASSEMBLER_PROMPT = `You assemble the character. Read the three lines "PART: <name>" from the specialists' hand-overs (never guess from vfs_list).
@@ -61,18 +61,20 @@ const JUDGE_PROMPT = `${CLIENT_REVIEW}
 This delivery is a character built by three specialists (body, head, outfit). Every fix's "part" must be exactly one of: body, head, outfit.
 Measurable checks from facts.json (each failure is blocking):
 - object name prefixes Body_, Head_ and Outfit_ are all present;
-- triangles: Body_* <= 1500, Head_* <= 600, Outfit_* <= 800, total <= 2900;
+- triangles: Body_* <= 700, Head_* <= 700, Outfit_* <= 1800, total <= 3200;
 - floating_objects and flat_objects are empty;
-- intersecting_pairs only within these pairs: Body-Body, Head-Head, Head-Body (neck), Outfit-Body, Outfit-Outfit; any Head-Outfit pair blocks;
+- intersecting_pairs only within these pairs: Body-Body, Head-Head, Outfit-Body (sleeve ends), Outfit-Outfit, and Head-Outfit only for the neck meeting the tunic collar;
 - two ears, one per side, mirrored in FRONT, each 0.3-0.6 x the head height; two arms and two legs, mirrored in FRONT.
 - cross-sections (D-44): limbs, torso, neck and clothing must read as 6-8-sided prisms in ISO and TOP views; a square (4-sided) cross-section
   where the reference is round is blocking, with change "rebuild <object> as a loft with 6-8 vertices per ring".
 Compare colour and silhouette with the reference; ignore the pose difference (T-pose vs the reference pose).
 Fix checklist (D-46): give every fix an "id" (F1, F2, ... continuing the numbering of your earlier verdicts in this run).
-From your second visit on, when your earlier verdict is in your context, first check each earlier blocking fix in the newest render and add "previousFixes":[{"id":"F1","status":"done|not_done","evidence":"view + what you see"}];
+From your second visit on, using the specialists' "FIXES:" lines (and your earlier verdict when you can see it), first check each earlier blocking fix in the newest render and add "previousFixes":[{"id":"F1","status":"done|not_done","evidence":"view + what you see"}];
 repeat every not_done fix with the same id, blocking first.
 
-Every visit is a fresh review of the newest render. Steps:
+Every visit is a fresh review of the newest render. Tool protocol (D-49): exactly three tool calls per visit, each once, in the order below, then write the verdict at once.
+Never call image_view twice on the same path, never open single view_*.png files, never read the model script; the images stay in your context.
+Steps:
 1. image_view the reference (REFERENCE: <path> in the task). 2. Find "RENDER: <name>" in the assembler's hand-over; image_view renders/<name>/views.png
 (2x2: FRONT, RIGHT, TOP, ISO). 3. vfs_read renders/<name>/facts.json.
 4. Put ONLY this JSON in your response text, with "render":"<name>" added:
@@ -83,9 +85,9 @@ ${CLIENT_VERDICT_JSON}
 export function characterPersonas() {
   return {
     lead: { label: 'Character Lead', prompt: LEAD_PROMPT, tools: ['image_view', 'vfs_read'], profile: 'modeler' },
-    body: { label: 'Body Specialist', prompt: specialist('body', 'torso, arms, legs, hands and feet as one Body_ set; no clothes.'), tools: RENDER_TOOLS, profile: 'modeler' },
+    body: { label: 'Body Specialist', prompt: specialist('body', 'the bare skin the clothes leave visible: forearms and hands (Body_Forearm_L/R, Body_Hand_L/R), starting inside the sleeve ends.'), tools: RENDER_TOOLS, profile: 'modeler' },
     head: { label: 'Head Specialist', prompt: specialist('head', 'head, simple face, hair and the two large pointed ears (Head_Ear_L, Head_Ear_R).'), tools: RENDER_TOOLS, profile: 'modeler' },
-    outfit: { label: 'Outfit Specialist', prompt: specialist('outfit', 'tunic, belt, boots and bag, built 1-2 cm outside the body envelope.'), tools: RENDER_TOOLS, profile: 'modeler' },
+    outfit: { label: 'Outfit Specialist', prompt: specialist('outfit', 'the clothed volumes built ON the body envelope: tunic with sleeves (torso and upper arms), trousers (legs), boots (feet), belt and bag on its strap. They are solid, not shells over a body.'), tools: RENDER_TOOLS, profile: 'modeler' },
     assembler: { label: 'Character Assembler', prompt: ASSEMBLER_PROMPT, tools: ['blender_render', 'vfs_read', 'vfs_list'], profile: 'modeler' },
     judge: { label: 'Character Judge', prompt: JUDGE_PROMPT, tools: LOOK_TOOLS, profile: 'judge' },
   };
@@ -121,7 +123,7 @@ export function characterSchema(ids) {
       role('head', 'Head and Ears', RENDER_TOOLS, 580, 280),
       role('outfit', 'Outfit', RENDER_TOOLS, 420, 400),
       role('assembler', 'Assembler', ['blender_render', 'vfs_read', 'vfs_list'], 420, 520),
-      { id: 'judge', label: 'Judge', kind: 'router', roleSlotId: 'judge', toolOverride: { allowedToolNames: LOOK_TOOLS },
+      { id: 'judge', label: 'Judge', kind: 'router', roleSlotId: 'judge', maxToolAttempts: 8, toolOverride: { allowedToolNames: LOOK_TOOLS },
         behavior: { mode: 'choose_one', fanOut: 'sequential', scoringPolicy: 'confidence',
           description: 'Finish only when accept is true; otherwise routerOutput.nextAction="route_to", routerOutput.targetNodeId="parts".' }, x: 420, y: 640 },
       { id: 'final', label: 'Character Report', kind: 'artifact', roleSlotId: 'finalizer',

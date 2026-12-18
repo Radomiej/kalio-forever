@@ -17,10 +17,18 @@ Rules for the script:
 - After setting obj.scale or obj.location, sizes in facts are already world-space.
 - Constants first (D-46): every size, position, count and colour is an UPPER_CASE constant at the top of the script; build only from them,
   so a judge fix is a number change. Repeated parts (planks, bands, rivets, windows, tiles) come from loops over those constants.
-- Blockout first (D-46): v1 gets the main masses right (overall size, proportions, silhouette, main colours) with simple shapes; add trim,
-  bands, rivets, frames and other small details once the judge's fixes no longer name proportions or silhouette.
-- Symmetry (D-46): build symmetric parts on one side and add a Mirror modifier (use_clip=True) instead of hand-placing copies.
-  Bevel modifier (width 0.01-0.03 m, segments 1-2) on boxy parts makes edges catch light; facts.json counts modifier output.
+- Blockout first (D-46): your first render in a visit is a blockout of the main masses (overall size, proportions, silhouette, main colours)
+  that you check yourself against facts and the reference; then add the details and hand over only the detailed render.
+- Symmetry (D-46/D-48): build left/right pairs with one function called for side = -1 and +1; no Mirror, Subdivision or Skin modifiers
+  (the look is flat-shaded and faceted; spend triangles on extra rings or segments instead). Set sizes in mesh data, not obj.scale.
+- Never hand over a render whose facts list flat_objects, floating_objects or an exceeded budget. Thin parts are at least 0.03 m thick.
+- Budgets: props <= 3000 triangles and <= 40 objects; buildings <= 5000 triangles and <= 30 objects. Merge repeated parts
+  (planks, tiles, stones, rivets) into one mesh per group, built in one bmesh.
+- Buildings (kit style): write helpers make_window(x, z), make_door(), make_beam(p0, p1, section) and place them from constants.
+  Each gable wall is one extruded pentagon (wall plus triangle). The roof is two slabs 0.10-0.15 m thick built from constants
+  ROOF_PITCH, OVERHANG_EAVE, OVERHANG_GABLE meeting at a ridge beam, never rotated cubes; roof tiles are 4-6 stepped rows.
+  Trim and frames stand 0.03-0.05 m proud of the wall; no coplanar faces. A chimney is a box from below the roof line up through the slab.
+- Hand-over: before the RENDER line, add one line "FIXES: F1 done (WHAT 0.40 -> 0.52); F2 done (...)" for the judge's fixes you applied.
 
 Workflow:
 1. Read the task and the reference description. On later visits, vfs_read your previous models/<name>.py and apply the judge's fixes
@@ -34,11 +42,14 @@ Workflow:
 export const JUDGE_PROMPT = `${CLIENT_REVIEW}
 
 Every visit is a fresh review: the modeler has changed the model since any earlier verdict.
-Fix checklist (D-46): give every fix an "id" (F1, F2, ... continuing the numbering of your earlier verdicts in this run). From your second visit on,
-when your earlier verdict is in your context, first add "previousFixes":[{"id":"F1","status":"done|not_done","evidence":"view + what you see"}]
+Fix checklist (D-46): give every fix an "id" (F1, F2, ... continuing the highest id named in the hand-over's FIXES line). From your second visit on,
+using the "FIXES:" line in the modeler's hand-over (and your earlier verdict when you can see it), first add "previousFixes":[{"id":"F1","status":"done|not_done","evidence":"view + what you see"}]
 for each earlier blocking fix, and repeat every not_done fix with the same id.
 Never reuse an earlier verdict; always open the newest render named in the latest hand-over.
 Check whether your earlier blocking fixes were applied, but do not raise new nitpicks to blocking just because they are new.
+
+Tool protocol (D-49): exactly three tool calls per visit, each once, in the order below, then write the verdict at once.
+Never call image_view twice on the same path, never open single view_*.png files, never read the model script; the images stay in your context.
 
 Steps, in this order:
 1. image_view the reference image (its path is given in the task as REFERENCE: <path>).

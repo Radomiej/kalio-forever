@@ -251,12 +251,20 @@ export class AgentBudgetApprovalService {
     pending: PendingBudgetApproval,
     patch: Omit<AgentBudgetApprovalInvalidated, 'requestId' | 'sessionId' | 'agentRun'>,
   ): void {
-    pending.emit('agent:budget_invalidated', {
-      requestId: pending.payload.requestId,
-      sessionId: pending.payload.sessionId,
-      agentRun: pending.payload.agentRun,
-      ...patch,
-    });
+    // Runs inside abort listeners and timers: a throwing run emitter (e.g. a stopped architecture run) must not escape
+    // as an uncaught exception, which crashes the process. The gate still settles; the audit records the outcome.
+    try {
+      pending.emit('agent:budget_invalidated', {
+        requestId: pending.payload.requestId,
+        sessionId: pending.payload.sessionId,
+        agentRun: pending.payload.agentRun,
+        ...patch,
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.warn(`Could not emit agent:budget_invalidated session=${pending.sessionId} `
+        + `request=${pending.payload.requestId}: ${message}`);
+    }
   }
 }
 
