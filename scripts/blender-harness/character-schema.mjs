@@ -19,10 +19,7 @@ if __name__ == "__main__":
   modifier output, so the mirrored half is in the triangle budget. shade_smooth round parts. A Subdivision modifier (levels=1, 4x faces) is
   allowed only while your part stays inside its triangle budget. For limbs you may instead use a vertex chain + Skin modifier, always followed
   by Subdivision levels=1 (Skin alone gives square cross-sections).
-- Constants first (D-46): put every size, position and colour at the top of the file as UPPER_CASE constants and build only from them,
-  so a judge fix becomes a number change.
-- Blockout first (D-46): your v1 is a blockout: right proportions, positions and colours from the contract with the simplest round shapes,
-  no small details (face hints, buckle, bag strap, laces). Add details only when the judge's fixes no longer mention proportions or silhouette.
+- Blockout first (D-46, see above): for a character, small details are face hints, buckle, bag strap and laces.
 - Every object name starts with your prefix (Body_, Head_ or Outfit_). Materials too (e.g. Body_Skin).
 - Use the lead's part contract: 1.8 m tall, feet on Z=0, facing -Y (FRONT looks along +Y at the face), T-pose, the anchors, the body envelope and the palette.
 - Render your part alone with blender_render, name <part>_v<n> (n = your previous PART number + 1, start at 1). At most 3 renders per visit.

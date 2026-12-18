@@ -338,3 +338,5 @@ Workflow upgrades from web research (D-46, 2026-12-18), applied to the character
 - Modifier recipe: Mirror on X with clipping for symmetric parts, smooth shading, Subdivision level 1 only within the part's triangle budget, Skin modifier only together with Subdivision (facts.json counts evaluated meshes).
 - Constants first and blockout first: sizes and colours as top-of-file constants; v1 is a proportions/colour blockout, details come once fixes stop naming proportions.
 - Fix checklist (LL3M-style verification): judge fixes carry ids F1..Fn; later verdicts report `previousFixes` done/not_done and repeat open fixes.
+
+Output cap (T-48, 2026-12-18): the harness driver sets the app generation setting `maxTokens` to 32000 at start (`PUT /api/credentials/settings/generation`). The app default of 4096 caused the repeated `max_tokens` truncations of the outfit specialist and lead (elf runs 1 and 3), because adaptive thinking and the part script share that cap. Shared abort raised to 26.5 USD (D-47).

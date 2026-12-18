@@ -32,7 +32,8 @@ const PRICES = {
   'gpt-6.2-sol': [2, 10],
 };
 // Hard abort on the shared ledger: the user raised the live budget from ~$10 to ~$14 (D-38, 2026-12-17).
-const RUN_ABORT_USD = 16.8;
+const RUN_ABORT_USD = 26.5;
+const HARNESS_MAX_OUTPUT_TOKENS = 32000;
 
 function args() {
   const out = { budget: 8, timeoutMin: 20, objects: ['stool'], schema: 'object', runBudget: Infinity };
@@ -226,6 +227,8 @@ async function main() {
   const stackState = JSON.parse(readFileSync(join(repoRoot, '.tmp/qa-stack/qa-stack-state.json'), 'utf8'));
   const origin = assertQaStack(stackState);
   await api(origin, 'GET', '/health');
+  // The app default (4096 output tokens) cannot hold thinking plus a full part script; harness runs need room (T-48).
+  await api(origin, 'PUT', '/credentials/settings/generation', { maxTokens: HARNESS_MAX_OUTPUT_TOKENS });
   mkdirSync(outRoot, { recursive: true });
   const ledger = readLedger();
   if (ledger.totalUsd >= opts.budget) throw new Error(`Budget reached: ${ledger.totalUsd.toFixed(2)} USD >= ${opts.budget}`);

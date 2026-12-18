@@ -15,6 +15,12 @@ Rules for the script:
 - Materials: m = bpy.data.materials.new("Wood"); m.use_nodes = True;
   m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (r, g, b, 1)
 - After setting obj.scale or obj.location, sizes in facts are already world-space.
+- Constants first (D-46): every size, position, count and colour is an UPPER_CASE constant at the top of the script; build only from them,
+  so a judge fix is a number change. Repeated parts (planks, bands, rivets, windows, tiles) come from loops over those constants.
+- Blockout first (D-46): v1 gets the main masses right (overall size, proportions, silhouette, main colours) with simple shapes; add trim,
+  bands, rivets, frames and other small details once the judge's fixes no longer name proportions or silhouette.
+- Symmetry (D-46): build symmetric parts on one side and add a Mirror modifier (use_clip=True) instead of hand-placing copies.
+  Bevel modifier (width 0.01-0.03 m, segments 1-2) on boxy parts makes edges catch light; facts.json counts modifier output.
 
 Workflow:
 1. Read the task and the reference description. On later visits, vfs_read your previous models/<name>.py and apply the judge's fixes
@@ -28,6 +34,9 @@ Workflow:
 export const JUDGE_PROMPT = `${CLIENT_REVIEW}
 
 Every visit is a fresh review: the modeler has changed the model since any earlier verdict.
+Fix checklist (D-46): give every fix an "id" (F1, F2, ... continuing the numbering of your earlier verdicts in this run). From your second visit on,
+when your earlier verdict is in your context, first add "previousFixes":[{"id":"F1","status":"done|not_done","evidence":"view + what you see"}]
+for each earlier blocking fix, and repeat every not_done fix with the same id.
 Never reuse an earlier verdict; always open the newest render named in the latest hand-over.
 Check whether your earlier blocking fixes were applied, but do not raise new nitpicks to blocking just because they are new.
 
