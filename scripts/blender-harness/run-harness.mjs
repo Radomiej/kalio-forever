@@ -26,6 +26,7 @@ const ledgerPath = join(outRoot, 'spend.json');
 const PRICES = {
   'claude-haiku-4-5': [1, 5],
   'claude-sonnet-5-5': [2, 10],
+  'claude-opus-5-5': [4, 20],
   'gpt-5.4-mini': [2, 10],
   'gpt-6.1-terra': [1, 5],
   'gpt-6-luna': [1, 5],

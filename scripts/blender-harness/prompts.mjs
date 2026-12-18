@@ -11,6 +11,9 @@ Rules for the script:
   for round parts use bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=r, depth=d, location=...)
   or bmesh.ops.create_cone(bm, cap_ends=True, segments=16, radius1=r, radius2=r, depth=d).
   facts.flat_objects lists parts with no thickness: fix every one.
+- Round stays round (D-44/D-51): anything round in the reference (limbs, torso, head, hair, bottles, trunks, barrels, lids, posts)
+  is a loft or cylinder with 6-12 vertices per ring (x = cx + a*cos(2*pi*i/n), y = cy + b*sin(2*pi*i/n)); boxes only for parts
+  that are boxy in the reference (planks, bricks, buckles, soles). Low poly means few faces, not square cross-sections.
 - One named object per part (e.g. "Seat", "Leg_FL"); parts that belong together must touch.
 - Materials: m = bpy.data.materials.new("Wood"); m.use_nodes = True;
   m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (r, g, b, 1)
