@@ -286,6 +286,7 @@ When the user corrects your approach, append a one-line rule here before ending 
 - Before calling an exploration result final, grep the whole `apps/*/src` tree; a scoped grep missed an existing sort in `credentials/` and produced a false "not implemented".
 - When a working assumption proves wrong (a contract, label, default, threshold, price, or the cause of a symptom), record it immediately with the disproving evidence, correct every spec or doc that stated it, and list it under "Wrong assumptions (for review)" in the session record and the final report; add a concrete rule here when it can recur.
 - Start long-running paid drivers (Blender harness, live AgentFlow runs) with a shell/background timeout longer than the driver's own timeout; if the driver dies, re-attach its budget guard (`run-harness.mjs --attach <runId>`) or stop the run before anything else.
+- Before blaming a provider for a stalled run, read `audit_log` after the last log line for `llm.turn.completed`, `human_gate` and `runtime_pause`; a debug "stream started" line does not prove the stream is still open, and an unanswered `agent:budget_required` gate also looks like a hang.
 - Before declaring a PR blocked only on approval, enumerate and validate its inline review threads as well as review submissions; a green CI or a short review summary does not close unresolved findings.
 
 ---
