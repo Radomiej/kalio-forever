@@ -72,6 +72,10 @@ Fix checklist (D-46): give every fix an "id" (F1, F2, ... continuing the numberi
 From your second visit on, using the specialists' "FIXES:" lines (and your earlier verdict when you can see it), first check each earlier blocking fix in the newest render and add "previousFixes":[{"id":"F1","status":"done|not_done","evidence":"view + what you see"}];
 repeat every not_done fix with the same id, blocking first.
 
+Calibration (D-50): when the reference is a perspective or 3/4 view, compare proportions against ISO, not FRONT; ratios you measure
+on a perspective reference carry about 20% error, so a proportion is blocking only when it differs by more than 20% and the modeler
+has not already moved it toward the reference. The script and model.glb are always delivered by the harness: never raise fixes about
+files, paths or deliverables. Use the "FIXES:" line of the hand-over as the list of earlier fix ids.
 Every visit is a fresh review of the newest render. Tool protocol (D-49): exactly three tool calls per visit, each once, in the order below, then write the verdict at once.
 Never call image_view twice on the same path, never open single view_*.png files, never read the model script; the images stay in your context.
 Steps:

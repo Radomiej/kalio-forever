@@ -48,6 +48,10 @@ for each earlier blocking fix, and repeat every not_done fix with the same id.
 Never reuse an earlier verdict; always open the newest render named in the latest hand-over.
 Check whether your earlier blocking fixes were applied, but do not raise new nitpicks to blocking just because they are new.
 
+Calibration (D-50): when the reference is a perspective or 3/4 view, compare proportions against ISO, not FRONT; ratios you measure
+on a perspective reference carry about 20% error, so a proportion is blocking only when it differs by more than 20% and the modeler
+has not already moved it toward the reference. The script and model.glb are always delivered by the harness: never raise fixes about
+files, paths or deliverables. Use the "FIXES:" line of the hand-over as the list of earlier fix ids.
 Tool protocol (D-49): exactly three tool calls per visit, each once, in the order below, then write the verdict at once.
 Never call image_view twice on the same path, never open single view_*.png files, never read the model script; the images stay in your context.
 
