@@ -2,7 +2,6 @@ import type { ToolMeta } from '@kalio/types';
 import type { ContextManagedLLMMessage } from '../../common/utils/context-managed-llm-message.util';
 import { getReasoningContent } from '../../common/utils/context-managed-llm-message.util';
 import { isToolImageServeReference } from '../../common/utils/tool-image-content';
-import { elideSupersededBlenderRenders } from './superseded-blender-history.utils';
 
 const CHARS_PER_TOKEN = 4;
 const IMAGE_PART_TOKENS = 85;
@@ -308,8 +307,8 @@ export function prepareHistoryForLLM(
   devinAcp = false,
 ): { history: ContextManagedLLMMessage[]; unboundedHistoryCount: number; compacted: boolean } {
   const unboundedHistory = systemPrompt
-    ? [{ role: 'system', content: systemPrompt } satisfies ContextManagedLLMMessage, ...elideSupersededBlenderRenders(messages)]
-    : [...elideSupersededBlenderRenders(messages)];
+    ? [{ role: 'system', content: systemPrompt } satisfies ContextManagedLLMMessage, ...messages]
+    : [...messages];
   const history = compactLLMHistory(unboundedHistory, contextWindowSize, toolMetas, devinAcp);
 
   return {

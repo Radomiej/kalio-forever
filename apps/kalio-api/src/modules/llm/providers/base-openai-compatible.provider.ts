@@ -259,7 +259,7 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
     return undefined;
   }
 
-  private parseUsage(value: unknown): { promptTokens: number; completionTokens: number; totalTokens?: number } | null {
+  private parseUsage(value: unknown): { promptTokens: number; completionTokens: number; totalTokens?: number; cachedPromptTokens?: number } | null {
     if (!value || typeof value !== 'object') {
       return null;
     }
@@ -270,10 +270,13 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
     if (promptTokens === undefined && completionTokens === undefined && totalTokens === undefined) {
       return null;
     }
+    const details = usage['prompt_tokens_details'];
+    const cached = details && typeof details === 'object' ? this.readNumber((details as Record<string, unknown>)['cached_tokens']) : undefined;
     return {
       promptTokens: promptTokens ?? 0,
       completionTokens: completionTokens ?? Math.max((totalTokens ?? 0) - (promptTokens ?? 0), 0),
       totalTokens,
+      ...(cached ? { cachedPromptTokens: cached } : {}),
     };
   }
 

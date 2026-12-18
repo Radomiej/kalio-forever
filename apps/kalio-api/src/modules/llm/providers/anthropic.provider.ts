@@ -118,7 +118,10 @@ export class AnthropicProvider implements ILLMProvider {
       model: this.model,
       max_tokens: options.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
       stream: true,
-      system,
+      // Prompt caching (T-65): Anthropic caches only marked prefixes. The breakpoint on the system prompt covers tools
+      // + system; top-level automatic caching moves a second breakpoint to the end of the growing conversation.
+      system: system ? [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }] : undefined,
+      cache_control: { type: 'ephemeral' },
       messages: mapped,
       tools: tools.length > 0 ? buildAnthropicTools(tools) : undefined,
       output_config: options.structuredOutput

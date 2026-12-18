@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ContextManagedLLMMessage } from '../../common/utils/context-managed-llm-message.util';
+import type { ChatMessage } from '@kalio/types';
+import { sanitizeToolResultContentForLLM } from './llm-history.utils';
 import { elideSupersededBlenderRenders } from './superseded-blender-history.utils';
 
 const code = (n: number) => `import bpy\n# version ${n}\n${'x = 1\n'.repeat(300)}`;
@@ -50,5 +52,29 @@ describe('elideSupersededBlenderRenders', () => {
       ...render('c2', 'elf_v2', 2),
     ];
     expect(elideSupersededBlenderRenders(odd)[1]!.content).toBe('Blender timed out');
+  });
+
+  it('is idempotent, so a request built from already elided history is byte-identical (prompt cache)', () => {
+    const once = elideSupersededBlenderRenders(history);
+    expect(elideSupersededBlenderRenders(once)).toEqual(once);
+  });
+
+  it('keeps the elided result byte-identical through strict and wide tool-result sanitizing (T-65)', () => {
+    const elided = String(elideSupersededBlenderRenders(history)[2]!.content);
+    expect(sanitizeToolResultContentForLLM(elided)).toBe(elided);
+    expect(sanitizeToolResultContentForLLM(elided, { stringCap: 20000 })).toBe(elided);
+  });
+
+  it('works on persisted chat rows (tool_result role) before they are converted for the provider', () => {
+    const rows = history.map((message, index) => ({
+      id: `r${index}`, sessionId: 's', createdAt: index,
+      role: message.role === 'tool' ? 'tool_result' : message.role, content: String(message.content),
+      ...(message.toolCalls ? { toolCalls: message.toolCalls } : {}), ...(message.toolCallId ? { toolCallId: message.toolCallId } : {}),
+    })) as ChatMessage[];
+    const out = elideSupersededBlenderRenders(rows);
+    expect(String(out[1]!.toolCalls![0]!.args['code'])).toContain('models/elf_v1.py');
+    expect(JSON.parse(out[2]!.content)).toMatchObject({ name: 'elf_v1', script: 'models/elf_v1.py' });
+    expect(JSON.parse(out[2]!.content)).not.toHaveProperty('logTail');
+    expect(out[5]).toBe(rows[5]);
   });
 });
