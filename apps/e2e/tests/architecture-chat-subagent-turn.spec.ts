@@ -7,6 +7,7 @@ import {
   ensureProjectForPath,
   getJsonWithTransportRetry,
   isRetryableApiTransportError,
+  preferDetailRunGraph,
   selectArchitectureInComposer,
   selectProjectInWelcome,
   selectSession,
@@ -665,6 +666,7 @@ test.describe('Architecture chat turn projection', () => {
       await expect(page.getByTestId('canvas-panel')).toBeVisible({ timeout: 10_000 });
       await expect(page.getByTestId('canvas-subagents-section')).toHaveCount(0);
 
+      await preferDetailRunGraph(page);
       await page.getByTestId('talk-graph-switcher').click();
       await expect(page.getByTestId('execution-graph-view')).toBeVisible({ timeout: 10_000 });
       await expect(page.locator('[data-testid^="graph-node-architecture-run:"]').first()).toBeVisible({ timeout: 10_000 });
