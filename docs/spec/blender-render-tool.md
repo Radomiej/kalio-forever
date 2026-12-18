@@ -370,10 +370,18 @@ Same loop and models (modeler `openai:gpt-6.2-sol`, judge `openai:gpt-6.1-terra`
 | Prop | one 3/4 photo or render | matched 3/4 view (chest 30°/12°) | bpy; optional Dust 2B draft + `--lang sand3d --draft` | Q1vTVuLRj8k_5rIv0zGsY (Dust draft → sand3d) | accepted v4, 9/9/9/9/9 after one reject | $1.09 (before T-56 cached pricing) |
 | Building | one 3/4 photo or render | matched 3/4 view (cottage 35°/14°) | bpy | wfPMrCsHxjhNgUUN6rNx6 | accepted, 9/9/9/9/9 | $0.38 |
 | Character | 2x2 turnaround (front, side, back, face) made with image *edits* from one reference | face close-up: `target` = head centre, `frameM` ≈ 0.55 | bpy | w1NrQR8KTnD1RvsY69CL6 | accepted v5, 8/8/8/8/9 after four rejects (brows, fringe, mouth, strap seam) | $0.82 (48% of modeler input cached) |
+| Character, face checklist (T-60) | turnaround + `FACE CHECKLIST` in `references/elf-turnaround.txt` (head shape, nose, mouth, eyes, hair volume) | face close-up | bpy | JlPlP2me0qiQ0S3z41fT- | accepted v4, 9/8/8/8/8 after one reject | $0.53 (modeler 205K input vs 444K in R5) |
+| Creature (T-62) | 2x2 turnaround of an original dragon (gpt-image-2 generate + edit, $0.10) | head close-up `target` (0, −0.95, 1.25), `frameM` 0.9 | bpy | D6Vnsq-QjkUzlh5WP1E6D | accepted v4, 8/8/8/8/8 after one reject | $0.56 |
 
 Character comparison: `outputs/blender-harness/spike-character-r5.png` (reference, rejected v1 with a blank face, accepted v5 with brows, eyes, nose, mouth, fringe, strap and pouch). The close-up made the judge block on face defects it could not see in the 2x2 grid (R1 vs T-49).
 
 Defaults: bpy for every class; sand3d and Dust drafts stay opt-in (Dust weights are CC BY-NC, no characters, about 6–7 min per draft on CPU, and the sand3d route was not cheaper). Escalate the judge to Fable 5.2 ($0.23 per verdict, 3/3 on the fixed samples) only for final sign-off of hero assets; Terra stays the loop judge. Costs are one run per cell.
+
+T-59..T-62 results (2026-12-18, one run per cell):
+- Cost: with superseded renders elided, the elf modeler used 205K input tokens over the run (R7) against 444K (R5); per-call prompts plateau near 26K instead of 33K. The rest of the per-call growth is the architecture hand-off message (8–11K chars per visit, about 3K of generic slot instructions) and `vfs_read` of the previous script; trimming the hand-off is a shared AgentFlow runtime change, not done here.
+- Face: the checklist moved head shape, chin, mouth and fringe toward the reference (`outputs/blender-harness/spike-face-r7.png`); the nose stayed a painted triangle and the eyes got smaller, and the Terra judge accepted anyway, so checklist items are not reliably enforced by Terra. One run without a per-visit stop rule (WrP1QnLX0Q_HKIvUcCrGG) had the modeler render four times in one visit and hit the 12-iteration budget gate; the modeler prompt now caps a visit at 3 renders and 10 tool calls.
+- Rig and pose: a $0 spike (`scripts/blender-harness/spikes/rig-pose-elf.py`) adds a 17-bone armature to the accepted elf, weights each vertex to its two nearest bones on its own side, and poses it (wave, step, head turn); render `outputs/blender-harness/spike-rig-pose.png`. Bone positions are hand-placed; a general rig step would derive them from facts.json.
+- Creature: the dragon (`outputs/blender-harness/spike-dragon-r8.png`) has the right parts and colours; legs are too long and straight and the claws small compared with the reference.
 
 ## Reference views, judges and Dust/sand3d spike (T-50..T-56, 2026-12-18)
 Evidence for the next recommendation update; one run per cell, so treat as indicative.

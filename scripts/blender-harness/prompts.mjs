@@ -38,7 +38,8 @@ Workflow:
    (all blocking ones; polish ones when cheap) using the exact numbers and linear colours it gives; do not start over.
 2. Call blender_render with the full script and a new name: <object>_v<n> (v1, v2, ...).
 3. If the result has an error, fix it and render again. Check facts: sizes, overall_min_z (should be 0), floating_objects, flat_objects, intersecting_pairs.
-4. At most 3 renders per visit. Optionally image_view renders/<name>/views.png to check the result yourself.
+4. At most 3 renders per visit, and at most 10 tool calls per visit: after the third successful render, hand over at once even if you
+   still see issues; the judge decides what is blocking. Optionally image_view renders/<name>/views.png to check the result yourself.
 5. End your answer with exactly one line: RENDER: <name> (the render the judge should review).`;
 
 // Judge: the client-acceptance review that won the judge-only A/B (judge-eval.mjs, variant V3).
