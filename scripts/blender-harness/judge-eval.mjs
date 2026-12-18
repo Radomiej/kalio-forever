@@ -6,6 +6,7 @@ import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from 
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { JUDGE_VARIANTS, factsForVariant, verdictAccepts } from './judge-variants.mjs';
+import { appendLedger } from './ledger.mjs';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const ledgerPath = join(repoRoot, 'outputs/blender-harness/spend.json');
@@ -78,11 +79,7 @@ function parseVerdict(text) {
 }
 
 function addToLedger(usd, note) {
-  const ledger = existsSync(ledgerPath) ? JSON.parse(readFileSync(ledgerPath, 'utf8')) : { totalUsd: 0, runs: [] };
-  ledger.totalUsd += usd;
-  ledger.runs.push({ runId: `judge-eval-${Date.now()}`, object: 'judge-eval', pair: note, status: 'completed', usd });
-  writeFileSync(ledgerPath, JSON.stringify(ledger, null, 2));
-  return ledger.totalUsd;
+  return appendLedger(ledgerPath, { runId: `judge-eval-${Date.now()}`, object: 'judge-eval', pair: note, status: 'completed', usd });
 }
 
 async function main() {

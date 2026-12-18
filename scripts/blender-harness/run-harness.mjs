@@ -17,6 +17,7 @@ import { harnessSchema, JUDGE_TOOLS, MODELER_TOOLS } from './harness-schema.mjs'
 import { characterPersonas, characterSchema, CHARACTER_LIMITS } from './character-schema.mjs';
 import { JUDGE_PROMPT, MODELER_PROMPT, taskPrompt } from './prompts.mjs';
 import { sand3dModelerPrompt, taskExtras } from './sand3d-prompt.mjs';
+import { appendLedger, readLedger } from './ledger.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '../..');
@@ -121,9 +122,7 @@ async function runUsage(origin, run, models) {
   return usage;
 }
 
-function readLedger() {
-  return existsSync(ledgerPath) ? JSON.parse(readFileSync(ledgerPath, 'utf8')) : { totalUsd: 0, runs: [] };
-}
+
 
 /** Approves blender_render confirmations of this run only; everything else is left pending and reported. */
 function watchConfirmations(origin, run, log) {
@@ -240,7 +239,7 @@ async function main() {
   // The app default (4096 output tokens) cannot hold thinking plus a full part script; harness runs need room (T-48).
   await api(origin, 'PUT', '/credentials/settings/generation', { maxTokens: HARNESS_MAX_OUTPUT_TOKENS });
   mkdirSync(outRoot, { recursive: true });
-  const ledger = readLedger();
+  let ledger = readLedger(ledgerPath);
   if (ledger.totalUsd >= opts.budget) throw new Error(`Budget reached: ${ledger.totalUsd.toFixed(2)} USD >= ${opts.budget}`);
 
   const profiles = { modeler: await ensureProfile(origin, opts.modeler), judge: await ensureProfile(origin, opts.judge) };
@@ -258,12 +257,12 @@ async function main() {
   }
 
   for (const object of opts.objects) {
+    ledger = readLedger(ledgerPath);
     if (ledger.totalUsd >= opts.budget) { console.log(`Budget reached (${ledger.totalUsd.toFixed(2)} USD); skipping ${object}`); break; }
     const result = await runOne(origin, opts, personas, profiles, object, ledger.totalUsd);
     const usd = Object.values(result.usage).reduce((sum, u) => sum + u.usd, 0);
-    ledger.totalUsd += usd;
-    ledger.runs.push({ runId: result.runId, object, pair: tag, status: result.status, usd });
-    writeFileSync(ledgerPath, JSON.stringify(ledger, null, 2));
+    appendLedger(ledgerPath, { runId: result.runId, object, pair: tag, status: result.status, usd });
+    ledger = readLedger(ledgerPath);
     appendFileSync(join(outRoot, 'report.md'), [
       `## ${object} — ${tag} — ${result.status}`,
       `Run \`${result.runId}\`, cost ≈ $${usd.toFixed(3)} (OpenAI price is an assumed upper bound), outputs \`${result.outDir}\``,
