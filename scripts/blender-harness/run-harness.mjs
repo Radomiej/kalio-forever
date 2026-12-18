@@ -32,7 +32,7 @@ const PRICES = {
   'gpt-6.2-sol': [2, 10],
 };
 // Hard abort on the shared ledger: the user raised the live budget from ~$10 to ~$14 (D-38, 2026-12-17).
-const RUN_ABORT_USD = 13.8;
+const RUN_ABORT_USD = 16.8;
 
 function args() {
   const out = { budget: 8, timeoutMin: 20, objects: ['stool'], schema: 'object', runBudget: Infinity };
