@@ -124,6 +124,11 @@ describe('BlenderRenderService', () => {
     expect(spawned[1].args).toHaveLength(9);
     finish(spawned[1]);
     await second;
+    const third = service.render(req({ name: 'chair_v3', camera: { azimuthDeg: 0, elevationDeg: 5, target: [0, 0, 1.6], frameM: 0.5 } }));
+    await flush();
+    expect(spawned[2].args.slice(7, 9)).toEqual(['--camera', '0,5,0,0,1.6,0.5']);
+    finish(spawned[2]);
+    await third;
   });
 
   it('uses KALIO_BLENDER_PATH when set', async () => {

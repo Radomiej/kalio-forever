@@ -4,6 +4,7 @@ Usage:
   blender -b --factory-startup --python-exit-code 1 --python render_views.py -- [--camera <azimuth>,<elevation>] <model.py> <out_dir>
 
 --camera replaces the default ISO direction with a reference camera (degrees; azimuth 0 = front, + toward +X).
+--camera <az>,<el>,<x>,<y>,<z>,<frame> also aims at the point (x, y, z) with <frame> metres filling the view (close-up).
 
 Shipped as a read-only Kalio API asset; spawned by BlenderRenderService (docs/spec/blender-render-tool.md).
 
@@ -44,10 +45,11 @@ def camera_direction(azimuth_deg, elevation_deg):
 
 
 def parse_argv(argv):
-    views = list(VIEWS)
+    views = [(name, direction, ortho, None) for name, direction, ortho in VIEWS]
     if argv and argv[0] == '--camera':
-        azimuth, elevation = (float(part) for part in argv[1].split(','))
-        views[3] = ('iso', camera_direction(azimuth, elevation), False)
+        values = [float(part) for part in argv[1].split(',')]
+        closeup = (Vector(values[2:5]), values[5]) if len(values) == 6 else None
+        views[3] = ('iso', camera_direction(values[0], values[1]), False, closeup)
         argv = argv[2:]
     return argv[0], argv[1], views
 
@@ -168,7 +170,13 @@ def ortho_extent(size, direction):
     return max(size[i] for i in axes)
 
 
-def render_view(scene, cam, center, radius, size, direction, ortho, path):
+CLOSEUP_DISTANCE_PER_METRE = 50 / 36  # 50 mm lens on a 36 mm sensor: 1 m fills the frame at about 1.39 m
+
+
+def render_view(scene, cam, center, radius, size, direction, ortho, path, closeup=None):
+    if closeup is not None:  # aim at a point instead of the model centre; frame metres fill the view
+        center, frame = closeup
+        radius = frame * CLOSEUP_DISTANCE_PER_METRE / 3.2
     cam.data.type = 'ORTHO' if ortho else 'PERSP'
     # Fit each orthographic view to the model's silhouette in that view (a bounding sphere leaves tall or wide models small).
     cam.data.ortho_scale = max(ortho_extent(size, direction) * ORTHO_MARGIN, 1e-3)
@@ -179,7 +187,8 @@ def render_view(scene, cam, center, radius, size, direction, ortho, path):
     cam.rotation_euler = (center - cam.location).to_track_quat('-Z', 'Y').to_euler()
     if abs(direction.z) > 0.99:
         cam.rotation_euler = (0, 0, 0)
-    cam.data.clip_end = distance * 4
+    cam.data.clip_start = min(0.1, distance / 10)
+    cam.data.clip_end = max(distance * 4, radius * 20)
     scene.render.filepath = path
     bpy.ops.render.render(write_still=True)
 
@@ -221,9 +230,9 @@ def main():
     radius = max((hi - lo).length / 2, 1e-3)
     scene, cam = setup_scene(center, radius)
     paths = []
-    for name, direction, ortho in views:
+    for name, direction, ortho, closeup in views:
         path = os.path.join(out_dir, f'view_{name}.png')
-        render_view(scene, cam, center, radius, hi - lo, direction, ortho, path)
+        render_view(scene, cam, center, radius, hi - lo, direction, ortho, path, closeup)
         paths.append(path)
     grid(paths, os.path.join(out_dir, 'views.png'))
     bpy.ops.object.select_all(action='DESELECT')

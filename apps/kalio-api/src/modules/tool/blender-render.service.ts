@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { VFSService } from '../vfs/vfs.service';
 import {
-  appendLogTail, blenderWrapperPath, buildBlenderEnv, classifyBlenderOutcome,
+  appendLogTail, blenderWrapperPath, buildBlenderEnv, classifyBlenderOutcome, formatBlenderCamera,
   BLENDER_BUSY_ERROR, BLENDER_INSTALL_HINT, BLENDER_MAX_WAITING, BLENDER_OUTPUT_FILES,
   type BlenderCamera, type BlenderRenderResult,
 } from './blender-render.helpers';
@@ -104,7 +104,7 @@ export class BlenderRenderService implements OnModuleDestroy {
     const tempDir = mkdtempSync(join(tmpdir(), 'kalio-blender-'));
     const startedAt = Date.now();
     try {
-      const cameraArgs = request.camera ? ['--camera', `${request.camera.azimuthDeg},${request.camera.elevationDeg}`] : [];
+      const cameraArgs = request.camera ? ['--camera', formatBlenderCamera(request.camera)] : [];
       const exit = await this.runBlender([...cameraArgs, scriptAbs, outAbs], buildBlenderEnv(process.env, tempDir, this.platform), timeoutSec, request.abortSignal);
       const existing = new Set<string>(BLENDER_OUTPUT_FILES.filter((file) => existsSync(join(outAbs, file))));
       const factsText = existing.has('facts.json') ? this.vfs.readFile(vfsSessionId, `${outDir}/facts.json`).content : null;

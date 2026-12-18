@@ -60,7 +60,7 @@ Name `blender_render`, `requiresConfirmation: true`: the tool runs model-written
 | `name` | string, required | `^[a-z0-9][a-z0-9_-]{0,39}$` (e.g. `stool_v2`). Anything else is thrown as invalid. |
 | `code` | string, required | Full bpy script, 1–100 000 characters. Anything else is thrown as invalid. |
 | `timeoutSec` | integer, optional, default 120 | 10–300. Out of range is thrown as invalid, not clamped. |
-| `camera` | object, optional: `azimuthDeg` (−180..180), `elevationDeg` (−10..80), both required | Reference camera for the ISO tile (T-50). Azimuth 0 looks straight at the front (−Y); positive turns toward +X (the model's right). Passed to the wrapper as `--camera <az>,<el>` before the paths. Out of range or missing fields are thrown as invalid. |
+| `camera` | object, optional: `azimuthDeg` (−180..180), `elevationDeg` (−10..80), both required | Reference camera for the ISO tile (T-50). Azimuth 0 looks straight at the front (−Y); positive turns toward +X (the model's right). Optional close-up: `target` `[x, y, z]` (metres) and `frameM` (0.05–100 m) together aim the tile at that point with `frameM` metres filling the frame, e.g. a character's face (T-52). Passed to the wrapper as `--camera <az>,<el>[,<x>,<y>,<z>,<frame>]` before the paths. Out of range, missing or half-given fields are thrown as invalid. |
 
 **Files.** The tool writes the code to `models/<name>.py` through `VFSService.writeFile`, overwriting it, and renders into `renders/<name>/`. Before spawning, it deletes the known outputs in that folder through `VFSService.deleteFile`, ignoring "not found": `views.png`, `view_front.png`, `view_right.png`, `view_top.png`, `view_iso.png`, `model.glb`, `facts.json`. A failed render therefore never leaves an old `views.png` behind.
 

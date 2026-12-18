@@ -41,6 +41,13 @@ describe('BlenderRenderTool', () => {
     expect(render).toHaveBeenCalledWith(expect.objectContaining({ camera: { azimuthDeg: -30, elevationDeg: 12 } }));
   });
 
+  it('passes a close-up target and frame size through', async () => {
+    const { tool, render } = setup();
+    const camera = { azimuthDeg: 10, elevationDeg: 5, target: [0, 0.05, 1.62], frameM: 0.5 };
+    await tool.execute(request({ name: 'a', code: 'x', camera }));
+    expect(render).toHaveBeenCalledWith(expect.objectContaining({ camera }));
+  });
+
   it('declares the camera parameter in the tool schema', () => {
     const meta = new Reflector().get<ToolOptions>(TOOL_METADATA, BlenderRenderTool);
     const props = (meta.parameters as { properties: Record<string, { required?: string[] }> }).properties;
@@ -53,6 +60,10 @@ describe('BlenderRenderTool', () => {
     [{ name: 'a', code: 'x', camera: { azimuthDeg: 0, elevationDeg: 81 } }, /Invalid camera/],
     [{ name: 'a', code: 'x', camera: { azimuthDeg: 0, elevationDeg: -11 } }, /Invalid camera/],
     [{ name: 'a', code: 'x', camera: { azimuthDeg: 0 } }, /Invalid camera/],
+    [{ name: 'a', code: 'x', camera: { azimuthDeg: 0, elevationDeg: 0, target: [0, 1] } }, /Invalid camera/],
+    [{ name: 'a', code: 'x', camera: { azimuthDeg: 0, elevationDeg: 0, target: [0, 1, 'x'] } }, /Invalid camera/],
+    [{ name: 'a', code: 'x', camera: { azimuthDeg: 0, elevationDeg: 0, frameM: 0.01 } }, /Invalid camera/],
+    [{ name: 'a', code: 'x', camera: { azimuthDeg: 0, elevationDeg: 0, frameM: 101 } }, /Invalid camera/],
     [{ name: '../x', code: 'x' }, /Invalid name/],
     [{ name: 'Chair', code: 'x' }, /Invalid name/],
     [{ name: 'a'.repeat(41), code: 'x' }, /Invalid name/],

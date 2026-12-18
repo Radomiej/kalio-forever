@@ -34,23 +34,40 @@ export interface BlenderRenderResult {
   durationMs: number;
 }
 
-export const BLENDER_CAMERA_RANGE = { azimuth: 180, elevationMin: -10, elevationMax: 80 } as const;
+export const BLENDER_CAMERA_RANGE = { azimuth: 180, elevationMin: -10, elevationMax: 80, frameMin: 0.05, frameMax: 100 } as const;
 
-/** Camera for the 3/4 tile: azimuth 0 = straight at the front (-Y), positive turns toward the right (+X). */
-export interface BlenderCamera { azimuthDeg: number; elevationDeg: number }
+/**
+ * Camera for the ISO tile: azimuth 0 = straight at the front (-Y), positive turns toward the right (+X).
+ * target + frameM (given together) turn the tile into a close-up: aim at target, frameM metres fill the frame.
+ */
+export interface BlenderCamera {
+  azimuthDeg: number;
+  elevationDeg: number;
+  target?: [number, number, number];
+  frameM?: number;
+}
+
+const isFiniteNumber = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
+/** Wrapper argv value: "az,el" or "az,el,x,y,z,frame". */
+export function formatBlenderCamera(camera: BlenderCamera): string {
+  const parts = [camera.azimuthDeg, camera.elevationDeg, ...(camera.target ? [...camera.target, camera.frameM] : [])];
+  return parts.join(',');
+}
 
 export interface BlenderRenderArgs { name: string; code: string; timeoutSec: number; camera?: BlenderCamera }
 
 function parseCamera(value: unknown): BlenderCamera {
-  const { azimuth, elevationMin, elevationMax } = BLENDER_CAMERA_RANGE;
+  const { azimuth, elevationMin, elevationMax, frameMin, frameMax } = BLENDER_CAMERA_RANGE;
   const cam = (value && typeof value === 'object' && !Array.isArray(value) ? value : {}) as Record<string, unknown>;
-  const az = cam['azimuthDeg'];
-  const el = cam['elevationDeg'];
-  if (typeof az !== 'number' || !Number.isFinite(az) || Math.abs(az) > azimuth
-    || typeof el !== 'number' || !Number.isFinite(el) || el < elevationMin || el > elevationMax) {
-    throw new Error(`Invalid camera: give azimuthDeg (-${azimuth}..${azimuth}) and elevationDeg (${elevationMin}..${elevationMax}).`);
-  }
-  return { azimuthDeg: az, elevationDeg: el };
+  const { azimuthDeg: az, elevationDeg: el, target, frameM } = cam;
+  const invalid = () => new Error(`Invalid camera: give azimuthDeg (-${azimuth}..${azimuth}) and elevationDeg (${elevationMin}..${elevationMax}); `
+    + `for a close-up also target [x, y, z] and frameM (${frameMin}..${frameMax}) together.`);
+  if (!isFiniteNumber(az) || Math.abs(az) > azimuth || !isFiniteNumber(el) || el < elevationMin || el > elevationMax) throw invalid();
+  if (target === undefined && frameM === undefined) return { azimuthDeg: az, elevationDeg: el };
+  if (!Array.isArray(target) || target.length !== 3 || !target.every(isFiniteNumber)
+    || !isFiniteNumber(frameM) || frameM < frameMin || frameM > frameMax) throw invalid();
+  return { azimuthDeg: az, elevationDeg: el, target: [target[0], target[1], target[2]], frameM };
 }
 
 /** Thrown (not returned) for invalid input: these are tool failures, not modelling mistakes. */
