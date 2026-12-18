@@ -347,13 +347,15 @@ Spike changes (D-48/D-49, 2026-12-18, after Fable review):
 - Character team: no body under clothes (outfit builds solid torso/legs/feet volumes, body only bare forearms and hands), the lead measures envelope radii from reference pixels, budgets body 700 / head 700 / outfit 1800 / total 3200.
 - Judge: three tool calls per visit, each once (D-49), node `maxToolAttempts: 8`; the gpt-6.1-terra judge re-viewed the same images 42 times on the treasure chest.
 
-## Recommended configuration (T-47 spike result, 2026-12-18)
-One loop for props, buildings and characters: the object schema (`--schema object`, one modeler, one judge, max 4 judge visits) with modeler `anthropic:claude-sonnet-5-5` and judge `anthropic:claude-opus-5-5`, prompts as of D-46..D-51.
+## Recommended configuration (T-49 spike result, 2026-12-18; supersedes T-47)
+One loop for props, buildings and characters: the object schema (`--schema object`, one modeler, one judge, max 4 judge visits) with modeler `openai:gpt-6.2-sol` and judge `openai:gpt-6.1-terra`, prompts as of D-46..D-51, Responses reasoning replay as in `openai-responses-reasoning.md`, harness `maxTokens` 32000.
 
-| Asset | Run | Renders | Verdict | Cost |
-|---|---|---|---|---|
-| treasure-chest (prop) | apJrOKqAf0bqh6AK2xc_r | 3 | accepted, scores 8/8/8/8/10 | $0.86 |
-| cottage (building) | LzkpyS4XpBlc-ZCBZegdG | 2 | accepted, scores 8/8/9/8/10 | $0.71 |
-| elf-character | mdXswjdbiS2EGGYxu3hVg | 2 | accepted, scores 8/8/9/8/10 | $0.79 |
+| Asset | Sol + Terra run | Renders | Verdict | Cost | Sonnet + Opus run (fallback) | Cost |
+|---|---|---|---|---|---|---|
+| treasure-chest (prop) | JA-gsyFcXS6SKmsMUj9ng | 3 | accepted, 9/9/9/9/10 | $0.35 | apJrOKqAf0bqh6AK2xc_r, accepted 8/8/8/8/10 | $0.86 |
+| cottage (building) | wfPMrCsHxjhNgUUN6rNx6 | 3 | accepted, 9/9/9/9/9 | $0.38 | LzkpyS4XpBlc-ZCBZegdG, accepted 8/8/9/8/10 | $0.71 |
+| elf-character | j6Ts9WC1PCp9qe04jHVgu | 3 | accepted, 9/9/9/9/9 | $0.43 | mdXswjdbiS2EGGYxu3hVg, accepted 8/8/9/8/10 | $0.79 |
 
-Rejected alternatives, with evidence: gpt-6.1-terra judge (42-call image loop on the chest, 120 s request timeout on the elf, blocked a good cottage four visits on perspective ratios); Sonnet 5.5 judge (accepted a boxy elf at 8/10 in one visit); the three-specialist character team (three runs failed or cancelled on orchestration, v1 cost $1.18 against $0.19 for one modeler). Comparison sheet: `outputs/blender-harness/spike-recommended-config.png`.
+Visual review of both sets (sheet `outputs/blender-harness/spike-openai-vs-anthropic.png`): Sol output is equal or better on every asset (tiled roof and stone chimney on the cottage, face and boots on the elf) at about half the cost. Sample size is one run per cell; the Terra judge accepted on its first verdict each time, so leniency is not yet ruled out. Keep Sonnet modeler + Opus judge as the cross-vendor fallback (sheet `outputs/blender-harness/spike-recommended-config.png`).
+
+Rejected alternatives, with evidence: gpt-6.1-terra judge before the reasoning-replay fix (42-call image loop, 120 s timeouts; root cause was the harness dropping reasoning items, not the model); Sonnet 5.5 judge (accepted a boxy elf at 8/10 in one visit); the three-specialist character team (three runs failed or cancelled on orchestration, v1 cost $1.18 against $0.19 for one modeler); Dust/Sandflow models (non-commercial weights, no API, no characters).
