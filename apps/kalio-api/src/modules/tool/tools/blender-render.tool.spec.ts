@@ -35,7 +35,24 @@ describe('BlenderRenderTool', () => {
     expect(render).toHaveBeenCalledWith(expect.objectContaining({ vfsSessionId: 's1', timeoutSec: 30 }));
   });
 
+  it('passes an optional reference camera through to the renderer', async () => {
+    const { tool, render } = setup();
+    await tool.execute(request({ name: 'a', code: 'x', camera: { azimuthDeg: -30, elevationDeg: 12 } }));
+    expect(render).toHaveBeenCalledWith(expect.objectContaining({ camera: { azimuthDeg: -30, elevationDeg: 12 } }));
+  });
+
+  it('declares the camera parameter in the tool schema', () => {
+    const meta = new Reflector().get<ToolOptions>(TOOL_METADATA, BlenderRenderTool);
+    const props = (meta.parameters as { properties: Record<string, { required?: string[] }> }).properties;
+    expect(props['camera']?.required).toEqual(['azimuthDeg', 'elevationDeg']);
+  });
+
   it.each([
+    [{ name: 'a', code: 'x', camera: 'front' }, /Invalid camera/],
+    [{ name: 'a', code: 'x', camera: { azimuthDeg: 181, elevationDeg: 10 } }, /Invalid camera/],
+    [{ name: 'a', code: 'x', camera: { azimuthDeg: 0, elevationDeg: 81 } }, /Invalid camera/],
+    [{ name: 'a', code: 'x', camera: { azimuthDeg: 0, elevationDeg: -11 } }, /Invalid camera/],
+    [{ name: 'a', code: 'x', camera: { azimuthDeg: 0 } }, /Invalid camera/],
     [{ name: '../x', code: 'x' }, /Invalid name/],
     [{ name: 'Chair', code: 'x' }, /Invalid name/],
     [{ name: 'a'.repeat(41), code: 'x' }, /Invalid name/],

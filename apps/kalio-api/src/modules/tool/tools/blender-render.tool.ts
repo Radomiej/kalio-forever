@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { ToolCallRequest } from '@kalio/types';
 import { ConfirmedTool } from '../../../common/decorators/tool.decorator';
 import { BlenderRenderService } from '../blender-render.service';
-import { BLENDER_MAX_CODE_CHARS, BLENDER_TIMEOUT_RANGE, parseBlenderRenderArgs, type BlenderRenderResult } from '../blender-render.helpers';
+import { BLENDER_CAMERA_RANGE, BLENDER_MAX_CODE_CHARS, BLENDER_TIMEOUT_RANGE, parseBlenderRenderArgs, type BlenderRenderResult } from '../blender-render.helpers';
 
 @Injectable()
 @ConfirmedTool({
@@ -13,6 +13,7 @@ The script only builds geometry and materials in an empty scene (metres, Z up). 
 Prefer the data and bmesh APIs over bpy.ops; Principled BSDF uses "Base Color".
 The code is saved to models/<name>.py; outputs go to renders/<name>/: views.png (2x2 grid: top-left FRONT, top-right RIGHT, bottom-left TOP, bottom-right ISO 3/4), view_front|right|top|iso.png, model.glb and facts.json.
 The result returns facts (object sizes, triangle counts, floating_objects, intersecting_pairs) or the script traceback. Use image_view on views.png to look at the model.
+If the task gives a reference camera, pass it as camera on every render: the ISO tile is then shot from that angle so it matches the reference.
 Use a new name for each revision (e.g. chair_v2) so earlier renders stay comparable.`,
   parameters: {
     type: 'object',
@@ -23,6 +24,21 @@ Use a new name for each revision (e.g. chair_v2) so earlier renders stay compara
       timeoutSec: {
         type: 'integer', minimum: BLENDER_TIMEOUT_RANGE.min, maximum: BLENDER_TIMEOUT_RANGE.max,
         description: `Timeout in seconds (default ${BLENDER_TIMEOUT_RANGE.default}).`,
+      },
+      camera: {
+        type: 'object',
+        required: ['azimuthDeg', 'elevationDeg'],
+        description: 'Optional reference camera for the ISO tile (perspective). Default: azimuth 45, elevation about 30.',
+        properties: {
+          azimuthDeg: {
+            type: 'number', minimum: -BLENDER_CAMERA_RANGE.azimuth, maximum: BLENDER_CAMERA_RANGE.azimuth,
+            description: '0 = straight at the front; positive turns toward the model\'s right side (+X), negative toward its left.',
+          },
+          elevationDeg: {
+            type: 'number', minimum: BLENDER_CAMERA_RANGE.elevationMin, maximum: BLENDER_CAMERA_RANGE.elevationMax,
+            description: 'Degrees above the horizon (0 = eye level with the model centre).',
+          },
+        },
       },
     },
   },

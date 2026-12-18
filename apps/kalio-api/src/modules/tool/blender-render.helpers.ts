@@ -34,7 +34,24 @@ export interface BlenderRenderResult {
   durationMs: number;
 }
 
-export interface BlenderRenderArgs { name: string; code: string; timeoutSec: number }
+export const BLENDER_CAMERA_RANGE = { azimuth: 180, elevationMin: -10, elevationMax: 80 } as const;
+
+/** Camera for the 3/4 tile: azimuth 0 = straight at the front (-Y), positive turns toward the right (+X). */
+export interface BlenderCamera { azimuthDeg: number; elevationDeg: number }
+
+export interface BlenderRenderArgs { name: string; code: string; timeoutSec: number; camera?: BlenderCamera }
+
+function parseCamera(value: unknown): BlenderCamera {
+  const { azimuth, elevationMin, elevationMax } = BLENDER_CAMERA_RANGE;
+  const cam = (value && typeof value === 'object' && !Array.isArray(value) ? value : {}) as Record<string, unknown>;
+  const az = cam['azimuthDeg'];
+  const el = cam['elevationDeg'];
+  if (typeof az !== 'number' || !Number.isFinite(az) || Math.abs(az) > azimuth
+    || typeof el !== 'number' || !Number.isFinite(el) || el < elevationMin || el > elevationMax) {
+    throw new Error(`Invalid camera: give azimuthDeg (-${azimuth}..${azimuth}) and elevationDeg (${elevationMin}..${elevationMax}).`);
+  }
+  return { azimuthDeg: az, elevationDeg: el };
+}
 
 /** Thrown (not returned) for invalid input: these are tool failures, not modelling mistakes. */
 export function parseBlenderRenderArgs(args: Record<string, unknown>): BlenderRenderArgs {
@@ -50,7 +67,7 @@ export function parseBlenderRenderArgs(args: Record<string, unknown>): BlenderRe
     || timeoutSec < BLENDER_TIMEOUT_RANGE.min || timeoutSec > BLENDER_TIMEOUT_RANGE.max) {
     throw new Error(`Invalid timeoutSec: use an integer from ${BLENDER_TIMEOUT_RANGE.min} to ${BLENDER_TIMEOUT_RANGE.max}.`);
   }
-  return { name, code, timeoutSec };
+  return args['camera'] === undefined ? { name, code, timeoutSec } : { name, code, timeoutSec, camera: parseCamera(args['camera']) };
 }
 
 const POSIX_ENV_KEYS = ['PATH', 'LANG', 'LC_ALL', 'TZ'] as const;

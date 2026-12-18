@@ -1,7 +1,9 @@
 """Blender harness renderer (trusted wrapper around an untrusted model script).
 
 Usage:
-  blender -b --factory-startup --python-exit-code 1 --python render_views.py -- <model.py> <out_dir>
+  blender -b --factory-startup --python-exit-code 1 --python render_views.py -- [--camera <azimuth>,<elevation>] <model.py> <out_dir>
+
+--camera replaces the default ISO direction with a reference camera (degrees; azimuth 0 = front, + toward +X).
 
 Shipped as a read-only Kalio API asset; spawned by BlenderRenderService (docs/spec/blender-render-tool.md).
 
@@ -33,6 +35,21 @@ VIEWS = [  # name, direction from the object centre, orthographic
     ('top', Vector((0, 0, 1)), True),
     ('iso', Vector((1, -1, 0.8)).normalized(), False),
 ]
+
+
+def camera_direction(azimuth_deg, elevation_deg):
+    """Unit vector from the object centre to the camera; azimuth 0 looks at the front (-Y), positive moves toward +X."""
+    az, el = math.radians(azimuth_deg), math.radians(elevation_deg)
+    return Vector((math.sin(az) * math.cos(el), -math.cos(az) * math.cos(el), math.sin(el)))
+
+
+def parse_argv(argv):
+    views = list(VIEWS)
+    if argv and argv[0] == '--camera':
+        azimuth, elevation = (float(part) for part in argv[1].split(','))
+        views[3] = ('iso', camera_direction(azimuth, elevation), False)
+        argv = argv[2:]
+    return argv[0], argv[1], views
 
 
 def write_facts(out_dir, facts):
@@ -184,8 +201,7 @@ def grid(paths, out_path):
 
 
 def main():
-    argv = sys.argv[sys.argv.index('--') + 1:]
-    model_path, out_dir = argv[0], argv[1]
+    model_path, out_dir, views = parse_argv(sys.argv[sys.argv.index('--') + 1:])
     os.makedirs(out_dir, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     try:
@@ -205,7 +221,7 @@ def main():
     radius = max((hi - lo).length / 2, 1e-3)
     scene, cam = setup_scene(center, radius)
     paths = []
-    for name, direction, ortho in VIEWS:
+    for name, direction, ortho in views:
         path = os.path.join(out_dir, f'view_{name}.png')
         render_view(scene, cam, center, radius, hi - lo, direction, ortho, path)
         paths.append(path)

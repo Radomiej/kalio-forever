@@ -8,7 +8,7 @@ import { VFSService } from '../vfs/vfs.service';
 import {
   appendLogTail, blenderWrapperPath, buildBlenderEnv, classifyBlenderOutcome,
   BLENDER_BUSY_ERROR, BLENDER_INSTALL_HINT, BLENDER_MAX_WAITING, BLENDER_OUTPUT_FILES,
-  type BlenderRenderResult,
+  type BlenderCamera, type BlenderRenderResult,
 } from './blender-render.helpers';
 
 export interface BlenderRenderRequest {
@@ -16,6 +16,7 @@ export interface BlenderRenderRequest {
   name: string;
   code: string;
   timeoutSec: number;
+  camera?: BlenderCamera;
   abortSignal?: AbortSignal;
 }
 
@@ -103,7 +104,8 @@ export class BlenderRenderService implements OnModuleDestroy {
     const tempDir = mkdtempSync(join(tmpdir(), 'kalio-blender-'));
     const startedAt = Date.now();
     try {
-      const exit = await this.runBlender([scriptAbs, outAbs], buildBlenderEnv(process.env, tempDir, this.platform), timeoutSec, request.abortSignal);
+      const cameraArgs = request.camera ? ['--camera', `${request.camera.azimuthDeg},${request.camera.elevationDeg}`] : [];
+      const exit = await this.runBlender([...cameraArgs, scriptAbs, outAbs], buildBlenderEnv(process.env, tempDir, this.platform), timeoutSec, request.abortSignal);
       const existing = new Set<string>(BLENDER_OUTPUT_FILES.filter((file) => existsSync(join(outAbs, file))));
       const factsText = existing.has('facts.json') ? this.vfs.readFile(vfsSessionId, `${outDir}/facts.json`).content : null;
       const outcome = classifyBlenderOutcome({ ...exit, exitCode: exit.code, timeoutSec, factsText, existing, outDir });
@@ -118,7 +120,7 @@ export class BlenderRenderService implements OnModuleDestroy {
     }
   }
 
-  private runBlender(paths: [string, string], env: NodeJS.ProcessEnv, timeoutSec: number, signal?: AbortSignal): Promise<ProcessExit> {
+  private runBlender(paths: string[], env: NodeJS.ProcessEnv, timeoutSec: number, signal?: AbortSignal): Promise<ProcessExit> {
     const binary = process.env['KALIO_BLENDER_PATH'] || 'blender';
     const args = ['-b', '--factory-startup', '--python-exit-code', '1', '--python', blenderWrapperPath(), '--', ...paths];
     return new Promise<ProcessExit>((resolvePromise, rejectPromise) => {

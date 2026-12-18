@@ -112,6 +112,20 @@ describe('BlenderRenderService', () => {
     expect(result.codeSha256).toMatch(/^[0-9a-f]{64}$/);
   });
 
+  it('passes a reference camera to the wrapper before the paths, and nothing when unset', async () => {
+    const pending = service.render(req({ camera: { azimuthDeg: -30.5, elevationDeg: 12 } }));
+    await flush();
+    expect(spawned[0].args.slice(7, 9)).toEqual(['--camera', '-30.5,12']);
+    expect(outDirOf(spawned[0])).toBe(join(root, 'renders/chair_v1'));
+    finish(spawned[0]);
+    await pending;
+    const second = service.render(req({ name: 'chair_v2' }));
+    await flush();
+    expect(spawned[1].args).toHaveLength(9);
+    finish(spawned[1]);
+    await second;
+  });
+
   it('uses KALIO_BLENDER_PATH when set', async () => {
     process.env['KALIO_BLENDER_PATH'] = '/opt/blender/blender';
     const pending = service.render(req());
