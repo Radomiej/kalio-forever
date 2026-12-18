@@ -1,5 +1,6 @@
 // Judge-only A/B: the same renders, judged by several models under several prompt variants.
 // Usage: node scripts/blender-harness/judge-eval.mjs --cases <dir> --judges anthropic:claude-sonnet-5-5,openai:gpt-6.1-terra --variants V0,V1,V2
+//   A judge may carry a reasoning effort: openai:gpt-6.1-terra@none, anthropic:claude-fable-5-2@low (T-69).
 // <dir>/<case>/{reference.png,views.png,facts.json,expect.txt}; expect.txt is "accept", "reject" or "borderline" (not scored).
 // Keys come from env `ant` / `openai` only; nothing is printed or written that contains them.
 import { readFileSync, readdirSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
@@ -30,12 +31,13 @@ function parseArgs() {
 
 const dataUrl = (path) => `data:image/png;base64,${readFileSync(path).toString('base64')}`;
 
-async function callAnthropic(model, system, text, images) {
+async function callAnthropic(model, system, text, images, effort) {
   const res = await fetch('https://api.anthropic.com/v1/messages', {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': process.env.ant, 'anthropic-version': '2023-06-01' },
     body: JSON.stringify({
       model, max_tokens: 16000, system,
+      ...(effort ? { output_config: { effort } } : {}),
       messages: [{ role: 'user', content: [
         ...images.map((p) => ({ type: 'image', source: { type: 'base64', media_type: 'image/png', data: readFileSync(p).toString('base64') } })),
         { type: 'text', text },
@@ -51,12 +53,13 @@ async function callAnthropic(model, system, text, images) {
   };
 }
 
-async function callOpenAI(model, system, text, images) {
+async function callOpenAI(model, system, text, images, effort) {
   const res = await fetch('https://api.openai.com/v1/responses', {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.openai}` },
     body: JSON.stringify({
       model, instructions: system, store: false, max_output_tokens: 16000,
+      ...(effort ? { reasoning: { effort } } : {}),
       input: [{ role: 'user', content: [
         ...images.map((p) => ({ type: 'input_image', image_url: dataUrl(p) })),
         { type: 'input_text', text },
@@ -91,7 +94,8 @@ async function main() {
   let usd = 0;
   const spent = existsSync(ledgerPath) ? JSON.parse(readFileSync(ledgerPath, 'utf8')).totalUsd : 0;
   for (const judge of opts.judges) {
-    const [provider, model] = judge.split(':');
+    const [provider, spec] = judge.split(':');
+    const [model, effort] = spec.split('@');
     const call = provider === 'anthropic' ? callAnthropic : callOpenAI;
     for (const variant of opts.variants) {
       for (const c of cases) {
@@ -100,9 +104,12 @@ async function main() {
         const facts = factsForVariant(JSON.parse(readFileSync(join(dir, 'facts.json'), 'utf8')), variant);
         const expect = readFileSync(join(dir, 'expect.txt'), 'utf8').trim();
         const text = `facts.json:\n${JSON.stringify(facts)}\n\nJudge this delivery.`;
-        const row = { judge: model, variant, case: c, expect };
+        const row = { judge: model, effort: effort ?? 'default', variant, case: c, expect };
+        const started = Date.now();
         try {
-          const out = await call(model, JUDGE_VARIANTS[variant], text, [join(dir, 'reference.png'), join(dir, 'views.png')]);
+          const out = await call(model, JUDGE_VARIANTS[variant], text, [join(dir, 'reference.png'), join(dir, 'views.png')], effort);
+          row.seconds = Math.round((Date.now() - started) / 1000);
+          row.tokensOut = out.tokensOut;
           const [pin, pout] = PRICES[model] ?? [5, 25];
           row.usd = (out.tokensIn * pin + out.tokensOut * pout) / 1e6;
           usd += row.usd;
@@ -114,7 +121,7 @@ async function main() {
           row.error = error instanceof Error ? error.message : String(error);
         }
         rows.push(row);
-        console.log(`${model} ${variant} ${c}: ${row.error ?? (row.accepted ? 'ACCEPT' : 'REJECT')} (expect ${expect}) $${(row.usd ?? 0).toFixed(3)}`);
+        console.log(`${model}@${row.effort} ${variant} ${c}: ${row.error ?? (row.accepted ? 'ACCEPT' : 'REJECT')} (expect ${expect}) $${(row.usd ?? 0).toFixed(3)} ${row.seconds ?? '-'}s out=${row.tokensOut ?? '-'}`);
       }
     }
   }
