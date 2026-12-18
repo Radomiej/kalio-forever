@@ -158,6 +158,24 @@ describe('BlenderRenderService', () => {
     await pending;
   });
 
+  it('forwards KALIO_BLENDER_PYTHONPATH (extra libraries such as sand3d) only when set', async () => {
+    process.env['KALIO_BLENDER_PYTHONPATH'] = '/opt/kalio/blender-libs';
+    try {
+      const pending = service.render(req());
+      await flush();
+      expect(spawned[0].options.env['KALIO_BLENDER_PYTHONPATH']).toBe('/opt/kalio/blender-libs');
+      finish(spawned[0]);
+      await pending;
+    } finally {
+      delete process.env['KALIO_BLENDER_PYTHONPATH'];
+    }
+    const second = service.render(req({ name: 'chair_v2' }));
+    await flush();
+    expect(spawned[1].options.env['KALIO_BLENDER_PYTHONPATH']).toBeUndefined();
+    finish(spawned[1]);
+    await second;
+  });
+
   it('deletes stale outputs before the spawn', async () => {
     const out = join(root, 'renders/chair_v1');
     mkdirSync(out, { recursive: true });

@@ -98,6 +98,8 @@ export function buildBlenderEnv(source: NodeJS.ProcessEnv, tempDir: string, plat
     const value = source[key];
     if (value !== undefined) env[key] = value;
   }
+  // Operator-set extra Python libraries for model scripts (e.g. sand3d); render_views.py adds them to sys.path.
+  if (source['KALIO_BLENDER_PYTHONPATH']) env['KALIO_BLENDER_PYTHONPATH'] = source['KALIO_BLENDER_PYTHONPATH'];
   for (const key of ['HOME', 'TMPDIR', 'TEMP', 'TMP']) env[key] = tempDir;
   if (platform === 'win32') {
     for (const key of ['USERPROFILE', 'LOCALAPPDATA', 'APPDATA']) env[key] = tempDir;

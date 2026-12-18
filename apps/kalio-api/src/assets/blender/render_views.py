@@ -211,6 +211,9 @@ def grid(paths, out_path):
 
 def main():
     model_path, out_dir, views = parse_argv(sys.argv[sys.argv.index('--') + 1:])
+    extra = os.environ.get('KALIO_BLENDER_PYTHONPATH')  # operator-installed libraries such as sand3d
+    if extra:
+        sys.path[:0] = [p for p in extra.split(os.pathsep) if p]
     os.makedirs(out_dir, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     try:

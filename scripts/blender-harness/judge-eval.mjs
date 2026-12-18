@@ -9,8 +9,12 @@ import { JUDGE_VARIANTS, factsForVariant, verdictAccepts } from './judge-variant
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const ledgerPath = join(repoRoot, 'outputs/blender-harness/spend.json');
-const PRICES = { 'claude-sonnet-5-5': [2, 10], 'claude-haiku-4-5': [1, 5], 'gpt-6.1-terra': [1, 5], 'gpt-6.2-sol': [2, 10], 'gpt-6-luna': [1, 5] };
-const MAX_USD = 1.5;
+const PRICES = {
+  'claude-sonnet-5-5': [2, 10], 'claude-haiku-4-5': [1, 5], 'claude-opus-5-5': [4, 20], 'claude-fable-5-2': [8, 40],
+  'gpt-6.1-terra': [1, 5], 'gpt-6.2-sol': [2, 10], 'gpt-6-luna': [1, 5], 'gpt-6.3-astra': [8, 40],
+};
+const MAX_USD = 2.5;
+const LEDGER_CAP_USD = 26.5; // shared harness cap (D-47)
 
 function parseArgs() {
   const out = {};
@@ -30,7 +34,7 @@ async function callAnthropic(model, system, text, images) {
     method: 'POST',
     headers: { 'content-type': 'application/json', 'x-api-key': process.env.ant, 'anthropic-version': '2023-06-01' },
     body: JSON.stringify({
-      model, max_tokens: 8000, system,
+      model, max_tokens: 16000, system,
       messages: [{ role: 'user', content: [
         ...images.map((p) => ({ type: 'image', source: { type: 'base64', media_type: 'image/png', data: readFileSync(p).toString('base64') } })),
         { type: 'text', text },
@@ -51,7 +55,7 @@ async function callOpenAI(model, system, text, images) {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.openai}` },
     body: JSON.stringify({
-      model, instructions: system, store: false, max_output_tokens: 8000,
+      model, instructions: system, store: false, max_output_tokens: 16000,
       input: [{ role: 'user', content: [
         ...images.map((p) => ({ type: 'input_image', image_url: dataUrl(p) })),
         { type: 'input_text', text },
@@ -88,12 +92,13 @@ async function main() {
   mkdirSync(outDir, { recursive: true });
   const rows = [];
   let usd = 0;
+  const spent = existsSync(ledgerPath) ? JSON.parse(readFileSync(ledgerPath, 'utf8')).totalUsd : 0;
   for (const judge of opts.judges) {
     const [provider, model] = judge.split(':');
     const call = provider === 'anthropic' ? callAnthropic : callOpenAI;
     for (const variant of opts.variants) {
       for (const c of cases) {
-        if (usd >= MAX_USD) throw new Error(`Eval budget ${MAX_USD} USD reached`);
+        if (usd >= MAX_USD || spent + usd >= LEDGER_CAP_USD) throw new Error(`Eval budget reached (eval ${usd.toFixed(2)}, ledger ${(spent + usd).toFixed(2)})`);
         const dir = join(opts.cases, c);
         const facts = factsForVariant(JSON.parse(readFileSync(join(dir, 'facts.json'), 'utf8')), variant);
         const expect = readFileSync(join(dir, 'expect.txt'), 'utf8').trim();
