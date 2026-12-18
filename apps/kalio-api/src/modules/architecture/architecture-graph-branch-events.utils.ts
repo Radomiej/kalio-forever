@@ -64,6 +64,14 @@ export function architectureBranchStreamProjection(input: {
       },
     };
   }
+  if (input.event === 'agent:budget_invalidated') {
+    const reason = stringField(payload, 'reason') ?? 'closed';
+    return {
+      type: 'tool_call',
+      message: `${input.slot.label} budget request closed (${reason}).`,
+      options: { ...baseOptions, data: { ...baseOptions.data, status: reason } },
+    };
+  }
   if (input.event === 'tool:start') {
     return {
       type: 'tool_call',

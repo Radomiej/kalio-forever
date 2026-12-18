@@ -6,7 +6,7 @@ import { ArchitectureRoleExecutorService } from './architecture-role-executor';
 import { ArchitectureRegistryService } from './architecture-registry.service';
 import { createGoalPacket, appendGoalSource } from './architecture-goal-source';
 import { DevinStructuredOutput } from '../agent-runtime/devin-structured-output';
-import { workflowFailureFromError } from '../../common/utils/workflow-error.util';
+import { createWorkflowError, workflowFailureFromError } from '../../common/utils/workflow-error.util';
 import { ArchitectureRoleObjective } from './architecture-role-objective';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -947,6 +947,33 @@ describe('ArchitectureRoleExecutorService', () => {
       toolNames: ['run_cli_agent'],
       targetPaths: ['C:\\Projekty\\TurboProject2'],
     });
+  });
+
+  it('fails the node when an unanswered budget gate timed out, even after partial tool evidence (T-43b)', async () => {
+    const schema = new ArchitectureRegistryService().findOne('goal-master-delivery-loop');
+    const slot = schema?.roleSlots.find((candidate) => candidate.id === 'orchestrator');
+    if (!schema || !slot) throw new Error('Expected orchestrator slot');
+    const timeoutError = createWorkflowError('TIMEOUT',
+      'Budget extension was not answered within 10 min; the agent stopped at 30/30 tool iterations.',
+      { source: 'agent-budget-approval', retryable: false });
+    const subagentRuntime: SubagentRuntimePort = {
+      runSubagent: vi.fn(async (request) => {
+        request.emit?.('tool:start', { callId: 'call-1', toolName: 'fs_read', args: {}, sessionId: 'branch-orchestrator', agentRun: undefined as never });
+        request.emit?.('tool:result', { callId: 'call-1', toolName: 'fs_read', status: 'success', sessionId: 'branch-orchestrator' } as never);
+        throw timeoutError;
+      }),
+    };
+    const service = new ArchitectureRoleExecutorService(subagentRuntime);
+
+    await expect(service.execute({
+      schema,
+      run: { ...createRun('subagent_execution'), branchSessionIds: { orchestrator: 'branch-orchestrator' },
+        context: { allowArchitectureOrchestratorSubagents: true } },
+      slot,
+      branchSessionId: 'branch-orchestrator',
+      personaId: slot.defaultPersonaId,
+      outgoingNodeIds: ['implementer'],
+    })).rejects.toBe(timeoutError);
   });
 
   it('allows architecture runs to override subagent timeout budget from context', async () => {

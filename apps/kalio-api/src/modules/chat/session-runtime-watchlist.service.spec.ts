@@ -94,6 +94,15 @@ describe('SessionRuntimeWatchlistService', () => {
     ]);
   });
 
+  it('watches the architecture root when a child branch waits on a budget gate, so F5 replays it (T-43b)', async () => {
+    approvals.getPendingApprovals.mockImplementation((sessionId: string) => (
+      sessionId === 'flow-child' ? [{ requestId: 'budget-judge' }] : []
+    ));
+    agentFlowRuntime.findAll.mockResolvedValue([]);
+
+    await expect(service.list()).resolves.toContainEqual({ sessionId: 'root-flow', reasons: ['pending_budget'] });
+  });
+
   it('keeps multiple reasons for the same root without duplicating the root id', async () => {
     pipeline.getActiveSessionIds.mockReturnValue(new Set(['root-pending']));
 

@@ -84,6 +84,7 @@ stateDiagram-v2
 
 - Every terminal state has a typed `reasonCode`; failed states additionally carry `errorCode` or `failure`.
 - Manual tool, RA-App, and budget approvals are durable unbounded waits. They end only through an explicit decision, a user/system stop, typed workflow cancellation, or durable staleness (the run that asked is dead, missing or superseded by a newer user turn; never age). See `docs/spec/hitl-stale-approvals.md`.
+- Exception (D-43): a sub-agent/workflow-branch tool-budget gate is in-memory, logged and audited, and blocks after 10 min without a decision (`TIMEOUT`, non-retryable, node fails); main-chat budget gates still wait. See `docs/spec/agent-budget-gate.md`.
 
 ```mermaid
 flowchart LR

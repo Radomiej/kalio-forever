@@ -288,6 +288,7 @@ When the user corrects your approach, append a one-line rule here before ending 
 - Start long-running paid drivers (Blender harness, live AgentFlow runs) with a shell/background timeout longer than the driver's own timeout; if the driver dies, re-attach its budget guard (`run-harness.mjs --attach <runId>`) or stop the run before anything else.
 - Before blaming a provider for a stalled run, read `audit_log` after the last log line for `llm.turn.completed`, `human_gate` and `runtime_pause`; a debug "stream started" line does not prove the stream is still open, and an unanswered `agent:budget_required` gate also looks like a hang.
 - Content appended after history compaction (tool images, nudges) must be budgeted inside compaction with a reserve or by recompacting; never budget it from the slack compaction happens to leave.
+- Before claiming a sub-agent error fails an architecture node, check `ArchitectureRoleExecutorService`: an error after partial tool evidence becomes a recoverable `completed` output unless its source is explicitly rethrown.
 - Before declaring a PR blocked only on approval, enumerate and validate its inline review threads as well as review submissions; a green CI or a short review summary does not close unresolved findings.
 
 ---
