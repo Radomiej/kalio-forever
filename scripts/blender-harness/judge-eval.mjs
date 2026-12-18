@@ -15,7 +15,7 @@ const PRICES = {
   'gpt-6.1-terra': [1, 5], 'gpt-6.2-sol': [2, 10], 'gpt-6-luna': [1, 5], 'gpt-6.3-astra': [8, 40],
 };
 const MAX_USD = 2.5;
-const LEDGER_CAP_USD = 26.5; // shared harness cap (D-47)
+const LEDGER_CAP_USD = 31.5; // shared harness cap (D-63)
 
 function parseArgs() {
   const out = {};

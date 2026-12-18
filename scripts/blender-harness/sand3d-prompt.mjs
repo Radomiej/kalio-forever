@@ -28,6 +28,29 @@ Workflow:
 4. At most 3 renders per visit. Optionally image_view renders/<name>/views.png to check the result yourself.
 5. End your turn with exactly one line: RENDER: <name>`;
 
+// T-57: only the sections a low-poly game asset needs (about half of the ~15K-token docs). Verbs used by the
+// Dust chest/cottage drafts and the refined Sol chest (at, material, box, extrude, group, poly, transform, rect,
+// copy, cut, chamfer, bbox, grid, revolve, loft, torus, assembly) are all documented in the kept sections.
+export const API_SECTIONS = [
+  '# sand3d', '## Profiles and outlines', '## Solids', '## Edits', '## Frames, placement and distributions',
+  '## Parts, materials, articulation, assembly, export', '## Placement and scale', '## Resolution',
+];
+export const GUIDELINE_SECTIONS = [
+  '# Writing an assembly program', '## What a program looks like', '## 1. The head is the table of contents',
+  '## 2. One function per distinct part', '## 4. Place each part once, in its parent\'s frame',
+  '## 5. Repeat with frames, mirror with a copy', '## 6. Say each shape with the verb that names it',
+];
+
+/** Returns the listed top-level (# or ##) sections of a markdown document, in document order. */
+export function pickSections(markdown, headings) {
+  const sections = markdown.split(/^(?=#{1,2} )/m);
+  const byHeading = new Map(sections.map((section) => [section.split('\n', 1)[0].trim(), section]));
+  for (const heading of headings) {
+    if (!byHeading.has(heading)) throw new Error(`sand3d docs: missing section "${heading}"`);
+  }
+  return sections.filter((section) => headings.includes(section.split('\n', 1)[0].trim())).join('');
+}
+
 export function sand3dModelerPrompt(docsDir) {
   const read = (file) => {
     const path = join(docsDir, file);
@@ -36,11 +59,11 @@ export function sand3dModelerPrompt(docsDir) {
   };
   return `${SAND3D_RULES}
 
-# sand3d API reference (from the sand3d project, Apache-2.0)
-${read('api.md')}
+# sand3d API reference (from the sand3d project, Apache-2.0; sections for low-poly assets)
+${pickSections(read('api.md'), API_SECTIONS)}
 
-# Writing an assembly (sand3d guidelines)
-${read('guidelines.md')}`;
+# Writing an assembly (sand3d guidelines, selected rules)
+${pickSections(read('guidelines.md'), GUIDELINE_SECTIONS)}`;
 }
 
 /** Extra task lines: the reference camera (references/<object>.camera.json) and an optional draft program to start from. */

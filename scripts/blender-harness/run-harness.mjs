@@ -38,8 +38,8 @@ const PRICES = {
   'claude-fable-5-2': [8, 40],
   'gpt-6.3-astra': [8, 40],
 };
-// Hard abort on the shared ledger: the user raised the live budget from ~$10 to ~$14 (D-38, 2026-12-17).
-const RUN_ABORT_USD = 26.5;
+// Hard abort on the shared ledger: the user raised the live budget to $31.5 (D-63, 2026-12-18).
+const RUN_ABORT_USD = 31.5;
 const HARNESS_MAX_OUTPUT_TOKENS = 32000;
 
 function args() {
