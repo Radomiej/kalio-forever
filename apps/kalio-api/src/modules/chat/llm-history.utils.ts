@@ -377,12 +377,14 @@ export function compactLLMHistory(
   contextWindowSize: number,
   toolMetas: ToolMeta[],
   devinAcp = false,
+  /** Tokens kept free for content added after compaction (tool images, T-42). */
+  reserveTokens = 0,
 ): ContextManagedLLMMessage[] {
   if (messages.length === 0 || contextWindowSize <= 0) {
     return messages;
   }
 
-  const safeTarget = getSafeContextTarget(contextWindowSize);
+  const safeTarget = getSafeContextTarget(contextWindowSize) - reserveTokens;
   if (totalHistoryTokens(messages, toolMetas, devinAcp) <= safeTarget) {
     return messages;
   }

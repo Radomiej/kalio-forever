@@ -219,12 +219,16 @@ describe('ToolImageInputService', () => {
     expect(text).not.toContain('file unavailable). Call image_view again');
   });
 
-  it('keeps the newest image when the budget fits one of two and tells the model about the other (W8)', async () => {
+  it('keeps the newest image when the budget fits one of two and tells the model not to re-request the other (W8, T-42)', async () => {
     const two = run(['1', '2'].map((id) => ({ id, name: 'image_view', content: image(`images/${id}.png`) })));
     const { svc } = service({ window: 6_000 });
     const plan = await svc.prepare(ctx({ rawMessages: two, prepared: preparedFor(two) }));
     expect(plan.fallback?.paths).toEqual(['images/2.png']);
-    expect(JSON.stringify(plan.extra[0]?.content)).toContain('Not shown now: \\"images/1.png\\" (context budget). Call image_view again if you need it.');
+    const text = JSON.stringify(plan.extra[0]?.content);
+    // T-42: a budget drop forbids re-requesting the image (re-viewing it only pushed out the other one).
+    expect(text).toContain('Not shown now: \\"images/1.png\\" (context budget). It does not fit in this request next to \\"images/2.png\\".');
+    expect(text).toContain('Do not call image_view for \\"images/1.png\\" again in this turn');
+    expect(text).not.toContain('Call image_view again if you need it');
   });
 
   it.each([
