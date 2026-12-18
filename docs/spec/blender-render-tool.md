@@ -361,6 +361,19 @@ Visual review of both sets (sheet `outputs/blender-harness/spike-openai-vs-anthr
 
 Rejected alternatives, with evidence: gpt-6.1-terra judge before the reasoning-replay fix (42-call image loop, 120 s timeouts; root cause was the harness dropping reasoning items, not the model); Sonnet 5.5 judge (accepted a boxy elf at 8/10 in one visit); the three-specialist character team (three runs failed or cancelled on orchestration, v1 cost $1.18 against $0.19 for one modeler); Dust/Sandflow models (non-commercial weights, no API, no characters).
 
+## Refined workflow (T-58 result, 2026-12-18; extends T-49)
+Same loop and models (modeler `openai:gpt-6.2-sol`, judge `openai:gpt-6.1-terra`), plus a reference image and camera per asset:
+
+| Asset class | Reference | Camera (`references/<object>.camera.json`) | Language | Proven run | Result | Cost |
+|---|---|---|---|---|---|---|
+| Prop | one 3/4 photo or render | matched 3/4 view (chest 30°/12°) | bpy; optional Dust 2B draft + `--lang sand3d --draft` | Q1vTVuLRj8k_5rIv0zGsY (Dust draft → sand3d) | accepted v4, 9/9/9/9/9 after one reject | $1.09 (before T-56 cached pricing) |
+| Building | one 3/4 photo or render | matched 3/4 view (cottage 35°/14°) | bpy | wfPMrCsHxjhNgUUN6rNx6 | accepted, 9/9/9/9/9 | $0.38 |
+| Character | 2x2 turnaround (front, side, back, face) made with image *edits* from one reference | face close-up: `target` = head centre, `frameM` ≈ 0.55 | bpy | w1NrQR8KTnD1RvsY69CL6 | accepted v5, 8/8/8/8/9 after four rejects (brows, fringe, mouth, strap seam) | $0.82 (48% of modeler input cached) |
+
+Character comparison: `outputs/blender-harness/spike-character-r5.png` (reference, rejected v1 with a blank face, accepted v5 with brows, eyes, nose, mouth, fringe, strap and pouch). The close-up made the judge block on face defects it could not see in the 2x2 grid (R1 vs T-49).
+
+Defaults: bpy for every class; sand3d and Dust drafts stay opt-in (Dust weights are CC BY-NC, no characters, about 6–7 min per draft on CPU, and the sand3d route was not cheaper). Escalate the judge to Fable 5.2 ($0.23 per verdict, 3/3 on the fixed samples) only for final sign-off of hero assets; Terra stays the loop judge. Costs are one run per cell.
+
 ## Reference views, judges and Dust/sand3d spike (T-50..T-56, 2026-12-18)
 Evidence for the next recommendation update; one run per cell, so treat as indicative.
 
