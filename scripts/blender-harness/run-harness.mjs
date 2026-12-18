@@ -6,6 +6,8 @@
 //   node scripts/blender-harness/run-harness.mjs --modeler anthropic:claude-haiku-4-5 --judge openai:gpt-5.4-mini \
 //     --objects stool,rocket [--budget 8] [--timeout-min 20] [--run-budget 3] [--schema object|character]
 //   --schema character runs the specialist team of spec §12 on --objects elf-character.
+//   --lang sand3d --sand3d-docs <dir with api.md, guidelines.md>: the modeler writes sand3d (T-55); stack needs KALIO_BLENDER_PYTHONPATH.
+//   --draft <file>: a draft program (e.g. from Dust) the modeler starts from. references/<object>.camera.json adds a camera.
 import { createRequire } from 'node:module';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -14,6 +16,7 @@ import { approvalKey, assertQaStack, decideConfirmation } from './approval-polic
 import { harnessSchema, JUDGE_TOOLS, MODELER_TOOLS } from './harness-schema.mjs';
 import { characterPersonas, characterSchema, CHARACTER_LIMITS } from './character-schema.mjs';
 import { JUDGE_PROMPT, MODELER_PROMPT, taskPrompt } from './prompts.mjs';
+import { sand3dModelerPrompt, taskExtras } from './sand3d-prompt.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '../..');
@@ -31,6 +34,8 @@ const PRICES = {
   'gpt-6.1-terra': [1, 5],
   'gpt-6-luna': [1, 5],
   'gpt-6.2-sol': [2, 10],
+  'claude-fable-5-2': [8, 40],
+  'gpt-6.3-astra': [8, 40],
 };
 // Hard abort on the shared ledger: the user raised the live budget from ~$10 to ~$14 (D-38, 2026-12-17).
 const RUN_ABORT_USD = 26.5;
@@ -83,9 +88,10 @@ async function ensurePersona(origin, name, systemPrompt, profile, tools) {
   return existing ? api(origin, 'PUT', `/personas/${existing.id}`, body) : api(origin, 'POST', '/personas', body);
 }
 
-async function uploadReference(origin, sessionId, object) {
+async function uploadReference(origin, sessionId, object, file = join(here, 'references', `${object}.png`)) {
   const form = new FormData();
-  form.append('file', new Blob([readFileSync(join(here, 'references', `${object}.png`))], { type: 'image/png' }), `${object}.png`);
+  const name = file.split('/').at(-1);
+  form.append('file', new Blob([readFileSync(file)], { type: file.endsWith('.png') ? 'image/png' : 'text/plain' }), name);
   const res = await fetch(`${origin}/api/sessions/${sessionId}/vfs/upload`, { method: 'POST', body: form });
   if (!res.ok) throw new Error(`reference upload -> ${res.status}`);
   return (await res.json()).path;
@@ -155,16 +161,19 @@ async function runOne(origin, opts, personas, profiles, object, spentBefore) {
   const staging = await api(origin, 'POST', '/sessions', { personaId: personas.judge.id, title: `blender-harness refs ${object}` });
   const uploaded = await uploadReference(origin, staging.id, object);
   const referencePath = `refs/${uploaded}`;
+  const draft = opts.draft ? await uploadReference(origin, staging.id, object, resolve(opts.draft)) : null;
+  const cameraFile = join(here, 'references', `${object}.camera.json`);
+  const camera = existsSync(cameraFile) ? JSON.parse(readFileSync(cameraFile, 'utf8')) : null;
   const character = opts.schema === 'character';
   const schema = character
     ? characterSchema(Object.fromEntries(Object.entries(personas).map(([key, p]) => [key, p.id])))
     : harnessSchema({ modelerPersonaId: personas.modeler.id, judgePersonaId: personas.judge.id });
   const limits = character ? CHARACTER_LIMITS : { maxArchitectureNodeVisits: 4, maxArchitectureSteps: 12 };
   let run = await api(origin, 'POST', '/architecture-runs/async', {
-    schemaId: 'deep-five-minds', executionMode: 'subagent_execution', schema, prompt: taskPrompt(object, description, referencePath),
+    schemaId: 'deep-five-minds', executionMode: 'subagent_execution', schema, prompt: taskPrompt(object, description, referencePath) + taskExtras(camera, draft ? `refs/${draft}` : null),
     executionProfileId: profiles.judge.id,
     context: {
-      hydrateFromSessionId: staging.id, hydrateTargetPrefix: 'refs', hydrateFilePaths: [uploaded],
+      hydrateFromSessionId: staging.id, hydrateTargetPrefix: 'refs', hydrateFilePaths: draft ? [uploaded, draft] : [uploaded],
       ...limits,
     },
   });
@@ -242,7 +251,9 @@ async function main() {
       personas[key] = await ensurePersona(origin, `Blender ${spec.label} (${tag})`, spec.prompt, profiles[spec.profile], spec.tools);
     }
   } else {
-    personas.modeler = await ensurePersona(origin, `Blender Modeler (${tag})`, MODELER_PROMPT, profiles.modeler, MODELER_TOOLS);
+    const sand3d = opts.lang === 'sand3d';
+    const modelerPrompt = sand3d ? sand3dModelerPrompt(opts['sand3d-docs']) : MODELER_PROMPT;
+    personas.modeler = await ensurePersona(origin, `Blender Modeler${sand3d ? ' sand3d' : ''} (${tag})`, modelerPrompt, profiles.modeler, MODELER_TOOLS);
     personas.judge = await ensurePersona(origin, `Blender Judge (${tag})`, JUDGE_PROMPT, profiles.judge, JUDGE_TOOLS);
   }
 
