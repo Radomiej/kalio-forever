@@ -5,6 +5,7 @@ import { buildProviderCompatHeaders, resolveLlmProviderBaseUrl } from '../../../
 import type { ContextManagedLLMMessage } from '../../../common/utils/context-managed-llm-message.util';
 import { getReasoningContent } from '../../../common/utils/context-managed-llm-message.util';
 import { parseStructuredOutputResponse } from './structured-output.parser';
+import { createIdleTimeout, withIdleTimeoutBody } from './idle-timeout';
 
 export type LLMProviderErrorCode =
   | 'LLM_ERROR'
@@ -307,7 +308,8 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
     let lastError: unknown;
 
     for (let attempt = 1; attempt <= MAX_PROVIDER_ATTEMPTS; attempt++) {
-      const timeoutSignal = AbortSignal.timeout(requestTimeoutMs);
+      const idle = createIdleTimeout(requestTimeoutMs);
+      const timeoutSignal = idle.signal;
       const signal = abortSignal
         ? AbortSignal.any([abortSignal, timeoutSignal])
         : timeoutSignal;
@@ -321,10 +323,11 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
         });
 
         if (response.ok || !this.shouldRetryStatus(response.status)) {
-          return response;
+          return withIdleTimeoutBody(response, idle);
         }
 
         const errorText = await response.text().catch(() => '');
+        idle.clear();
         const error = this.buildHttpError(response.status, response.statusText, errorText);
         if (!this.shouldRetryError(error) || attempt === MAX_PROVIDER_ATTEMPTS) {
           throw error;
@@ -333,6 +336,7 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
         this.logger.warn(`[${this.providerName}] transient LLM failure ${response.status}; retrying attempt ${attempt + 1}/${MAX_PROVIDER_ATTEMPTS}`);
         await this.delayBeforeRetry(attempt);
       } catch (err) {
+        idle.clear();
         lastError = err;
         if (abortSignal?.aborted) {
           throw err;

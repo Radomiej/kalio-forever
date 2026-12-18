@@ -8,6 +8,7 @@ import { buildAnthropicMessages, buildAnthropicTools } from './anthropic-message
 import { sanitizeSchemaForAnthropic } from './anthropic-schema-sanitizer';
 import { AnthropicStreamAccumulator, mapAnthropicErrorType } from './anthropic-stream';
 import { parseStructuredOutputResponse } from './structured-output.parser';
+import { createIdleTimeout, withIdleTimeoutBody } from './idle-timeout';
 
 const PROVIDER_NAME = 'anthropic';
 const MAX_PROVIDER_ATTEMPTS = 3;
@@ -192,7 +193,8 @@ export class AnthropicProvider implements ILLMProvider {
   ): Promise<Response> {
     let lastError: unknown;
     for (let attempt = 1; attempt <= MAX_PROVIDER_ATTEMPTS; attempt++) {
-      const timeoutSignal = AbortSignal.timeout(requestTimeoutMs);
+      const idle = createIdleTimeout(requestTimeoutMs);
+      const timeoutSignal = idle.signal;
       const signal = abortSignal ? AbortSignal.any([abortSignal, timeoutSignal]) : timeoutSignal;
       try {
         const response = await fetch(`${this.baseUrl}/messages`, {
@@ -202,13 +204,15 @@ export class AnthropicProvider implements ILLMProvider {
           signal,
         });
         if (response.ok || !RETRYABLE_STATUSES.has(response.status)) {
-          return response;
+          return withIdleTimeoutBody(response, idle);
         }
         const errorText = await response.text().catch(() => '');
+        idle.clear();
         const error = this.buildHttpError(response.status, response.statusText, errorText);
         if (!isRetryable(error) || attempt === MAX_PROVIDER_ATTEMPTS) throw error;
         this.logger.warn(`[${PROVIDER_NAME}] transient LLM failure ${response.status}; retrying attempt ${attempt + 1}/${MAX_PROVIDER_ATTEMPTS}`);
       } catch (err) {
+        idle.clear();
         lastError = err;
         if (abortSignal?.aborted) throw err;
         const normalized = this.normalizeThrownError(err);
