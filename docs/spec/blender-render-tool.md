@@ -333,3 +333,8 @@ flowchart TD
 - Driver recovery (2026-12-17): `run-harness.mjs --attach <runId>` re-attaches the budget guard and render auto-approval to a live run whose driver died (e.g. a shell time limit); it never starts a run. Per-visit render caps restart from zero on attach; the per-run and total budget guards still apply. Run the driver with a timeout longer than `--timeout-min`.
 - Round cross-sections (D-44, 2026-12-18): elf run 2 showed the body and outfit specialists building every limb and garment from a 4-vertex square loft, so the character looked boxy although the reference is low-poly round. Part rules now require 6-8-vertex rings (ellipse) for limbs, torso, neck, tunic, trousers and boots (cubes only for buckles and soles); the character judge treats a square cross-section where the reference is round as blocking. Budget check: an 8-vertex limb loft with 3 rings is about 44 triangles, well inside body <= 1500.
 - Budget raised (D-45, 2026-12-18): shared abort 16.8 USD, `--budget 16.5 --run-budget 3.5` for elf run 3.
+
+Workflow upgrades from web research (D-46, 2026-12-18), applied to the character schema before elf run 3:
+- Modifier recipe: Mirror on X with clipping for symmetric parts, smooth shading, Subdivision level 1 only within the part's triangle budget, Skin modifier only together with Subdivision (facts.json counts evaluated meshes).
+- Constants first and blockout first: sizes and colours as top-of-file constants; v1 is a proportions/colour blockout, details come once fixes stop naming proportions.
+- Fix checklist (LL3M-style verification): judge fixes carry ids F1..Fn; later verdicts report `previousFixes` done/not_done and repeat open fixes.

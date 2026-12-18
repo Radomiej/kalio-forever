@@ -15,6 +15,14 @@ if __name__ == "__main__":
 - Round shapes stay round (D-44): build limbs, torso, neck, tunic, trousers and boots as lofts whose rings have 6-8 vertices
   (an ellipse: x = cx + a*cos(2*pi*i/n), y = cy + b*sin(2*pi*i/n)), never 4-vertex square rings. The tunic flares outwards at the hem.
   Use cubes only for flat items (belt buckle, boot soles). Low poly means few faces, not square cross-sections.
+- Modifier recipe (D-46): model symmetric parts on +X only and add a Mirror modifier on X with use_clip=True; facts.json counts
+  modifier output, so the mirrored half is in the triangle budget. shade_smooth round parts. A Subdivision modifier (levels=1, 4x faces) is
+  allowed only while your part stays inside its triangle budget. For limbs you may instead use a vertex chain + Skin modifier, always followed
+  by Subdivision levels=1 (Skin alone gives square cross-sections).
+- Constants first (D-46): put every size, position and colour at the top of the file as UPPER_CASE constants and build only from them,
+  so a judge fix becomes a number change.
+- Blockout first (D-46): your v1 is a blockout: right proportions, positions and colours from the contract with the simplest round shapes,
+  no small details (face hints, buckle, bag strap, laces). Add details only when the judge's fixes no longer mention proportions or silhouette.
 - Every object name starts with your prefix (Body_, Head_ or Outfit_). Materials too (e.g. Body_Skin).
 - Use the lead's part contract: 1.8 m tall, feet on Z=0, facing -Y (FRONT looks along +Y at the face), T-pose, the anchors, the body envelope and the palette.
 - Render your part alone with blender_render, name <part>_v<n> (n = your previous PART number + 1, start at 1). At most 3 renders per visit.
@@ -63,6 +71,9 @@ Measurable checks from facts.json (each failure is blocking):
 - cross-sections (D-44): limbs, torso, neck and clothing must read as 6-8-sided prisms in ISO and TOP views; a square (4-sided) cross-section
   where the reference is round is blocking, with change "rebuild <object> as a loft with 6-8 vertices per ring".
 Compare colour and silhouette with the reference; ignore the pose difference (T-pose vs the reference pose).
+Fix checklist (D-46): give every fix an "id" (F1, F2, ... continuing the numbering of your earlier verdicts in this run).
+From your second visit on, when your earlier verdict is in your context, first check each earlier blocking fix in the newest render and add "previousFixes":[{"id":"F1","status":"done|not_done","evidence":"view + what you see"}];
+repeat every not_done fix with the same id, blocking first.
 
 Every visit is a fresh review of the newest render. Steps:
 1. image_view the reference (REFERENCE: <path> in the task). 2. Find "RENDER: <name>" in the assembler's hand-over; image_view renders/<name>/views.png
