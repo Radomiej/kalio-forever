@@ -200,6 +200,7 @@ classDiagram
 - `completed`, active, `waiting_for_human`, and safely recoverable turns remain eligible for provider context. Legacy messages without a durable `turnId` remain visible through the compatibility path until migrated.
 - A later successful turn must never answer unresolved prompts from terminal failed turns or attach those answers to the new turn's `promptMessageId`.
 - A provider response cut off at the output-token limit (`max_tokens`, `length`, `incomplete/max_output_tokens`) is never a final answer: the cut tool call is dropped, the loop retries with a non-persisted nudge (2 retries), then the turn fails with an output-limit error. Details: `docs/spec/llm-output-truncation.md`.
+- Stateless OpenAI Responses calls replay returned reasoning items (encrypted) with the function calls that followed them, from a bounded process-local cache keyed by tool call id; see `docs/spec/openai-responses-reasoning.md`.
 - Persona/slot model selection is a request-scoped override of the active credential model. Paid readiness must prove the effective model used by the tested persona/slot, not only the global credential model.
 
 ## Response Attribution

@@ -2,6 +2,7 @@ import type { LLMToolCall } from '@kalio/types';
 import type { ContextManagedLLMMessage } from '../../../common/utils/context-managed-llm-message.util';
 import type { LLMToolDef, StreamChatOptions } from '../llm.types';
 import { LLMProviderError } from './base-openai-compatible.provider';
+import { rememberReasoningItems } from './openai-responses-reasoning.cache';
 import { buildResponsesRequestBody, parseResponsesUsage } from './openai-responses.mapping';
 
 export interface ResponsesTransportContext {
@@ -63,6 +64,7 @@ export async function streamOpenAIResponses(
   let structuredRaw = '';
   let terminal = false;
   let truncated = false;
+  const reasoningItems: Array<Record<string, unknown>> = [];
 
   const slot = (event: SseEvent): PendingCall => {
     const index = typeof event['output_index'] === 'number' ? event['output_index'] : 0;
@@ -94,6 +96,10 @@ export async function streamOpenAIResponses(
       case 'response.output_item.added':
       case 'response.output_item.done': {
         const item = rec(event['item']);
+        if (item?.['type'] === 'reasoning' && type === 'response.output_item.done') {
+          reasoningItems.push(item);
+          return;
+        }
         if (item?.['type'] !== 'function_call') return;
         const call = slot(event);
         call.callId = str(item['call_id']) ?? call.callId;
@@ -197,6 +203,9 @@ export async function streamOpenAIResponses(
     }
     toolCalls.push({ id: call.callId || `call_${Date.now()}_${toolCalls.length}`, name: call.name, args });
   }
+
+  // Stateless mode: replay this response's reasoning with its function calls on the next request (T-49).
+  if (toolCalls.length > 0) rememberReasoningItems(toolCalls[0].id, reasoningItems);
 
   if (structuredOutput && !abortSignal?.aborted && structuredRaw.trim().length > 0) {
     const parsed = ctx.parseStructuredOutput(structuredRaw, structuredOutput);

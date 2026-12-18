@@ -1,6 +1,7 @@
 import type { LLMContent } from '@kalio/types';
 import type { ContextManagedLLMMessage } from '../../../common/utils/context-managed-llm-message.util';
 import type { LLMToolDef, StreamChatOptions } from '../llm.types';
+import { reasoningItemsFor } from './openai-responses-reasoning.cache';
 
 /** Models that must use /v1/responses on api.openai.com (chat/completions rejects function tools with reasoning). Extend here. */
 const OPENAI_RESPONSES_MODEL_PATTERN = /^gpt-6/i;
@@ -42,6 +43,8 @@ export function buildResponsesInput(messages: ContextManagedLLMMessage[]): Respo
       continue;
     }
     if (message.role === 'assistant') {
+      const firstCall = message.toolCalls?.[0];
+      if (firstCall) items.push(...reasoningItemsFor(firstCall.id));
       const text = contentToText(message.content);
       if (text.length > 0) {
         items.push({ role: 'assistant', content: text });
@@ -84,6 +87,8 @@ export function buildResponsesRequestBody(
     stream: true,
     // Stateless: full input is sent every turn, so OpenAI must not retain conversations (API default is store: true).
     store: false,
+    // Encrypted reasoning comes back with each response and is replayed with its function calls (T-49).
+    include: ['reasoning.encrypted_content'],
     max_output_tokens: options.maxOutputTokens,
     tools: buildResponsesTools(tools),
     text: structuredOutput
