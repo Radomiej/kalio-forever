@@ -4,7 +4,7 @@
 //
 // Usage:
 //   node scripts/blender-harness/run-harness.mjs --modeler anthropic:claude-haiku-4-5 --judge openai:gpt-5.4-mini \
-//     --objects stool,rocket [--budget 8] [--timeout-min 20] [--run-budget 3] [--schema object|character]
+//     --objects stool,rocket [--budget 8] [--timeout-min 20] [--run-budget 3] [--schema object|character] [--signoff provider:model]
 //   --schema character runs the specialist team of spec §12 on --objects elf-character.
 //   --lang sand3d --sand3d-docs <dir with api.md, guidelines.md>: the modeler writes sand3d (T-55); stack needs KALIO_BLENDER_PYTHONPATH.
 //   --draft <file>: a draft program (e.g. from Dust) the modeler starts from. references/<object>.camera.json adds a camera.
@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { approvalKey, assertQaStack, decideConfirmation } from './approval-policy.mjs';
 import { harnessSchema, JUDGE_TOOLS, MODELER_TOOLS } from './harness-schema.mjs';
 import { characterPersonas, characterSchema, CHARACTER_LIMITS } from './character-schema.mjs';
-import { JUDGE_PROMPT, MODELER_PROMPT, taskPrompt } from './prompts.mjs';
+import { JUDGE_PROMPT, MODELER_PROMPT, SIGNOFF_PROMPT, taskPrompt } from './prompts.mjs';
 import { sand3dModelerPrompt, taskExtras } from './sand3d-prompt.mjs';
 import { appendLedger, readLedger } from './ledger.mjs';
 import { priceOf, sumUsage } from './pricing.mjs';
@@ -41,7 +41,8 @@ function args() {
     else if (key === 'run-budget') out.runBudget = Number(value);
     else out[key] = value;
   }
-  for (const role of ['modeler', 'judge']) {
+  for (const role of ['modeler', 'judge', 'signoff']) {
+    if (role === 'signoff' && out.signoff === undefined) continue; // optional final judge (T-63)
     const [provider, model] = String(out[role] ?? '').split(':');
     if (!provider || !model) throw new Error(`--${role} provider:model is required`);
     out[role] = { provider, model };
@@ -153,7 +154,7 @@ async function runOne(origin, opts, personas, profiles, object, spentBefore) {
   const character = opts.schema === 'character';
   const schema = character
     ? characterSchema(Object.fromEntries(Object.entries(personas).map(([key, p]) => [key, p.id])))
-    : harnessSchema({ modelerPersonaId: personas.modeler.id, judgePersonaId: personas.judge.id });
+    : harnessSchema({ modelerPersonaId: personas.modeler.id, judgePersonaId: personas.judge.id, signoffPersonaId: personas.signoff?.id });
   const limits = character ? CHARACTER_LIMITS : { maxArchitectureNodeVisits: 4, maxArchitectureSteps: 12 };
   let run = await api(origin, 'POST', '/architecture-runs/async', {
     schemaId: 'deep-five-minds', executionMode: 'subagent_execution', schema, prompt: taskPrompt(object, description, referencePath) + taskExtras(camera, draft ? `refs/${draft}` : null),
@@ -171,10 +172,11 @@ async function watchRun(origin, opts, run, schema, object, spentBefore) {
   mkdirSync(outDir, { recursive: true });
   const logLines = [];
   const log = (line) => { const entry = `${new Date().toISOString()} ${line}`; logLines.push(entry); console.log(`[${object}] ${line}`); };
-  log(`run ${run.id} started (${opts.modeler.model} modeler, ${opts.judge.model} judge)`);
+  log(`run ${run.id} started (${opts.modeler.model} modeler, ${opts.judge.model} judge${opts.signoff ? `, ${opts.signoff.model} sign-off` : ''})`);
   const watcher = watchConfirmations(origin, run, log);
   // Usage is priced per slot: judge-side slots use the judge model, every other slot the modeler model.
   const models = { root: opts.judge.model, judge: opts.judge.model, finalizer: opts.judge.model };
+  if (opts.signoff) models.signoff = opts.signoff.model;
   for (const slotId of schema.roleSlots.map((s) => s.id)) models[slotId] ??= opts.modeler.model;
   const deadline = Date.now() + opts.timeoutMin * 60_000;
   try {
@@ -241,6 +243,10 @@ async function main() {
     const modelerPrompt = sand3d ? sand3dModelerPrompt(opts['sand3d-docs']) : MODELER_PROMPT;
     personas.modeler = await ensurePersona(origin, `Blender Modeler${sand3d ? ' sand3d' : ''} (${tag})`, modelerPrompt, profiles.modeler, MODELER_TOOLS);
     personas.judge = await ensurePersona(origin, `Blender Judge (${tag})`, JUDGE_PROMPT, profiles.judge, JUDGE_TOOLS);
+    if (opts.signoff) {
+      const profile = await ensureProfile(origin, opts.signoff);
+      personas.signoff = await ensurePersona(origin, `Blender Sign-off Judge (${opts.signoff.model})`, SIGNOFF_PROMPT, profile, JUDGE_TOOLS);
+    }
   }
 
   for (const object of opts.objects) {

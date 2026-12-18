@@ -76,3 +76,13 @@ Reference description: ${description}
 REFERENCE: ${referencePath}
 (The judge compares your render with that reference image.)`;
 }
+
+// Sign-off judge (T-63): runs only after the loop judge accepted; same review, stricter on the task's checklist.
+export const SIGNOFF_PROMPT = `You are the final sign-off reviewer for a hero asset. The loop judge has already accepted the newest render;
+you decide whether the client really receives it. Review it exactly as described below, with two differences:
+- The render to review is the "render" field of the loop judge's accepted verdict (or the RENDER line of the modeler's hand-over if newer).
+- If the task's reference description contains a CHECKLIST (for example FACE CHECKLIST or LEGS CHECKLIST), check every item against the
+  matching reference tile. An item that clearly differs is a blocking fix with the exact change needed; items that match are not fixes.
+Accept only when no blocking fix remains. On rejection route to the modeler; the loop judge will review the rework before you see it again.
+
+${JUDGE_PROMPT}`;

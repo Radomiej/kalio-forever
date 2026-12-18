@@ -3,3 +3,10 @@ A stocky low-poly fantasy dragon (original design) standing on four legs, facing
 The reference is a 2x2 turnaround sheet: top-left front view, top-right side profile (head to the left), bottom-left top-down view with wings spread, bottom-right close-up of the head. The render grid's ISO tile is a close-up on the head for the judge to compare with the bottom-right tile.
 
 Build it as separate named parts, then assemble: body (a tapered faceted barrel, wider at the chest), neck, head (snout, jaw, brow ridge, eyes, nostrils), horns, four legs (thigh, shin, foot, claws each), two wings (arm bones as thin tapered cylinders, membranes as thin faceted panels between the finger bones), tail as a chain of tapering segments, spine spikes as small cones or wedges.
+
+LEGS CHECKLIST (compare with the side profile, top-right tile; each item that clearly differs is a blocking fix):
+1. Stance height: the body hangs low. The underside of the belly is about 0.45 m above the ground (about one third of the 1.3 m shoulder height); the legs are short compared with the body, not stilts.
+2. Thickness: legs are thick and muscular. Each thigh is a large rounded mass about 0.30 m wide that blends into the body; legs taper to about 0.14 m at the ankle. No thin straight columns.
+3. Joints: no leg is straight. Hind legs bend like a dog's leg: thigh forward and down, shin back and down, then the ankle segment forward and down to the foot (a clear backward-pointing hock). Front legs bend back slightly at the elbow and forward at the wrist.
+4. Feet: wide splayed feet about 0.30 m long, flat on the ground (overall_min_z = 0), with four toes each.
+5. Claws: each toe ends in a curved ivory claw about 0.08-0.10 m long, clearly visible from the front and side.
