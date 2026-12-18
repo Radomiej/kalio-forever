@@ -346,3 +346,14 @@ Spike changes (D-48/D-49, 2026-12-18, after Fable review):
 - Modeler: no Mirror/Subdivision/Skin modifiers (faceted look; pairs built by one function for side = -1/+1); first render per visit is a self-checked blockout; never hand over a render with flat/floating objects or an exceeded budget; budgets props <= 3000 tris/40 objects, buildings <= 5000 tris/30 objects; building kit rules (pentagon gable walls, two roof slabs from ROOF_PITCH/overhang constants, proud trim); hand-overs carry a `FIXES:` line so the judge's checklist does not depend on its memory.
 - Character team: no body under clothes (outfit builds solid torso/legs/feet volumes, body only bare forearms and hands), the lead measures envelope radii from reference pixels, budgets body 700 / head 700 / outfit 1800 / total 3200.
 - Judge: three tool calls per visit, each once (D-49), node `maxToolAttempts: 8`; the gpt-6.1-terra judge re-viewed the same images 42 times on the treasure chest.
+
+## Recommended configuration (T-47 spike result, 2026-12-18)
+One loop for props, buildings and characters: the object schema (`--schema object`, one modeler, one judge, max 4 judge visits) with modeler `anthropic:claude-sonnet-5-5` and judge `anthropic:claude-opus-5-5`, prompts as of D-46..D-51.
+
+| Asset | Run | Renders | Verdict | Cost |
+|---|---|---|---|---|
+| treasure-chest (prop) | apJrOKqAf0bqh6AK2xc_r | 3 | accepted, scores 8/8/8/8/10 | $0.86 |
+| cottage (building) | LzkpyS4XpBlc-ZCBZegdG | 2 | accepted, scores 8/8/9/8/10 | $0.71 |
+| elf-character | mdXswjdbiS2EGGYxu3hVg | 2 | accepted, scores 8/8/9/8/10 | $0.79 |
+
+Rejected alternatives, with evidence: gpt-6.1-terra judge (42-call image loop on the chest, 120 s request timeout on the elf, blocked a good cottage four visits on perspective ratios); Sonnet 5.5 judge (accepted a boxy elf at 8/10 in one visit); the three-specialist character team (three runs failed or cancelled on orchestration, v1 cost $1.18 against $0.19 for one modeler). Comparison sheet: `outputs/blender-harness/spike-recommended-config.png`.
