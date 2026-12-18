@@ -244,6 +244,9 @@ async function main() {
     personas.modeler = await ensurePersona(origin, `Blender Modeler${sand3d ? ' sand3d' : ''} (${tag})`, modelerPrompt, profiles.modeler, MODELER_TOOLS);
     personas.judge = await ensurePersona(origin, `Blender Judge (${tag})`, JUDGE_PROMPT, profiles.judge, JUDGE_TOOLS);
     if (opts.signoff) {
+      // Kalio's provider timeout (default 120 s) covers the whole stream; a Fable sign-off turn
+      // with long thinking ran past it twice in R12. Raise it on this isolated QA stack only.
+      await api(origin, 'PUT', '/credentials/settings/tool-timeouts', { providerRequestTimeoutMs: 600_000 });
       const profile = await ensureProfile(origin, opts.signoff);
       personas.signoff = await ensurePersona(origin, `Blender Sign-off Judge (${opts.signoff.model})`, SIGNOFF_PROMPT, profile, JUDGE_TOOLS);
     }
