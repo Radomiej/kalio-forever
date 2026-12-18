@@ -275,7 +275,7 @@ export class SubagentRuntimeService implements SubagentRuntimePort {
 
       controller.signal.throwIfAborted();
       const runtimeConfig = await this.llmSource.getConfig?.();
-      const llmAuditData = buildSubagentLLMAuditData(runtimeConfig, assembledContext.model, observedScope ? undefined : request.model);
+      const llmAuditData = buildSubagentLLMAuditData(runtimeConfig, assembledContext.model, observedScope ? undefined : request.model, executionProfile);
       const requestModel = observedScope ? undefined : request.model?.trim();
     const effectiveModel = executionProfile?.model || requestModel || assembledContext.model || undefined;
       journalRunId = (await this.runJournal?.startRun({
