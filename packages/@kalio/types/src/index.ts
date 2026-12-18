@@ -189,8 +189,8 @@ export interface LLMStreamChunk {
   agentRun?: AgentRunContext;
   /** True when delta carries reasoning/thinking content (not final answer) */
   thinking?: boolean;
-  /** Provider-reported usage when available from a terminal stream chunk. */
-  usage?: { promptTokens: number; completionTokens: number; totalTokens?: number };
+  /** Provider-reported usage when available from a terminal stream chunk. cachedPromptTokens is the cache-hit share already counted in promptTokens. */
+  usage?: { promptTokens: number; completionTokens: number; totalTokens?: number; cachedPromptTokens?: number };
   /** Effective generator of this message; lets the FE badge a streaming reply before persistence. */
   attribution?: ResponseAttribution;
 }

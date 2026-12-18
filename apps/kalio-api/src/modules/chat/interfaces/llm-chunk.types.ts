@@ -40,6 +40,8 @@ export interface UsageChunk {
   promptTokens: number;
   completionTokens: number;
   totalTokens?: number;
+  /** Cache-hit share of promptTokens, when the provider reports it. */
+  cachedPromptTokens?: number;
 }
 
 /** Provider-native structured output parsed from a schema-bound response. */

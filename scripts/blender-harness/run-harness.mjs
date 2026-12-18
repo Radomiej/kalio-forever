@@ -18,6 +18,7 @@ import { characterPersonas, characterSchema, CHARACTER_LIMITS } from './characte
 import { JUDGE_PROMPT, MODELER_PROMPT, taskPrompt } from './prompts.mjs';
 import { sand3dModelerPrompt, taskExtras } from './sand3d-prompt.mjs';
 import { appendLedger, readLedger } from './ledger.mjs';
+import { priceOf, sumUsage } from './pricing.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(here, '../..');
@@ -25,19 +26,6 @@ const { io } = createRequire(join(repoRoot, 'apps/e2e/package.json'))('socket.io
 const outRoot = join(repoRoot, 'outputs/blender-harness');
 const ledgerPath = join(outRoot, 'spend.json');
 
-// USD per 1M tokens [input, output]. Anthropic: list prices. OpenAI: unverified (secondary sources, Terra $1/$5,
-// Sol $2/$10; nothing found for Luna or gpt-5.4-mini), so cautious estimates are used; the report says so.
-const PRICES = {
-  'claude-haiku-4-5': [1, 5],
-  'claude-sonnet-5-5': [2, 10],
-  'claude-opus-5-5': [4, 20],
-  'gpt-5.4-mini': [2, 10],
-  'gpt-6.1-terra': [1, 5],
-  'gpt-6-luna': [1, 5],
-  'gpt-6.2-sol': [2, 10],
-  'claude-fable-5-2': [8, 40],
-  'gpt-6.3-astra': [8, 40],
-};
 // Hard abort on the shared ledger: the user raised the live budget to $31.5 (D-63, 2026-12-18).
 const RUN_ABORT_USD = 31.5;
 const HARNESS_MAX_OUTPUT_TOKENS = 32000;
@@ -108,11 +96,6 @@ async function uploadReference(origin, sessionId, object) {
   return (await res.json()).path;
 }
 
-function priceOf(model, usage) {
-  const [inPrice, outPrice] = PRICES[model] ?? [5, 25];
-  return (usage.promptTokens * inPrice + usage.completionTokens * outPrice) / 1e6;
-}
-
 async function runUsage(origin, run, models) {
   const usage = {};
   const sessions = { root: run.rootSessionId, ...(run.branchSessionIds ?? {}) };
@@ -120,13 +103,7 @@ async function runUsage(origin, run, models) {
     if (!sessionId) continue;
     const rows = await api(origin, 'GET', `/audit-log?sessionId=${encodeURIComponent(sessionId)}&type=llm_response&limit=2000`);
     const model = models[slot] ?? models.judge;
-    const total = (Array.isArray(rows) ? rows : rows.items ?? []).reduce((acc, row) => {
-      const u = row.data?.usage ?? {};
-      return {
-        promptTokens: acc.promptTokens + (u.promptTokens ?? row.data?.estimatedInputTokens ?? 0),
-        completionTokens: acc.completionTokens + (u.completionTokens ?? row.data?.estimatedOutputTokens ?? 0),
-      };
-    }, { promptTokens: 0, completionTokens: 0 });
+    const total = sumUsage(Array.isArray(rows) ? rows : rows.items ?? []);
     usage[slot] = { model, ...total, usd: priceOf(model, total) };
   }
   return usage;

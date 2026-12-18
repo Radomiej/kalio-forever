@@ -128,6 +128,7 @@ export class LLMServiceAdapter implements ILLMSource {
             promptTokens: chunk.usage.promptTokens,
             completionTokens: chunk.usage.completionTokens,
             totalTokens: chunk.usage.totalTokens,
+            ...(chunk.usage.cachedPromptTokens !== undefined ? { cachedPromptTokens: chunk.usage.cachedPromptTokens } : {}),
           });
         }
         if (chunk.delta) {

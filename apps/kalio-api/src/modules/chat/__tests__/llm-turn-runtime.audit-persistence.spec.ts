@@ -18,6 +18,8 @@ const usageCases: Array<{ name: string; chunk?: UsageChunk; expected?: Record<st
     expected: { promptTokens: 10, completionTokens: 4 } },
   { name: 'complete usage', chunk: { type: 'usage', promptTokens: 10, completionTokens: 4, totalTokens: 14 },
     expected: { promptTokens: 10, completionTokens: 4, totalTokens: 14 } },
+  { name: 'cached usage', chunk: { type: 'usage', promptTokens: 10, completionTokens: 4, totalTokens: 14, cachedPromptTokens: 6 },
+    expected: { promptTokens: 10, completionTokens: 4, totalTokens: 14, cachedPromptTokens: 6 } },
 ];
 
 describe('runtime response audit persistence (real AuditService and SQLite)', () => {

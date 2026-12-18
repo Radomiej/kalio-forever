@@ -15,6 +15,7 @@ export interface AnthropicUsage {
   promptTokens: number;
   completionTokens: number;
   totalTokens: number;
+  cachedPromptTokens?: number;
 }
 
 interface BlockState {
@@ -31,6 +32,7 @@ export class AnthropicStreamAccumulator {
   private readonly toolCalls: LLMToolCall[] = [];
   private inputTokens = 0;
   private outputTokens = 0;
+  private cachedInputTokens = 0;
   private sawUsage = false;
   private malformedToolName: string | undefined;
 
@@ -60,6 +62,7 @@ export class AnthropicStreamAccumulator {
       promptTokens: this.inputTokens,
       completionTokens: this.outputTokens,
       totalTokens: this.inputTokens + this.outputTokens,
+      ...(this.cachedInputTokens > 0 ? { cachedPromptTokens: this.cachedInputTokens } : {}),
     };
   }
 
@@ -156,6 +159,7 @@ export class AnthropicStreamAccumulator {
     if (input !== undefined || cacheCreate !== undefined || cacheRead !== undefined) {
       // message_delta may repeat input counters; the latest cumulative value wins.
       this.inputTokens = (input ?? 0) + (cacheCreate ?? 0) + (cacheRead ?? 0);
+      this.cachedInputTokens = cacheRead ?? 0;
       this.sawUsage = true;
     }
     if (output !== undefined) {

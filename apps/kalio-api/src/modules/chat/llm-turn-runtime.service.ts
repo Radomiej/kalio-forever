@@ -227,6 +227,7 @@ export class LLMTurnRuntimeService {
               promptTokens: chunk.promptTokens,
               completionTokens: chunk.completionTokens,
               ...(chunk.totalTokens !== undefined ? { totalTokens: chunk.totalTokens } : {}),
+              ...(chunk.cachedPromptTokens !== undefined ? { cachedPromptTokens: chunk.cachedPromptTokens } : {}),
             };
             continue;
           }

@@ -77,7 +77,7 @@ describe('AnthropicProvider', () => {
     expect(calls).toEqual([]);
     expect(chunks.filter((c) => c.thinking).map((c) => c.delta)).toEqual(['hmm']);
     expect(chunks.filter((c) => !c.thinking && c.delta).map((c) => c.delta)).toEqual(['Hello']);
-    expect(chunks.find((c) => c.usage)?.usage).toEqual({ promptTokens: 15, completionTokens: 9, totalTokens: 24 });
+    expect(chunks.find((c) => c.usage)?.usage).toEqual({ promptTokens: 15, completionTokens: 9, totalTokens: 24, cachedPromptTokens: 5 });
     expect(chunks[chunks.length - 1]).toMatchObject({ done: true });
   });
 
