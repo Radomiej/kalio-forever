@@ -14,7 +14,7 @@ import type { ILLMSource } from './interfaces/llm-source.interface';
 import type { ToolResult } from '@kalio/types';
 import type { StreamContext } from './interfaces/stream-context.interface';
 import type { ContextManagedLLMMessage } from '../../common/utils/context-managed-llm-message.util';
-import { buildAuditRequestData, buildAuditResponseData } from './llm-turn-audit-data';
+import { buildAuditRequestData, buildAuditResponseData, usageFromChunk } from './llm-turn-audit-data';
 import { TurnExecutionLane, hostReceiptIdentity } from './llm-turn-tool-execution';
 import { createRuntimeToolDispatcher, detachHostReceiptArgs } from './llm-turn-runtime-dispatch';
 export { serializeToolResultContent } from './llm-turn-tool-execution';
@@ -223,12 +223,7 @@ export class LLMTurnRuntimeService {
             continue;
           }
           if (chunk.type === 'usage') {
-            usage = {
-              promptTokens: chunk.promptTokens,
-              completionTokens: chunk.completionTokens,
-              ...(chunk.totalTokens !== undefined ? { totalTokens: chunk.totalTokens } : {}),
-              ...(chunk.cachedPromptTokens !== undefined ? { cachedPromptTokens: chunk.cachedPromptTokens } : {}),
-            };
+            usage = usageFromChunk(chunk);
             continue;
           }
           chunkCount++;
