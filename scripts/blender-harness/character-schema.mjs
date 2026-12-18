@@ -12,6 +12,9 @@ const PART_RULES = `Part script rules (the assembler execs your file, so follow 
 - The file ends with:
 if __name__ == "__main__":
     build_<part>()
+- Round shapes stay round (D-44): build limbs, torso, neck, tunic, trousers and boots as lofts whose rings have 6-8 vertices
+  (an ellipse: x = cx + a*cos(2*pi*i/n), y = cy + b*sin(2*pi*i/n)), never 4-vertex square rings. The tunic flares outwards at the hem.
+  Use cubes only for flat items (belt buckle, boot soles). Low poly means few faces, not square cross-sections.
 - Every object name starts with your prefix (Body_, Head_ or Outfit_). Materials too (e.g. Body_Skin).
 - Use the lead's part contract: 1.8 m tall, feet on Z=0, facing -Y (FRONT looks along +Y at the face), T-pose, the anchors, the body envelope and the palette.
 - Render your part alone with blender_render, name <part>_v<n> (n = your previous PART number + 1, start at 1). At most 3 renders per visit.
@@ -57,6 +60,8 @@ Measurable checks from facts.json (each failure is blocking):
 - floating_objects and flat_objects are empty;
 - intersecting_pairs only within these pairs: Body-Body, Head-Head, Head-Body (neck), Outfit-Body, Outfit-Outfit; any Head-Outfit pair blocks;
 - two ears, one per side, mirrored in FRONT, each 0.3-0.6 x the head height; two arms and two legs, mirrored in FRONT.
+- cross-sections (D-44): limbs, torso, neck and clothing must read as 6-8-sided prisms in ISO and TOP views; a square (4-sided) cross-section
+  where the reference is round is blocking, with change "rebuild <object> as a loft with 6-8 vertices per ring".
 Compare colour and silhouette with the reference; ignore the pose difference (T-pose vs the reference pose).
 
 Every visit is a fresh review of the newest render. Steps:
