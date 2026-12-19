@@ -5,6 +5,7 @@ import { buildProviderCompatHeaders, resolveLlmProviderBaseUrl } from '../../../
 import type { ContextManagedLLMMessage } from '../../../common/utils/context-managed-llm-message.util';
 import { getReasoningContent } from '../../../common/utils/context-managed-llm-message.util';
 import { parseStructuredOutputResponse } from './structured-output.parser';
+import { createIdleTimeout, withIdleTimeoutBody } from './idle-timeout';
 
 export type LLMProviderErrorCode =
   | 'LLM_ERROR'
@@ -107,6 +108,7 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
     const toolCalls: LLMToolCall[] = [];
     const toolCallBuffers: Record<string, { name: string; argsRaw: string }> = {};
     let structuredOutputRaw = '';
+    let finishReason: string | undefined;
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
@@ -146,6 +148,8 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
           }
 
           const choices = parsed['choices'] as Array<Record<string, unknown>> | undefined;
+          const choiceFinish = choices?.[0]?.['finish_reason'];
+          if (typeof choiceFinish === 'string') finishReason = choiceFinish;
           const delta = choices?.[0]?.['delta'] as Record<string, unknown> | undefined;
           if (!delta) continue;
 
@@ -198,6 +202,8 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
           ? JSON.parse(buf.argsRaw) as Record<string, unknown>
           : {};
       } catch {
+        // finish_reason 'length' cuts the last call short: drop it (docs/spec/llm-output-truncation.md).
+        if (finishReason === 'length') continue;
         throw new LLMProviderError(
           'LLM_BAD_TOOL_ARGS',
           `[${this.providerName}] Tool call ${buf.name || 'unknown'} streamed malformed JSON arguments`,
@@ -219,7 +225,9 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
       );
     }
 
+    if (finishReason === 'length' && !abortSignal?.aborted) options.onOutputTruncated?.({ providerReason: 'length' });
     this.logger.debug(`[${this.providerName}] Streaming complete`, {
+      finishReason,
       toolCallsCount: toolCalls.length,
     });
 
@@ -252,7 +260,7 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
     return undefined;
   }
 
-  private parseUsage(value: unknown): { promptTokens: number; completionTokens: number; totalTokens?: number } | null {
+  private parseUsage(value: unknown): { promptTokens: number; completionTokens: number; totalTokens?: number; cachedPromptTokens?: number } | null {
     if (!value || typeof value !== 'object') {
       return null;
     }
@@ -263,10 +271,13 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
     if (promptTokens === undefined && completionTokens === undefined && totalTokens === undefined) {
       return null;
     }
+    const details = usage['prompt_tokens_details'];
+    const cached = details && typeof details === 'object' ? this.readNumber((details as Record<string, unknown>)['cached_tokens']) : undefined;
     return {
       promptTokens: promptTokens ?? 0,
       completionTokens: completionTokens ?? Math.max((totalTokens ?? 0) - (promptTokens ?? 0), 0),
       totalTokens,
+      ...(cached ? { cachedPromptTokens: cached } : {}),
     };
   }
 
@@ -297,7 +308,8 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
     let lastError: unknown;
 
     for (let attempt = 1; attempt <= MAX_PROVIDER_ATTEMPTS; attempt++) {
-      const timeoutSignal = AbortSignal.timeout(requestTimeoutMs);
+      const idle = createIdleTimeout(requestTimeoutMs);
+      const timeoutSignal = idle.signal;
       const signal = abortSignal
         ? AbortSignal.any([abortSignal, timeoutSignal])
         : timeoutSignal;
@@ -311,10 +323,11 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
         });
 
         if (response.ok || !this.shouldRetryStatus(response.status)) {
-          return response;
+          return withIdleTimeoutBody(response, idle);
         }
 
         const errorText = await response.text().catch(() => '');
+        idle.clear();
         const error = this.buildHttpError(response.status, response.statusText, errorText);
         if (!this.shouldRetryError(error) || attempt === MAX_PROVIDER_ATTEMPTS) {
           throw error;
@@ -323,6 +336,7 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
         this.logger.warn(`[${this.providerName}] transient LLM failure ${response.status}; retrying attempt ${attempt + 1}/${MAX_PROVIDER_ATTEMPTS}`);
         await this.delayBeforeRetry(attempt);
       } catch (err) {
+        idle.clear();
         lastError = err;
         if (abortSignal?.aborted) {
           throw err;

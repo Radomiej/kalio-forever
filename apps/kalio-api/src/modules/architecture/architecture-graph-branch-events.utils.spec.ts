@@ -92,6 +92,23 @@ describe('architecture branch stream event projection', () => {
     });
   });
 
+  it('projects budget gate resolution so reload does not resurrect a settled gate (T-43b)', () => {
+    const projection = architectureBranchStreamProjection({
+      node,
+      slot,
+      event: 'agent:budget_invalidated',
+      data: { requestId: 'budget-1', sessionId: 'child-1', reason: 'cancelled' },
+    });
+
+    expect(projection).toMatchObject({
+      type: 'tool_call',
+      message: 'Implementer budget request closed (cancelled).',
+      options: {
+        data: { event: 'agent:budget_invalidated', requestId: 'budget-1', sessionId: 'child-1', status: 'cancelled' },
+      },
+    });
+  });
+
   it('projects tool results and errors without parsing display text', () => {
     expect(architectureBranchStreamProjection({
       node,

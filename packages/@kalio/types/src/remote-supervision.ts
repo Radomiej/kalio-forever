@@ -7,8 +7,10 @@ export const ARCHITECTURE_REMOTE_GRAPH_PORT = Symbol('ARCHITECTURE_REMOTE_GRAPH_
 export interface RemoteSupervisionApproval {
   id: string; sessionId: string; toolName: string; args: Record<string, unknown>;
   requestedAt: number; revision: string; argsSha256: string;
-  kind: 'tool_confirmation' | 'raapp_native' | 'tool_budget' | 'native_approval';
+  kind: 'tool_confirmation' | 'raapp_native' | 'tool_budget' | 'native_approval' | 'route_decision';
   decisionAvailable: boolean; availabilityReason?: 'desktop_only';
+  /** route_decision only: the router's question and the options; approve with `optionId` picks one. */
+  question?: string; options?: Array<{ id: string; label: string }>;
 }
 export interface RemoteSupervisionSessionSummary {
   id: string; title: string; updatedAt: number; active: boolean; parentSessionId?: string; projectId?: string; personaId?: string;
@@ -61,6 +63,8 @@ export interface RemoteSupervisionSnapshot {
 }
 export interface RemoteSupervisionDecision {
   approvalId: string; revision: string; argsSha256: string; decision: 'approve' | 'deny'; deviceId: string;
+  /** route_decision only: the picked option (decision must be 'approve'). */
+  optionId?: string;
 }
 export interface RemoteSupervisionDecisionResult { status: 'settled' | 'stale' | 'rejected' }
 export interface RemoteSupervisionPort {

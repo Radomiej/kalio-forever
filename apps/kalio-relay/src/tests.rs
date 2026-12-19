@@ -259,6 +259,14 @@ async fn paired_device_can_watch_and_submit_authenticated_approval_decisions() {
     host.send(ClientMessage::Text(json!({"v":1,"type":"approval.result","instanceId":"desk","requestId":"decision-1","payload":{"deviceId":credentials["deviceId"],"approvalId":"approval-2","status":"settled"}}).to_string().into())).await.unwrap();
     let result = text_json(&mut phone).await;
     assert_eq!(result["payload"]["status"], "settled");
+    assert!(decision["payload"].get("optionId").is_none());
+    for bad in [json!(""), json!("x".repeat(129)), json!(7)] {
+        send_json(&mut phone, json!({"v":1,"type":"approval.decide","instanceId":"desk","requestId":"bad-option","approvalId":"a","revision":"r","argsSha256":"d","decision":"approve","optionId":bad})).await;
+    }
+    send_json(&mut phone, json!({"v":1,"type":"approval.decide","instanceId":"desk","requestId":"route-1","approvalId":"a","revision":"r","argsSha256":"d","decision":"approve","optionId":"node-2"})).await;
+    let routed = text_json(&mut host).await;
+    assert_eq!(routed["requestId"], "route-1");
+    assert_eq!(routed["payload"]["optionId"], "node-2");
     assert!(
         tokio::time::timeout(Duration::from_millis(150), second_phone.next())
             .await

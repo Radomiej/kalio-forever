@@ -1,6 +1,6 @@
 [package]
 name = "kalio"
-version = "1.3.0"
+version = "1.4.0"
 description = "Kalio local-first agent workflow runtime"
 authors = ["Radomiej"]
 license = "UNLICENSED"

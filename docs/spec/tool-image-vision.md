@@ -1,5 +1,9 @@
 # Tool image vision (T-11b) — state model
 
+> **2026-12-19 (T-77, D-79):** placement and cap changed: each tool-result block that returned images gets its own synthetic message right after it, and it is never moved while the turn lasts (pure append); the cap is 8 images per turn (`limit of 8 images`); "Not shown now" lines go in a separate trailing text message. Rows below that say "one message", "≤2" or "newest 2" describe rev 5.
+>
+> **2026-12-18 (T-42):** the budget in §10.2, §12.3, §12.5 and the L1/L2 rows of §13 is superseded by `docs/spec/tool-image-context-budget.md` (measured image tokens, recompaction with an image reserve, downscaling, and a no-re-request note for budget drops). L1's "this did not bite" was disproved by a judge turn whose compacted history left < 6 600 tokens of slack.
+
 Status: IMPLEMENTED rev 5 2026-12-13 (§12–§14, user decision D-21; judge round 2: ACCEPT with 8 notes, all folded in, §14). Rev 3 ACCEPTED and IMPLEMENTED earlier (§9–§11); §12–§14 supersede §2.2 selection and the trailing-run guard. Date: 2026-12-13. Follows slice 1 `docs/spec/tool-image-references.md` (T-08, commit 1e10107f).
 
 ## 0. Route
@@ -30,6 +34,7 @@ Status: IMPLEMENTED rev 5 2026-12-13 (§12–§14, user decision D-21; judge rou
 3. **Budget:** newest **2** images at most. Each one is hydrated by `ImageHydratorService` (≤1568 px, ≤5 MB). Older ones keep the existing marker.
 4. **Trusted source:** the path comes from the stored result's `path`. The VFS session is **the runtime's** `request.vfsSessionId ?? request.sessionId`. If the stored `vfs_session_id` differs from it, skip (no cross-session reads). Reads go through `VFSService.readBinary` (path-traversal sandbox).
 5. **Placement:** one synthetic message is appended **after** `prepareHistoryForLLM`, at stream time like the repair message, so compaction never sees it: `{ role: 'user', content: [ {type:'text', text:'[Kalio tool output, not a user message] Images returned by <tool> (call <id>): <path>. Use them to continue the task.'}, ...imageParts ], syntheticToolImages: true }`. Its tokens are not in the compaction budget. The cap of 2 × resized images bounds that, and the risk is noted.
+   **As-built T-77 (2026-12-19):** the message is not appended at the end of each request any more. It sits right after the tool-result block of the newest attached image, so requests that only add non-image tool calls keep the previous request as an exact prefix (OpenAI and Anthropic prompt caches match prefixes). The rejection note uses the same position.
 6. **Mock provider and helpers** skip messages with `syntheticToolImages` when they look for "the last user message", so mock scenarios are unchanged.
 7. **Gate (D-16):**
    - `app_settings.tool_image_input`: `'auto'` (default) or `'off'`. With `'off'` nothing is attached.
@@ -259,7 +264,7 @@ journey
 
 | Gap | Verdict | Resolution |
 |---|---|---|
-| L1 budget after compaction | valid, partly accepted | Compaction stays unaware of images (a cross-module change to the history budget is out of scope). Mitigation: L2 tells the model why an image is missing and what to do. The frontend in retest 3/4 used ~9.9k of 32k, so this did not bite. Residual recorded. |
+| L1 budget after compaction | valid, partly accepted | Compaction stays unaware of images (a cross-module change to the history budget is out of scope). Mitigation: L2 tells the model why an image is missing and what to do. The frontend in retest 3/4 used ~9.9k of 32k, so this did not bite. Residual recorded. **Superseded 2026-12-18 (T-42): disproved live; see `tool-image-context-budget.md`.** |
 | L2 silent "not attached" | **valid → fixed** | When the turn has eligible images that are **not** attached (budget, cap of 2, hydration failure), the synthetic message adds the line `Not shown now: "<path>" (<reason>). Call image_view again if you need it.` with reason `context budget`, `limit of 2 images` or `file unavailable`. The warn log keeps its current wording. A compacted-away call (W7) is not eligible: the model no longer sees that call either, so there is nothing to explain. |
 | L3 guard contradicts "every iteration" | **valid → guard narrowed** | Skip only when the last assistant row with toolCalls has a call without a result row (an incomplete run, W6). A history ending with a user message (approval, follow-up, repair re-ask) **gets** the images. Consecutive user messages are valid on all three providers (Anthropic merges same-role turns; the ordering spec already merges text+image after tool results). The structured-output repair is appended after the synthetic message (`[...attemptMessages, repair]`), so its order is defined. |
 | L4 call-id collisions / parent rows | **valid → fixed** | Walk rows in order and pair each `tool_result` with the **nearest preceding assistant row** that has that call id. Only rows whose `sessionId === ctx.sessionId` and `turnId === ctx.turnId` count, so parent rows of sub-agents are excluded. `vfs_session_id` becomes **required and equal** (every row since T-08 carries it); otherwise skip. Tests for both. |

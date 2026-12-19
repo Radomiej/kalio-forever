@@ -997,6 +997,47 @@ describe('SubagentRuntimeService nested subagents', () => {
     }));
   });
 
+  it('T-20261217-40: fails instead of completing with no output when every response hits the output token limit', async () => {
+    const llmSource: ILLMSource = {
+      stream: vi.fn(() => streamFrom([{ type: 'output_truncated', providerReason: 'max_tokens' }, { type: 'done' }])),
+    };
+    const sessionManager = {
+      persistUserMessage: vi.fn().mockResolvedValue(undefined),
+      persistAssistantMessage: vi.fn().mockResolvedValue(undefined),
+      saveToolResult: vi.fn().mockResolvedValue(undefined),
+      loadHistory: vi.fn().mockResolvedValue([]),
+      loadHistoryForLLM: vi.fn().mockResolvedValue({ history: [], unboundedHistoryCount: 0 }),
+    } satisfies Pick<SessionManagerService, 'persistUserMessage' | 'persistAssistantMessage' | 'saveToolResult' | 'loadHistory' | 'loadHistoryForLLM'>;
+    const emit = vi.fn();
+    const runtime = buildSubagentRuntime(
+      llmSource,
+      makeProcessor(sessionManager) as StreamProcessorService,
+      { dispatch: vi.fn(), getToolMetas: vi.fn() } as unknown as ToolDispatchService,
+      sessionManager as unknown as SessionManagerService,
+      { createWithId: vi.fn(async (id: string, dto: { parentSessionId?: string }) => makeSession(id, dto.parentSessionId)) } as unknown as SessionsService,
+      { copySessionFiles: vi.fn(() => []) } as unknown as VFSService,
+      { getSessionConfig: vi.fn().mockResolvedValue({ systemPrompt: '', model: '', availableSkills: [], kv: {} }) } as unknown as PersonaService,
+    );
+
+    await expect(runtime.runSubagent({
+      parentSessionId: 'master',
+      parentToolCallId: 'call-truncated',
+      objective: 'Write a long Blender script',
+      availableTools: [],
+      timeoutMs: 60000,
+      vfsMode: 'shared',
+      copyOutputs: false,
+      emit,
+    })).rejects.toThrow(/output token limit/);
+
+    expect(llmSource.stream).toHaveBeenCalledTimes(3);
+    const texts = sessionManager.persistAssistantMessage.mock.calls.map((call) => (call[2] as TurnState).text);
+    expect(texts).not.toContain('Sub-agent completed with no output.');
+    expect(texts.at(-1)).toMatch(/^Sub-agent failed: .*output token limit/);
+    expect(emit).toHaveBeenCalledWith('chat:error', expect.objectContaining({ code: 'LLM_ERROR', message: expect.stringContaining('output token limit') }));
+    expect(emit.mock.calls.some((call: unknown[]) => call[0] === 'chat:complete')).toBe(false);
+  });
+
   it('includes parent download URLs in the returned result when isolated child outputs are copied back', async () => {
     const llmSource: ILLMSource = {
       stream: vi.fn(() => streamFrom([{ type: 'text_delta', delta: 'Image generation completed.' }, { type: 'done' }])),

@@ -15,6 +15,7 @@ import {
   selectedOutgoingNodeIds,
 } from './architecture-graph-routing.utils';
 import type { ArchitectureGraphContext } from './architecture-graph-runtime.context';
+import { routerHumanDecision } from './architecture-route-decision.utils';
 import { executeRoleWithStallRecovery } from './architecture-role-stall-recovery';
 
 export async function executeRoutingNode(ctx: ArchitectureGraphContext,
@@ -289,6 +290,7 @@ export function pushRouterRuntimePause(ctx: ArchitectureGraphContext,
       nextAction: routerOutput.nextAction,
       routerOutput,
       unresolvedConflicts: routerOutput.unresolvedConflicts,
+      humanDecision: routerHumanDecision(ctx.options.schema, node, route, routerOutput),
     },
   });
 }

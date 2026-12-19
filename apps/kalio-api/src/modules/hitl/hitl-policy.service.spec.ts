@@ -86,6 +86,10 @@ describe('HitlPolicyService', () => {
     expect(await service.resolveApproval({ kind: 'tool', sessionId: 's', name: 'fs_read', args: {} })).toHaveProperty('status', decision === 'deny' ? 'rejected' : decision === 'allow' ? 'approved' : 'manual');
     expect(localService.evaluateApproval).not.toHaveBeenCalled();
   });
+  it.each(['manual', 'ollama', 'jev'] as const)('keeps blender_render manual in %s mode despite an allow rule (code execution)', async mode => {
+    configService.getConfig.mockResolvedValue(makeConfig({ mode, rules: [{ id: 'r', kind: 'tool', name: 'blender_render', decision: 'allow' }] }));
+    expect(await service.resolveApproval({ kind: 'tool', sessionId: 's', name: 'blender_render', args: { name: 'a', code: 'x' } })).toHaveProperty('status', 'manual');
+  });
   it('keeps native unattended manual despite an old representative config', async () => {
     configService.getConfig.mockResolvedValue(makeConfig({ mode: 'ollama', unattendedFallback: 'representative', representativePersonaId: 'old' }));
     expect(await service.resolveUnattendedApproval({ kind: 'tool', sessionId: 's', name: 'fs_read', args: {} })).toHaveProperty('status', 'manual');

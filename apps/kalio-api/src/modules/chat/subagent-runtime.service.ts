@@ -11,7 +11,7 @@ import { LLMTurnRuntimeService } from './llm-turn-runtime.service';
 import type { LLMAgentLoopResult } from './llm-turn-runtime.types';
 import { ToolPolicyService } from './tool-policy.service';
 import { buildSubagentLLMAuditData } from './subagent-llm-audit.helpers';
-import { AgentBudgetApprovalService } from './agent-budget-approval.service';
+import { AGENT_BUDGET_APPROVAL_TIMEOUT_MS, AgentBudgetApprovalService } from './agent-budget-approval.service';
 import { RunJournalService } from './run-journal.service';
 import { SubagentResultReplayService } from './subagent-result-replay.service';
 import { LLM_SOURCE } from './chat.tokens';
@@ -275,7 +275,7 @@ export class SubagentRuntimeService implements SubagentRuntimePort {
 
       controller.signal.throwIfAborted();
       const runtimeConfig = await this.llmSource.getConfig?.();
-      const llmAuditData = buildSubagentLLMAuditData(runtimeConfig, assembledContext.model, observedScope ? undefined : request.model);
+      const llmAuditData = buildSubagentLLMAuditData(runtimeConfig, assembledContext.model, observedScope ? undefined : request.model, executionProfile);
       const requestModel = observedScope ? undefined : request.model?.trim();
     const effectiveModel = executionProfile?.model || requestModel || assembledContext.model || undefined;
       journalRunId = (await this.runJournal?.startRun({
@@ -391,6 +391,7 @@ export class SubagentRuntimeService implements SubagentRuntimePort {
                   nodeId: typeof request.auditContext?.nodeId === 'string' ? request.auditContext.nodeId : undefined,
                   roleSlotId: typeof request.auditContext?.roleSlotId === 'string' ? request.auditContext.roleSlotId : undefined,
                   requestedBy: typeof request.auditContext?.roleSlotId === 'string' ? request.auditContext.roleSlotId : 'subagent',
+                  runId: journalRunId, timeoutMs: AGENT_BUDGET_APPROVAL_TIMEOUT_MS,
                 },
               );
               if (approvedLimit && !controller.signal.aborted) {

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { LLMStreamChunk } from '@kalio/types';
 import { LLMProviderError } from './base-openai-compatible.provider';
-import { buildResponsesInput, buildResponsesRequestBody, usesOpenAIResponsesApi } from './openai-responses.mapping';
+import { buildResponsesInput, buildResponsesRequestBody, parseResponsesUsage, usesOpenAIResponsesApi } from './openai-responses.mapping';
 import { OpenAIProvider } from './openai.provider';
 
 function sse(...events: Array<Record<string, unknown>>): string {
@@ -35,6 +35,18 @@ describe('usesOpenAIResponsesApi', () => {
     expect(usesOpenAIResponsesApi('https://api.openai.com/v1', 'gpt-5.4-mini')).toBe(false);
     expect(usesOpenAIResponsesApi('https://proxy.example.com/v1', 'gpt-6-luna')).toBe(false);
     expect(usesOpenAIResponsesApi('not a url', 'gpt-6-luna')).toBe(false);
+  });
+});
+
+describe('parseResponsesUsage', () => {
+  it('reports cached input tokens inside promptTokens and as cachedPromptTokens', () => {
+    expect(parseResponsesUsage({ input_tokens: 100, input_tokens_details: { cached_tokens: 80 }, output_tokens: 5, total_tokens: 105 }))
+      .toEqual({ promptTokens: 100, completionTokens: 5, totalTokens: 105, cachedPromptTokens: 80 });
+  });
+
+  it('omits cachedPromptTokens when the provider reports none', () => {
+    expect(parseResponsesUsage({ input_tokens: 7, output_tokens: 3, total_tokens: 10 }))
+      .toEqual({ promptTokens: 7, completionTokens: 3, totalTokens: 10 });
   });
 });
 

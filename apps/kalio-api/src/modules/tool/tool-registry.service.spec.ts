@@ -44,6 +44,7 @@ import { RunSubAgentFlowTool } from './tools/run-sub-agentflow.tool';
 import { ImageGenerateTool } from './tools/image-generate.tool';
 import { ImageEditTool } from './tools/image-edit.tool';
 import { ImageViewTool } from './tools/image-view.tool';
+import { BlenderRenderTool } from './tools/blender-render.tool';
 import { SkillListTool, SkillReadTool, SkillCreateTool, SkillUpdateTool, SkillDeleteTool } from './tools/skill.tools';
 import { PersonaListTool, PersonaCreateTool, PersonaUpdateTool, PersonaDeleteTool } from './tools/persona.tools';
 import { EscalateTool } from './tools/escalate.tool';
@@ -127,6 +128,7 @@ describe('ToolRegistryService — all tools registered', () => {
       stub(IdeQueryTool),
       stub(IdeDiagnosticsTool),
       stub(IdeStatusTool),
+      stub(BlenderRenderTool),
     );
   });
 
@@ -172,6 +174,8 @@ describe('ToolRegistryService — all tools registered', () => {
     'escalate',
     // Code intelligence
     'ide_query', 'ide_diagnostics', 'ide_status',
+    // Blender
+    'blender_render',
   ];
 
   it('exposes every expected tool via getAllTools()', () => {

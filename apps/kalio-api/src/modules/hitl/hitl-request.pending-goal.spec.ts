@@ -10,7 +10,10 @@ afterEach(() => clients.splice(0).forEach(client => client.close()));
 function fixture() {
   const client = new Database(':memory:'); clients.push(client);
   client.exec(`CREATE TABLE hitl_requests (id TEXT PRIMARY KEY,kind TEXT,status TEXT,session_id TEXT,turn_id TEXT,run_id TEXT,tool_call_id TEXT,
-    payload TEXT,continuation TEXT,outcome TEXT,revision INTEGER,created_at INTEGER,updated_at INTEGER,resolved_at INTEGER);`);
+    payload TEXT,continuation TEXT,outcome TEXT,revision INTEGER,created_at INTEGER,updated_at INTEGER,resolved_at INTEGER);
+    CREATE TABLE chat_runs (id TEXT PRIMARY KEY,session_id TEXT,turn_id TEXT,status TEXT,runtime_kind TEXT,queued_at INTEGER,
+      queue_claimed_at INTEGER,started_at INTEGER);
+    INSERT INTO chat_runs VALUES ('run','session','turn','waiting_for_human',NULL,NULL,NULL,100);`);
   const service = new HitlRequestService({ db: drizzle(client, { schema }) } as unknown as DrizzleService);
   const insert = (id: string, requirement: unknown, present = true) => {
     client.prepare('INSERT INTO hitl_requests VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)').run(id, 'tool_confirmation', 'pending', 'session', 'turn', 'run', 'call-'+id,

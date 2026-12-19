@@ -132,8 +132,11 @@ it('re-attaches the turn image on each later iteration, once per request, never 
   expect(seen).toHaveLength(2);
   for (const request of seen) {
     expect(request.filter((m) => m.syntheticToolImages)).toHaveLength(1);
-    expect(request.at(-1)).toMatchObject({ role: 'user', syntheticToolImages: true });
-    expect(JSON.stringify(request.at(-1)?.content)).toContain('images/design/mockup.png');
+    // T-77: the image sits right after the result that returned it, not at the end, so the request prefix stays cacheable.
+    const at = request.findIndex((m) => m.syntheticToolImages);
+    expect(request[at - 1]).toMatchObject({ role: 'tool', toolCallId: 'view' });
+    expect(request.at(-1)).toMatchObject({ role: 'tool', toolCallId: 'write' });
+    expect(JSON.stringify(request[at]?.content)).toContain('images/design/mockup.png');
   }
   expect(info).toHaveBeenCalledWith(expect.stringContaining('(session session, turn turn, iteration 3)'));
   expect(info).toHaveBeenCalledWith(expect.stringContaining('(session session, turn turn, iteration 4)'));
@@ -141,6 +144,6 @@ it('re-attaches the turn image on each later iteration, once per request, never 
   refuse = true;
   await runAt(5);
   expect(seen).toHaveLength(4);
-  expect(seen[3]?.at(-1)).toMatchObject({ syntheticToolImages: true, content: expect.stringContaining('This model rejected image input') });
+  expect(seen[3]?.find((m) => m.syntheticToolImages)).toMatchObject({ syntheticToolImages: true, content: expect.stringContaining('This model rejected image input') });
   expect(saved.some((m) => m.content.includes('Kalio tool output'))).toBe(false);
 });

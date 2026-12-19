@@ -78,6 +78,16 @@ describe('buildArchitectureSlotToolPolicy', () => {
     ]));
   });
 
+  it('keeps confirmation for blender_render listed in a node tool override', () => {
+    const policy = buildArchitectureSlotToolPolicy({
+      slot: orchestratorSlot,
+      node: { toolOverride: { allowedToolNames: ['blender_render', 'vfs_read', 'image_view'] } },
+      architectureContext: {},
+    });
+    expect(policy).toEqual({ allowedToolNames: ['blender_render', 'vfs_read', 'image_view'] });
+    expect(policy?.stripRequiresConfirmation).toBeUndefined();
+  });
+
   it('uses an explicit node tool override only for that node', () => {
     const node: Pick<ArchitectureSchemaNode, 'toolOverride'> = {
       toolOverride: {

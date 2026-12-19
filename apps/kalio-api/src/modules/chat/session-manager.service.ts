@@ -76,11 +76,13 @@ export class SessionManagerService {
         }
         return left.messageIndex - right.messageIndex;
       });
-    const toolContent = options?.projectToolResults?.(orderedMessages.map((entry) => entry.message));
+    // D-79: history is pure append; only the compaction module rewrites it (the T-59 render elision was removed).
+    const rows = orderedMessages.map((entry) => entry.message);
+    const toolContent = options?.projectToolResults?.(rows);
     const out: ContextManagedLLMMessage[] = [];
-    for (const entry of orderedMessages) {
+    for (const [index, entry] of orderedMessages.entries()) {
       options?.rawOut?.push(entry.message);
-      out.push(...await this.toLLMMessages(entry.sessionId, entry.message, toolContent?.get(entry.message.id)));
+      out.push(...await this.toLLMMessages(entry.sessionId, rows[index]!, toolContent?.get(entry.message.id)));
     }
     return out;
   }

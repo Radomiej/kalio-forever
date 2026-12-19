@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { io } from 'socket.io-client';
-import { API_BASE, deleteSessionIfExists, isMockLlm, selectSession, selectSessionOriginFilter, sendMessageFromComposer } from './helpers/test-config';
+import { API_BASE, deleteSessionIfExists, isMockLlm, preferDetailRunGraph, selectSession, selectSessionOriginFilter, sendMessageFromComposer } from './helpers/test-config';
 import { restartPlaywrightBackend } from './helpers/restart-control';
 
 type SeedStatement = {
@@ -521,6 +521,10 @@ test.describe('Goal Guard AgentFlow from Architect UI', () => {
       await expect(page.getByTestId('architecture-run-canvas-section')).toContainText(/Goal Master Delivery Loop|Goal Guard|Architecture/i);
 
       await page.getByTestId('talk-graph-switcher').click();
+      // Workflow runs open in Story mode by default; Detail stays one click away.
+      await expect(page.getByTestId('execution-graph-story')).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByTestId('execution-graph-story')).not.toContainText('Five Minds');
+      await page.getByTestId('graph-mode-detail').click();
       await expect(page.getByTestId('execution-graph-view')).toBeVisible({ timeout: 10_000 });
       await expect(page.getByTestId('execution-graph-view')).toContainText(/Goal Guard|AgentFlow/i);
       await expect(page.getByTestId('execution-graph-view')).not.toContainText('Five Minds');
@@ -572,6 +576,7 @@ test.describe('Goal Guard AgentFlow from Architect UI', () => {
       await expect(parentTimeline).toContainText(/completed|done/i, { timeout: 45_000 });
       await expect(parentTimeline).not.toContainText('waiting_on_orchestrator');
 
+      await preferDetailRunGraph(page);
       await page.getByTestId('talk-graph-switcher').click();
       await expect(page.getByTestId('execution-graph-view')).toBeVisible({ timeout: 10_000 });
       await expect(page.getByTestId('execution-graph-view')).toContainText('Goal Master Delivery Loop / completed', { timeout: 30_000 });
@@ -773,6 +778,7 @@ test.describe('Goal Guard AgentFlow from Architect UI', () => {
     await expect(talkRootLocator).toContainText(GOAL_FLOW_ROOT_LABEL);
     await expect(talkRootLocator).not.toContainText(/Five Minds/i);
     await talkRootLocator.click();
+    await preferDetailRunGraph(page);
     await page.getByTestId('talk-graph-switcher').click();
     await openDetailedExecutionGraph(page);
     await expect(page.getByTestId('execution-graph-view')).toContainText('Implementer', { timeout: 10_000 });
@@ -1082,6 +1088,7 @@ test.describe('Goal Guard AgentFlow from Architect UI', () => {
     await expect(talkRootLocator).toContainText(GOAL_FLOW_ROOT_LABEL);
     await expect(talkRootLocator).not.toContainText(/Five Minds/i);
     await talkRootLocator.click();
+    await preferDetailRunGraph(page);
     await page.getByTestId('talk-graph-switcher').click();
     await openDetailedExecutionGraph(page);
     await expect(page.getByTestId('execution-graph-view')).toContainText('Implementer', { timeout: 10_000 });

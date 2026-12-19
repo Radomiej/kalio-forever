@@ -9,6 +9,8 @@ import {
   sessionStatusSnapshotToRuntimeState,
   visibleConversationParentId,
 } from './sessionTreeDisplay';
+import { workflowEnvelopeRuntimeStateForSession } from './sessionWorkflowRuntimeState';
+import { findArchitectureRunInMessages } from '../chat/architectureChatSummary';
 
 function createSession(overrides: Partial<ChatSession> = {}): ChatSession {
   return {
@@ -260,6 +262,77 @@ describe('displayTitleForSession', () => {
 });
 
 describe('buildArchitectureSessionRuntimeStates', () => {
+  it('limits the run-level pending fallback to branches without persisted messages', () => {
+    const branchFor = (slotId: string) => createSession({
+      id: `arch-run-live-${slotId}`,
+      kind: 'subagent',
+      parentSessionId: 'arch-run-live-root',
+      runtimeContext: {
+        runtimeKind: 'agent-flow-branch',
+        architectureContext: { architectureRunId: 'run-live', roleSlotId: slotId },
+      },
+    });
+    const started = branchFor('modeler');
+    const untouched = branchFor('judge');
+    const messages: Record<string, ChatMessage[]> = {
+      'arch-run-live-root': [{
+        id: 'summary',
+        sessionId: 'arch-run-live-root',
+        role: 'assistant',
+        content: '',
+        architectureRun: {
+          runId: 'run-live',
+          schemaId: 'blender-harness',
+          status: 'running',
+          hostProjectionKind: 'workflow-envelope',
+          trace: [],
+          routeHops: [],
+        },
+        createdAt: 1,
+      }],
+      [started.id]: [{ id: 'm1', sessionId: started.id, role: 'user', content: 'Slot: modeler', createdAt: 2 }],
+    };
+
+    const states = buildArchitectureSessionRuntimeStates([started, untouched], messages);
+
+    expect(states.get(untouched.id)).toBe('pending');
+    expect(states.has(started.id)).toBe(false);
+  });
+
+  it('does not derive run-level live states from a summary inferred from tool calls', () => {
+    const rootId = 'arch-run-inferred-root';
+    const architectureContext = (roleSlotId?: string) => ({ architectureRunId: 'run-inferred', ...(roleSlotId ? { roleSlotId } : {}) });
+    const root = createSession({ id: rootId, runtimeContext: { runtimeKind: 'agent-flow-root', architectureContext: architectureContext() } });
+    const finalizer = createSession({
+      id: 'arch-run-inferred-finalizer',
+      kind: 'subagent',
+      parentSessionId: rootId,
+      runtimeContext: { runtimeKind: 'agent-flow-branch', architectureContext: architectureContext('finalizer') },
+    });
+    const inferred = findArchitectureRunInMessages([{
+      id: 'tool-calls',
+      sessionId: rootId,
+      role: 'assistant',
+      content: '',
+      toolCalls: [{
+        id: 'call-modeler',
+        name: 'run_subagent',
+        args: { architectureRunId: 'run-inferred', nodeId: 'modeler', roleSlotId: 'modeler', childSessionId: 'arch-run-inferred-modeler' },
+      }],
+      createdAt: 1,
+    }]);
+    expect(inferred).not.toBeNull();
+    const messages: Record<string, ChatMessage[]> = {
+      [rootId]: [{ id: 'summary', sessionId: rootId, role: 'assistant', content: '', architectureRun: inferred ?? undefined, createdAt: 2 }],
+    };
+
+    const states = buildArchitectureSessionRuntimeStates([root, finalizer], messages);
+
+    expect(states.has(finalizer.id)).toBe(false);
+    expect(states.has(rootId)).toBe(false);
+    expect(workflowEnvelopeRuntimeStateForSession(messages[rootId], [])).toBeNull();
+  });
+
   it('does not let display-only incompleteReason override typed branch stream status', () => {
     const messages: Record<string, ChatMessage[]> = {
       host: [{

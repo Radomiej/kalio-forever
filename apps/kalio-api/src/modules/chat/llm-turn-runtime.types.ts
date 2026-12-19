@@ -92,7 +92,7 @@ export interface LLMAgentLoopResult {
   maxIterationsReached: boolean;
 }
 
-export type LLMUsage = { promptTokens: number; completionTokens: number; totalTokens?: number };
+export type LLMUsage = { promptTokens: number; completionTokens: number; totalTokens?: number; cachedPromptTokens?: number };
 
 export function estimateTextTokens(text: string): number {
   return Math.ceil(text.length / 4);

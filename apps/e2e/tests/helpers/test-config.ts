@@ -136,6 +136,14 @@ export async function ensureEnvMockProvider(request: APIRequestContext): Promise
 	}).toBe(true);
 }
 
+/**
+ * Workflow runs open the Execution Graph in Story mode (ExecutionGraphModeSwitch, spec C7). Tests that assert
+ * Detail-graph nodes call this before the graph mounts; the mode is read from localStorage on mount.
+ */
+export async function preferDetailRunGraph(page: Page): Promise<void> {
+	await page.evaluate(() => window.localStorage.setItem('kalio.executionGraph.runMode', 'detail'));
+}
+
 export async function selectSession(page: Page, sessionId: string, title: string): Promise<void> {
 	await expect(page.getByTestId('session-panel')).toBeVisible({ timeout: 15_000 });
 

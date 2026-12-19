@@ -8,6 +8,7 @@ import { buildAnthropicMessages, buildAnthropicTools } from './anthropic-message
 import { sanitizeSchemaForAnthropic } from './anthropic-schema-sanitizer';
 import { AnthropicStreamAccumulator, mapAnthropicErrorType } from './anthropic-stream';
 import { parseStructuredOutputResponse } from './structured-output.parser';
+import { createIdleTimeout, withIdleTimeoutBody } from './idle-timeout';
 
 const PROVIDER_NAME = 'anthropic';
 const MAX_PROVIDER_ATTEMPTS = 3;
@@ -90,16 +91,17 @@ export class AnthropicProvider implements ILLMProvider {
       throw new LLMProviderError('LLM_PROVIDER_DOWN', `[${PROVIDER_NAME}] Stream ended before message_stop`);
     }
 
+    const toolCalls = accumulator.calls;
     const usage = accumulator.usage;
     if (usage) {
       onChunk({ delta: '', done: false, sessionId, messageId, usage });
     }
     onChunk({ delta: '', done: true, sessionId, messageId });
 
-    const toolCalls = accumulator.calls;
     if (structuredOutput && toolCalls.length === 0) {
       this.deliverStructuredOutput(structuredRaw, accumulator.stopReason, structuredOutput, options);
     }
+    if (accumulator.truncated) options.onOutputTruncated?.({ providerReason: 'max_tokens' });
     this.logger.debug(`[${PROVIDER_NAME}] Streaming complete`, {
       stopReason: accumulator.stopReason,
       toolCallsCount: toolCalls.length,
@@ -117,7 +119,10 @@ export class AnthropicProvider implements ILLMProvider {
       model: this.model,
       max_tokens: options.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
       stream: true,
-      system,
+      // Prompt caching (T-65): Anthropic caches only marked prefixes. The breakpoint on the system prompt covers tools
+      // + system; top-level automatic caching moves a second breakpoint to the end of the growing conversation.
+      system: system ? [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }] : undefined,
+      cache_control: { type: 'ephemeral' },
       messages: mapped,
       tools: tools.length > 0 ? buildAnthropicTools(tools) : undefined,
       output_config: options.structuredOutput
@@ -188,7 +193,8 @@ export class AnthropicProvider implements ILLMProvider {
   ): Promise<Response> {
     let lastError: unknown;
     for (let attempt = 1; attempt <= MAX_PROVIDER_ATTEMPTS; attempt++) {
-      const timeoutSignal = AbortSignal.timeout(requestTimeoutMs);
+      const idle = createIdleTimeout(requestTimeoutMs);
+      const timeoutSignal = idle.signal;
       const signal = abortSignal ? AbortSignal.any([abortSignal, timeoutSignal]) : timeoutSignal;
       try {
         const response = await fetch(`${this.baseUrl}/messages`, {
@@ -198,13 +204,15 @@ export class AnthropicProvider implements ILLMProvider {
           signal,
         });
         if (response.ok || !RETRYABLE_STATUSES.has(response.status)) {
-          return response;
+          return withIdleTimeoutBody(response, idle);
         }
         const errorText = await response.text().catch(() => '');
+        idle.clear();
         const error = this.buildHttpError(response.status, response.statusText, errorText);
         if (!isRetryable(error) || attempt === MAX_PROVIDER_ATTEMPTS) throw error;
         this.logger.warn(`[${PROVIDER_NAME}] transient LLM failure ${response.status}; retrying attempt ${attempt + 1}/${MAX_PROVIDER_ATTEMPTS}`);
       } catch (err) {
+        idle.clear();
         lastError = err;
         if (abortSignal?.aborted) throw err;
         const normalized = this.normalizeThrownError(err);

@@ -17,6 +17,9 @@ import {
 
 const CREDENTIALS_CIPHER_PREFIX = 'kalio-enc-v1';
 const CREDENTIALS_MASTER_KEY_ENV = 'CREDENTIALS_MASTER_KEY';
+/** Default output cap when the user has not saved one (T-48): room for thinking models' tool calls, and within
+ *  the 16K output limit of older OpenAI chat models. */
+const DEFAULT_MAX_OUTPUT_TOKENS = 16_384;
 
 function toCredentialResponse(row: typeof credentials.$inferSelect): Credential {
   return {
@@ -201,7 +204,7 @@ export class CredentialsService {
 
     return {
       temperature: tempRow ? parseFloat(tempRow.value) : 0.7,
-      maxTokens: maxRow ? parseInt(maxRow.value, 10) : 4096,
+      maxTokens: maxRow ? parseInt(maxRow.value, 10) : DEFAULT_MAX_OUTPUT_TOKENS,
     };
   }
 

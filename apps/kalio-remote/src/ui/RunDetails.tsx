@@ -26,8 +26,20 @@ export function ReadableValue({ value }: { value: unknown }) {
 
 export function ApprovalCard({ approval, disabled, pending, result, onDecide }: {
   approval: Approval; disabled: boolean; pending?: string; result?: string;
-  onDecide: (choice: 'approve' | 'deny') => void;
+  onDecide: (choice: 'approve' | 'deny', optionId?: string) => void;
 }) {
+  if (approval.kind === 'route_decision' && approval.options?.length) return <article className="approval-card">
+    <div className="approval-head">
+      <h2><GitBranch size={17}/> Decyzja routera</h2>
+      <span className="pending-pill">{result ?? (pending ? 'Wysyłanie…' : 'Oczekuje')}</span>
+    </div>
+    {approval.question && <p className="args-box">{approval.question}</p>}
+    <div className="decision-actions">
+      {approval.options.map(option => <button key={option.id} className="approve-button" disabled={disabled}
+        onClick={() => onDecide('approve', option.id)}>{option.label}</button>)}
+    </div>
+    {disabled && !pending && !result && <small className="disabled-reason">Wymaga aktywnego połączenia i aktualnych danych.</small>}
+  </article>;
   return <article className="approval-card">
     <div className="approval-head">
       <h2><ShieldAlert size={17}/> {labels[approval.toolName] ?? approval.toolName}</h2>

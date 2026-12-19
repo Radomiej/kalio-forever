@@ -1216,6 +1216,25 @@ describe('LLMPanel', () => {
     await waitFor(() => expect(screen.getByTestId('provider-row-c-space-name')).toBeInTheDocument());
     expect(getRequestBody<{ name: string }>('POST', '/api/credentials').name).toBe('OpenAI');
   });
+  it('keeps the context window slider disabled until the saved value loads', async () => {
+    mockFetch(defaultMap({ contextWindow: 64000 }));
+    const baseFetch = globalThis.fetch;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo, opts?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input.url;
+      if (url.includes('/credentials/settings/context-window') && (opts?.method ?? 'GET') === 'GET') await gate;
+      return baseFetch(input, opts);
+    }));
+    render(<LLMPanel />);
+
+    const slider = await screen.findByLabelText('Context window');
+    expect(slider).toBeDisabled();
+    release();
+    await waitFor(() => expect(slider).toBeEnabled());
+    expect(screen.getByTestId('context-window-value')).toHaveTextContent('64k');
+  });
+
   it('saves LLM request timeout in seconds as a backend millisecond setting', async () => {
     mockFetch({ ...defaultMap(), 'PUT /api/credentials/settings/tool-timeouts': 204 as const });
     render(<LLMPanel />);

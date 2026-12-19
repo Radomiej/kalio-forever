@@ -13,6 +13,8 @@ import { DrizzleMessageRepository } from './drizzle-message.repository';
 import { SessionEventsService } from './session-events.service';
 import { SessionManagerService } from './session-manager.service';
 import { RunJournalService } from './run-journal.service';
+import { StaleApprovalReconciler } from './stale-approval-reconciler';
+import type { RuntimeAuditLogger } from './runtime-audit-logger.service';
 
 const clients: Database.Database[] = [];
 const directories: string[] = [];
@@ -237,5 +239,58 @@ describe('actual ChatService Stop continuation cleanup (migrated SQLite)', () =>
       expect(await f.repository.loadHistory('session')).toEqual([]);
       expect(f.client.prepare('SELECT status FROM chat_runs WHERE id=?').get(run!.id)).toEqual({ status: 'active' });
     });
+  });
+});
+
+describe('T-27 Stop with stale pending approvals (migrated SQLite)', () => {
+  function withReconciler(f: ReturnType<typeof fixture>) {
+    const audit = { log: vi.fn(async () => 'audit') };
+    Object.assign(f.chat, { staleApprovals: new StaleApprovalReconciler(f.requests, f.journal, audit as unknown as RuntimeAuditLogger) });
+    return audit;
+  }
+  async function approval(f: ReturnType<typeof fixture>, id: string, run: { id: string; turnId: string }, extra: Record<string, unknown> = {}) {
+    await f.requests.create({ id, kind: 'tool_confirmation', sessionId: 'session', runId: run.id, turnId: run.turnId, toolCallId: `call-${id}`,
+      payload: { toolName: 'fs_write', args: { path: id } },
+      continuation: { version: 1, kind: 'approved_tool_then_resume_turn', executionState: 'pending', sessionId: 'session',
+        runId: run.id, turnId: run.turnId, promptMessageId: 'prompt', ...extra } });
+  }
+
+  it('E9: Stop commits with one stale and one live row; the stale row expires without a message', async () => {
+    const f = fixture(); withReconciler(f);
+    const old = await f.journal.startRun({ sessionId: 'session', turnId: 'old' });
+    await f.journal.checkpoint(old.id, { status: 'waiting_for_human' });
+    await approval(f, 'stale', old);
+    const current = await f.journal.startRun({ sessionId: 'session', turnId: 'current' });
+    await f.journal.checkpoint(current.id, { status: 'waiting_for_human' });
+    await approval(f, 'live', current);
+    await expect(f.chat.cancelPendingContinuations('session')).resolves.toBeUndefined();
+    expect(await f.requests.getById('stale')).toMatchObject({ status: 'expired', outcome: { reason: 'stale', staleCode: 'turn_superseded' } });
+    expect(await f.requests.getById('live')).toMatchObject({ status: 'cancelled', outcome: { message: 'Turn interrupted by user' } });
+    expect((await f.repository.loadHistory('session')).map(message => message.toolCallId)).toEqual(['call-live']);
+    expect(f.client.prepare('SELECT id,status,error_code FROM chat_runs ORDER BY rowid').all()).toEqual([
+      { id: old.id, status: 'interrupted', error_code: 'APPROVAL_STALE' },
+      { id: current.id, status: 'interrupted', error_code: 'INTERRUPTED' }]);
+  });
+
+  it('Q1: Stop commits with a stale protected goal row, which stays pending and is reported', async () => {
+    const f = fixture(); const audit = withReconciler(f);
+    const old = await f.journal.startRun({ sessionId: 'session', turnId: 'old' });
+    await approval(f, 'goal', old, { hostConfirmationRequirement: { kind: 'human_only', toolName: 'run_sub_agentflow',
+      callId: 'call-goal', goalLaunch: {} } });
+    await f.journal.complete(old.id);
+    await expect(f.chat.cancelPendingContinuations('session')).resolves.toBeUndefined();
+    await expect(f.chat.cancelPendingContinuations('session')).resolves.toBeUndefined();
+    expect(await f.requests.getById('goal')).toMatchObject({ status: 'pending', revision: 1 });
+    expect(audit.log).toHaveBeenCalledTimes(1);
+    expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ eventName: 'hitl.approval.stale_protected',
+      data: { requestId: 'goal', staleCode: 'run_terminal' } }));
+  });
+
+  it('Q1: a live protected goal row still blocks the ordinary batch', async () => {
+    const f = fixture(); withReconciler(f);
+    const run = await f.journal.startRun({ sessionId: 'session', turnId: 'turn' });
+    await approval(f, 'goal', run, { hostConfirmationRequirement: { kind: 'human_only', toolName: 'run_sub_agentflow',
+      callId: 'call-goal', goalLaunch: {} } });
+    await expect(f.chat.cancelPendingContinuations('session')).rejects.toThrow('ORDINARY_CANCELLATION_CONFLICT');
   });
 });

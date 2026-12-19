@@ -118,6 +118,9 @@ export class LLMServiceAdapter implements ILLMSource {
       onStructuredOutput: (value: unknown) => {
         enqueue({ type: 'structured_output', value });
       },
+      onOutputTruncated: ({ providerReason }: { providerReason: string }) => {
+        enqueue({ type: 'output_truncated', providerReason });
+      },
       onChunk: (chunk: LLMStreamChunk) => {
         if (chunk.usage) {
           enqueue({
@@ -125,6 +128,7 @@ export class LLMServiceAdapter implements ILLMSource {
             promptTokens: chunk.usage.promptTokens,
             completionTokens: chunk.usage.completionTokens,
             totalTokens: chunk.usage.totalTokens,
+            ...(chunk.usage.cachedPromptTokens !== undefined ? { cachedPromptTokens: chunk.usage.cachedPromptTokens } : {}),
           });
         }
         if (chunk.delta) {

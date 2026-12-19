@@ -1,3 +1,4 @@
+import type { WorkflowErrorCode } from '@kalio/types';
 import type { RuntimeAuditEventInput } from './runtime-audit-logger.service';
 import type { LLMAgentLoopRequest } from './llm-turn-runtime.types';
 import type { TurnState } from './turn-state';
@@ -37,4 +38,24 @@ export function buildEmptyNoToolRuntimeAuditEvent(
       toolCallCount: input.state.toolCalls.length,
     },
   };
+}
+
+export function workflowErrorCodeFromThrown(error: unknown): WorkflowErrorCode {
+  const code = typeof (error as { code?: unknown })?.code === 'string'
+    ? (error as { code: string }).code
+    : undefined;
+  switch (code) {
+    case 'LLM_AUTH':
+      return 'PROVIDER_UNAUTHORIZED';
+    case 'LLM_RATE_LIMIT':
+      return 'RATE_LIMITED';
+    case 'LLM_TIMEOUT':
+      return 'TIMEOUT';
+    case 'LLM_PROVIDER_DOWN':
+      return 'PROVIDER_UNAVAILABLE';
+    case 'LLM_BAD_STRUCTURED_OUTPUT':
+      return 'CONTRACT_VIOLATION';
+    default:
+      return 'UNKNOWN';
+  }
 }

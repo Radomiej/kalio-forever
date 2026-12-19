@@ -31,6 +31,7 @@ export type ToolArgProgressHandler = (payload: SocketEvents['tool:arg_progress']
 export type SessionStatusHandler = (payload: SocketEvents['session:status']) => void;
 export type RuntimeActivitySnapshotHandler = (payload: SocketEvents['session:runtime_snapshot']) => void;
 export type QueuedHandler = (payload: SocketEvents['chat:queued']) => void;
+export type RouteDecisionChangedHandler = (payload: SocketEvents['hitl:route_decision_changed']) => void;
 export type ReconnectHandler = () => void;
 export type DisconnectHandler = (reason: string) => void;
 export type ConnectionState = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
@@ -348,6 +349,12 @@ export class KalioSDK {
     };
     this.socket.on('chat:queued', wrappedHandler);
     return () => this.socket.off('chat:queued', wrappedHandler);
+  }
+
+  onRouteDecisionChanged(handler: RouteDecisionChangedHandler): () => void {
+    const wrappedHandler = (payload: SocketEvents['hitl:route_decision_changed']) => handler(payload);
+    this.socket.on('hitl:route_decision_changed', wrappedHandler);
+    return () => this.socket.off('hitl:route_decision_changed', wrappedHandler);
   }
 
   /** Fires after a real disconnect/connect cycle, not on initial startup connect. */

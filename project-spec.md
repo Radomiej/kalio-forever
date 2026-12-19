@@ -83,7 +83,10 @@ stateDiagram-v2
 ```
 
 - Every terminal state has a typed `reasonCode`; failed states additionally carry `errorCode` or `failure`.
-- Manual tool, RA-App, and budget approvals are durable unbounded waits. They end only through an explicit decision, a user/system stop, or typed workflow cancellation.
+- Manual tool and RA-App approvals are durable unbounded waits (`hitl_requests` rows). They end only through an explicit decision, a user/system stop, typed workflow cancellation, or durable staleness (the run that asked is dead, missing or superseded by a newer user turn; never age). See `docs/spec/hitl-stale-approvals.md`.
+- A router `ask_human` pause is a durable `hitl_requests` row of kind `route_decision`, whose options are the router's outgoing nodes (plus finish when the graph has a finalizer). Answering it from Home or Kalio Remote resumes the run at the chosen node. See `docs/spec/router-human-decision.md`.
+- Tool-budget approvals are not durable (as-built 1.4.0, T-46): the gate is an in-memory promise with no `hitl_requests` row. A backend restart drops the pending gate together with the waiting turn; interrupted-run recovery then decides the run. A durable budget continuation is future work.
+- Exception (D-43): a sub-agent/workflow-branch tool-budget gate is in-memory, logged and audited, and blocks after 10 min without a decision (`TIMEOUT`, non-retryable, node fails); main-chat budget gates still wait. See `docs/spec/agent-budget-gate.md`.
 
 ```mermaid
 flowchart LR
@@ -198,6 +201,9 @@ classDiagram
 - Provider context excludes every message owned by a terminal `failed`, `cancelled`, or `interrupted` chat run. Selection uses the durable `turnId -> chat_runs.status` relation; text, message wording, and elapsed time are forbidden inputs.
 - `completed`, active, `waiting_for_human`, and safely recoverable turns remain eligible for provider context. Legacy messages without a durable `turnId` remain visible through the compatibility path until migrated.
 - A later successful turn must never answer unresolved prompts from terminal failed turns or attach those answers to the new turn's `promptMessageId`.
+- A provider response cut off at the output-token limit (`max_tokens`, `length`, `incomplete/max_output_tokens`) is never a final answer: the cut tool call is dropped, the loop retries with a non-persisted nudge (2 retries), then the turn fails with an output-limit error. Details: `docs/spec/llm-output-truncation.md`.
+- Provider-bound history is append-only: within and between requests, only the compaction module may rewrite or drop earlier messages (D-79, 2026-12-19). Any other rewrite of an earlier item stops the next request from starting with the previous one, and the provider prompt cache then reuses nothing after that point (measured: T-77). Tool images stay anchored after the result that returned them; render scripts are not elided. Known exception still to move into compaction: the T-13 end-of-turn truncation of finished tool results.
+- Stateless OpenAI Responses calls replay returned reasoning items (encrypted) with the function calls that followed them, from a bounded process-local cache keyed by tool call id; see `docs/spec/openai-responses-reasoning.md`.
 - Persona/slot model selection is a request-scoped override of the active credential model. Paid readiness must prove the effective model used by the tested persona/slot, not only the global credential model.
 
 ## Response Attribution
@@ -226,7 +232,7 @@ classDiagram
 - A tool-executor timeout carries partial evidence to its configured continuation router, or fails the run when that route is unavailable. Only a later successful attempt can take the normal success edge.
 - Project terminal commands do not inherit the backend's `NODE_ENV`.
 
-- Manual HITL waits are durable and do not expire by timeout. They end only by approve, deny, explicit user/system stop, or workflow cancellation.
+- Manual HITL waits are durable and do not expire by timeout. They end only by approve, deny, explicit user/system stop, workflow cancellation, or durable staleness. A stale `tool_confirmation` row is closed at bootstrap, new user-turn admission, Stop or approve, and approving it never resumes the dead turn (`replay_stale`). Protected goal-launch rows are reported only.
 - Tool confirmation state and its typed continuation cursor must survive backend process restart. Approval uses CAS before dispatch, commits one durable tool result, and resumes the same turn and iteration budget; denial uses CAS and cannot leave an orphaned pending request.
 - Chat and subagent continuations share the typed cursor contract, but a chat journal `runId` must not be fabricated for subagent runtime. Runtime-specific journal behavior is selected from `runtimeKind`.
 - A resumed child turn is not sufficient proof that its parent workflow resumed. Parent orchestration must persist an explicit wait id and graph continuation cursor; after restart it must continue from the waiting node exactly once rather than recreate the child or restart root nodes.
@@ -301,7 +307,8 @@ classDiagram
 - Shell/edit/browser features are disabled for the image thread and approval requests are declined. Image threads have no Kalio dynamic tools; the host's inherited MCP policy remains a separate boundary.
 - Account/model image availability and limits are checked by Codex at execution; a selectable integration does not guarantee image entitlement. API billing remains separate from ChatGPT subscriptions. Output dimensions are decoded from the returned image rather than assumed from the requested size.
 - Legacy `auto` settings retain historical CometAPI routing and are labelled accordingly. `editModel` is independent from the generation model; ChatGPT uses the execution profile model.
-- Image tool results persist and emit only a VFS serve reference, never bytes (`docs/spec/tool-image-references.md`). The direct-LLM loop may re-hydrate at most 2 current-turn tool images (on every iteration of that turn) into one synthetic, non-persisted user message after compaction. It retries once without images if the provider refuses them, and the user can turn this off (`tool_image_input`); see `docs/spec/tool-image-vision.md`.
+- Image tool results persist and emit only a VFS serve reference, never bytes (`docs/spec/tool-image-references.md`). The direct-LLM loop may re-hydrate at most 8 current-turn tool images (on every iteration of that turn) into synthetic, non-persisted user messages after compaction, one per tool-result block, placed right after that block and never moved while the turn lasts (T-77/D-79). It retries once without images if the provider refuses them, and the user can turn this off (`tool_image_input`); see `docs/spec/tool-image-vision.md`. The image budget is measured per image; it may trim older-turn history for that request or downscale the images before dropping one, and a dropped image is named with a no-re-request note (`docs/spec/tool-image-context-budget.md`).
+- `blender_render` (2026-12-17) runs a model-written bpy script in a headless Blender child: code execution, so it is always confirmation-gated (HITL allow rules, node tool overrides and the MCP bridge without an explicit allow-list cannot remove that). The child gets an allow-listed env with no secrets, one render runs at a time (4 waiting), the trusted wrapper asset owns camera/lights/export, and outputs land in the session VFS sandbox for `image_view`. Harness auto-approval exists only in `scripts/blender-harness/` against a loopback QA stack on `kalio-qa.db`; see `docs/spec/blender-render-tool.md`.
 - Tool results sent back to the direct-LLM model are projections of stored rows. History rows keep strict caps. Rows of the running turn get a context-window-scaled cap inside one aggregate budget, and never fail a turn that strict caps would fit (`docs/spec/tool-result-context-caps.md`).
 
 ## Native MCP Interoperability Boundary

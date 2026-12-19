@@ -247,7 +247,7 @@ export function useChatSocketEvents({
         return;
       }
       updateToolActivity(targetCallId, {
-        status: payload.reason === 'cancelled' ? 'cancelled' : 'expired',
+        status: payload.reason === 'cancelled' || payload.reason === 'replay_stale' ? 'cancelled' : 'expired', // D-41: stale = cancelled
         finishedAt: Date.now(),
         result: {
           callId: targetCallId,

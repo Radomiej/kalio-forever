@@ -60,10 +60,18 @@ export function buildArchitectureVfsEvidenceContext(
   const maxExcerptBytes = input.maxExcerptBytes ?? 1600;
   const maxTotalBytes = input.maxTotalBytes ?? 12_000;
   let totalBytes = 0;
-  const files: Array<{ path: string; sizeBytes: number; excerpt: string; truncated: boolean }> = [];
+  const files: Array<
+    | { path: string; sizeBytes: number; excerpt: string; truncated: boolean }
+    | { path: string; sizeBytes: number; binary: true }
+  > = [];
   for (const file of hydration.copiedFiles.slice(0, maxFiles)) {
     if (totalBytes >= maxTotalBytes) break;
     const buffer = input.readFile(file.toPath);
+    if (looksBinary(buffer.subarray(0, BINARY_SNIFF_BYTES))) {
+      // Binary content (images etc.) decoded as text is unreadable and bloats session payloads.
+      files.push({ path: file.toPath, sizeBytes: file.sizeBytes, binary: true });
+      continue;
+    }
     const remainingBytes = Math.max(0, maxTotalBytes - totalBytes);
     const excerptBytes = Math.min(maxExcerptBytes, remainingBytes, buffer.length);
     const excerpt = buffer.subarray(0, excerptBytes).toString('utf8');
@@ -85,6 +93,20 @@ export function buildArchitectureVfsEvidenceContext(
       files,
     },
   };
+}
+
+const BINARY_SNIFF_BYTES = 1024;
+
+/** Binary when the sample has a NUL byte or is not valid UTF-8 (a cut trailing character is allowed). */
+function looksBinary(sample: Buffer): boolean {
+  if (sample.includes(0)) return true;
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(sample, { stream: true });
+    return false;
+  } catch (error: unknown) {
+    if (error instanceof TypeError) return true;
+    throw error;
+  }
 }
 
 function trimNonEmpty(value: unknown): string | undefined {

@@ -31,6 +31,8 @@ export interface StreamChatOptions {
   structuredOutput?: LLMStructuredOutputRequest;
   /** Called once with parsed provider-native structured output when requested. */
   onStructuredOutput?: (value: unknown) => void;
+  /** Called when the response stopped at the output-token limit; partial tool calls are dropped. */
+  onOutputTruncated?: (info: { providerReason: string }) => void;
   abortSignal?: AbortSignal;
 }
 

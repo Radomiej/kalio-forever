@@ -215,7 +215,17 @@ fn forward_command(
             {
                 return None;
             }
-            let command = json!({"v":1,"type":kind,"instanceId":id,"requestId":request_id,"payload":{"approvalId":frame["approvalId"],"revision":frame["revision"],"argsSha256":frame["argsSha256"],"decision":frame["decision"],"deviceId":device}});
+            let option_id = match frame.get("optionId") {
+                None => None,
+                Some(Value::String(option)) if (1..=128).contains(&option.chars().count()) => {
+                    Some(option)
+                }
+                Some(_) => return None,
+            };
+            let mut command = json!({"v":1,"type":kind,"instanceId":id,"requestId":request_id,"payload":{"approvalId":frame["approvalId"],"revision":frame["revision"],"argsSha256":frame["argsSha256"],"decision":frame["decision"],"deviceId":device}});
+            if let Some(option) = option_id {
+                command["payload"]["optionId"] = json!(option);
+            }
             let reason = instance.forward(command.to_string()).err()?;
             Some(
                 json!({"v":1,"type":"approval.rejected","instanceId":id,"requestId":request_id,"reason":reason}),

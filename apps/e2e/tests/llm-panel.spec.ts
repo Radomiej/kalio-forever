@@ -178,6 +178,8 @@ test.describe('LLMPanel E2E', () => {
     const slider = page.getByTestId('context-window-slider');
     await expect(slider).toBeVisible();
 
+    // The slider stays disabled until the saved value loads; pressing earlier lost the Home press under load.
+    await expect(slider).toBeEnabled({ timeout: 10_000 });
     await slider.press('Home');
     for (let step = 0; step < 15; step += 1) {
       await slider.press('ArrowRight');

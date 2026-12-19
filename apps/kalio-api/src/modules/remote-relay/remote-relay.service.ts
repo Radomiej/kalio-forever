@@ -196,11 +196,12 @@ export class RemoteRelayService implements OnModuleInit, OnModuleDestroy, Remote
       return;
     }
     if (message.type === 'approval.decide' && message.requestId && message.payload) {
-      const { approvalId, revision, argsSha256, decision, deviceId } = message.payload;
+      const { approvalId, revision, argsSha256, decision, deviceId, optionId } = message.payload;
+      const optionValid = optionId === undefined || (typeof optionId === 'string' && /^[A-Za-z0-9_.:-]{1,128}$/.test(optionId));
       const result = typeof approvalId === 'string' && typeof revision === 'string'
         && typeof argsSha256 === 'string' && typeof deviceId === 'string'
-        && (decision === 'approve' || decision === 'deny')
-        ? await this.decide({ approvalId, revision, argsSha256, decision, deviceId })
+        && (decision === 'approve' || decision === 'deny') && optionValid
+        ? await this.decide({ approvalId, revision, argsSha256, decision, deviceId, ...(typeof optionId === 'string' ? { optionId } : {}) })
         : { status: 'rejected' as const };
       if (sourceSocket && sourceGeneration !== undefined && !this.isCurrentConnection(sourceSocket, sourceGeneration)) return;
       this.send('approval.result', { requestId: message.requestId, approvalId, ...result, deviceId });

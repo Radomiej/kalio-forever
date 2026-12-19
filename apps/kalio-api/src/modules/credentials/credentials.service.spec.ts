@@ -337,7 +337,7 @@ describe('CredentialsService', () => {
     it('getGenerationSettings returns defaults when not set', async () => {
       const settings = await svc.getGenerationSettings();
       expect(settings.temperature).toBe(0.7);
-      expect(settings.maxTokens).toBe(4096);
+      expect(settings.maxTokens).toBe(16384);
     });
 
     it('setGenerationSettings persists temperature', async () => {

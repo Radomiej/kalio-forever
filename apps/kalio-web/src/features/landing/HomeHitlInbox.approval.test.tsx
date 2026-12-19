@@ -7,8 +7,13 @@ import { useSessionStore } from '../../store/sessionStore';
 import { eventBus } from '../../services/eventBus';
 import { HomeHitlInbox } from './HomeHitlInbox';
 
+const invalidated = vi.hoisted(() => ({ handlers: [] as ((payload: unknown) => void)[] }));
 vi.mock('../../services/eventBus', () => ({
-  eventBus: { identifySession: vi.fn(), confirmTool: vi.fn(), cancelTool: vi.fn() },
+  eventBus: { identifySession: vi.fn(), confirmTool: vi.fn(), cancelTool: vi.fn(),
+    onToolConfirmationInvalidated: vi.fn((handler: (payload: unknown) => void) => {
+      invalidated.handlers.push(handler);
+      return () => { invalidated.handlers = invalidated.handlers.filter(candidate => candidate !== handler); };
+    }) },
 }));
 
 const request: ToolConfirmationRequest = {
@@ -73,5 +78,26 @@ describe('Home approval preservation with the real runtime store', () => {
     expect(useAgentStore.getState().pendingConfirmations['child-session'] ?? []).toEqual([]);
     expect(useAgentStore.getState().getToolActivitiesForSession('child-session')[0].status).toBe('cancelled');
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+  });
+
+  it('T-27: a replay_stale invalidation leaves a notice while the projection removes the card', () => {
+    useSessionStore.setState({ sessions: [{ id: 'child-session', personaId: 'p', title: 'Old chat', createdAt: 1, updatedAt: 1 }] });
+    render(<HomeHitlInbox onOpenSession={vi.fn()} />);
+    const message = 'This approval belongs to a run that is no longer waiting, so nothing was run. Start a new message to try again.';
+    act(() => {
+      invalidated.handlers.forEach(handler => handler({ requestId: 'request-child', sessionId: 'child-session', reason: 'replay_stale', message }));
+      // The app-level handler (useChatSocketEvents, always mounted in App) removes the pending entry.
+      useAgentStore.getState().removePendingConfirmation('child-session', 'request-child');
+    });
+    expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+    expect(screen.getByRole('status')).toHaveTextContent(`Old chat: ${message}`);
+    act(() => screen.getByRole('button', { name: 'Dismiss notice' }).click());
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('T-27: other invalidation reasons add no stale notice', () => {
+    render(<HomeHitlInbox onOpenSession={vi.fn()} />);
+    act(() => invalidated.handlers.forEach(handler => handler({ requestId: 'request-child', sessionId: 'child-session', reason: 'cancelled' })));
+    expect(screen.queryByTestId('home-hitl-stale-notices')).toBeNull();
   });
 });

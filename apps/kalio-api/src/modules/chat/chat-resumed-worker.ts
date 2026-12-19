@@ -78,7 +78,8 @@ export async function runApprovedToolContinuation(input: NonNullable<ReturnType<
     }
     // Even if Stop crossed approval persistence, consume its cursor before
     // observing cancellation so the approved effect cannot be replayed later.
-    claimed = await input.hitlRequests.claimApprovedContinuation(approved.id, approved.revision);
+    // T-27 J3: no waiter backs this approval, so the claim re-checks liveness and fails closed.
+    claimed = await input.hitlRequests.claimApprovedContinuation(approved.id, approved.revision, { requireLive: true });
     if (!claimed) return false;
     controller.signal.throwIfAborted();
     const session = await input.sessions.get(claimed.sessionId);
