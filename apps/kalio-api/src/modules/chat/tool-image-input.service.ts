@@ -154,14 +154,18 @@ export class ToolImageInputService {
       `${LABEL} Pixels of images returned by tools in this turn are attached below. Tool results for these calls show the marker "[inline binary omitted; path=…]"; the images below are those files. Use them to continue the task.`,
       ...lines,
     ].join('\n');
+    // T-77: anchor after the newest image's tool results, so later requests keep this one as a cacheable prefix.
+    const base = room ?? ctx.prepared;
+    const anchored = Math.min(anchorAfter(base, attached.map(({ ref }) => ref.callId)) ?? plan.insertAt, plan.insertAt);
     return {
+      insertAt: anchored,
       extra: [{ role: 'user', syntheticToolImages: true, content: [
         { type: 'text', text: label },
         ...attached.flatMap(({ ref, part, downscaled, size }, index) => [
           { type: 'text' as const, text: `Image ${index + 1}: ${ref.toolName} (call ${JSON.stringify(ref.callId)}): ${JSON.stringify(ref.path)}${
             downscaled && size ? ` (downscaled to ${size.width}x${size.height} to fit the context)` : ''}` }, part]),
       ] }],
-      ...plan,
+      ...(room ? { history: room } : {}),
       fallback: { note: this.noteMessage(attached.map(({ ref }) => ref.path)), key, paths: attached.map(({ ref }) => ref.path) },
     };
   }
@@ -270,6 +274,17 @@ function insertionIndex(history: readonly ContextManagedLLMMessage[]): number {
   let index = history.length;
   while (index > 0 && history[index - 1]?.role === 'user' && !history[index - 1]?.syntheticToolImages) index--;
   return index;
+}
+
+/** Index just past the tool-result block holding the newest of these calls; undefined when none is in the history. */
+function anchorAfter(history: readonly ContextManagedLLMMessage[], callIds: string[]): number | undefined {
+  const ids = new Set(callIds);
+  let last = -1;
+  history.forEach((message, index) => { if (message.role === 'tool' && message.toolCallId && ids.has(message.toolCallId)) last = index; });
+  if (last < 0) return undefined;
+  let end = last + 1;
+  while (history[end]?.role === 'tool') end++;
+  return end;
 }
 
 function place(history: ContextManagedLLMMessage[], extra: ContextManagedLLMMessage[], at = history.length): ContextManagedLLMMessage[] {
