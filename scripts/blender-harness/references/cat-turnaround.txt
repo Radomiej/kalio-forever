@@ -1,0 +1,12 @@
+A sitting low-poly cartoon cat (original design) facing -Y, about 0.45 m tall to the ear tips. Ginger-orange faceted body with a cream chest, muzzle and front paws; darker orange tiger stripes on the forehead, back, flanks and tail; large triangular ears with pink insides; big round green eyes with black vertical slit pupils; small pink triangular nose; a few thin white whiskers on each side of the muzzle; a long striped tail curled around the front paws. Place the head so its centre is at about (0, -0.04, 0.33) m; the face points to -Y.
+
+The reference is a 2x2 turnaround sheet: top-left front view, top-right side profile (facing left), bottom-left back view, bottom-right close-up of the face. The render grid's ISO tile is a close-up on the head for the judge to compare with the bottom-right tile.
+
+Build it as separate named parts, then assemble: haunches and body (a pear-shaped faceted mass, wider at the hips), chest patch, head (cranium, cheeks, muzzle, chin), ears (outer + pink inner), eyes (green iris, black slit pupil, small white highlight), nose, whiskers (thin cylinders), two front legs with paws, hind feet visible under the haunches, tail as a chain of tapering segments curling forward around the paws, stripes as thin darker panels on the surface.
+
+FACE CHECKLIST (compare with the bottom-right tile; each item that clearly differs is a blocking fix):
+1. The head is wide and round, about as wide as the shoulders, with full cheeks.
+2. Ears are tall triangles, about 40% of the head height, with visible pink insides.
+3. Eyes are large (each about a quarter of the face width), green, with a black vertical slit pupil.
+4. A small pink nose sits above a cream muzzle; whiskers stick out sideways on both sides.
+5. The tail curls around the front paws and is striped.

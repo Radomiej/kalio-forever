@@ -26,8 +26,8 @@ const { io } = createRequire(join(repoRoot, 'apps/e2e/package.json'))('socket.io
 const outRoot = join(repoRoot, 'outputs/blender-harness');
 const ledgerPath = join(outRoot, 'spend.json');
 
-// Hard abort on the shared ledger: the user raised the live budget to $36.5 (D-66, 2026-12-18).
-const RUN_ABORT_USD = 36.5;
+// Hard abort on the shared ledger: the user raised the live budget to $42.5 (+$6 for cat + unicorn, 2026-12-19).
+const RUN_ABORT_USD = 42.5;
 const HARNESS_MAX_OUTPUT_TOKENS = 32000;
 
 function args() {

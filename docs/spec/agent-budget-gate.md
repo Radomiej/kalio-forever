@@ -46,6 +46,10 @@ stateDiagram-v2
 | aborted | `agent:budget_invalidated` `aborted` | `aborted` / `cancelled` | cancelled by Stop (unchanged) |
 | timed_out | `agent:budget_invalidated` `cancelled` | `timed_out` / `failed` | throws `TIMEOUT` (non-retryable); node fails |
 
+### Block inside a workflow (as-built 1.4.0, T-45, policy choice)
+
+A user **Block** ends the sub-agent like a normal iteration limit (`max_steps`). Unlike the timeout, its error is not tagged `source=agent-budget-approval`, so `ArchitectureRoleExecutorService` (`architecture-role-executor.ts`) treats it like any sub-agent error: with partial tool evidence it becomes a recoverable `completed` node output, the router sees that evidence and decides the next step; with no tool evidence the node fails. This is intended: Block means "stop spending on this agent", not "fail the whole workflow". Only the 10-minute timeout fails the node outright.
+
 ## 3. Edge cases
 
 | Case | Result |

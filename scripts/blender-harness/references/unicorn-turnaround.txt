@@ -1,0 +1,12 @@
+A standing low-poly cartoon unicorn (original design) on four legs, facing -Y: about 1.6 m tall to the top of the head, 1.5 m long from chest to rump (plus the tail). White faceted body; a long spiral golden horn (about 0.35 m) on the forehead pointing forward and up; a flowing faceted mane in pastel pink, lavender and sky-blue strands down the neck and over the forehead; a matching long tail; big dark purple eyes with black lashes; small pointed white ears with pink insides; slim legs ending in golden hooves. Place the head so its centre is at about (0, -0.7, 1.45) m; the muzzle points to -Y.
+
+The reference is a 2x2 turnaround sheet: top-left front view, top-right side profile (head to the left), bottom-left top-down view, bottom-right close-up of the head. The render grid's ISO tile is a close-up on the head for the judge to compare with the bottom-right tile.
+
+Build it as separate named parts, then assemble: barrel body, chest, neck (arched, rising forward), head (skull, long muzzle, jaw, nostrils), ears, eyes with lashes, horn (a tapered cone with a spiral groove or stacked twisted segments), mane strands as faceted curved panels, tail strands, four legs (upper leg, knee/hock, lower leg, hoof each).
+
+HEAD AND LEGS CHECKLIST (compare with the side profile and close-up tiles; each item that clearly differs is a blocking fix):
+1. The neck rises forward at about 45 degrees; the head is held high, not level with the back.
+2. The muzzle is long and tapered like a horse's, not a round ball.
+3. The horn is golden, spiral and clearly longer than the ears.
+4. The mane and tail are made of several pastel strands (pink, lavender, blue), not one solid block.
+5. Legs are slim with a visible knee/hock bend and golden hooves resting flat on the ground (overall_min_z = 0).
