@@ -420,7 +420,7 @@ describe('@kalio/types contract shape', () => {
       done: boolean;
       sessionId: ID;
       messageId: ID;
-      usage?: { promptTokens: number; completionTokens: number; totalTokens?: number };
+      usage?: { promptTokens: number; completionTokens: number; totalTokens?: number; cachedPromptTokens?: number };
     }>();
     expectTypeOf<LLMConfig>().toEqualTypeOf<{
       provider: LLMProviderType;

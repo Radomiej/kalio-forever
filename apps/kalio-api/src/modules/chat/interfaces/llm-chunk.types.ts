@@ -40,12 +40,20 @@ export interface UsageChunk {
   promptTokens: number;
   completionTokens: number;
   totalTokens?: number;
+  /** Cache-hit share of promptTokens, when the provider reports it. */
+  cachedPromptTokens?: number;
 }
 
 /** Provider-native structured output parsed from a schema-bound response. */
 export interface StructuredOutputChunk {
   type: 'structured_output';
   value: unknown;
+}
+
+/** Provider stopped at its output-token limit; any cut-off tool call was dropped (docs/spec/llm-output-truncation.md). */
+export interface OutputTruncatedChunk {
+  type: 'output_truncated';
+  providerReason: string;
 }
 
 export type InternalLLMChunk =
@@ -55,4 +63,5 @@ export type InternalLLMChunk =
   | DoneChunk
   | ToolArgProgressChunk
   | UsageChunk
-  | StructuredOutputChunk;
+  | StructuredOutputChunk
+  | OutputTruncatedChunk;

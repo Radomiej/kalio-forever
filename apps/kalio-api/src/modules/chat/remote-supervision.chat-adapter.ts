@@ -9,6 +9,7 @@ import { SessionsService } from './sessions.service';
 import { ActiveSessionRegistry } from './active-session-registry.service';
 import { ToolDispatchService } from './tool-dispatch.service';
 import { HitlRequestService } from '../hitl/hitl-request.service';
+import { RouteDecisionAnswerRegistry } from '../hitl/route-decision-answer.registry';
 import { NativeApprovalService } from '../agent-runtime/native-approval.service';
 import { SessionPipelineService } from './session-pipeline.service';
 import type { EmitFn } from './interfaces/stream-context.interface';
@@ -36,6 +37,18 @@ function sanitized(value: unknown): unknown {
 function sha256(value: unknown): string {
   return createHash('sha256').update(stable(value), 'utf8').digest('hex');
 }
+/** T-74: a router decision for Kalio Remote; the phone answers with approve + optionId. */
+function routeDecisionApproval(row: { id: string; sessionId: string; createdAt: Date }, payload: Record<string, unknown>,
+  revision: string): RemoteSupervisionApproval {
+  const options = Array.isArray(payload['options']) ? payload['options'].flatMap((option) => isRecord(option)
+    && typeof option['id'] === 'string' && typeof option['label'] === 'string' ? [{ id: option['id'], label: option['label'] }] : []) : [];
+  return {
+    id: row.id, sessionId: row.sessionId, toolName: typeof payload['routerLabel'] === 'string' ? payload['routerLabel'] : 'route_decision',
+    args: {}, requestedAt: row.createdAt.getTime(), revision, argsSha256: sha256({}), kind: 'route_decision',
+    decisionAvailable: options.length > 0, question: typeof payload['question'] === 'string' ? payload['question'] : '', options,
+  };
+}
+
 function requestRevision(row: { id: string; sessionId: string; turnId: string | null; toolCallId: string | null;
   runId: string | null; revision: number; continuation: Record<string, unknown> | null;
   payload: Record<string, unknown> | null; createdAt: Date }): string {
@@ -73,6 +86,7 @@ export class RemoteSupervisionChatAdapter implements ChatRemoteSupervisionPort {
     private readonly nativeApprovals: NativeApprovalService,
     private readonly pipeline: SessionPipelineService,
     @Optional() private readonly gateway?: ChatGateway,
+    @Optional() private readonly routeDecisions?: RouteDecisionAnswerRegistry,
   ) {}
 
   /**
@@ -149,6 +163,12 @@ export class RemoteSupervisionChatAdapter implements ChatRemoteSupervisionPort {
       return { status: 'rejected' };
     }
     const remoteReason = `Remote device ${input.deviceId}`;
+    if (row.kind === 'route_decision') {
+      // T-74: a router decision is answered by picking one option; deny is not a choice.
+      if (input.decision !== 'approve' || !input.optionId || !this.routeDecisions) return { status: 'rejected' };
+      const result = await this.routeDecisions.answer({ id: row.id, revision: row.revision, optionId: input.optionId, source: remoteReason });
+      return result === 'resumed' ? { status: 'settled' } : result === 'stale' ? { status: 'stale' } : { status: 'rejected' };
+    }
     const nativeApproval = isRecord(row.payload) && row.payload['nativeApproval'] === true
       && row.kind === 'tool_confirmation' && isRecord(row.continuation)
       && row.continuation['kind'] === 'codex_native_approval';
@@ -164,8 +184,9 @@ export class RemoteSupervisionChatAdapter implements ChatRemoteSupervisionPort {
   }
 
   private approval(row: Awaited<ReturnType<HitlRequestService['getById']>> extends infer R ? Exclude<R, null> : never): RemoteSupervisionApproval[] {
-    if (row.status !== 'pending' || !['tool_confirmation', 'raapp_native', 'tool_budget'].includes(row.kind)) return [];
+    if (row.status !== 'pending' || !['tool_confirmation', 'raapp_native', 'tool_budget', 'route_decision'].includes(row.kind)) return [];
     const payload = isRecord(row.payload) ? row.payload : {};
+    if (row.kind === 'route_decision') return [routeDecisionApproval(row, payload, requestRevision(row))];
     const args = isRecord(payload['args']) ? payload['args'] : {};
     const toolName = typeof payload['toolName'] === 'string' ? payload['toolName'] : row.kind;
     const hostOnly = isRecord(row.continuation) && Object.hasOwn(row.continuation, 'hostConfirmationRequirement');

@@ -11,6 +11,10 @@ import type { ArchitectureRoleExecutor } from './architecture-role-executor';
 import { ArchitectureRegistryService } from './architecture-registry.service';
 import { createArchitectureGraphEvents } from './architecture-graph-runtime';
 import { ArchitectureRuntimeService } from './architecture-runtime.service';
+import { ArchitectureRouteDecisionRecorder } from './architecture-route-decision-recorder.service';
+import { ArchitectureRouteDecisionService } from './architecture-route-decision.service';
+import type { HitlRequestService } from '../hitl/hitl-request.service';
+import type { HitlRequestRow } from '../../database/schema';
 import { createWorkflowError } from '../../common/utils/workflow-error.util';
 
 describe('ArchitectureRuntimeService', () => {
@@ -450,6 +454,57 @@ describe('ArchitectureRuntimeService', () => {
     });
     expect(events.some((event) => event.type === 'final_artifact')).toBe(false);
     expect(run.status).toBe('running');
+  });
+
+  it('T-74: offers the router edges as a route decision and resumes at the picked node without re-running the router', async () => {
+    const { service } = createService();
+    const run = await service.createRun({
+      schemaId: 'strategic-decision-council',
+      prompt: 'Pause for a human when routing conflicts remain unresolved.',
+      schema: routerPolicySchema({ mustAddressCriticFindings: true, canReturnNeedsMoreResearch: false }),
+    });
+    const humanGate = service.getEvents(run.id).find((event) => event.type === 'human_gate')!;
+    expect(humanGate.data?.['humanDecision']).toMatchObject({
+      routerLabel: 'Router',
+      options: [{ id: 'artifact', label: 'Artifact' }, { id: 'research', label: 'Research' }],
+    });
+
+    const rows = new Map<string, HitlRequestRow>();
+    const hitl = {
+      getById: vi.fn(async (id: string) => rows.get(id) ?? null),
+      create: vi.fn(async (input: Pick<HitlRequestRow, 'id' | 'kind' | 'sessionId' | 'runId' | 'payload'>) => {
+        const now = new Date();
+        const row = { turnId: null, toolCallId: null, continuation: null, outcome: null, resolvedAt: null, ...input,
+          status: 'pending', revision: 1, createdAt: now, updatedAt: now } as HitlRequestRow;
+        rows.set(row.id, row);
+        return row;
+      }),
+      listPendingByKind: vi.fn(async () => [...rows.values()].filter((row) => row.status === 'pending')),
+      resolve: vi.fn(async (id: string, revision: number, status: HitlRequestRow['status']) => {
+        const row = rows.get(id);
+        if (!row || row.status !== 'pending' || row.revision !== revision) return false;
+        rows.set(id, { ...row, status, revision: revision + 1 });
+        return true;
+      }),
+    } as unknown as HitlRequestService;
+    const notify = vi.fn();
+    const recorder = new ArchitectureRouteDecisionRecorder(hitl, { emitRuntimeEvent: notify } as never);
+    recorder.onEvent(run, humanGate);
+    await vi.waitFor(() => expect(rows.size).toBe(1));
+    expect(notify).toHaveBeenCalledWith('hitl:route_decision_changed', expect.objectContaining({ status: 'pending' }));
+    const decisions = new ArchitectureRouteDecisionService(hitl, service, recorder);
+    const [pending] = await decisions.listPending();
+    expect(pending).toMatchObject({ architectureRunId: run.id, routerNodeId: 'router', revision: 1 });
+
+    expect(await decisions.answer(pending.id, 1, 'nope', 'test')).toBe('invalid_option');
+    expect(await decisions.answer(pending.id, 7, 'artifact', 'test')).toBe('stale');
+    expect(await decisions.answer(pending.id, 1, 'artifact', 'test')).toBe('resumed');
+    expect(await decisions.answer(pending.id, 1, 'artifact', 'test')).toBe('stale');
+    await vi.waitFor(() => expect(service.getEvents(run.id).some((event) => event.type === 'final_artifact')).toBe(true));
+    const resumed = service.getEvents(run.id).filter((event) => event.sequence > humanGate.sequence);
+    expect(resumed.some((event) => event.type === 'node_started' && event.nodeId === 'artifact')).toBe(true);
+    expect(resumed.some((event) => event.type === 'node_started' && event.nodeId === 'router')).toBe(false);
+    expect(await decisions.listPending()).toEqual([]);
   });
 
   it('turns router-role structured ask_human output into a human gate instead of finalizing by fallback route', async () => {

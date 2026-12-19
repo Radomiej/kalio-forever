@@ -1,6 +1,6 @@
 import type { ChatMessage } from '@kalio/types';
 import type { AgentTurn } from '../../store/sessionStore';
-import { findArchitectureRunInMessages } from '../chat/architectureChatSummary';
+import { findArchitectureRunInMessages, hasDurableArchitectureRunStatus } from '../chat/architectureChatSummary';
 import type { SessionRuntimeState } from './sessionTreeDisplay';
 
 export function workflowEnvelopeRuntimeStateForSession(
@@ -8,7 +8,8 @@ export function workflowEnvelopeRuntimeStateForSession(
   turns: AgentTurn[],
 ): SessionRuntimeState | null {
   const run = findArchitectureRunInMessages(messages);
-  if (run?.hostProjectionKind === 'workflow-envelope') {
+  // A tool-call-inferred summary has no durable status; fall back to the session's own turn evidence.
+  if (run?.hostProjectionKind === 'workflow-envelope' && hasDurableArchitectureRunStatus(run)) {
     return runtimeStateFromArchitectureRunStatus(run.status);
   }
 

@@ -4,13 +4,11 @@ import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import type { ChatQueuedPayload, ChatRunPhase, ChatRunSnapshot, ChatRunStatus } from '@kalio/types';
 import { DrizzleService } from '../../database/drizzle.service';
 import { chatRuns, type ChatRunRow } from '../../database/schema';
-import { hasNoNewerAdmittedTurn } from './run-journal-recovery.helpers';
+import { hasNoNewerAdmittedTurn, recoverStaleActiveRunRows } from './run-journal-recovery.helpers';
 import { completeRunRequired, notifyRequiredCompletion } from './run-journal-completion';
 
-const ACTIVE_STATUSES: ChatRunStatus[] = ['active'];
 const CURRENT_STATUSES: ChatRunStatus[] = ['active', 'waiting_for_human', 'interrupted_needs_retry'];
 const NON_REPLAYABLE_HISTORY_STATUSES: ChatRunStatus[] = ['failed', 'cancelled', 'interrupted'];
-const SAFE_LLM_PHASES = new Set<ChatRunPhase>(['queued', 'started', 'llm_streaming']);
 
 interface StartRunInput {
   sessionId: string;
@@ -51,11 +49,12 @@ interface CheckpointInput {
 export class RunJournalService implements OnModuleInit {
   private readonly logger = new Logger(RunJournalService.name);
   private readonly completedListeners = new Set<(run: ChatRunSnapshot) => void | Promise<void>>();
+  private recovery?: Promise<void>;
 
   constructor(private readonly drizzle: DrizzleService) {}
 
   async onModuleInit(): Promise<void> {
-    await this.recoverStaleActiveRuns();
+    await this.ensureRecovered();
   }
 
   async startRun(input: StartRunInput): Promise<ChatRunSnapshot> {
@@ -412,37 +411,14 @@ export class RunJournalService implements OnModuleInit {
   }
 
   async recoverStaleActiveRuns(): Promise<void> {
-    const activeRows = await this.drizzle.db
-      .select()
-      .from(chatRuns)
-      .where(inArray(chatRuns.status, ACTIVE_STATUSES));
-
-    if (activeRows.length === 0) {
-      return;
-    }
-
-    const now = new Date();
-    const updated = await Promise.all(activeRows.map(async (row) => {
-      const safeResume = SAFE_LLM_PHASES.has(row.phase);
-      return this.drizzle.db
-        .update(chatRuns)
-        .set({
-          status: 'interrupted_needs_retry',
-          revision: sql`${chatRuns.revision} + 1`,
-          safeResume,
-          errorCode: 'BACKEND_RESTART',
-          errorMessage: safeResume
-            ? 'Backend restarted during LLM streaming. Resume is safe because no tool was running.'
-            : 'Backend restarted while a tool was running. Retry manually to avoid duplicate tool execution.',
-          updatedAt: now,
-          lastHeartbeatAt: now,
-        })
-        .where(and(eq(chatRuns.id, row.id), eq(chatRuns.status, row.status), eq(chatRuns.revision, row.revision)))
-        .returning({ id: chatRuns.id });
-    }));
-
-    const recovered = updated.reduce((sum, rows) => sum + rows.length, 0);
+    const recovered = await recoverStaleActiveRunRows(this.drizzle.db);
     if (recovered > 0) this.logger.warn(`Recovered ${recovered} stale active chat run(s) after restart`);
+  }
+
+  /** Memoized boot recovery, so later boot steps (T-27 stale approval sweep) can order after it. */
+  ensureRecovered(): Promise<void> {
+    this.recovery ??= this.recoverStaleActiveRuns();
+    return this.recovery;
   }
 
   private async getRun(id: string): Promise<ChatRunSnapshot> {

@@ -11,6 +11,7 @@ import {
   architectureContextStringField,
   architectureSessionSurfaceForSession,
 } from './architectureSessionContext';
+import { hasDurableArchitectureRunStatus } from '../chat/architectureRunInference';
 
 export type SessionRuntimeState = 'pending' | 'waiting' | 'running' | 'error' | 'done' | 'stopped';
 export type RuntimeSessionStatusSnapshot = SocketEvents['session:status'] & {
@@ -150,6 +151,8 @@ export function buildArchitectureSessionRuntimeStates(
     .filter((run): run is ArchitectureRunWithGraph => Boolean(run));
 
   for (const run of runs) {
+    // Without a durable run status only typed node/trace evidence may set a branch state.
+    const hasDurableRunStatus = hasDurableArchitectureRunStatus(run);
     const graphNodeById = new Map<string, ArchitectureGraphProjection['nodes'][number]>();
     for (const node of run.graphNodes ?? []) {
       graphNodeById.set(normalizeArchitectureNodeKey(node.id), node);
@@ -164,7 +167,7 @@ export function buildArchitectureSessionRuntimeStates(
       }
       const slotId = architectureSlotIdForSession(session);
       if (!slotId) {
-        statusBySession.set(session.id, statusFromArchitectureRun(run.status));
+        if (hasDurableRunStatus) statusBySession.set(session.id, statusFromArchitectureRun(run.status));
         continue;
       }
       const node = graphNodeById.get(normalizeArchitectureNodeKey(slotId));
@@ -172,8 +175,10 @@ export function buildArchitectureSessionRuntimeStates(
         statusBySession.set(session.id, statusFromArchitectureGraphNode(node.status, run.status));
         continue;
       }
-      const fallbackState = fallbackArchitectureBranchState(run.status);
-      if (fallbackState) {
+      // The run-level fallback only describes untouched placeholders. A branch with persisted
+      // messages has started, so its own durable turn outcomes and live snapshots decide its state.
+      const fallbackState = hasDurableRunStatus ? fallbackArchitectureBranchState(run.status) : null;
+      if (fallbackState && (sessionMessages[session.id] ?? []).length === 0) {
         statusBySession.set(session.id, fallbackState);
       }
     }

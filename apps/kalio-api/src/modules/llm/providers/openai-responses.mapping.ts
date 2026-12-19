@@ -1,6 +1,7 @@
 import type { LLMContent } from '@kalio/types';
 import type { ContextManagedLLMMessage } from '../../../common/utils/context-managed-llm-message.util';
 import type { LLMToolDef, StreamChatOptions } from '../llm.types';
+import { reasoningItemsFor } from './openai-responses-reasoning.cache';
 
 /** Models that must use /v1/responses on api.openai.com (chat/completions rejects function tools with reasoning). Extend here. */
 const OPENAI_RESPONSES_MODEL_PATTERN = /^gpt-6/i;
@@ -42,6 +43,8 @@ export function buildResponsesInput(messages: ContextManagedLLMMessage[]): Respo
       continue;
     }
     if (message.role === 'assistant') {
+      const firstCall = message.toolCalls?.[0];
+      if (firstCall) items.push(...reasoningItemsFor(firstCall.id));
       const text = contentToText(message.content);
       if (text.length > 0) {
         items.push({ role: 'assistant', content: text });
@@ -84,6 +87,8 @@ export function buildResponsesRequestBody(
     stream: true,
     // Stateless: full input is sent every turn, so OpenAI must not retain conversations (API default is store: true).
     store: false,
+    // Encrypted reasoning comes back with each response and is replayed with its function calls (T-49).
+    include: ['reasoning.encrypted_content'],
     max_output_tokens: options.maxOutputTokens,
     tools: buildResponsesTools(tools),
     text: structuredOutput
@@ -102,16 +107,19 @@ export function buildResponsesRequestBody(
 
 export function parseResponsesUsage(
   value: unknown,
-): { promptTokens: number; completionTokens: number; totalTokens?: number } | null {
+): { promptTokens: number; completionTokens: number; totalTokens?: number; cachedPromptTokens?: number } | null {
   if (!value || typeof value !== 'object') return null;
   const usage = value as Record<string, unknown>;
   const input = typeof usage['input_tokens'] === 'number' ? usage['input_tokens'] : undefined;
   const output = typeof usage['output_tokens'] === 'number' ? usage['output_tokens'] : undefined;
   const total = typeof usage['total_tokens'] === 'number' ? usage['total_tokens'] : undefined;
   if (input === undefined && output === undefined && total === undefined) return null;
+  const details = usage['input_tokens_details'];
+  const cached = details && typeof details === 'object' ? (details as Record<string, unknown>)['cached_tokens'] : undefined;
   return {
     promptTokens: input ?? 0,
     completionTokens: output ?? Math.max((total ?? 0) - (input ?? 0), 0),
     totalTokens: total,
+    ...(typeof cached === 'number' && cached > 0 ? { cachedPromptTokens: cached } : {}),
   };
 }

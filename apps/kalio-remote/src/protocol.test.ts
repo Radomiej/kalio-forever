@@ -21,4 +21,11 @@ describe('host remote supervision DTO parsing', () => {
     expect(parseSnapshot({instance:{id:'i1',name:'Host'},sessions:[],approvals:[{id:'a',sessionId:'s',toolName:'file.write',args:'not-an-object',requestedAt:10,revision:'r',argsSha256:'d'}]})).toBeNull();
     expect(parseSnapshot({instance:{id:'i1',name:'Host'},sessions:[],approvals:[{id:'a',sessionId:'s',toolName:'file.write',args:{path:'x'},requestedAt:10,revision:'r'}]})).toBeNull();
   });
+  it('keeps route_decision question and valid options while dropping malformed options', () => {
+    const snapshot=parseSnapshot({instance:{id:'i1',name:'Host'},sessions:[],approvals:[{id:'a',sessionId:'s',toolName:'route_decision',args:{},requestedAt:10,revision:'r',argsSha256:'d',decisionAvailable:true,kind:'route_decision',question:'Which way?',options:[{id:'n2',label:'Build'},{id:'__finalize',label:'Finish'},{id:7,label:'bad'},'bad',{id:'x'}]}]});
+    expect(snapshot?.approvals[0]).toMatchObject({kind:'route_decision',question:'Which way?',options:[{id:'n2',label:'Build'},{id:'__finalize',label:'Finish'}]});
+    const plain=parseSnapshot({instance:{id:'i1',name:'Host'},sessions:[],approvals:[{id:'a',sessionId:'s',toolName:'fs_write',args:{},requestedAt:10,revision:'r',argsSha256:'d',options:'nope'}]});
+    expect(plain?.approvals[0]).not.toHaveProperty('options');
+    expect(plain?.approvals[0]).not.toHaveProperty('question');
+  });
 });

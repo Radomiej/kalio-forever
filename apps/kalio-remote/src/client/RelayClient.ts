@@ -73,11 +73,11 @@ export class RelayClient {
     this.watchRequestId = requestId;
     this.send({ type: 'session.watch', requestId, sessionId });
   }
-  decide(approval: Approval, decision: 'approve' | 'deny'): string {
+  decide(approval: Approval, decision: 'approve' | 'deny', optionId?: string): string {
     if (!this.canDecide()) throw new Error('Relay snapshot is stale or offline.');
     const requestId = this.id();
     this.outstanding.set(requestId, { approvalId: approval.id, decision, revision: approval.revision });
-    this.send({ type: 'approval.decide', requestId, approvalId: approval.id, revision: approval.revision, argsSha256: approval.argsSha256, decision });
+    this.send({ type: 'approval.decide', requestId, approvalId: approval.id, revision: approval.revision, argsSha256: approval.argsSha256, decision, ...(optionId ? { optionId } : {}) });
     return requestId;
   }
   /** Host online and the overview is fresh: required for any command that must reach Kalio. */

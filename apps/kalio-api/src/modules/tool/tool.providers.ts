@@ -33,6 +33,8 @@ import { EscalateTool } from './tools/escalate.tool';
 import { IdeDiagnosticsTool, IdeQueryTool, IdeStatusTool } from '../code-intelligence/code-intelligence.tools';
 import { KVStoreService } from './kv-store.service';
 import { TerminalService } from './terminal.service';
+import { BlenderRenderService } from './blender-render.service';
+import { BlenderRenderTool } from './tools/blender-render.tool';
 import { ToolRegistryService } from './tool-registry.service';
 import { RefreshProjectContextTool, SearchProjectContextTool } from './tools/project-context.tools';
 
@@ -61,11 +63,13 @@ export const TOOL_PROVIDER_CLASSES = [
   PersonaListTool, PersonaCreateTool, PersonaUpdateTool, PersonaDeleteTool,
   EscalateTool,
   IdeQueryTool, IdeDiagnosticsTool, IdeStatusTool,
+  BlenderRenderTool,
 ] as const;
 
 export const TOOL_CONFIGURATION_PROVIDERS: Provider[] = [
   KVStoreService,
   TerminalService,
+  BlenderRenderService,
   ...TOOL_PROVIDER_CLASSES,
   ToolRegistryService,
 ];

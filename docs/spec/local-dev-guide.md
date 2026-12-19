@@ -301,13 +301,14 @@ E2E defaults: mock LLM, isolated DB under `data/playwright-stack/<runId>/`, reje
 
 ### CI (`.github/workflows/ci.yml`)
 
-Triggers: every `push` and `pull_request`. Fast by design: no coverage, tests sharded 2x per app, each test step capped at 2 minutes.
+Triggers: `pull_request` only (plus manual dispatch). A push to a PR branch no longer starts a second, identical `push` run; `main` gets the full suite after each merge. Fast by design: no coverage, tests sharded 2x per app, each test step capped at 2 minutes, so a unit test must never wait on real time (use fake timers).
 
 | Job | Runs |
 |---|---|
+| `platform-contracts` | Linux only: stack lifecycle and installer contracts (`node --test scripts/*.test.mjs`) |
 | `backend` (2 shards) | shard 1: api typecheck; both: `vitest run --shard=N/2` |
-| `frontend` (2 shards) | shard 1: web typecheck; both: `vitest run --shard=N/2` |
-| `quality-gate` | Aggregator — `backend` + `frontend` must pass |
+| `frontend` (2 shards) | shard 1: web typecheck; both: `vitest run --shard=N/2` without the two real-Chromium tests (`voiceDraftStore.test.ts`, `ChatInput.layout.spec.tsx`), so no browser install |
+| `quality-gate` | Aggregator — all of the above must pass |
 
 ### Full tests (`.github/workflows/full-tests.yml`) — label, post-merge or manual
 
@@ -315,7 +316,8 @@ Trigger: add the `full-tests` label to a pull request (runs on the exact PR head
 
 | Job | Runs |
 |---|---|
-| `tests` | `pnpm turbo run test`, Playwright launcher, Linux installer/updater regressions |
+| `platform-contracts` | Windows + macOS: the same lifecycle/installer contracts that `ci.yml` runs on Linux |
+| `tests` | `pnpm turbo run test` (includes the real-Chromium web tests), Playwright launcher, Linux installer/updater regressions |
 | `backend` / `frontend` | typecheck + `test:cov` coverage gates |
 | `audit` | `pnpm audit:report` |
 | `e2e` | Playwright chromium smoke |
@@ -357,7 +359,6 @@ flowchart LR
     DEV --> PR
     GATE --> PR
     PR --> CI
-    MAIN --> CI
     MAIN --> PAGES
 ```
 

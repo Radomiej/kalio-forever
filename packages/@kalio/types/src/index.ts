@@ -189,8 +189,8 @@ export interface LLMStreamChunk {
   agentRun?: AgentRunContext;
   /** True when delta carries reasoning/thinking content (not final answer) */
   thinking?: boolean;
-  /** Provider-reported usage when available from a terminal stream chunk. */
-  usage?: { promptTokens: number; completionTokens: number; totalTokens?: number };
+  /** Provider-reported usage when available from a terminal stream chunk. cachedPromptTokens is the cache-hit share already counted in promptTokens. */
+  usage?: { promptTokens: number; completionTokens: number; totalTokens?: number; cachedPromptTokens?: number };
   /** Effective generator of this message; lets the FE badge a streaming reply before persistence. */
   attribution?: ResponseAttribution;
 }
@@ -1037,6 +1037,23 @@ export interface ToolConfirmationInvalidated {
 
 export type AgentBudgetApprovalDecision = 'block' | 'allow_one' | 'allow_ten' | 'allow_unlimited';
 
+/** Router ask_human pause shown as a pickable decision (T-74, docs/spec/router-human-decision.md). */
+export interface RouteDecisionOption { id: string; label: string }
+export const ROUTE_DECISION_FINALIZE_OPTION_ID = '__finalize';
+export interface RouteDecisionRequest {
+  id: string;
+  sessionId: ID;
+  architectureRunId: ID;
+  flowRunId?: ID;
+  routerNodeId: string;
+  routerLabel: string;
+  question: string;
+  options: RouteDecisionOption[];
+  revision: number;
+  requestedAt: number;
+}
+export interface RouteDecisionAnswer { revision: number; optionId: string }
+
 export interface AgentBudgetApprovalRequest {
   requestId: string;
   sessionId: ID;
@@ -1548,6 +1565,7 @@ export interface SocketEvents {
   'agent:budget_progress': ToolBudgetProgress;
   'agent:budget_required': AgentBudgetApprovalRequest;
   'agent:budget_invalidated': AgentBudgetApprovalInvalidated;
+  'hitl:route_decision_changed': { id: string; sessionId: ID; status: 'pending' | 'resolved' };
 
   // MCP — server → client
   'mcp:server:status': { serverKey: ID; serverId?: ID; serverName: string; status: string; toolCount: number; lastError?: string };

@@ -72,7 +72,7 @@ export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, On
     @Optional() private readonly moduleRef?: ModuleRef,
     @Optional() @Inject(SUBAGENT_RUNTIME) private readonly subagentRuntime?: SubagentRuntimePort,
     @Optional() @Inject(HitlRequestService) private readonly hitlRequests?: Pick<HitlRequestService, 'listPendingToolConfirmations'>,
-    @Optional() @Inject(ChatService) private readonly chatService?: Pick<ChatService, 'approveAndResumeTool' | 'cancelPendingTool'> & Partial<Pick<ChatService, 'hasPendingToolConfirmation'>>,
+    @Optional() @Inject(ChatService) private readonly chatService?: Pick<ChatService, 'approveAndResumeTool' | 'cancelPendingTool'> & Partial<Pick<ChatService, 'hasPendingToolConfirmation' | 'getStaleApprovalCode'>>,
     @Inject(SessionRuntimeStopService) private readonly runtimeStop?: SessionRuntimeStopService,
   ) {
     this.runtime = new ChatGatewayRuntime({

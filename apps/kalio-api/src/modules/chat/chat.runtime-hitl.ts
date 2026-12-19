@@ -3,6 +3,7 @@ import type { HitlRequestService } from '../hitl/hitl-request.service';
 import type { ChatService } from './chat.service';
 import type { EmitFn } from './interfaces/stream-context.interface';
 import type { ToolDispatchService } from './tool-dispatch.service';
+import { STALE_APPROVAL_MESSAGE } from './stale-approval-reconciler';
 
 export function mergePendingToolConfirmations(
   ...sources: readonly ToolConfirmationRequest[][]
@@ -39,7 +40,7 @@ export async function replayPendingToolConfirmations(input: {
 export async function resolveToolConfirmation(input: {
   payload: SocketEvents['tool:confirm'];
   toolDispatch: Pick<ToolDispatchService, 'resolveConfirmation'> & Partial<Pick<ToolDispatchService, 'resolveConfirmationFromGateway'>>;
-  chatService?: Pick<ChatService, 'approveAndResumeTool'> & Partial<Pick<ChatService, 'hasPendingToolConfirmation'>>;
+  chatService?: Pick<ChatService, 'approveAndResumeTool'> & Partial<Pick<ChatService, 'hasPendingToolConfirmation' | 'getStaleApprovalCode'>>;
   emit: EmitFn;
   /** Supplied only by the gateway after session membership validation, never from payload. */
   gatewaySocketId?: string;
@@ -59,6 +60,14 @@ export async function resolveToolConfirmation(input: {
     input.emit,
   );
   if (resumed) return;
+  // T-27 §6: a stale row was closed instead of resumed (or a concurrent sweep won the race).
+  if (await input.chatService?.getStaleApprovalCode?.(payload.requestId, payload.sessionId)) {
+    input.emit('tool:confirmation_invalidated', {
+      requestId: payload.requestId, sessionId: payload.sessionId, reason: 'replay_stale', message: STALE_APPROVAL_MESSAGE,
+    });
+    return;
+  }
+  // Still pending: the session slot is busy with another turn; the approval stays valid.
   if (await input.chatService?.hasPendingToolConfirmation?.(payload.requestId, payload.sessionId)) return;
   input.emit('tool:confirmation_invalidated', {
     requestId: payload.requestId,

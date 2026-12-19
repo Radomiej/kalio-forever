@@ -36,23 +36,37 @@ export function budgetApprovalsFromArchitectureEvents(
   events: ArchitectureExecutionEvent[],
   sessionId: string,
 ): AgentBudgetApprovalRequest[] {
+  const settled = settledBudgetRequestIds(events);
   return events.flatMap((event) => {
     const approval = budgetApprovalFromArchitectureEvent(event, sessionId);
-    return approval ? [approval] : [];
+    return approval && !settled.has(approval.requestId) ? [approval] : [];
   });
+}
+
+/** T-43b: a granted, denied, aborted or timed-out gate must not come back as pending after reload. */
+function settledBudgetRequestIds(events: ArchitectureExecutionEvent[]): Set<string> {
+  const settled = new Set<string>();
+  for (const event of events) {
+    if (isRecord(event.data) && event.data['event'] === 'agent:budget_invalidated') {
+      const requestId = stringField(event.data, 'requestId');
+      if (requestId) settled.add(requestId);
+    }
+  }
+  return settled;
 }
 
 export function budgetApprovalsBySessionFromArchitectureEvents(
   events: ArchitectureExecutionEvent[],
 ): Map<string, AgentBudgetApprovalRequest[]> {
   const bySession = new Map<string, AgentBudgetApprovalRequest[]>();
+  const settled = settledBudgetRequestIds(events);
   for (const event of events) {
     const sessionId = sessionIdFromArchitectureBudgetEvent(event);
     if (!sessionId) {
       continue;
     }
     const approval = budgetApprovalFromArchitectureEvent(event, sessionId);
-    if (!approval) {
+    if (!approval || settled.has(approval.requestId)) {
       continue;
     }
     bySession.set(sessionId, [

@@ -25,7 +25,7 @@ interface GenSettings {
   maxTokens: number;
 }
 
-const DEFAULT_GEN_SETTINGS: GenSettings = { temperature: 0.7, maxTokens: 4096 };
+const DEFAULT_GEN_SETTINGS: GenSettings = { temperature: 0.7, maxTokens: 16384 }; // keep in sync with the API default (T-48)
 const MAX_OUTPUT_TOKENS_LIMIT = 262_144;
 const MAX_OUTPUT_TOKENS_MIN = 256;
 

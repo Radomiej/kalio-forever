@@ -304,7 +304,7 @@ export const raappPendingApprovals = sqliteTable('raapp_pending_approvals', {
 
 export const hitlRequests = sqliteTable('hitl_requests', {
   id: text('id').primaryKey(),
-  kind: text('kind', { enum: ['tool_confirmation', 'raapp_native', 'tool_budget'] }).notNull(),
+  kind: text('kind', { enum: ['tool_confirmation', 'raapp_native', 'tool_budget', 'route_decision'] }).notNull(),
   status: text('status', { enum: ['pending', 'approved', 'denied', 'cancelled', 'expired'] }).notNull().default('pending'),
   sessionId: text('session_id').notNull(),
   turnId: text('turn_id'),

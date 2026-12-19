@@ -201,4 +201,12 @@ describe('RelayClient device protocol',()=>{
   next.receive(snapshot('one',1));
   expect(seen).toEqual(['snapshot']);
  });
+ it('sends optionId with a route decision only when one is picked', () => {
+  const { relay, socket } = connectedClient();
+  const approval: Approval = { id: 'approval', sessionId: 'A', toolName: 'route_decision', args: {}, revision: '1', argsSha256: 'hash' };
+  relay.decide(approval, 'approve', 'node-2');
+  expect(JSON.parse(socket.sent.at(-1)!)).toMatchObject({ type: 'approval.decide', approvalId: 'approval', decision: 'approve', optionId: 'node-2' });
+  relay.decide(approval, 'deny');
+  expect(JSON.parse(socket.sent.at(-1)!)).not.toHaveProperty('optionId');
+ });
 });

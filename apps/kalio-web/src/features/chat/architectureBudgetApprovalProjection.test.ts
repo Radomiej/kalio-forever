@@ -3,6 +3,7 @@ import type { ArchitectureExecutionEvent } from '@kalio/types';
 import {
   budgetApprovalFromArchitectureEvent,
   budgetApprovalsBySessionFromArchitectureEvents,
+  budgetApprovalsFromArchitectureEvents,
 } from './architectureBudgetApprovalProjection';
 
 describe('architectureBudgetApprovalProjection', () => {
@@ -76,5 +77,24 @@ describe('architectureBudgetApprovalProjection', () => {
     ];
 
     expect([...budgetApprovalsBySessionFromArchitectureEvents(events).keys()]).toEqual(['child-a', 'child-b']);
+  });
+
+  it('does not resurrect budget gates that were granted, denied or timed out (T-43b)', () => {
+    const required = (id: string, requestId: string, sequence: number): ArchitectureExecutionEvent => ({
+      id, runId: 'run-1', sequence, type: 'human_gate', message: '', createdAt: sequence,
+      data: { event: 'agent:budget_required', sessionId: 'judge', requestId, usedIterations: 30, currentLimit: 30 },
+    });
+    const events: ArchitectureExecutionEvent[] = [
+      required('event-1', 'budget-settled', 1),
+      {
+        id: 'event-2', runId: 'run-1', sequence: 2, type: 'tool_call', message: '', createdAt: 2,
+        data: { event: 'agent:budget_invalidated', sessionId: 'judge', requestId: 'budget-settled', status: 'cancelled' },
+      },
+      required('event-3', 'budget-open', 3),
+    ];
+
+    expect(budgetApprovalsFromArchitectureEvents(events, 'judge').map((item) => item.requestId)).toEqual(['budget-open']);
+    expect(budgetApprovalsBySessionFromArchitectureEvents(events).get('judge')?.map((item) => item.requestId))
+      .toEqual(['budget-open']);
   });
 });

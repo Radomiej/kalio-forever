@@ -13,6 +13,8 @@ import { SessionProfileAdmissionService } from './session-profile-admission.serv
 import { SessionRuntimeStopService } from './session-runtime-stop.service';
 import { SessionsService } from './sessions.service';
 import { SessionsController } from './sessions.controller';
+import { StaleApprovalReconciler } from './stale-approval-reconciler';
+import type { RuntimeAuditLogger } from './runtime-audit-logger.service';
 
 function deferred() {
   let resolve!: () => void;
@@ -98,6 +100,22 @@ describe('retained tree Stop lease (actual SQLite topology and cancellation)', (
     release.resolve();
     await Promise.all([stopping, waiting, joined]);
     expect(execute).toHaveBeenCalledTimes(1);
+  });
+
+  it('T-27 E9: deletes a session whose pending approval belongs to a superseded turn', async () => {
+    const f = fixture(); const hitl = (f.chat as unknown as { hitlRequests: HitlRequestService }).hitlRequests;
+    Object.assign(f.chat, { staleApprovals: new StaleApprovalReconciler(hitl, f.journal,
+      { log: async () => 'audit' } as unknown as RuntimeAuditLogger) });
+    const old = await f.journal.startRun({ sessionId: 'root', turnId: 'old' });
+    await f.journal.checkpoint(old.id, { status: 'waiting_for_human' });
+    await hitl.create({ id: 'stale', kind: 'tool_confirmation', sessionId: 'root', runId: old.id, turnId: 'old', toolCallId: 'call',
+      payload: { toolName: 'image_generate', args: {} }, continuation: { version: 1, kind: 'approved_tool_then_resume_turn',
+        executionState: 'pending', sessionId: 'root', runId: old.id, turnId: 'old', promptMessageId: 'prompt' } });
+    await f.journal.complete((await f.journal.startRun({ sessionId: 'root', turnId: 'new' })).id);
+    const controller = new SessionsController(f.sessions, f.journal, undefined as never, undefined as never, f.coordinator);
+    await controller.delete('root');
+    expect(f.client.prepare("SELECT id FROM sessions WHERE id IN ('root','child')").all()).toEqual([]);
+    expect(await hitl.getById('stale')).toMatchObject({ status: 'expired', outcome: { reason: 'stale', staleCode: 'turn_superseded' } });
   });
 
   it('holds every fence and topology claim through the controller reverse-delete action', async () => {

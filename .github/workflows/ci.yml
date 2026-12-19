@@ -2,11 +2,15 @@ name: CI
 
 # Fast pipeline: typecheck + unit tests for backend and frontend, no coverage, sharded.
 # Each test step is capped at 2 minutes. The exhaustive suite (coverage gates, audit,
-# Playwright, Linux runtime) is a manual run: .github/workflows/full-tests.yml.
+# Playwright, Linux runtime, Windows/macOS contracts, the two real-Chromium web tests)
+# is .github/workflows/full-tests.yml: `full-tests` PR label, every push to main, or manual.
+#
+# Runs on pull requests only: a push to a PR branch used to start this pipeline twice
+# (push + pull_request). `main` gets the full suite after each merge instead.
 
 on:
-  push:
   pull_request:
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -20,7 +24,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # Windows and macOS run in full-tests.yml (after merge / on the `full-tests` label).
+        os: [ubuntu-latest]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -103,16 +108,18 @@ jobs:
       - name: Build workspace packages
         run: pnpm --filter @kalio/types --filter @kalio/sdk build
 
-      - name: Install Chromium for browser storage tests
-        run: pnpm --filter kalio-web exec playwright install --with-deps chromium
-
       - name: Frontend typecheck
         if: matrix.shard == 1
         run: pnpm --filter kalio-web typecheck
 
+      # The two tests that launch a real Chromium run in full-tests.yml; skipping them here
+      # saves the Chromium download and system packages on both shards.
       - name: Frontend unit tests (shard ${{ matrix.shard }}/2)
         timeout-minutes: 2
-        run: pnpm --filter kalio-web exec vitest run --shard=${{ matrix.shard }}/2
+        run: >-
+          pnpm --filter kalio-web exec vitest run --shard=${{ matrix.shard }}/2
+          --exclude src/features/voice/voiceDraftStore.test.ts
+          --exclude src/features/chat/ChatInput.layout.spec.tsx
 
   quality-gate:
     runs-on: ubuntu-24.04

@@ -11,10 +11,10 @@ import type { AgentTurnItem } from '../../store/sessionStore';
 import type { ArchitectRunResult } from '../architect/architect.types';
 import { sanitizeRouterOutput } from './architectureRouterOutput';
 import { streamFromEventData } from './architectureStreamSummary';
-import { parseSubagentToolResult } from './architectureSubagentToolResult';
-import { architectureTraceActivitySummary, compactArchitectureTraceContent } from './architectureTraceContent';
+import { compactArchitectureTraceContent } from './architectureTraceContent';
 
 export { architectureTraceActivitySummary, compactArchitectureTraceContent } from './architectureTraceContent';
+export { findArchitectureRunInMessages, hasDurableArchitectureRunStatus } from './architectureRunInference';
 
 type TraceSpeaker = ArchitectureChatRunSummary['trace'][number]['speaker'];
 type ArchitectureRunChatMessage = ArchitectRunResult['chat']['messages'][number] & { speaker: TraceSpeaker };
@@ -118,90 +118,6 @@ export function buildArchitectureRunMetadata(result: ArchitectRunResult): Archit
     graphChildAgents: graphChildAgents.map((agent) => ({ ...agent })),
   };
   return metadata;
-}
-
-export function findArchitectureRunInMessages(messages: ChatMessage[]): ArchitectureChatRunSummary | null {
-  const persisted = [...messages].reverse().find((message) => message.architectureRun)?.architectureRun;
-  if (persisted) {
-    return persisted;
-  }
-
-  const toolCalls = messages
-    .filter((message) => message.role === 'assistant' && message.toolCalls)
-    .flatMap((message) => message.toolCalls ?? [])
-    .filter((toolCall) => toolCall.name === 'run_subagent' && typeof toolCall.args['architectureRunId'] === 'string');
-  if (toolCalls.length === 0) {
-    return null;
-  }
-
-  const runId = toolCalls[0].args['architectureRunId'] as string;
-  const schemaLabel = typeof toolCalls[0].args['schemaName'] === 'string'
-    ? toolCalls[0].args['schemaName']
-    : typeof toolCalls[0].args['schemaId'] === 'string'
-      ? toolCalls[0].args['schemaId']
-      : 'architecture-run';
-  const resultByCallId = new Map<string, SubagentToolResult>();
-  messages
-    .filter((message) => message.role === 'tool_result' && message.toolCallId)
-    .forEach((message) => {
-      const result = parseSubagentToolResult(message.content);
-      if (result && message.toolCallId) {
-        resultByCallId.set(message.toolCallId, result);
-      }
-    });
-
-  const participantTrace = toolCalls.map((toolCall): ArchitectureChatRunSummary['trace'][number] => {
-    const result = resultByCallId.get(toolCall.id);
-    const nodeId = typeof toolCall.args['nodeId'] === 'string' ? toolCall.args['nodeId'] : undefined;
-    return {
-      speaker: 'participant',
-      content: result?.result ?? '',
-      actionSummary: architectureTraceActivitySummary('participant'),
-      action: 'participant_completed',
-      detail: nodeId ? `Ready for ${nodeId}.` : 'Output recorded.',
-      eventId: typeof result?.taskId === 'string' ? result.taskId : toolCall.id,
-      nodeId,
-      nextNodeId: 'router',
-      stream: result
-        ? {
-            streamGroupId: runId,
-            branchSessionId: result.childSessionId,
-            status: 'completed',
-            chunkCount: 0,
-            text: result.result,
-          }
-        : undefined,
-    };
-  });
-
-  return {
-    runId,
-    schemaId: schemaLabel,
-    status: 'running',
-    hostProjectionKind: 'workflow-envelope',
-    trace: participantTrace.sort(compareTraceByArchitectureEvent),
-    routeHops: [],
-  };
-}
-
-function compareTraceByArchitectureEvent(
-  left: ArchitectureChatRunSummary['trace'][number],
-  right: ArchitectureChatRunSummary['trace'][number],
-): number {
-  const leftSequence = architectureEventSequence(left.eventId);
-  const rightSequence = architectureEventSequence(right.eventId);
-  if (leftSequence !== rightSequence) {
-    return leftSequence - rightSequence;
-  }
-  return 0;
-}
-
-function architectureEventSequence(eventId: string | undefined): number {
-  if (!eventId) {
-    return Number.MAX_SAFE_INTEGER;
-  }
-  const match = /:event:(\d+)(?!.*:event:\d+)/.exec(eventId);
-  return match ? Number.parseInt(match[1], 10) : Number.MAX_SAFE_INTEGER;
 }
 
 function buildStreamByEventId(result: ArchitectRunResult): Map<string, ArchitectureBranchStreamSummary> {

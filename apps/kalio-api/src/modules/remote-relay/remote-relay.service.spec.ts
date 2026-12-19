@@ -297,4 +297,23 @@ describe('RemoteRelayService protocol lifecycle', () => {
     expect(() => sockets[1]!.emit('error')).not.toThrow();
     service.onModuleDestroy();
   });
+
+  it('forwards a valid route_decision optionId and rejects malformed ones without deciding', async () => {
+    const { service, chat } = createService();
+    const { state, socket } = watchConnection(service);
+    chat.decide.mockResolvedValue({ status: 'settled' });
+    const base = { approvalId: 'a1', revision: 'r1', argsSha256: 'h', decision: 'approve', deviceId: 'device' };
+    const decide = (requestId: string, extra: Record<string, unknown>) => state.receive(JSON.stringify({
+      v: 1, type: 'approval.decide', instanceId: 'instance-1', requestId, payload: { ...base, ...extra },
+    }));
+    await decide('plain', {});
+    expect(chat.decide).toHaveBeenLastCalledWith(base);
+    await decide('picked', { optionId: 'node-2' });
+    expect(chat.decide).toHaveBeenLastCalledWith({ ...base, optionId: 'node-2' });
+    for (const optionId of ['', 'x'.repeat(129), 'bad id', 7, null]) await decide('bad', { optionId });
+    expect(chat.decide).toHaveBeenCalledTimes(2);
+    const results = socket.sent.map((frame) => JSON.parse(frame) as { type: string; requestId?: string; payload?: { status?: string } })
+      .filter((frame) => frame.type === 'approval.result');
+    expect(results.filter((frame) => frame.requestId === 'bad').map((frame) => frame.payload?.status)).toEqual(Array(5).fill('rejected'));
+  });
 });

@@ -465,6 +465,7 @@ export function LLMPanel({ mode = 'full' }: { mode?: 'full' | 'providers' | 'run
           } : null}
           providerSyncing={syncing !== null}
           contextWindow={contextWindow}
+          settingsLoading={loading}
           maxToolAttempts={maxToolAttempts}
           maxToolAttemptsSaveStatus={maxToolAttemptsSaveStatus}
           toolTimeouts={toolTimeouts}

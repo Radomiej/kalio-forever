@@ -807,3 +807,12 @@ describe('agentStore input validation gaps (REGRESSION)', () => {
     unsubscribe();
   });
 });
+
+describe('T-27 stale approvals leave with the next snapshot', () => {
+  it('a snapshot without the stale request clears the session pending entry used by Graph/Talk/Home', () => {
+    useAgentStore.getState().setPendingConfirmation('session-A', makeReq('session-A', 'stale-call'));
+    expect(useAgentStore.getState().pendingConfirmations['session-A']).toHaveLength(1);
+    useAgentStore.getState().setRuntimeActivitySnapshot(makeRuntimeActivitySnapshot({ active: false, queueLength: 0 }));
+    expect(useAgentStore.getState().pendingConfirmations['session-A']).toBeUndefined();
+  });
+});

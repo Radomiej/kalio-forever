@@ -1,8 +1,16 @@
+import { isValidElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { Approval, SessionSnapshot } from '../protocol';
 import { ApprovalCard, GraphPanel } from './RunDetails';
 import { SessionPanel } from './SessionPanel';
+
+type ButtonProps = { onClick?: () => void; children?: ReactNode };
+function buttons(node: ReactNode): ButtonProps[] {
+  if (Array.isArray(node)) return node.flatMap(buttons);
+  if (!isValidElement<ButtonProps>(node)) return [];
+  return [...(node.type === 'button' ? [node.props] : []), ...buttons(node.props.children)];
+}
 
 describe('Remote run details', () => {
   it.each(['Nie udało się wczytać sesji: projection_failed', 'Instancja niedostępna.'])(
@@ -89,5 +97,22 @@ describe('Remote run details', () => {
     expect(html).toContain('Wywołanie narzędzia');
     expect(html).toContain('<dt>Ścieżka</dt><dd>src/qa.ts</dd>');
     expect(html).toContain('first line\n&lt;script&gt;second line&lt;/script&gt;');
+  });
+
+  it('renders a route decision as the question plus one approve button per option', () => {
+    const approval: Approval = {
+      id: 'approval', sessionId: 'session', toolName: 'route_decision', args: {}, revision: '1', argsSha256: 'digest',
+      kind: 'route_decision', question: 'Which branch next?', options: [{ id: 'build', label: 'Build' }, { id: '__finalize', label: 'Finish' }],
+    };
+    const onDecide = vi.fn();
+    const html = renderToStaticMarkup(<ApprovalCard approval={approval} disabled={false} onDecide={onDecide}/>);
+    expect(html).toContain('Decyzja routera');
+    expect(html).toContain('Which branch next?');
+    expect(html).not.toContain('Zatwierdź');
+    expect(html).not.toContain('Odrzuć');
+    const actions = buttons(ApprovalCard({ approval, disabled: false, onDecide }));
+    expect(actions.map(button => button.children)).toEqual(['Build', 'Finish']);
+    actions[1]!.onClick?.();
+    expect(onDecide).toHaveBeenCalledWith('approve', '__finalize');
   });
 });

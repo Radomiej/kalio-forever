@@ -11,6 +11,10 @@ import { ArchitectureRegistryModule } from './architecture-registry.module';
 import { ARCHITECTURE_ROLE_EXECUTOR, ArchitectureRoleExecutorService } from './architecture-role-executor';
 import { ArchitectureRunsController } from './architecture-runs.controller';
 import { ArchitectureRuntimeService } from './architecture-runtime.service';
+import { ArchitectureRouteDecisionRecorder } from './architecture-route-decision-recorder.service';
+import { ArchitectureRouteDecisionService } from './architecture-route-decision.service';
+import { ArchitectureRouteDecisionsController } from './architecture-route-decisions.controller';
+import { HitlModule } from '../hitl/hitl.module';
 import { ArchitectureRunPreparationService } from './architecture-run-preparation.service';
 import { ArchitectureRuntimeAuditWriterService } from './architecture-runtime-audit.service';
 import { ArchitectureRuntimeAuditRecoveryService } from './architecture-runtime-audit-recovery.service';
@@ -42,8 +46,8 @@ import { VFSService } from '../vfs/vfs.service';
 import { CHAT_DURABLE_EVIDENCE_READER, type ChatDurableEvidenceReaderPort } from '@kalio/types';
 
 @Module({
-  imports: [ArchitectureRegistryModule, ChatModule, VFSModule, CLIAgentModule, ToolModule, AgentRuntimeModule],
-  controllers: [ArchitectureRegistryController, ArchitectureRunsController],
+  imports: [ArchitectureRegistryModule, ChatModule, VFSModule, CLIAgentModule, ToolModule, AgentRuntimeModule, HitlModule],
+  controllers: [ArchitectureRegistryController, ArchitectureRunsController, ArchitectureRouteDecisionsController],
   providers: [
     JevDecisionsClient,
     ArchitectureAutoRoutingService,
@@ -110,6 +114,8 @@ import { CHAT_DURABLE_EVIDENCE_READER, type ChatDurableEvidenceReaderPort } from
     ArchitectureRuntimeChatProjectionService,
     ArchitectureRuntimeGraphProjectionService,
     ArchitectureRuntimeService,
+    ArchitectureRouteDecisionRecorder,
+    ArchitectureRouteDecisionService,
     RemoteLaunchWorkflowAdapter,
     { provide: REMOTE_LAUNCH_WORKFLOW_PORT, useExisting: RemoteLaunchWorkflowAdapter },
     { provide: ARCHITECTURE_REMOTE_GRAPH_PORT, inject: [ArchitectureRuntimeService],

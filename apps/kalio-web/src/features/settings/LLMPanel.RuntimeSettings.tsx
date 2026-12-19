@@ -15,6 +15,7 @@ export function LLMRuntimeSettingsSection({
   envFallback,
   providerSyncing,
   contextWindow,
+  settingsLoading = false,
   maxToolAttempts,
   maxToolAttemptsSaveStatus,
   toolTimeouts,
@@ -35,6 +36,8 @@ export function LLMRuntimeSettingsSection({
   envFallback: { provider: string; label: string; model?: string } | null;
   providerSyncing: boolean;
   contextWindow: number;
+  /** True until the saved settings load; a late load would overwrite an early edit. */
+  settingsLoading?: boolean;
   maxToolAttempts: number;
   maxToolAttemptsSaveStatus: 'idle' | 'saving' | 'saved' | 'error';
   toolTimeouts: ToolTimeoutSettings;
@@ -89,6 +92,7 @@ export function LLMRuntimeSettingsSection({
           onTouchEnd={(event) => void onContextWindowCommit(parseInt((event.target as HTMLInputElement).value, 10))}
           onBlur={(event) => void onContextWindowCommit(parseInt((event.target as HTMLInputElement).value, 10))}
           testId="context-window-slider"
+          disabled={settingsLoading}
         />
       </div>
 

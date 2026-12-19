@@ -55,7 +55,10 @@ describe('AnthropicProvider', () => {
     expect(url).toBe('https://api.anthropic.com/v1/messages');
     expect(init.headers).toMatchObject({ 'x-api-key': 'sk-ant-test', 'anthropic-version': '2023-06-01' });
     const body = JSON.parse(String(init.body)) as Record<string, unknown>;
-    expect(body).toMatchObject({ model: 'claude-haiku-5-5', max_tokens: 32, stream: true, system: 'sys' });
+    expect(body).toMatchObject({ model: 'claude-haiku-5-5', max_tokens: 32, stream: true });
+    // T-65: explicit breakpoint after the static prefix (tools + system) and automatic caching for the growing tail.
+    expect(body['system']).toEqual([{ type: 'text', text: 'sys', cache_control: { type: 'ephemeral' } }]);
+    expect(body['cache_control']).toEqual({ type: 'ephemeral' });
     expect(body['messages']).toEqual([{ role: 'user', content: [{ type: 'text', text: 'hello' }] }]);
     expect(body).not.toHaveProperty('tools');
     expect(body).not.toHaveProperty('thinking');
@@ -77,7 +80,7 @@ describe('AnthropicProvider', () => {
     expect(calls).toEqual([]);
     expect(chunks.filter((c) => c.thinking).map((c) => c.delta)).toEqual(['hmm']);
     expect(chunks.filter((c) => !c.thinking && c.delta).map((c) => c.delta)).toEqual(['Hello']);
-    expect(chunks.find((c) => c.usage)?.usage).toEqual({ promptTokens: 15, completionTokens: 9, totalTokens: 24 });
+    expect(chunks.find((c) => c.usage)?.usage).toEqual({ promptTokens: 15, completionTokens: 9, totalTokens: 24, cachedPromptTokens: 5 });
     expect(chunks[chunks.length - 1]).toMatchObject({ done: true });
   });
 

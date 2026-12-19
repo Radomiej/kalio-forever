@@ -59,4 +59,17 @@ describe('user-only durable run outcome projection', () => {
     const turn = { id: 'later-turn', sessionId: 'session', promptMessageId: later.id, items: [], done: true };
     expect(applyHistoryRunOutcomes([turn], [run], [prompt, later]).map(item => item.id)).toEqual(['turn', 'later-turn']);
   });
+  it('restores a done turn for a completed agent-flow branch whose durable outcome has no assistant message', () => {
+    const branchRun = { ...run, status: 'completed' as const, phase: 'completed' as const, runtimeKind: 'agent-flow-branch' as const,
+      errorCode: undefined, errorMessage: undefined, outcome: { finalText: 'The stool passed review.' } };
+    expect(applyHistoryRunOutcomes([], [branchRun], [prompt])).toEqual([
+      { id: 'turn', sessionId: 'session', promptMessageId: 'prompt', items: [], done: true },
+    ]);
+  });
+  it('does not fabricate a done turn for completed branch runs without an outcome or for chat runs', () => {
+    const completed = { ...run, status: 'completed' as const, errorCode: undefined, errorMessage: undefined };
+    expect(applyHistoryRunOutcomes([], [{ ...completed, runtimeKind: 'agent-flow-branch' }], [prompt])).toEqual([]);
+    expect(applyHistoryRunOutcomes([], [{ ...completed, outcome: { finalText: 'Hi' } }], [prompt])).toEqual([]);
+    expect(applyHistoryRunOutcomes([], [{ ...completed, runtimeKind: 'chat', outcome: { finalText: 'Hi' } }], [prompt])).toEqual([]);
+  });
 });

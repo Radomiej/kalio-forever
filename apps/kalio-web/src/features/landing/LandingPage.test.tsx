@@ -133,6 +133,10 @@ vi.mock('../../services/eventBus', () => ({
   },
 }));
 
+vi.mock('./useRouteDecisions', () => ({
+  useRouteDecisions: () => ({ decisions: [], submittingId: null, notice: null, answer: vi.fn() }),
+}));
+
 vi.mock('../../services/apiClient', () => ({
   getRAApps,
   getRAAppGroups,

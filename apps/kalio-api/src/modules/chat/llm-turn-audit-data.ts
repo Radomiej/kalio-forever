@@ -1,5 +1,6 @@
 import type { LLMContent } from '@kalio/types';
-import { estimateContentTokens, type LLMAgentLoopRequest } from './llm-turn-runtime.types';
+import { estimateContentTokens, type LLMAgentLoopRequest, type LLMUsage } from './llm-turn-runtime.types';
+import type { UsageChunk } from './interfaces/llm-chunk.types';
 
 export function buildAuditRequestData(request: LLMAgentLoopRequest, auditDomain: 'chat' | 'subagent', iteration: number,
   history: Array<{ content: LLMContent }>): Record<string, unknown> {
@@ -21,4 +22,14 @@ export function buildAuditResponseData(request: LLMAgentLoopRequest, auditDomain
     parentSessionId: request.agentRun.parentSessionId, parentToolCallId: request.agentRun.parentToolCallId, ...common,
   };
   return common;
+}
+
+/** Audit usage from a provider usage chunk; optional counters appear only when the provider reported them. */
+export function usageFromChunk(chunk: UsageChunk): LLMUsage {
+  return {
+    promptTokens: chunk.promptTokens,
+    completionTokens: chunk.completionTokens,
+    ...(chunk.totalTokens !== undefined ? { totalTokens: chunk.totalTokens } : {}),
+    ...(chunk.cachedPromptTokens !== undefined ? { cachedPromptTokens: chunk.cachedPromptTokens } : {}),
+  };
 }

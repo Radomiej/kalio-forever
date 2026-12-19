@@ -24,6 +24,25 @@ function harness() {
 }
 
 describe('RemoteSupervisionChatAdapter', () => {
+  it('T-74: projects a route decision with its options and answers it with approve + optionId', async () => {
+    const { row, hitl, dispatch, sessions, native, pipeline, gateway } = harness();
+    row.kind = 'route_decision';
+    row.payload = { question: 'Ship or research?', routerLabel: 'Router', options: [{ id: 'artifact', label: 'Artifact' }, { id: 7 }] };
+    const registry = { answer: vi.fn().mockResolvedValue('resumed') };
+    const adapter = new RemoteSupervisionChatAdapter(sessions as never, { isActive: vi.fn() } as never, hitl as never, dispatch as never,
+      native as never, pipeline as never, gateway as never, registry as never);
+    const approval = (await adapter.snapshot()).approvals[0]!;
+    expect(approval).toMatchObject({ kind: 'route_decision', decisionAvailable: true, question: 'Ship or research?',
+      toolName: 'Router', options: [{ id: 'artifact', label: 'Artifact' }] });
+    const input = { approvalId: approval.id, revision: approval.revision, argsSha256: approval.argsSha256, deviceId: 'device-1' };
+    await expect(adapter.decide({ ...input, decision: 'deny' })).resolves.toEqual({ status: 'rejected' });
+    await expect(adapter.decide({ ...input, decision: 'approve' })).resolves.toEqual({ status: 'rejected' });
+    await expect(adapter.decide({ ...input, decision: 'approve', optionId: 'artifact' })).resolves.toEqual({ status: 'settled' });
+    expect(registry.answer).toHaveBeenCalledWith({ id: 'approval-1', revision: 2, optionId: 'artifact', source: 'Remote device device-1' });
+    registry.answer.mockResolvedValueOnce('stale');
+    await expect(adapter.decide({ ...input, decision: 'approve', optionId: 'artifact' })).resolves.toEqual({ status: 'stale' });
+    expect(dispatch.resolveConfirmation).not.toHaveBeenCalled();
+  });
   it('projects a pending approval with availability and SHA-256 revision/digest', async () => {
     const { adapter, hitl } = harness();
     const result = await adapter.snapshot();
