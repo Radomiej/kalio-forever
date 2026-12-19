@@ -44,11 +44,10 @@ function service(window: number) {
 const ctx = (rows: ChatMessage[], prepared: ContextManagedLLMMessage[]): ToolImageContext => ({
   rawMessages: rows, prepared, turnId: 't1', vfsSessionId: 'vfs', sessionId: 's', provider: 'openai', model: 'gpt-6.1-terra', toolMetas: [],
 });
-const texts = (plan: { extra: ContextManagedLLMMessage[] }) => {
-  const content = plan.extra[0]?.content;
-  return typeof content === 'string' ? [content] : (content ?? []).map((part) => (part.type === 'text' ? part.text : 'IMAGE'));
-};
-const shown = (plan: { extra: ContextManagedLLMMessage[] }) => texts(plan).filter((t) => t.startsWith('Image ')).map((t) => t.match(/"([^"]+)"$|"([^"]+)" \(/)?.slice(1).find(Boolean));
+// T-77: one message per anchored image block plus an optional trailing note; read them all in order.
+const texts = (plan: { extra: ContextManagedLLMMessage[] }) => plan.extra.flatMap(({ content }) => (
+  typeof content === 'string' ? [content] : content.map((part) => (part.type === 'text' ? part.text : 'IMAGE'))));
+const shown = (plan: { extra: ContextManagedLLMMessage[] }) => texts(plan).filter((t) => t.startsWith('Image:')).map((t) => t.match(/"([^"]+)"$|"([^"]+)" \(/)?.slice(1).find(Boolean));
 
 describe('T-42 image context budget', () => {
   it('attaches reference and render together at every iteration of the alternation, instead of dropping the older one', async () => {
@@ -124,7 +123,7 @@ describe('T-42 image context budget', () => {
     const rows = views([RENDER]);
     const prepared = preparedFor(rows);
     const plan = await service(200_000).prepare(ctx(rows, prepared));
-    expect(texts(plan)).toEqual([expect.any(String), `Image 1: image_view (call "c0"): "${RENDER}"`, 'IMAGE']);
+    expect(texts(plan)).toEqual([expect.any(String), `Image: image_view (call "c0"): "${RENDER}"`, 'IMAGE']);
     expect((plan.extra[0]?.content as Array<{ image_url?: { url: string } }>)[2]?.image_url?.url).toBe(png1024);
     expect(plan.history).toBeUndefined();
   });

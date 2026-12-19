@@ -11,7 +11,12 @@ import { downscaleImagePart, IMAGE_TOKEN_RESERVE, measureImagePart, MIN_IMAGE_TO
 /** Model and judge record: docs/spec/tool-image-vision.md (T-11b). */
 const NATIVE_IMAGE_TOOLS = new Set(['image_generate', 'image_edit', 'image_view']);
 const IMAGE_MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' };
-export const MAX_TOOL_IMAGES = 2;
+/**
+ * T-77 (D-78): history is append-only within a turn, so each image stays after the result that returned it and is
+ * never moved or removed while the turn lasts; the cap only bounds a turn that views many images.
+ */
+export const MAX_TOOL_IMAGES = 8;
+const LIMIT_REASON = `limit of ${MAX_TOOL_IMAGES} images`;
 const REJECTION_TTL_MS = 60 * 60 * 1000;
 const NON_IMAGE_CODES = new Set(['LLM_AUTH', 'LLM_QUOTA', 'LLM_RATE_LIMIT', 'LLM_PROVIDER_DOWN', 'LLM_TIMEOUT']);
 const IMAGE_REJECTION = /\b(vision|multimodal|image_url|input_image|image input|images? (?:are|is) not supported|does not support images?)\b/i;
@@ -96,6 +101,8 @@ export interface ToolImageContext extends ToolImageSelectionInput {
 
 export interface ToolImagePlan {
   extra: ContextManagedLLMMessage[];
+  /** Insertion index in the history for each `extra` message (T-77 anchoring); absent: all go at `insertAt`. */
+  positions?: number[];
   /** Index in the prepared history to insert `extra` at: before trailing real user messages (judge note 4). */
   insertAt?: number;
   /** The prepared history recompacted to make room for the images (T-42); used for this request only. */
@@ -150,21 +157,27 @@ export class ToolImageInputService {
             : ' Call image_view again if you need it.'}`);
     if (attached.length === 0) return { extra: [{ role: 'user', syntheticToolImages: true, content: [LABEL, ...lines].join('\n') }], ...plan };
     this.logger.log(`Attached ${attached.length} tool image(s) to the model request ${where}: ${JSON.stringify(attached.map(({ ref }) => ref.path))}`);
-    const label = [
-      `${LABEL} Pixels of images returned by tools in this turn are attached below. Tool results for these calls show the marker "[inline binary omitted; path=…]"; the images below are those files. Use them to continue the task.`,
-      ...lines,
-    ].join('\n');
-    // T-77: anchor after the newest image's tool results, so later requests keep this one as a cacheable prefix.
+    // T-77: one message per tool-result block, right after it; later requests only append, so the prompt cache keeps matching.
     const base = room ?? ctx.prepared;
-    const anchored = Math.min(anchorAfter(base, attached.map(({ ref }) => ref.callId)) ?? plan.insertAt, plan.insertAt);
+    const groups = new Map<number, typeof attached>();
+    for (const image of attached) {
+      const at = Math.min(anchorAfter(base, [image.ref.callId]) ?? plan.insertAt, plan.insertAt);
+      groups.set(at, [...(groups.get(at) ?? []), image]);
+    }
+    const anchored = [...groups.entries()].sort(([a], [b]) => a - b);
+    const extra: ContextManagedLLMMessage[] = anchored.map(([, images]) => ({ role: 'user', syntheticToolImages: true, content: [
+      { type: 'text', text: `${LABEL} Pixels of images returned by the tool call above are attached below. Its tool result shows the marker "[inline binary omitted; path=…]"; the image below is that file. Use it to continue the task.` },
+      ...images.flatMap(({ ref, part, downscaled, size }) => [
+        { type: 'text' as const, text: `Image: ${ref.toolName} (call ${JSON.stringify(ref.callId)}): ${JSON.stringify(ref.path)}${
+          downscaled && size ? ` (downscaled to ${size.width}x${size.height} to fit the context)` : ''}` }, part]),
+    ] }));
+    const positions = anchored.map(([at]) => at);
+    if (lines.length > 0) {
+      extra.push({ role: 'user', syntheticToolImages: true, content: [LABEL, ...lines].join('\n') });
+      positions.push(plan.insertAt);
+    }
     return {
-      insertAt: anchored,
-      extra: [{ role: 'user', syntheticToolImages: true, content: [
-        { type: 'text', text: label },
-        ...attached.flatMap(({ ref, part, downscaled, size }, index) => [
-          { type: 'text' as const, text: `Image ${index + 1}: ${ref.toolName} (call ${JSON.stringify(ref.callId)}): ${JSON.stringify(ref.path)}${
-            downscaled && size ? ` (downscaled to ${size.width}x${size.height} to fit the context)` : ''}` }, part]),
-      ] }],
+      extra, positions, insertAt: plan.insertAt,
       ...(room ? { history: room } : {}),
       fallback: { note: this.noteMessage(attached.map(({ ref }) => ref.path)), key, paths: attached.map(({ ref }) => ref.path) },
     };
@@ -207,7 +220,7 @@ export class ToolImageInputService {
   ): Promise<void> {
     const base = plan.history ?? history;
     try {
-      await stream(place(base, plan.extra, plan.insertAt));
+      await stream(place(base, plan.extra, plan.insertAt, plan.positions));
       return;
     } catch (error) {
       if (!plan.fallback || !retry.allowed() || !isImageInputRejection(error)) throw error;
@@ -248,13 +261,13 @@ export class ToolImageInputService {
   /** Newest first over every candidate, so a missing file falls back to the next older image (L5). Result is oldest first. */
   private async hydrateNewestFirst(vfsSessionId: string, refs: ToolImageRef[]): Promise<{
     attached: Array<{ ref: ToolImageRef; part: LLMImagePart }>;
-    notShown: Array<{ ref: ToolImageRef; reason: 'limit of 2 images' | 'file unavailable' }>;
+    notShown: Array<{ ref: ToolImageRef; reason: typeof LIMIT_REASON | 'file unavailable' }>;
   }> {
     const attached: Array<{ ref: ToolImageRef; part: LLMImagePart }> = [];
-    const notShown: Array<{ ref: ToolImageRef; reason: 'limit of 2 images' | 'file unavailable' }> = [];
+    const notShown: Array<{ ref: ToolImageRef; reason: typeof LIMIT_REASON | 'file unavailable' }> = [];
     for (const ref of [...refs].reverse()) {
       if (attached.length >= MAX_TOOL_IMAGES) {
-        notShown.push({ ref, reason: 'limit of 2 images' });
+        notShown.push({ ref, reason: LIMIT_REASON });
         continue;
       }
       try {
@@ -287,8 +300,14 @@ function anchorAfter(history: readonly ContextManagedLLMMessage[], callIds: stri
   return end;
 }
 
-function place(history: ContextManagedLLMMessage[], extra: ContextManagedLLMMessage[], at = history.length): ContextManagedLLMMessage[] {
-  return [...history.slice(0, at), ...extra, ...history.slice(at)];
+function place(history: ContextManagedLLMMessage[], extra: ContextManagedLLMMessage[], at = history.length, positions?: number[]): ContextManagedLLMMessage[] {
+  if (!positions) return [...history.slice(0, at), ...extra, ...history.slice(at)];
+  const out: ContextManagedLLMMessage[] = [];
+  for (let index = 0; index <= history.length; index++) {
+    extra.forEach((message, k) => { if (Math.min(positions[k] ?? at, history.length) === index) out.push(message); });
+    if (index < history.length) out.push(history[index] as ContextManagedLLMMessage);
+  }
+  return out;
 }
 
 type SizedToolImage = SizedImagePart & { ref: ToolImageRef };

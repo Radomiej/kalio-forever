@@ -192,18 +192,20 @@ describe('ToolImageInputService', () => {
     expect(content.map((p) => p.type)).toEqual(['text', 'text', 'image_url']);
     expect(content[0]?.text).toContain('[Kalio tool output, not a user message]');
     expect(content[0]?.text).toContain('[inline binary omitted; path=');
-    expect(content[1]?.text).toBe('Image 1: image_view (call "a"): "images/m.png"');
+    expect(content[1]?.text).toBe('Image: image_view (call "a"): "images/m.png"');
   });
 
-  it('attaches the newest two of three images and says which one is not shown and why (W3, L2)', async () => {
-    const three = run(['1', '2', '3'].map((id) => ({ id, name: 'image_view', content: image(`images/${id}.png`) })));
+  it('attaches the newest eight of nine images and says which one is not shown and why (W3, L2, T-77 cap)', async () => {
+    const ids = ['1', '2', '3', '4', '5', '6', '7', '8', '9'];
+    const nine = run(ids.map((id) => ({ id, name: 'image_view', content: image(`images/${id}.png`) })));
     const { svc, hydrator } = service();
-    const plan = await svc.prepare(ctx({ rawMessages: three, prepared: preparedFor(three) }));
-    expect(hydrator.hydrate.mock.calls.map((call: unknown[]) => (call[1] as Array<{ path: string }>)[0]?.path)).toEqual(['images/3.png', 'images/2.png']);
+    const plan = await svc.prepare(ctx({ rawMessages: nine, prepared: preparedFor(nine) }));
+    expect(hydrator.hydrate.mock.calls.map((call: unknown[]) => (call[1] as Array<{ path: string }>)[0]?.path)).toEqual(ids.slice(1).reverse().map((id) => `images/${id}.png`));
     const content = plan.extra[0]?.content as Array<{ type: string; text?: string }>;
-    expect(content.map((p) => p.text ?? p.type)).toEqual([expect.any(String), 'Image 1: image_view (call "2"): "images/2.png"', 'image_url', 'Image 2: image_view (call "3"): "images/3.png"', 'image_url']);
-    expect(content[0]?.text).toContain('Not shown now: "images/1.png" (limit of 2 images). Call image_view again if you need it.');
-    expect(plan.fallback?.paths).toEqual(['images/2.png', 'images/3.png']);
+    expect(content.filter((p) => p.type === 'image_url')).toHaveLength(8);
+    expect(content[1]?.text).toBe('Image: image_view (call "2"): "images/2.png"');
+    expect(plan.extra[1]?.content).toContain('Not shown now: "images/1.png" (limit of 8 images). Call image_view again if you need it.');
+    expect(plan.fallback?.paths).toEqual(ids.slice(1).map((id) => `images/${id}.png`));
   });
 
   it('falls back to the next older image when the newest file is unavailable, without retry advice (L5, judge note 1)', async () => {
@@ -213,7 +215,7 @@ describe('ToolImageInputService', () => {
       return [part];
     } });
     const plan = await svc.prepare(ctx({ rawMessages: two, prepared: preparedFor(two) }));
-    const text = JSON.stringify(plan.extra[0]?.content);
+    const text = JSON.stringify(plan.extra.map((m) => m.content));
     expect(plan.fallback?.paths).toEqual(['images/1.png']);
     expect(text).toContain('Not shown now: \\"images/2.png\\" (file unavailable).');
     expect(text).not.toContain('file unavailable). Call image_view again');
@@ -224,7 +226,7 @@ describe('ToolImageInputService', () => {
     const { svc } = service({ window: 6_000 });
     const plan = await svc.prepare(ctx({ rawMessages: two, prepared: preparedFor(two) }));
     expect(plan.fallback?.paths).toEqual(['images/2.png']);
-    const text = JSON.stringify(plan.extra[0]?.content);
+    const text = JSON.stringify(plan.extra.map((m) => m.content));
     // T-42: a budget drop forbids re-requesting the image (re-viewing it only pushed out the other one).
     expect(text).toContain('Not shown now: \\"images/1.png\\" (context budget). It does not fit in this request next to \\"images/2.png\\".');
     expect(text).toContain('Do not call image_view for \\"images/1.png\\" again in this turn');

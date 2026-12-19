@@ -1,5 +1,7 @@
 # Tool image vision (T-11b) — state model
 
+> **2026-12-19 (T-77, D-79):** placement and cap changed: each tool-result block that returned images gets its own synthetic message right after it, and it is never moved while the turn lasts (pure append); the cap is 8 images per turn (`limit of 8 images`); "Not shown now" lines go in a separate trailing text message. Rows below that say "one message", "≤2" or "newest 2" describe rev 5.
+>
 > **2026-12-18 (T-42):** the budget in §10.2, §12.3, §12.5 and the L1/L2 rows of §13 is superseded by `docs/spec/tool-image-context-budget.md` (measured image tokens, recompaction with an image reserve, downscaling, and a no-re-request note for budget drops). L1's "this did not bite" was disproved by a judge turn whose compacted history left < 6 600 tokens of slack.
 
 Status: IMPLEMENTED rev 5 2026-12-13 (§12–§14, user decision D-21; judge round 2: ACCEPT with 8 notes, all folded in, §14). Rev 3 ACCEPTED and IMPLEMENTED earlier (§9–§11); §12–§14 supersede §2.2 selection and the trailing-run guard. Date: 2026-12-13. Follows slice 1 `docs/spec/tool-image-references.md` (T-08, commit 1e10107f).

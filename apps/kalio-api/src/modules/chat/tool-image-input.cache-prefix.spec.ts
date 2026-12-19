@@ -53,10 +53,12 @@ describe('tool image placement keeps the prompt cache prefix (T-77)', () => {
     expect(roles).toEqual(['system', 'user', 'assistant', 'tool:v1', 'images', 'assistant', 'tool:r1']);
   });
 
-  it('moves the images to the newer result when a new image arrives', async () => {
+  it('adds a new image after its own result and leaves the earlier image where it was (D-79 pure append)', async () => {
     const second: Step = { id: 'v2', name: 'image_view', content: image('renders/cat_v2/views.png') };
-    const sent = await request([view, read, second]);
-    expect(sent.at(-1)).toMatchObject({ syntheticToolImages: true });
-    expect(sent.filter((m) => m.syntheticToolImages)).toHaveLength(1);
+    const before = await request([view, read]);
+    const after = await request([view, read, second]);
+    expect(after.slice(0, before.length)).toEqual(before);
+    const roles = after.map((m) => (m.syntheticToolImages ? 'images' : m.role === 'tool' ? `tool:${m.toolCallId}` : m.role));
+    expect(roles).toEqual(['system', 'user', 'assistant', 'tool:v1', 'images', 'assistant', 'tool:r1', 'assistant', 'tool:v2', 'images']);
   });
 });

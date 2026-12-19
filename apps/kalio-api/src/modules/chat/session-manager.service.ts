@@ -7,7 +7,6 @@ import type { TurnState } from './turn-state';
 import { MESSAGE_REPOSITORY } from './chat.tokens';
 import { ImageHydratorService } from './image-hydrator.service';
 import { ActiveTurnContextBudgetError, prepareHistoryForLLM, sanitizeToolResultContentForLLM } from './llm-history.utils';
-import { elideSupersededBlenderRenders } from './superseded-blender-history.utils';
 import { projectActiveToolResults } from './tool-result-projection.utils';
 import type { ContextManagedLLMMessage } from '../../common/utils/context-managed-llm-message.util';
 import { CredentialsService } from '../credentials/credentials.service';
@@ -77,8 +76,8 @@ export class SessionManagerService {
         }
         return left.messageIndex - right.messageIndex;
       });
-    // T-59/T-65: elide superseded renders on the stored rows, before tool-result sanitizing, so the elided text is stable.
-    const rows = elideSupersededBlenderRenders(orderedMessages.map((entry) => entry.message));
+    // D-79: history is pure append; only the compaction module rewrites it (the T-59 render elision was removed).
+    const rows = orderedMessages.map((entry) => entry.message);
     const toolContent = options?.projectToolResults?.(rows);
     const out: ContextManagedLLMMessage[] = [];
     for (const [index, entry] of orderedMessages.entries()) {

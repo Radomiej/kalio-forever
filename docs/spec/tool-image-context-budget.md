@@ -22,7 +22,7 @@ Live run `qi7q9mImpHuRPsvCC5zOK`, judge session `arch-qi7q9mImpHuRPsvCC5zOK-judg
 2. **Make room before dropping.** If the images do not fit the slack, compact the prepared history again with the image cost reserved (`compactLLMHistory(..., reserveTokens)`). Only messages before the active turn can go, as in normal compaction. The trimmed history is used only for this request (`ToolImagePlan.history`); it is rejected if it would drop the tool call of an image being attached.
 3. **Downscale before dropping.** If they still do not fit, each image is re-encoded (JPEG q85) to an equal share of the budget, but never below a 512 px long side. The caption says `downscaled to W×H to fit the context`.
 4. **Drop last, and say so.** If even that fails, the oldest image is dropped (newest kept, as today). The note names the dropped image, the reason and the image(s) kept, and tells the model not to call `image_view` for it again in this turn, because that would only push out the image it is comparing with.
-5. **Unchanged:** selection (`selectToolImageRefs`), cap of 2, `file unavailable` fallback, `limit of 2 images` advice, zero-fit text-only message, `off` setting, rejection memory and retry, placement.
+5. **Unchanged (cap and placement changed by T-77/D-79, 2026-12-19: cap 8, one anchored message per tool-result block, notes in a trailing message):** selection (`selectToolImageRefs`), cap of 2, `file unavailable` fallback, `limit of 2 images` advice, zero-fit text-only message, `off` setting, rejection memory and retry, placement.
 
 ```mermaid
 flowchart TD
