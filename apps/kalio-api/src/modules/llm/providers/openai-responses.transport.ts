@@ -3,6 +3,7 @@ import type { ContextManagedLLMMessage } from '../../../common/utils/context-man
 import type { LLMToolDef, StreamChatOptions } from '../llm.types';
 import { LLMProviderError } from './base-openai-compatible.provider';
 import { rememberReasoningItems } from './openai-responses-reasoning.cache';
+import { PREFIX_DEBUG_ENV, responsesRequestFingerprint } from './openai-responses.fingerprint';
 import { buildResponsesRequestBody, parseResponsesUsage } from './openai-responses.mapping';
 
 export interface ResponsesTransportContext {
@@ -53,6 +54,9 @@ export async function streamOpenAIResponses(
   if (abortSignal?.aborted) return [];
 
   const body = buildResponsesRequestBody(ctx.model, messages, tools, options);
+  if (process.env[PREFIX_DEBUG_ENV] === 'true') {
+    ctx.warn(`[prefix-debug] session=${sessionId ?? 'none'} model=${ctx.model} ${responsesRequestFingerprint(body)}`);
+  }
   const response = await ctx.fetchStream(body, abortSignal, options.requestTimeoutMs);
   if (!response.ok || !response.body) {
     const errorText = await response.text().catch(() => '');
