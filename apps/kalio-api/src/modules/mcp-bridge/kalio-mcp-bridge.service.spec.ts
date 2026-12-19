@@ -339,12 +339,17 @@ describe('KalioMcpBridgeService', () => {
     });
     await client.connect(transport);
     const progress: string[] = [];
+    // Fake clock: the heartbeat (20 s) and the client's 60 s MCP deadline run on virtual time; HTTP stays real.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
     const result = client.callTool({ name: 'vfs_write', arguments: { filePath: 'qa.txt' } }, undefined, {
       resetTimeoutOnProgress: true,
       onprogress: (event) => { if (event.message) progress.push(event.message); },
     }).then((value) => ({ value, error: undefined }), (error: unknown) => ({ value: undefined, error }));
     try {
-      await new Promise<void>((resolve) => setTimeout(resolve, 65_000));
+      for (let elapsed = 0; elapsed < 65_000; elapsed += 1_000) {
+        await vi.advanceTimersByTimeAsync(1_000);
+        await new Promise<void>((resolve) => setImmediate(resolve)); // let real HTTP progress frames land
+      }
       expect(executed).toBe(false);
       approve?.();
       const settled = await result;
@@ -354,10 +359,11 @@ describe('KalioMcpBridgeService', () => {
       expect(executed).toBe(true);
       expect(dispatchSpy).toHaveBeenCalledTimes(1);
     } finally {
+      vi.useRealTimers();
       approve?.();
       await client.close();
     }
-  }, 90_000);
+  });
 
   it('keeps an explicit empty allow-list closed instead of falling back to defaults', async () => {
     const client = new Client({ name: 'kalio-bridge-test', version: '1.0.0' });
