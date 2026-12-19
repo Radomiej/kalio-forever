@@ -15,6 +15,7 @@ Use a broker instead of exposing the entire desktop API through a tunnel: this b
 - Device wire endpoint /v1/device: first frame auth with top-level instanceId and token; wait for auth.accepted and fresh snapshot.
 - Pairing: authenticated host requests pair.create; one-use 128-bit code expires after 120 seconds. POST /v1/pair exchanges it for a device capability scoped to one instance. Pair each additional instance separately.
 - Device commands session.watch, session.unwatch, approval.decide, session.createOptions.get, session.create and session.message are allowlisted. Relay constructs the host-bound payload and supplies authenticated deviceId; the phone cannot nominate its identity.
+- Router ask_human decisions (T-74, docs/spec/router-human-decision.md) arrive as approvals with kind route_decision, question and options; the phone answers with approval.decide decision approve plus optionId (1..128 chars; host also requires [A-Za-z0-9_.:-]); a malformed optionId is rejected.
 - Overview/session snapshots and approval.result come from Kalio. Correlate request, instance, approval and observed revision; only persisted settlement acknowledgement is success.
 - Revalidate current pending request, original argument hash and revision immediately before the existing domain CAS/continuation. Do not synthesize a gateway socket identity.
 - Never queue decisions offline or replay ambiguous state-changing requests. Reconnection discards stale transport state and hydrates authoritative snapshots.

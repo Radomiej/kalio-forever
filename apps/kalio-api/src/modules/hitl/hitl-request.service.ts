@@ -11,7 +11,7 @@ import type { ApprovalStaleCode } from '../../database/hitl-approval-staleness';
 import { classifyRow, filterLivePendingRows, settleClosedRow, sweepStalePendingApprovals, writeStaleClose,
   type StaleApprovalSweepInput, type StaleApprovalSweepResult } from '../../database/hitl-approval-stale-sweep';
 
-export type HitlRequestKind = 'tool_confirmation' | 'raapp_native' | 'tool_budget';
+export type HitlRequestKind = 'tool_confirmation' | 'raapp_native' | 'tool_budget' | 'route_decision';
 export type HitlRequestResolution = 'approved' | 'denied' | 'cancelled' | 'expired';
 export type ApproveIfLiveResult =
   | { status: 'approved'; row: HitlRequestRow }
@@ -81,6 +81,12 @@ export class HitlRequestService {
   /** Pending rows without stale ones (T-27 read filter; never writes). */
   async listPendingForSessions(sessionIds: readonly string[], liveWaiterIds: ReadonlySet<string> = new Set()): Promise<HitlRequestRow[]> {
     return filterLivePendingRows(this.drizzle.db, await this.listRawPending(sessionIds), liveWaiterIds);
+  }
+
+  /** Every pending row of one kind (route decisions are listed across sessions, T-74). */
+  async listPendingByKind(kind: HitlRequestKind): Promise<HitlRequestRow[]> {
+    return this.drizzle.db.select().from(hitlRequests)
+      .where(and(eq(hitlRequests.kind, kind), eq(hitlRequests.status, 'pending')));
   }
 
   private async listRawPending(sessionIds: readonly string[]): Promise<HitlRequestRow[]> {

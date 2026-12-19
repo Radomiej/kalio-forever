@@ -7,11 +7,14 @@ import type { PendingRaAppApprovalItem } from '../../store/agentRuntimeRaAppAppr
 import { eventBus } from '../../services/eventBus';
 import { HomeHitlToolCard } from './HomeHitlToolCard';
 import { HomeStaleApprovalNotices } from './HomeHitlInbox.staleNotices';
+import { HomeHitlRouteDecisionCard } from './HomeHitlRouteDecisionCard';
+import type { RouteDecisionsController } from './useRouteDecisions';
 
 interface HomeHitlInboxProps {
   onOpenSession: (sessionId: string) => void;
   raAppApprovals?: PendingRaAppApprovalItem[];
   onRaAppApprovalSettled?: (sessionId: string, requestId: string) => void;
+  routeDecisions?: RouteDecisionsController;
 }
 
 function sessionTitle(session: ChatSession | undefined, sessionId: string): string {
@@ -22,6 +25,7 @@ export function HomeHitlInbox({
   onOpenSession,
   raAppApprovals = [],
   onRaAppApprovalSettled,
+  routeDecisions,
 }: HomeHitlInboxProps) {
   const pendingConfirmations = useAgentStore((s) => s.pendingConfirmations);
   const pendingBudgetApprovals = useAgentStore((s) => s.pendingBudgetApprovals);
@@ -40,7 +44,8 @@ export function HomeHitlInbox({
     .flat()
     .filter((approval): approval is AgentBudgetApprovalRequest => approval != null)
     .sort((left, right) => left.sessionId.localeCompare(right.sessionId));
-  const pendingActionCount = confirmations.length + budgetApprovals.length + raAppApprovals.length;
+  const decisions = routeDecisions?.decisions ?? [];
+  const pendingActionCount = confirmations.length + budgetApprovals.length + raAppApprovals.length + decisions.length;
 
   const notePayload = (requestId: string): { message?: string } => {
     const message = notes[requestId]?.trim();
@@ -115,12 +120,23 @@ export function HomeHitlInbox({
       </div>
 
       <HomeStaleApprovalNotices />
+      {routeDecisions?.notice && <p role="status" className="mb-2 px-1 text-xs text-base-content/60">{routeDecisions.notice}</p>}
       {pendingActionCount === 0 ? (
         <div className="px-1 py-2 text-sm text-base-content/50" data-testid="home-hitl-empty">
           Nothing to do. Waiting for agents that need your approval.
         </div>
       ) : (
       <div className="grid min-w-0 grid-cols-1 gap-2">
+        {decisions.map((decision) => (
+          <HomeHitlRouteDecisionCard
+            key={`route:${decision.id}`}
+            decision={decision}
+            session={sessionsById.get(decision.sessionId)}
+            submitting={routeDecisions?.submittingId === decision.id}
+            onAnswer={(id, revision, optionId) => { void routeDecisions?.answer(id, revision, optionId); }}
+            onOpenSession={() => onOpenSession(decision.sessionId)}
+          />
+        ))}
         {budgetApprovals.map((approval) => {
           const session = sessionsById.get(approval.sessionId);
           const nextLimit = approval.suggestedNextLimit ?? Math.min(1000, approval.currentLimit + 10);

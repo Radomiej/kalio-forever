@@ -54,6 +54,7 @@ import { ArchitectureRunMutationBarrier } from './architecture-run-mutation-barr
 import { persistArchitectureStop, requiresGoalStopAck } from './architecture-runtime-stop';
 import { ArchitectureInterruptedRunRecovery } from './architecture-interrupted-run-recovery';
 import { childAgentStatusForRun } from './architecture-graph-projection';
+import { ArchitectureRouteDecisionRecorder } from './architecture-route-decision-recorder.service';
 
 @Injectable()
 export class ArchitectureRuntimeService implements ArchitectureRuntimeStopPort {
@@ -91,6 +92,7 @@ export class ArchitectureRuntimeService implements ArchitectureRuntimeStopPort {
     @Optional() private readonly goalResume?: ArchitectureGoalRunResumeService,
     @Optional() @Inject(GOAL_ROUTE_RESUME) private readonly goalRouteResume?: GoalRouteResumePort,
     @Optional() sessionStop?: SessionRuntimeStopService,
+    @Optional() private readonly routeDecisions?: ArchitectureRouteDecisionRecorder,
   ) {
     // TODO: legacy fallback: preserve direct-construction compatibility for existing tests and integrations.
     this.preparation = preparation ?? new ArchitectureRunPreparationService(registry, sessions, vfs, cliAgentConfig);
@@ -188,6 +190,7 @@ export class ArchitectureRuntimeService implements ArchitectureRuntimeStopPort {
         reserveDecisionSequence: (sequence) => this.reservedDecisionSequences.set(run.id, Math.max(sequence, this.reservedDecisionSequences.get(run.id) ?? 0)),
         persistStoppedEvent: (event) => this.eventsByRunId.set(run.id, mergeArchitectureRuntimeEvents([event], this.getEvents(run.id))),
         onLiveEvent: (event) => {
+          this.routeDecisions?.onEvent(run, event);
           if (!liveEvents) return;
           run.updatedAt = Date.now();
           this.runs.set(run.id, run);

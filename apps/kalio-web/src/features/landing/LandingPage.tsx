@@ -12,6 +12,7 @@ import { createAndActivateEmptyHostSession } from '../chat/activeConversationSes
 import { bucketCatalogApps } from '../raapp/catalog.utils';
 import { buildRAAppLaunchRuntimeContext } from '../raapp/raappLaunchRuntimeContext';
 import { usePendingRaAppApprovals } from '../raapp/usePendingRaAppApprovals';
+import { useRouteDecisions } from './useRouteDecisions';
 import { buildRAAppRunPrompt } from '../raapp/raappExecutionProfile';
 
 interface TileItem {
@@ -56,6 +57,7 @@ export function LandingPage({ onNavigateToChat, onOpenSessionInChat }: LandingPa
   const setPendingRAAppLaunchIntent = useSessionStore((s) => s.setPendingRAAppLaunchIntent);
   const sessionMessages = useSessionStore((s) => s.sessionMessages);
   const pendingRaAppApprovals = usePendingRaAppApprovals(sessionMessages);
+  const routeDecisions = useRouteDecisions();
 
   useEffect(() => {
     let disposed = false;
@@ -181,6 +183,7 @@ export function LandingPage({ onNavigateToChat, onOpenSessionInChat }: LandingPa
         onOpenSession={onOpenSessionInChat ?? (() => onNavigateToChat())}
         raAppApprovals={pendingRaAppApprovals.approvals}
         onRaAppApprovalSettled={pendingRaAppApprovals.markSettled}
+        routeDecisions={routeDecisions}
       />
 
       {/* Grid: quick-chat widget + app tiles */}
