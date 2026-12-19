@@ -46,7 +46,7 @@ project root are **ignored**.
 context_window_size = 32000   # tokens sent to the LLM in each turn
 max_tool_attempts   = 30      # how many tool calls the agent loop allows per turn
 temperature         = 0.7
-max_tokens          = 4096
+max_tokens          = 16384   # default when unset (1.4.0, T-48)
 
 # ── Tool timeouts ────────────────────────────────────────────────────────────
 # Values are in milliseconds.  Omit a key to fall back to the stored UI value.
