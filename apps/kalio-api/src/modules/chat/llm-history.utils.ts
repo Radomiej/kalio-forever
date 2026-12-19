@@ -6,6 +6,13 @@ import { isToolImageServeReference } from '../../common/utils/tool-image-content
 const CHARS_PER_TOKEN = 4;
 const IMAGE_PART_TOKENS = 85;
 const SAFE_CONTEXT_RATIO = 0.8;
+/**
+ * Old tool exchanges are dropped in steps of this share of the window, not just enough to fit (T-75).
+ * History is rebuilt on every request; a just-enough cut moved the start of the prompt each time, so the
+ * provider prompt cache matched only the system prompt. With steps the kept prefix stays identical until
+ * the history has grown by a whole step. Cost: up to one step of extra old context is dropped.
+ */
+const COMPACTION_STEP_RATIO = 0.25;
 const MAX_INLINE_STRING_CHARS = 1500;
 const MAX_TOOL_RESULT_PREVIEW_CHARS = 4000;
 
@@ -404,6 +411,17 @@ export function compactLLMHistory(
       && message.toolCalls?.some((call) => activeIds.has(call.id)));
     if (owner < 0 || owner >= activeStart) break;
     activeStart = owner;
+  }
+
+  const step = Math.max(256, Math.floor(contextWindowSize * COMPACTION_STEP_RATIO));
+  const deficit = totalHistoryTokens(systemMessage ? [systemMessage, ...body] : body, toolMetas, devinAcp) - safeTarget;
+  const dropGoal = Math.ceil(deficit / step) * step;
+  for (let dropped = 0; dropped < dropGoal;) {
+    const toolPair = findOldestToolPair(body.slice(0, activeStart));
+    if (!toolPair) break;
+    dropped += toolPair.reduce((sum, index) => sum + estimateMessageTokens(body[index]), 0);
+    body = removeIndexes(body, new Set(toolPair));
+    activeStart -= toolPair.length;
   }
 
   while (body.length > 0 && totalHistoryTokens(systemMessage ? [systemMessage, ...body] : body, toolMetas, devinAcp) > safeTarget) {
