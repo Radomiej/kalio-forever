@@ -7,6 +7,7 @@
 //     --objects stool,rocket [--budget 8] [--timeout-min 20] [--run-budget 3] [--schema object|character] [--signoff provider:model]
 //   --schema character runs the specialist team of spec §12 on --objects elf-character.
 //   --lang sand3d --sand3d-docs <dir with api.md, guidelines.md>: the modeler writes sand3d (T-55); stack needs KALIO_BLENDER_PYTHONPATH.
+//   --max-visits <n>: modeler/judge round limit (default 4).
 //   --draft <file>: a draft program (e.g. from Dust) the modeler starts from. references/<object>.camera.json adds a camera.
 import { createRequire } from 'node:module';
 import { appendFileSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -155,7 +156,9 @@ async function runOne(origin, opts, personas, profiles, object, spentBefore) {
   const schema = character
     ? characterSchema(Object.fromEntries(Object.entries(personas).map(([key, p]) => [key, p.id])))
     : harnessSchema({ modelerPersonaId: personas.modeler.id, judgePersonaId: personas.judge.id, signoffPersonaId: personas.signoff?.id });
-  const limits = character ? CHARACTER_LIMITS : { maxArchitectureNodeVisits: 4, maxArchitectureSteps: 12 };
+  // --max-visits raises the modeler/judge round limit (default 4); steps scale with it.
+  const visits = Number(opts['max-visits'] ?? 4);
+  const limits = character ? CHARACTER_LIMITS : { maxArchitectureNodeVisits: visits, maxArchitectureSteps: visits * 3 };
   let run = await api(origin, 'POST', '/architecture-runs/async', {
     schemaId: 'deep-five-minds', executionMode: 'subagent_execution', schema, prompt: taskPrompt(object, description, referencePath) + taskExtras(camera, draft ? `refs/${draft}` : null),
     executionProfileId: profiles.judge.id,
