@@ -2,32 +2,33 @@
  "hero": "Nima",
  "pivots": {
   "body": [
-   0.0,
-   0.0,
-   0.63
+   0,
+   0,
+   0.86
   ],
   "leftArm": [
-   -0.276,
-   0.0,
-   1.234
+   -0.15,
+   0,
+   1.42
   ],
   "rightArm": [
-   0.276,
-   0.0,
-   1.234
+   0.15,
+   0,
+   1.42
   ],
   "leftLeg": [
-   -0.11,
-   0.0,
-   0.63
+   -0.1,
+   0,
+   0.86
   ],
   "rightLeg": [
-   0.11,
-   0.0,
-   0.63
+   0.1,
+   0,
+   0.86
   ]
  },
  "height": 2.001,
  "maxTris": 12000,
- "colorAttribute": "Color"
+ "colorAttribute": "Color",
+ "pivotSource": "reference proportions (D-86), height from V2"
 }

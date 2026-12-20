@@ -1,0 +1,74 @@
+Kiro, the Striker (assault) hero of the game Shardbreakers: a muscular young man about 2.17 m tall to the tips of his spiky hair, facing -Y, in a relaxed A-pose. The reference is a 2x2 turnaround sheet made from the original ImageGen board: top-left front view, top-right side profile (facing left), bottom-left back view, bottom-right close-up of the head and face from the front. The render grid's ISO tile is a close-up on the head for the judge to compare with the bottom-right tile.
+
+Design: warm brown skin; a big mane of spiky royal-blue hair swept up and back, with magenta tips; thick dark-blue brows over focused blue eyes, a straight nose, a calm determined mouth; round gold-and-cyan ear devices on both ears. A white sleeveless high-collar vest with gold trim, a brown leather strap with a gold buckle across the chest from his left shoulder. A long open royal-blue coat with gold trim and gold ornament patterns: it covers only his LEFT shoulder and arm (the +X side) with a wide short sleeve; on his RIGHT side (-X) the arm is bare and muscular, with a glowing cyan crystal energy bracer on the forearm. The coat tails hang down to mid-shin (about z = 0.30) front and back, split at the sides. A brown belt with a gold buckle; dark charcoal baggy trousers with gold seams gathered just below the knee; short white socks; chunky white-blue-gold sneakers. Dark fingerless gloves with gold cuffs on both hands.
+
+GAME CONTRACT (the model replaces Kiro V2 in the game; the harness checks it on model.glb, so treat each item as mandatory):
+1. Exactly one root empty named "Kiro". Its mesh children: "Kiro_body" (torso, head, hair, ear devices, vest, strap, belt, the coat body and coat tails) with its origin at the hips (0, 0, 1.03); "Kiro_leftLeg" and "Kiro_rightLeg" parented to the root with origins at the hip joints (-0.155, 0, 1.03) and (0.155, 0, 1.03); "Kiro_leftArm" and "Kiro_rightArm" parented to Kiro_body with origins at the shoulder joints (-0.31, 0, 1.6) and (0.31, 0, 1.6). Each limb's geometry belongs only to that limb so it can rotate about its origin: the coat sleeve goes with the +X arm, the crystal bracer with the -X arm, gloves with their arms; trousers, socks and sneakers go with the legs.
+2. Colour comes from a vertex colour attribute named "Color" (exported as COLOR_0) on every mesh; one plain material per mesh that uses it. No image textures.
+3. Units are metres, feet on z = 0, front faces -Y, total height 2.08-2.25 m.
+4. Budget: at most 12,000 triangles in total.
+5. Every part touches or overlaps the part it hangs from: hair on the head, ear devices on the ears, coat on the shoulders, nothing floats with a visible gap.
+
+PROPORTIONS (measured on the reference; a part more than 20% off is a blocking fix). Heroic proportions like the reference, about 7 heads tall, NOT chibi; the joint origins above already follow them:
+- Head (chin to hairline) about 0.24 m tall and 0.21 m wide; the hair mass adds about 0.25 m above it and is about 0.42 m wide, made of 10-14 separate pointed spikes.
+- Shoulders about 0.75 m wide; the bare -X arm is thick and muscular (upper arm about 0.14 m across).
+- Coat tails end at about z = 0.30, about 0.30 m behind and beside each leg.
+- Trouser legs are baggy, about 0.30 m wide at the knee, gathered at about z = 0.50.
+- Sneakers about 0.34 m long and 0.15 m tall, chunky and rounded.
+
+FACE CHECKLIST (compare with the bottom-right tile; each item that clearly differs is a blocking fix):
+1. Eyes are shaped almond eyes (white, blue iris, dark pupil) under thick dark-blue brows, not flat white blocks.
+2. A defined straight nose and a calm closed mouth with a darker lip line; a firm jaw and chin.
+3. The face is smooth and rounded, not a box: cheeks and jaw taper to the chin.
+4. Spiky blue hair with magenta tips rises from the head and sweeps back; the spikes are separate pointed shapes.
+5. Round gold-and-cyan ear devices sit on both ears; the white high collar sits under the chin.
+
+Build order: body block and legs first with the joint origins above, then arms (bare -X arm with bracer, +X arm with coat sleeve), then head, face and hair, then vest, strap, belt and coat, then vertex colours.
+
+PARTS LIBRARY (use it): a tested parts library is installed for these Blender scripts. Start every script with
+    import sys; sys.path.insert(0, '/home/user/kalio-forever/scripts/blender-harness')
+    from heroparts import *
+The draft program you are given is a first assembly of this hero made with the library; it already passes the
+game contract. Keep the library calls and improve the look against the reference: adjust the parameters, colours
+and placements, and add details (gold trim and ornament lines on the coat, sneaker details, glove cuffs, the strap buckle) with the
+Part primitives. Write new geometry by hand only where the library has no fitting part.
+
+# heroparts — parts library for game-ready stylised heroes
+
+Import it in a `blender_render` script with `from heroparts import *` (the stack must be started with
+`KALIO_BLENDER_PYTHONPATH=<repo>/scripts/blender-harness`). Metres, feet on z = 0, front faces -Y.
+Colours are `(r, g, b)` in 0..1. Every primitive returns the new bmesh vertices.
+
+## Contract and body
+- `hero = Hero(name, pivots)` — `pivots` = the contract's joint origins (`body`, `leftArm`, `rightArm`, `leftLeg`, `rightLeg`).
+  `hero['body']`, `hero['leftArm']`... are `Part`s; `hero.limb('Arm', side)` gives the key on side +1 (+X) or -1 (-X).
+  `hero.build()` at the end makes the root empty, the five meshes with joint origins and parents, the "Color" attribute and one material each.
+- `h = Humanoid(hero, height, build='slim'|'athletic'|'muscular'|'stocky'|'chibi', skin=..., head_scale=1, hand_col=, shoe_col=)` —
+  base body at the contract joints. The head fills the space up to `height`, so low contract shoulders give a big chibi head.
+  Landmarks: `h.neck_z`, `h.sh_z`, `h.hip_z`, `h.head_c`, `h.head_r`, `h.hand(side)`, `h.elbow(side)`, `h.knee(side)`.
+  Builders: `h.torso(col, waist_col)`, `h.arm(side, sleeve_col, glove_col, forearm_col)`, `h.leg(side, trouser_col, boot_col, boot_top, baggy, shoe_len)`, `h.head(jaw)` → `Head`.
+
+## Part primitives (`part = hero['body']`)
+`ellipsoid(center, radii, col, rot)`, `box(center, size, col, rot)`, `cone(p0, p1, r0, r1, col)` (r1 = 0: spike),
+`torus(center, normal, major, minor, col)`, `loft(rings=[(cx, cy, z, rx, ry)...], cols)` (torsos, hats, boots),
+`tube(path, radii, col)` (horns, braids, ribbons, tails, staffs), `star(center, outer, inner, depth, col, points, normal)`,
+`mesh(points, faces, cols)`.
+
+## Face (`head = h.head()`; sizes are fractions of the head width)
+`head.at(u, v, out)` point on the face (u -1..1 across, v -1..1 chin..crown) — place props on the face with it.
+`head.eye(u, v, size≈0.2, iris, shape='almond'|'round')`, `head.brow(u, v, length≈0.22, thickness≈0.035, col, angle)` (angle > 0 calm arch, < 0 frown),
+`head.nose(v, length≈0.1, col)`, `head.mouth(v, width≈0.16, style='closed'|'smile'|'open')` (open = teeth row + tongue),
+`head.ear(side, col, kind='human'|'elf'|'goblin', length in head heights)`, `head.cheek(side, col)`.
+
+## Hair
+`hair_cap(part, head, col, front_v, thickness)`, `fringe(part, head, col, count, length, sweep)`,
+`spikes(part, head, col, count, length, tip_col, back)`, `braid(part, start, end, thickness, col, lobes, band_col)`, `bun(part, center, radius, col, band_col)`.
+
+## Garments (separate shells with thickness, worn over the body)
+- `skirt(part, waist_z, hem_z, waist_r, hem_r, col, inner_col, opening_deg, back_y, jag, jag_count)` — skirts, robes and
+  coat tails; `opening_deg` opens the front (open coat showing legs and lining); `jag` + `jag_count` tatter the hem.
+- `cape(part, shoulder_z, hem_z, top_width, hem_width, col, inner_col, back_y, depth, jag, jag_count, wrap_deg)`.
+- `bell_sleeve(arm_part, shoulder_or_elbow, hand, top_r, open_r, col, inner_col, drop)`; `collar(part, neck_z, radius, height, col, inner_col)`;
+  `ruff(part, z, radius, width, col, edge_col, scallops)`; `streamer(part, root, direction, length, width, col)`; `belt(part, z, (rx, ry), height, col, buckle_col)`.
+
+Examples: `examples/sora.py` (open flared coat, braid, monocle) and `examples/kiro.py` (spiky hair, one-sleeved coat, bracer) — the draft you start from.
