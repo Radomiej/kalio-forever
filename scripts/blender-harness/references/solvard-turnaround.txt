@@ -1,0 +1,18 @@
+Solvard, the Bastion (tank) hero of the game Shardbreakers: a stylised, chunky, heavily armoured knight about 2.45 m tall to the plume tip, facing -Y, in a relaxed A-pose. The reference is a 2x2 turnaround sheet made from the original ImageGen board: top-left front view, top-right side profile (facing left), bottom-left back view, bottom-right close-up of the helmet from the front. The render grid's ISO tile is a close-up on the helmet for the judge to compare with the bottom-right tile.
+
+Design: crimson-red plate armour with thick gold trim and gold diamond studs; dark charcoal under-suit visible at the elbows, knees and waist; a closed bucket helmet with a gold face plate and three vertical black visor slits, a gold spike on top, a tall swept-back crimson plume, and two large cream curved horns that come out sideways from gold rings and curl upward. Huge layered pauldrons, segmented gauntlets with dark hands, a gold belt with a short gold chain, a cream tabard panel with a gold sun star hanging between the legs, chunky segmented greaves and boots with gold toe caps. A long crimson cape from the shoulders to the ankles with a gold border and a large gold star on the back. A tall wooden tower shield with a gold frame and a big gold sun with a glowing yellow centre is held on the +X side, standing on the ground in front of the hip.
+
+GAME CONTRACT (the model replaces Solvard V2 in the game; the harness checks it on model.glb, so treat each item as mandatory):
+1. Exactly one root empty named "Solvard". Its mesh children: "Solvard_body" (torso, head, helmet, horns, plume, belt, tabard, cape) with its origin at the hips (0, 0, 0.67); "Solvard_leftLeg" and "Solvard_rightLeg" parented to the root with origins at the hip joints (-0.17, 0, 0.67) and (0.17, 0, 0.67); "Solvard_leftArm" and "Solvard_rightArm" parented to Solvard_body with origins at the shoulder joints (-0.42, 0, 1.36) and (0.42, 0, 1.36). Each limb's geometry belongs only to that limb so it can rotate about its origin. The shield is part of Solvard_rightArm (+X side).
+2. Colour comes from a vertex colour attribute named "Color" (exported as COLOR_0) on every mesh; one plain material per mesh that uses it. No image textures.
+3. Units are metres, feet on z = 0, front faces -Y, total height 2.35-2.55 m.
+4. Budget: at most 12,000 triangles in total.
+
+Build order: body block and legs first with the joint origins above, then arms, then helmet, horns and plume, then armour plates and trim, then cape and shield, then vertex colours.
+
+HELMET CHECKLIST (compare with the bottom-right tile; each item that clearly differs is a blocking fix):
+1. The helmet is a rounded bucket shape, about as wide as the neck guard, not a cube.
+2. The gold face plate has three vertical black visor slits and a gold spike on top.
+3. Two cream horns leave the helmet sideways from gold rings and curve upward; each horn is about as long as the helmet is tall.
+4. The crimson plume is tall and sweeps backward, made of several layered feather blades.
+5. Pauldrons are large layered red plates with gold trim, wider than the helmet on each side.
