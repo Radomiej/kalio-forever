@@ -1,0 +1,33 @@
+{
+ "hero": "Sora",
+ "pivots": {
+  "body": [
+   0.0,
+   0.0,
+   0.63
+  ],
+  "leftArm": [
+   -0.288,
+   0.0,
+   1.264
+  ],
+  "rightArm": [
+   0.288,
+   0.0,
+   1.264
+  ],
+  "leftLeg": [
+   -0.116,
+   0.0,
+   0.63
+  ],
+  "rightLeg": [
+   0.116,
+   0.0,
+   0.63
+  ]
+ },
+ "height": 2.096,
+ "maxTris": 12000,
+ "colorAttribute": "Color"
+}

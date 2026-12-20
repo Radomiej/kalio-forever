@@ -1,0 +1,26 @@
+Sora, the Sniper hero of the game Shardbreakers: a slim, tall young woman about 2.10 m tall to the top of her hair, facing -Y, in a relaxed A-pose. The reference is a 2x2 turnaround sheet made from the original ImageGen board: top-left front view, top-right side profile (facing left), bottom-left back view, bottom-right close-up of the head and face from the front. The render grid's ISO tile is a close-up on the head for the judge to compare with the bottom-right tile.
+
+Design: light skin; voluminous golden-blonde hair swept to the side with a big wavy fringe, gathered into ONE thick long braid that hangs over her right shoulder (the -X side) down to about hip height, tied with gold bands; a gold monocle scope with a glowing lime-green lens over her LEFT eye (the +X side); green eyes, defined brown brows, a calm confident closed mouth; gold drop earrings. A long dark-green coat with gold ornament trim and a lime-green lining: a big upturned collar with lime lining, fitted torso, long sleeves with gold cuffs, and a long skirt that flares out from the waist to just above the ankles, OPEN at the front so the legs and a lime-green front panel show between the coat halves. A cream fitted top with a brown leather harness, a brown belt with gold buckles, a brown pouch on her right hip (-X). Cream fitted trousers; tall dark-brown heeled boots with gold straps. Dark-brown fingerless gloves with gold bracers.
+
+GAME CONTRACT (the model replaces Sora V2 in the game; the harness checks it on model.glb, so treat each item as mandatory):
+1. Exactly one root empty named "Sora". Its mesh children: "Sora_body" (torso, head, hair, braid, scope, earrings, coat collar and torso, coat skirt, belt, harness, pouch) with its origin at the hips (0, 0, 0.63); "Sora_leftLeg" and "Sora_rightLeg" parented to the root with origins at the hip joints (-0.116, 0, 0.63) and (0.116, 0, 0.63); "Sora_leftArm" and "Sora_rightArm" parented to Sora_body with origins at the shoulder joints (-0.288, 0, 1.264) and (0.288, 0, 1.264). Each limb's geometry belongs only to that limb so it can rotate about its origin: coat sleeves, gloves and bracers go with the arms; trousers and boots go with the legs. The coat skirt is part of the body.
+2. Colour comes from a vertex colour attribute named "Color" (exported as COLOR_0) on every mesh; one plain material per mesh that uses it. No image textures.
+3. Units are metres, feet on z = 0, front faces -Y, total height 2.00-2.20 m.
+4. Budget: at most 12,000 triangles in total.
+5. Every part touches or overlaps the part it hangs from: hair on the head, braid from the hair, scope on the face, coat on the shoulders; nothing floats with a visible gap.
+
+PROPORTIONS (measured on the reference; a part more than 20% off is a blocking fix):
+- Head (chin to hairline) about 0.23 m tall and 0.19 m wide; the hair volume makes the head plus hair about 0.40 m wide.
+- The braid is about 0.10 m thick, made of 6-8 visible lobes, from behind the right ear down to about z = 0.80.
+- The coat skirt starts at the waist (about z = 1.05), flares to about 1.2 m wide at the hem and ends at about z = 0.18; the front opening between the coat halves is about 0.35 m wide at the hem, showing the legs.
+- The collar stands up about 0.12 m above the shoulders.
+- Legs are slim (about 0.12 m wide at the knee) in tall boots up to the knee.
+
+FACE CHECKLIST (compare with the bottom-right tile; each item that clearly differs is a blocking fix):
+1. Shaped almond eyes (white, green iris, dark pupil) with dark lash lines under defined brown brows, not flat blocks.
+2. The gold monocle scope with a glowing lime lens sits over the +X eye, touching the face.
+3. A small straight nose and a calm closed mouth with pink lips; a smooth oval face that tapers to the chin, not a box.
+4. A big swept golden fringe over the forehead and voluminous hair around the head; the thick braid on the -X side.
+5. Gold drop earrings and the upturned dark-green collar with lime lining.
+
+Build order: body block and legs first with the joint origins above, then arms, then head, face, hair, braid and scope, then the coat (collar, torso, open flared skirt), harness, belt and pouch, then vertex colours.
