@@ -1,0 +1,33 @@
+{
+ "hero": "Boomble",
+ "pivots": {
+  "body": [
+   0.0,
+   0.0,
+   0.447
+  ],
+  "leftArm": [
+   -0.252,
+   0.0,
+   0.791
+  ],
+  "rightArm": [
+   0.252,
+   0.0,
+   0.791
+  ],
+  "leftLeg": [
+   -0.101,
+   0.0,
+   0.447
+  ],
+  "rightLeg": [
+   0.101,
+   0.0,
+   0.447
+  ]
+ },
+ "height": 1.537,
+ "maxTris": 12000,
+ "colorAttribute": "Color"
+}

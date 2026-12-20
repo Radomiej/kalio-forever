@@ -1,0 +1,34 @@
+{
+ "hero": "Hex",
+ "pivots": {
+  "body": [
+   0,
+   0,
+   0.93
+  ],
+  "leftArm": [
+   -0.25,
+   0,
+   1.52
+  ],
+  "rightArm": [
+   0.25,
+   0,
+   1.52
+  ],
+  "leftLeg": [
+   -0.125,
+   0,
+   0.93
+  ],
+  "rightLeg": [
+   0.125,
+   0,
+   0.93
+  ]
+ },
+ "height": 2.069,
+ "maxTris": 12000,
+ "colorAttribute": "Color",
+ "pivotSource": "reference proportions (D-86), height from V2"
+}

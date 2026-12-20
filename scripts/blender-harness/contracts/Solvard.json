@@ -1,0 +1,33 @@
+{
+ "hero": "Solvard",
+ "pivots": {
+  "body": [
+   0.0,
+   0.0,
+   0.668
+  ],
+  "leftArm": [
+   -0.417,
+   0.0,
+   1.361
+  ],
+  "rightArm": [
+   0.417,
+   0.0,
+   1.361
+  ],
+  "leftLeg": [
+   -0.167,
+   0.0,
+   0.668
+  ],
+  "rightLeg": [
+   0.167,
+   0.0,
+   0.668
+  ]
+ },
+ "height": 2.453,
+ "maxTris": 12000,
+ "colorAttribute": "Color"
+}

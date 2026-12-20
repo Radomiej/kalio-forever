@@ -241,6 +241,10 @@ def main():
     bpy.ops.object.select_all(action='DESELECT')
     for obj in meshes:
         obj.select_set(True)
+        parent = obj.parent
+        while parent is not None:  # keep parent empties so model.glb keeps the hierarchy (game rigs, T-82)
+            parent.select_set(True)
+            parent = parent.parent
     bpy.ops.export_scene.gltf(filepath=os.path.join(out_dir, 'model.glb'), use_selection=True)
     write_facts(out_dir, facts)
     print('HARNESS_OK', json.dumps({'mesh_objects': facts['mesh_objects'], 'size': facts['overall_size_xyz']}))

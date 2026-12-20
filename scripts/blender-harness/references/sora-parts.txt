@@ -1,0 +1,74 @@
+Sora, the Sniper hero of the game Shardbreakers: a slim, tall young woman about 2.10 m tall to the top of her hair, facing -Y, in a relaxed A-pose. The reference is a 2x2 turnaround sheet made from the original ImageGen board: top-left front view, top-right side profile (facing left), bottom-left back view, bottom-right close-up of the head and face from the front. The render grid's ISO tile is a close-up on the head for the judge to compare with the bottom-right tile.
+
+Design: light skin; voluminous golden-blonde hair swept to the side with a big wavy fringe, gathered into ONE thick long braid that hangs over her right shoulder (the -X side) down to about hip height, tied with gold bands; a gold monocle scope with a glowing lime-green lens over her LEFT eye (the +X side); green eyes, defined brown brows, a calm confident closed mouth; gold drop earrings. A long dark-green coat with gold ornament trim and a lime-green lining: a big upturned collar with lime lining, fitted torso, long sleeves with gold cuffs, and a long skirt that flares out from the waist to just above the ankles, OPEN at the front so the legs and a lime-green front panel show between the coat halves. A cream fitted top with a brown leather harness, a brown belt with gold buckles, a brown pouch on her right hip (-X). Cream fitted trousers; tall dark-brown heeled boots with gold straps. Dark-brown fingerless gloves with gold bracers.
+
+GAME CONTRACT (the model replaces Sora V2 in the game; the harness checks it on model.glb, so treat each item as mandatory):
+1. Exactly one root empty named "Sora". Its mesh children: "Sora_body" (torso, head, hair, braid, scope, earrings, coat collar and torso, coat skirt, belt, harness, pouch) with its origin at the hips (0, 0, 1.03); "Sora_leftLeg" and "Sora_rightLeg" parented to the root with origins at the hip joints (-0.125, 0, 1.03) and (0.125, 0, 1.03); "Sora_leftArm" and "Sora_rightArm" parented to Sora_body with origins at the shoulder joints (-0.25, 0, 1.65) and (0.25, 0, 1.65). Each limb's geometry belongs only to that limb so it can rotate about its origin: coat sleeves, gloves and bracers go with the arms; trousers and boots go with the legs. The coat skirt is part of the body.
+2. Colour comes from a vertex colour attribute named "Color" (exported as COLOR_0) on every mesh; one plain material per mesh that uses it. No image textures.
+3. Units are metres, feet on z = 0, front faces -Y, total height 2.00-2.20 m.
+4. Budget: at most 12,000 triangles in total.
+5. Every part touches or overlaps the part it hangs from: hair on the head, braid from the hair, scope on the face, coat on the shoulders; nothing floats with a visible gap.
+
+PROPORTIONS (measured on the reference; a part more than 20% off is a blocking fix):
+- Head (chin to hairline) about 0.26 m tall and 0.21 m wide; with the hair about 0.40 m wide. Heroic proportions like the reference, about 7 heads tall; NOT chibi.
+- The braid is about 0.10 m thick, made of 6-8 visible lobes, from behind the right ear down to about z = 0.80.
+- The coat skirt starts at the waist (about z = 1.05), flares to about 1.2 m wide at the hem and ends at about z = 0.18; the front opening between the coat halves is about 0.35 m wide at the hem, showing the legs.
+- The collar stands up about 0.12 m above the shoulders.
+- Legs are slim (about 0.12 m wide at the knee) in tall boots up to the knee.
+
+FACE CHECKLIST (compare with the bottom-right tile; each item that clearly differs is a blocking fix):
+1. Shaped almond eyes (white, green iris, dark pupil) with dark lash lines under defined brown brows, not flat blocks.
+2. The gold monocle scope with a glowing lime lens sits over the +X eye, touching the face.
+3. A small straight nose and a calm closed mouth with pink lips; a smooth oval face that tapers to the chin, not a box.
+4. A big swept golden fringe over the forehead and voluminous hair around the head; the thick braid on the -X side.
+5. Gold drop earrings and the upturned dark-green collar with lime lining.
+
+Build order: body block and legs first with the joint origins above, then arms, then head, face, hair, braid and scope, then the coat (collar, torso, open flared skirt), harness, belt and pouch, then vertex colours.
+
+PARTS LIBRARY (use it): a tested parts library is installed for these Blender scripts. Start every script with
+    import sys; sys.path.insert(0, '/home/user/kalio-forever/scripts/blender-harness')
+    from heroparts import *
+The draft program you are given is a first assembly of this hero made with the library; it already passes the
+game contract. Keep the library calls and improve the look against the reference: adjust the parameters, colours
+and placements, and add details (gold trim lines, harness straps, earrings, boot straps, glove cuffs) with the
+Part primitives. Write new geometry by hand only where the library has no fitting part.
+
+# heroparts — parts library for game-ready stylised heroes
+
+Import it in a `blender_render` script with `from heroparts import *` (the stack must be started with
+`KALIO_BLENDER_PYTHONPATH=<repo>/scripts/blender-harness`). Metres, feet on z = 0, front faces -Y.
+Colours are `(r, g, b)` in 0..1. Every primitive returns the new bmesh vertices.
+
+## Contract and body
+- `hero = Hero(name, pivots)` — `pivots` = the contract's joint origins (`body`, `leftArm`, `rightArm`, `leftLeg`, `rightLeg`).
+  `hero['body']`, `hero['leftArm']`... are `Part`s; `hero.limb('Arm', side)` gives the key on side +1 (+X) or -1 (-X).
+  `hero.build()` at the end makes the root empty, the five meshes with joint origins and parents, the "Color" attribute and one material each.
+- `h = Humanoid(hero, height, build='slim'|'athletic'|'muscular'|'stocky'|'chibi', skin=..., head_scale=1, hand_col=, shoe_col=)` —
+  base body at the contract joints. The head fills the space up to `height`, so low contract shoulders give a big chibi head.
+  Landmarks: `h.neck_z`, `h.sh_z`, `h.hip_z`, `h.head_c`, `h.head_r`, `h.hand(side)`, `h.elbow(side)`, `h.knee(side)`.
+  Builders: `h.torso(col, waist_col)`, `h.arm(side, sleeve_col, glove_col, forearm_col)`, `h.leg(side, trouser_col, boot_col, boot_top, baggy, shoe_len)`, `h.head(jaw)` → `Head`.
+
+## Part primitives (`part = hero['body']`)
+`ellipsoid(center, radii, col, rot)`, `box(center, size, col, rot)`, `cone(p0, p1, r0, r1, col)` (r1 = 0: spike),
+`torus(center, normal, major, minor, col)`, `loft(rings=[(cx, cy, z, rx, ry)...], cols)` (torsos, hats, boots),
+`tube(path, radii, col)` (horns, braids, ribbons, tails, staffs), `star(center, outer, inner, depth, col, points, normal)`,
+`mesh(points, faces, cols)`.
+
+## Face (`head = h.head()`; sizes are fractions of the head width)
+`head.at(u, v, out)` point on the face (u -1..1 across, v -1..1 chin..crown) — place props on the face with it.
+`head.eye(u, v, size≈0.2, iris, shape='almond'|'round')`, `head.brow(u, v, length≈0.22, thickness≈0.035, col, angle)` (angle > 0 calm arch, < 0 frown),
+`head.nose(v, length≈0.1, col)`, `head.mouth(v, width≈0.16, style='closed'|'smile'|'open')` (open = teeth row + tongue),
+`head.ear(side, col, kind='human'|'elf'|'goblin', length in head heights)`, `head.cheek(side, col)`.
+
+## Hair
+`hair_cap(part, head, col, front_v, thickness)`, `fringe(part, head, col, count, length, sweep)`,
+`spikes(part, head, col, count, length, tip_col, back)`, `braid(part, start, end, thickness, col, lobes, band_col)`, `bun(part, center, radius, col, band_col)`.
+
+## Garments (separate shells with thickness, worn over the body)
+- `skirt(part, waist_z, hem_z, waist_r, hem_r, col, inner_col, opening_deg, back_y, jag, jag_count)` — skirts, robes and
+  coat tails; `opening_deg` opens the front (open coat showing legs and lining); `jag` + `jag_count` tatter the hem.
+- `cape(part, shoulder_z, hem_z, top_width, hem_width, col, inner_col, back_y, depth, jag, jag_count, wrap_deg)`.
+- `bell_sleeve(arm_part, shoulder_or_elbow, hand, top_r, open_r, col, inner_col, drop)`; `collar(part, neck_z, radius, height, col, inner_col)`;
+  `ruff(part, z, radius, width, col, edge_col, scallops)`; `streamer(part, root, direction, length, width, col)`; `belt(part, z, (rx, ry), height, col, buckle_col)`.
+
+Example: `examples/sora.py` (an open flared coat, braid, monocle and face in about 40 lines).
