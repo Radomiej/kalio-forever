@@ -1,0 +1,33 @@
+{
+ "hero": "Hex",
+ "pivots": {
+  "body": [
+   0.0,
+   0.0,
+   0.63
+  ],
+  "leftArm": [
+   -0.33,
+   0.0,
+   1.284
+  ],
+  "rightArm": [
+   0.33,
+   0.0,
+   1.284
+  ],
+  "leftLeg": [
+   -0.132,
+   0.0,
+   0.63
+  ],
+  "rightLeg": [
+   0.132,
+   0.0,
+   0.63
+  ]
+ },
+ "height": 2.069,
+ "maxTris": 12000,
+ "colorAttribute": "Color"
+}
