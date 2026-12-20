@@ -15,6 +15,10 @@ const MAX_PROVIDER_ATTEMPTS = 3;
 const PROVIDER_TIMEOUT_MS = 120_000;
 const DEFAULT_MAX_OUTPUT_TOKENS = 32_000;
 const RETRYABLE_STATUSES = new Set([408, 429, 500, 502, 503, 504, 529]);
+// Models that think by default with display "omitted" stream empty thinking deltas, so a long thinking phase looks
+// like silence to idle budgets (T-86). Asking for summarized thinking keeps the default adaptive mode and streams
+// readable progress. Older models are left alone: there, sending `thinking` would switch thinking on.
+const ALWAYS_THINKING_MODEL = /^claude-(fable|mythos|opus-5|sonnet-5)/;
 
 /** Native Anthropic Messages API provider (POST {baseUrl}/messages, SSE streaming). */
 export class AnthropicProvider implements ILLMProvider {
@@ -125,6 +129,7 @@ export class AnthropicProvider implements ILLMProvider {
       cache_control: { type: 'ephemeral' },
       messages: mapped,
       tools: tools.length > 0 ? buildAnthropicTools(tools) : undefined,
+      thinking: ALWAYS_THINKING_MODEL.test(this.model) ? { type: 'adaptive', display: 'summarized' } : undefined,
       output_config: options.structuredOutput
         ? { format: { type: 'json_schema', schema: sanitizeSchemaForAnthropic(options.structuredOutput.schema) } }
         : undefined,
