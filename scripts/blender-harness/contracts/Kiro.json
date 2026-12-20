@@ -1,0 +1,33 @@
+{
+ "hero": "Kiro",
+ "pivots": {
+  "body": [
+   0.0,
+   0.0,
+   0.63
+  ],
+  "leftArm": [
+   -0.323,
+   0.0,
+   1.264
+  ],
+  "rightArm": [
+   0.323,
+   0.0,
+   1.264
+  ],
+  "leftLeg": [
+   -0.13,
+   0.0,
+   0.63
+  ],
+  "rightLeg": [
+   0.13,
+   0.0,
+   0.63
+  ]
+ },
+ "height": 2.166,
+ "maxTris": 12000,
+ "colorAttribute": "Color"
+}
