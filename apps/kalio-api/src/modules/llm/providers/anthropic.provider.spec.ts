@@ -81,6 +81,22 @@ describe('AnthropicProvider', () => {
     }
   });
 
+  it('gives always-thinking models a 128k output default so thinking cannot eat the whole budget (T-86)', async () => {
+    // Live Fable 5.2 modeler: 32000 output tokens spent on thinking, no tool call, stop_reason max_tokens.
+    const maxTokens = async (model: string, maxOutputTokens?: number) => {
+      const fetchMock = mockFetch(sse([start(), ...textBlock('hi'), ...end('end_turn')]));
+      await new AnthropicProvider('k', model).streamChat([{ role: 'user', content: 'hello' }], [], { ...opts().options, maxOutputTokens });
+      return (JSON.parse(String((fetchMock.mock.calls[0] as [string, RequestInit])[1].body)) as Record<string, unknown>)['max_tokens'];
+    };
+    for (const model of ['claude-fable-5-2', 'claude-mythos-5-2', 'claude-opus-5-5', 'claude-sonnet-5-5']) {
+      expect(await maxTokens(model), model).toBe(128_000);
+    }
+    for (const model of ['claude-haiku-4-5', 'claude-haiku-5-5', 'claude-opus-4-8', 'claude-sonnet-4-6']) {
+      expect(await maxTokens(model), model).toBe(32_000);
+    }
+    expect(await maxTokens('claude-fable-5-2', 4096)).toBe(4096);
+  });
+
   it('streams text, thinking and usage, and emits a final done chunk', async () => {
     mockFetch(sse([
       start({ input_tokens: 10, cache_read_input_tokens: 5, output_tokens: 1 }),

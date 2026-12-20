@@ -19,6 +19,9 @@ const RETRYABLE_STATUSES = new Set([408, 429, 500, 502, 503, 504, 529]);
 // like silence to idle budgets (T-86). Asking for summarized thinking keeps the default adaptive mode and streams
 // readable progress. Older models are left alone: there, sending `thinking` would switch thinking on.
 const ALWAYS_THINKING_MODEL = /^claude-(fable|mythos|opus-5|sonnet-5)/;
+// Those models allow 128k output tokens and their thinking counts against max_tokens: at 32k a live Fable 5.2 turn
+// spent the whole budget thinking and never wrote its tool call (T-86). Older models keep 32k (some cap at 64k).
+const ALWAYS_THINKING_MAX_OUTPUT_TOKENS = 128_000;
 
 /** Native Anthropic Messages API provider (POST {baseUrl}/messages, SSE streaming). */
 export class AnthropicProvider implements ILLMProvider {
@@ -121,7 +124,8 @@ export class AnthropicProvider implements ILLMProvider {
     const { system, messages: mapped } = buildAnthropicMessages(messages);
     return {
       model: this.model,
-      max_tokens: options.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
+      max_tokens: options.maxOutputTokens
+        ?? (ALWAYS_THINKING_MODEL.test(this.model) ? ALWAYS_THINKING_MAX_OUTPUT_TOKENS : DEFAULT_MAX_OUTPUT_TOKENS),
       stream: true,
       // Prompt caching (T-65): Anthropic caches only marked prefixes. The breakpoint on the system prompt covers tools
       // + system; top-level automatic caching moves a second breakpoint to the end of the growing conversation.
