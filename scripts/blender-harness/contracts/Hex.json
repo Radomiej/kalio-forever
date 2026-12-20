@@ -2,32 +2,33 @@
  "hero": "Hex",
  "pivots": {
   "body": [
-   0.0,
-   0.0,
-   0.63
+   0,
+   0,
+   0.93
   ],
   "leftArm": [
-   -0.33,
-   0.0,
-   1.284
+   -0.25,
+   0,
+   1.52
   ],
   "rightArm": [
-   0.33,
-   0.0,
-   1.284
+   0.25,
+   0,
+   1.52
   ],
   "leftLeg": [
-   -0.132,
-   0.0,
-   0.63
+   -0.125,
+   0,
+   0.93
   ],
   "rightLeg": [
-   0.132,
-   0.0,
-   0.63
+   0.125,
+   0,
+   0.93
   ]
  },
  "height": 2.069,
  "maxTris": 12000,
- "colorAttribute": "Color"
+ "colorAttribute": "Color",
+ "pivotSource": "reference proportions (D-86), height from V2"
 }

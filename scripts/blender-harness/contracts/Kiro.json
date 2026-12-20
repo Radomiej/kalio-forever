@@ -2,32 +2,33 @@
  "hero": "Kiro",
  "pivots": {
   "body": [
-   0.0,
-   0.0,
-   0.63
+   0,
+   0,
+   1.03
   ],
   "leftArm": [
-   -0.323,
-   0.0,
-   1.264
+   -0.31,
+   0,
+   1.6
   ],
   "rightArm": [
-   0.323,
-   0.0,
-   1.264
+   0.31,
+   0,
+   1.6
   ],
   "leftLeg": [
-   -0.13,
-   0.0,
-   0.63
+   -0.155,
+   0,
+   1.03
   ],
   "rightLeg": [
-   0.13,
-   0.0,
-   0.63
+   0.155,
+   0,
+   1.03
   ]
  },
  "height": 2.166,
  "maxTris": 12000,
- "colorAttribute": "Color"
+ "colorAttribute": "Color",
+ "pivotSource": "reference proportions (D-86), height from V2"
 }

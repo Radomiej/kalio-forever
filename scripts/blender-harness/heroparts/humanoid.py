@@ -37,7 +37,7 @@ class Humanoid:
 
     # ---- landmarks ----
     def hand(self, side):
-        arm_len = (self.sh_z - self.hip_z) * 1.35
+        arm_len = (self.sh_z - self.hip_z) * 1.12
         a = self.arm_angle / 2 + math.radians(8)
         return Vector((side * (self.sh_x + math.sin(a) * arm_len), 0.0, self.sh_z - math.cos(a) * arm_len))
 
@@ -77,9 +77,10 @@ class Humanoid:
 
     def fist(self, part, wrist, side, col):
         d = (wrist - self.elbow(side)).normalized()
-        c = wrist + d * 0.055
-        part.ellipsoid(c, (0.045, 0.04, 0.06), col)
-        part.ellipsoid(c + Vector((-side * 0.0, -0.035, 0.01)), (0.016, 0.02, 0.03), col, u=8, v=5)  # thumb
+        k = self.b['arm'][1] / 0.048  # hand size follows forearm thickness
+        c = wrist + d * 0.06 * k
+        part.ellipsoid(c, (0.05 * k, 0.045 * k, 0.07 * k), col)
+        part.ellipsoid(c + Vector((0, -0.04 * k, 0.012 * k)), (0.018 * k, 0.022 * k, 0.034 * k), col, u=8, v=5)  # thumb
 
     def leg(self, side, trouser_col=None, boot_col=None, boot_top=0.12, baggy=1.0, shoe_len=0.24):
         key = self.hero.limb('Leg', side)

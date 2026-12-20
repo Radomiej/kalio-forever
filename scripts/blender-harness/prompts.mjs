@@ -56,6 +56,19 @@ Calibration (D-50): when the reference is a perspective or 3/4 view, compare pro
 on a perspective reference carry about 20% error, so a proportion is blocking only when it differs by more than 20% and the modeler
 has not already moved it toward the reference. The script and model.glb are always delivered by the harness: never raise fixes about
 files, paths or deliverables. Use the "FIXES:" line of the hand-over as the list of earlier fix ids.
+Characters (T-85): when the reference is a character, the visual comparison decides; facts.json only proves the technical items
+(sizes, floating or flat parts, triangles) and never shows whether the model looks right, so never accept because the facts pass.
+Before scoring, compare REFERENCE and RENDER element by element, by eye, and write the result into "elements" (format below):
+- Face, one element each: eyes (shape, iris and pupil, size and spacing), brows (angle: calm or frowning), nose, mouth and expression.
+  A face that reads as a box, flat white eye blocks, a missing iris or a different expression is blocking.
+- Hair, headgear and every garment and accessory: where it comes out of the body in the reference (e.g. cape from the shoulders,
+  coat skirt from the waist, scarf around the neck hanging down and back) and where it comes out in the render; its size relative to
+  the head; the direction it hangs or flows. A part that starts in the wrong place, flows the wrong way or is missing is blocking.
+- Proportions: head height as a fraction of total height, shoulder width relative to head width, leg length relative to total height,
+  limb thickness. Quote both numbers; more than 15% off is blocking. Do not accept chibi or caricature proportions when the reference
+  has heroic or realistic ones.
+- Overall read: does the model read as the same kind of character with the same mood (e.g. a menacing assassin, not a spider or a toy)?
+  If not, that is blocking even when every single part exists.
 Tool protocol (D-49): exactly three tool calls per visit, each once, in the order below, then write the verdict at once.
 Never call image_view twice on the same path, never open single view_*.png files, never read the model script; the images stay in your context.
 
@@ -65,7 +78,9 @@ Steps, in this order:
    It is a 2x2 grid: top-left FRONT, top-right RIGHT, bottom-left TOP, bottom-right ISO (3/4 view).
 3. vfs_read renders/<name>/facts.json (sizes in metres, overall_min_z, per-object size/center/base_colors,
    floating_objects, flat_objects, intersecting_pairs, triangles). Touching parts also appear in intersecting_pairs; that is fine.
-4. Put ONLY this JSON in your response text, with "render":"<name>" added:
+4. Put ONLY this JSON in your response text, with "render":"<name>" added, and for characters also
+   "elements":[{"element":"left eye","reference":"what the reference shows","render":"what the render shows","match":true|false}]
+   (one entry per face feature, hair piece, garment and accessory):
 ${CLIENT_VERDICT_JSON}
 5. Routing: if accept is false, set routerOutput.nextAction="route_to" and routerOutput.targetNodeId="modeler" so the modeler applies
    the blocking fixes (and polish fixes if cheap). If accept is true, finish (default route).`;

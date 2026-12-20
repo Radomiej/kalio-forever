@@ -2,32 +2,33 @@
  "hero": "Sora",
  "pivots": {
   "body": [
-   0.0,
-   0.0,
-   0.63
+   0,
+   0,
+   1.03
   ],
   "leftArm": [
-   -0.288,
-   0.0,
-   1.264
+   -0.25,
+   0,
+   1.65
   ],
   "rightArm": [
-   0.288,
-   0.0,
-   1.264
+   0.25,
+   0,
+   1.65
   ],
   "leftLeg": [
-   -0.116,
-   0.0,
-   0.63
+   -0.125,
+   0,
+   1.03
   ],
   "rightLeg": [
-   0.116,
-   0.0,
-   0.63
+   0.125,
+   0,
+   1.03
   ]
  },
  "height": 2.096,
  "maxTris": 12000,
- "colorAttribute": "Color"
+ "colorAttribute": "Color",
+ "pivotSource": "reference proportions (D-86), height from V2"
 }

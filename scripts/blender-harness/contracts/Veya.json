@@ -2,32 +2,33 @@
  "hero": "Veya",
  "pivots": {
   "body": [
-   0.0,
-   0.0,
-   0.63
+   0,
+   0,
+   0.78
   ],
   "leftArm": [
-   -0.276,
-   0.0,
-   1.234
+   -0.18,
+   0,
+   1.47
   ],
   "rightArm": [
-   0.276,
-   0.0,
-   1.234
+   0.18,
+   0,
+   1.47
   ],
   "leftLeg": [
-   -0.11,
-   0.0,
-   0.63
+   -0.09,
+   0,
+   0.78
   ],
   "rightLeg": [
-   0.11,
-   0.0,
-   0.63
+   0.09,
+   0,
+   0.78
   ]
  },
  "height": 2.11,
  "maxTris": 12000,
- "colorAttribute": "Color"
+ "colorAttribute": "Color",
+ "pivotSource": "reference proportions (D-86), height from V2"
 }
