@@ -1,0 +1,26 @@
+Rivet, the Constructor (builder) hero of the game Shardbreakers: a short, stocky, cheerful goblin engineer about 1.81 m tall to the top of the winch on his back, facing -Y, in a relaxed A-pose. The reference is a 2x2 turnaround sheet made from the original ImageGen board: top-left front view, top-right side profile (facing left), bottom-left back view, bottom-right close-up of the head and face from the front. The render grid's ISO tile is a close-up on the head for the judge to compare with the bottom-right tile.
+
+Design: yellow-green skin; big pointed goblin ears sticking out sideways; a huge happy open-mouth grin with a white row of teeth and a red tongue; a big round pink nose; a bushy orange beard and moustache; brass goggles with blue lenses worn over the eyes; a purple round cap-helmet with brass trim and a brass antenna ending in a brass ball on top. Teal overalls with brown leather straps over the shoulders, a gold heart buckle on the bib and a gold gear emblem on the belly; a brown belt with a gold buckle and two brown tool pouches on the hips; striped brass/cream sleeve bands on the upper arms. His right hand (the -X side) is a large brass mechanical gauntlet; his left hand (+X) wears a dark-brown leather work glove. Short legs in baggy teal trousers, chunky brown boots with brass toe caps and cuffs. On his back: a big brass-and-wood winch backpack — a horizontal drum wound with purple rope between two brass wheels, sitting above his head line, a brown wooden box with a brass vent wheel below it, and two brass crane arms reaching out sideways from the top, each with a purple rope dropping to a brass three-prong claw grabber that hangs at shoulder height outside the arms.
+
+GAME CONTRACT (the model replaces Rivet V2 in the game; the harness checks it on model.glb, so treat each item as mandatory):
+1. Exactly one root empty named "Rivet". Its mesh children: "Rivet_body" (torso, head, ears, beard, goggles, cap, antenna, overalls bib, belt, pouches and the whole winch backpack with both crane arms, ropes and claws) with its origin at the hips (0, 0, 0.548); "Rivet_leftLeg" and "Rivet_rightLeg" parented to the root with origins at the hip joints (-0.124, 0, 0.548) and (0.124, 0, 0.548); "Rivet_leftArm" and "Rivet_rightArm" parented to Rivet_body with origins at the shoulder joints (-0.309, 0, 0.969) and (0.309, 0, 0.969). Each limb's geometry belongs only to that limb so it can rotate about its origin: the brass gauntlet goes with the -X arm, the leather glove with the +X arm; trousers and boots go with the legs.
+2. Colour comes from a vertex colour attribute named "Color" (exported as COLOR_0) on every mesh; one plain material per mesh that uses it. No image textures.
+3. Units are metres, feet on z = 0, front faces -Y, total height 1.74-1.89 m (to the top of the winch).
+4. Budget: at most 12,000 triangles in total.
+5. Every part touches or overlaps the part it hangs from: the backpack sits on the back, the cap on the head, ropes connect the crane arms to the claws; nothing floats with a visible gap.
+
+PROPORTIONS (measured on the reference; a part more than 20% off is a blocking fix):
+- Head (chin to cap top, without antenna) about 0.42 m tall and 0.40 m wide; with the ears it is about 0.80 m wide. The head is very large for the body.
+- Body about 0.70 m wide; the legs are short: boots plus trousers below the hips are about 0.55 m.
+- Winch drum about 0.60 m wide and 0.32 m in diameter, its top at about z = 1.81, behind and above the head.
+- Crane arms reach out to about 0.70 m from the centre on each side; the claws hang at about z = 1.0.
+- The brass gauntlet hand is about twice the size of the leather-glove hand.
+
+FACE CHECKLIST (compare with the bottom-right tile; each item that clearly differs is a blocking fix):
+1. A very wide open grin with a white teeth row and a red tongue, not a line.
+2. Round brass goggles with shiny blue lenses over the eyes.
+3. A big round pink nose and a bushy orange beard and moustache framing the mouth.
+4. Big pointed yellow-green ears sticking out sideways, longer than the head is wide on each side.
+5. The purple cap with brass trim and the brass antenna with a ball on top.
+
+Build order: body block and legs first with the joint origins above, then arms with the gauntlet and glove, then head, face, ears, beard, goggles and cap, then overalls, belt and pouches, then the winch backpack and crane arms, then vertex colours.

@@ -1,0 +1,33 @@
+{
+ "hero": "Rivet",
+ "pivots": {
+  "body": [
+   0.0,
+   0.0,
+   0.548
+  ],
+  "leftArm": [
+   -0.309,
+   0.0,
+   0.969
+  ],
+  "rightArm": [
+   0.309,
+   0.0,
+   0.969
+  ],
+  "leftLeg": [
+   -0.124,
+   0.0,
+   0.548
+  ],
+  "rightLeg": [
+   0.124,
+   0.0,
+   0.548
+  ]
+ },
+ "height": 1.814,
+ "maxTris": 12000,
+ "colorAttribute": "Color"
+}
