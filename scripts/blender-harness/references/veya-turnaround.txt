@@ -1,0 +1,22 @@
+Veya, the Tracker (agile flank) hero of the game Shardbreakers: a slim, athletic elf woman about 2.11 m tall to the top of her halo ring, facing -Y, in a relaxed A-pose. The reference is a 2x2 turnaround sheet made from the original ImageGen board: top-left front view, top-right side profile (facing left), bottom-left back view, bottom-right close-up of the head and face from the front. The render grid's ISO tile is a close-up on the face for the judge to compare with the bottom-right tile.
+
+Design: warm tan-brown skin; short white bob hair with a straight fringe; long pointed elf ears angled sideways; a gold crown with tall green leaf blades; a thin gold halo ring (about 0.6 m across) standing vertically behind the head. A white strapless bodice with dark green panels and gold trim, a gold choker with a green gem, a gold belt; a long white-and-green loincloth panel with gold edges down the front to the ankles, bare thighs; gold armoured knee-high boots with diamond patterns; gold bracelets. A large cloak of layered green feathers with gold tips hangs from the shoulders down to the shins and fans out wide to both sides behind the arms, wider than the body.
+
+GAME CONTRACT (the model replaces Veya V2 in the game; the harness checks it on model.glb, so treat each item as mandatory):
+1. Exactly one root empty named "Veya". Its mesh children: "Veya_body" (torso, head, hair, ears, crown, halo, bodice, belt, loincloth, feather cloak) with its origin at the hips (0, 0, 0.63); "Veya_leftLeg" and "Veya_rightLeg" parented to the root with origins at the hip joints (-0.11, 0, 0.63) and (0.11, 0, 0.63); "Veya_leftArm" and "Veya_rightArm" parented to Veya_body with origins at the shoulder joints (-0.276, 0, 1.234) and (0.276, 0, 1.234). Each limb's geometry belongs only to that limb so it can rotate about its origin (bracelets go with the arms, boots with the legs).
+2. Colour comes from a vertex colour attribute named "Color" (exported as COLOR_0) on every mesh; one plain material per mesh that uses it. No image textures.
+3. Units are metres, feet on z = 0, front faces -Y, total height 2.05-2.17 m.
+4. Budget: at most 12,000 triangles in total.
+
+PROPORTIONS (measure on the front view; a value more than 20% off is a blocking fix):
+1. Head height (chin to top of hair, without crown) is about 0.24 m, about one eighth of the body height without the halo.
+2. The feather cloak spans about 1.5 m from tip to tip at its widest, about 2.5 times the shoulder width.
+3. The halo ring's diameter is about 0.6 m, centred just behind the crown.
+4. Legs (hip joint to sole) are about 0.63 m, slim, with the loincloth reaching the ankles.
+
+FACE CHECKLIST (compare with the bottom-right tile; each item that clearly differs is a blocking fix):
+1. A soft oval face that narrows to a small rounded chin; full cheeks, not a box.
+2. Large almond eyes with dark irises, thick dark brows angled slightly down toward the nose.
+3. A small three-dimensional nose and small full lips, close under the nose.
+4. Elf ears stick out sideways about as long as the face is tall, pointed at the tips.
+5. White hair: a rounded bob ending at the jaw, a straight fringe above the brows, volume around the skull.

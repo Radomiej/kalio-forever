@@ -1,0 +1,33 @@
+{
+ "hero": "Veya",
+ "pivots": {
+  "body": [
+   0.0,
+   0.0,
+   0.63
+  ],
+  "leftArm": [
+   -0.276,
+   0.0,
+   1.234
+  ],
+  "rightArm": [
+   0.276,
+   0.0,
+   1.234
+  ],
+  "leftLeg": [
+   -0.11,
+   0.0,
+   0.63
+  ],
+  "rightLeg": [
+   0.11,
+   0.0,
+   0.63
+  ]
+ },
+ "height": 2.11,
+ "maxTris": 12000,
+ "colorAttribute": "Color"
+}
