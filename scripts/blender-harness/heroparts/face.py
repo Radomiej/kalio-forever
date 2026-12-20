@@ -59,7 +59,7 @@ class Head:
         """Brow bar; angle > 0 raises the outer end (calm/arched), < 0 lowers it (frown)."""
         length, thickness = length * 2 * self.r.x, thickness * 2 * self.r.x
         p = self.at(u, v, 0.006)
-        rot = Matrix.Rotation(math.radians(angle * math.copysign(1, u)), 4, 'Y')
+        rot = Matrix.Rotation(math.radians(-angle * math.copysign(1, u)), 4, 'Y')  # +Y rotation lowers +X
         self.part.box(p, (length, 0.014, thickness), col, rot=rot)
 
     def nose(self, v, length, col, width=None):

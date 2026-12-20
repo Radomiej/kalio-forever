@@ -119,7 +119,7 @@ class Part:
         for k, p in enumerate(path):
             t = (path[min(k + 1, len(path) - 1)] - path[max(k - 1, 0)]).normalized()
             side = t.cross(up if abs(t.dot(up)) < 0.95 else Vector((1, 0, 0))).normalized()
-            nrm = side.cross(t).normalized()
+            nrm = t.cross(side).normalized()  # right-handed (side, nrm, t) so the quads face outward
             for i in range(n):
                 a = 2 * math.pi * i / n
                 pts.append(p + radii[k] * (math.cos(a) * side + math.sin(a) * nrm))
