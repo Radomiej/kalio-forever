@@ -16,3 +16,10 @@ HELMET CHECKLIST (compare with the bottom-right tile; each item that clearly dif
 3. Two cream horns leave the helmet sideways from gold rings and curve upward; each horn is about as long as the helmet is tall.
 4. The crimson plume is tall and sweeps backward, made of several layered feather blades.
 5. Pauldrons are large layered red plates with gold trim, wider than the helmet on each side.
+
+PROPORTIONS (measured on the reference; a part more than 20% off is a blocking fix):
+- Helmet: about 0.40 m tall from the neck guard to the spike base and about 0.36 m wide; it must read as large, not a small cap on the torso.
+- Horns: each horn is about 0.40 m long (as long as the helmet is tall), leaves the helmet at mid-height, goes out sideways about 0.25 m, then curls upward; the horn tips are about level with the helmet top.
+- Plume: about 0.45 m long, starting at the back of the helmet top and sweeping BACKWARD and down at about 30-45 degrees from vertical; it must not stand straight up like a crown.
+- Pauldrons: rounded dome plates about 0.45 m across each, three layered plates stepping down the upper arm; together they make the shoulders about 1.25 m wide, clearly wider than the helmet.
+- Under-suit: dark charcoal visible as clear bands at the elbows, knees and waist, each band at least 0.06 m tall.
