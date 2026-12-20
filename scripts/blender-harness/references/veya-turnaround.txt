@@ -14,9 +14,11 @@ PROPORTIONS (measure on the front view; a value more than 20% off is a blocking 
 3. The halo ring's diameter is about 0.6 m, centred just behind the crown.
 4. Legs (hip joint to sole) are about 0.63 m, slim, with the loincloth reaching the ankles.
 
+LOINCLOTH AND CLOAK: the loincloth is soft cloth that narrows to a point at the ankles and hangs slightly away from the legs, not a stiff flat board; the feather cloak has depth: in the side view it curves around the back and shoulders in several overlapping layers about 0.15-0.25 m thick, not a flat slab.
+
 FACE CHECKLIST (compare with the bottom-right tile; each item that clearly differs is a blocking fix):
 1. A soft oval face that narrows to a small rounded chin; full cheeks, not a box.
-2. Large almond eyes with dark irises, thick dark brows angled slightly down toward the nose.
+2. Large almond eyes with dark irises and a calm, confident expression; thick dark brows in a soft arch above the eyes (not angled down into a frown).
 3. A small three-dimensional nose and small full lips, close under the nose.
 4. Elf ears stick out sideways about as long as the face is tall, pointed at the tips.
 5. White hair: a rounded bob ending at the jaw, a straight fringe above the brows, volume around the skull.
