@@ -122,6 +122,7 @@ Current behavior:
 - `ChatInterface` owns the live transcript surface
 - `CanvasPanel` (the Inspector) is shown only in conversation view on larger screens; its toggle is available whenever a session is open, and its header shows run status (Idle / Running / Queued / Waiting for you), tool budget used/limit and sub-agent, CLI agent and AgentFlow counts
 - `ExecutionGraphView` is the graph projection for the current session
+- on phones (< 640 px) the main navigation is a bottom bar and the chat header shows only the title row plus view, files and token controls
 - child sessions are opened by session id, not by a separate protocol
 - moving away from Talk closes the canvas but keeps Talk mounted
 - the `Active` tab surfaces live agent runs and pending confirmations

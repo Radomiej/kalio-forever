@@ -163,6 +163,8 @@ Use semantic colours: `base-100/200/300`, `base-content` (with `/60`–`/80` for
 ### Layout and breakpoints
 - < 640 px: one pane (list or conversation). 640–1023: list + conversation. ≥ 1024 (`lg`): list + conversation + optional inspector.
 - The start screen is one centred column (`max-w-3xl`): headline, composer, settings, quick prompts.
+- Mobile (< 640 px): the icon rail becomes a bottom bar (`h-14`, full width), the root uses `h-dvh` so the bar stays above browser toolbars, and the chat header hides the copy button and model label (each reply already shows its model).
+- Dark is the primary design guide; light must stay readable but is secondary; a high-contrast theme may follow.
 - Command Center (Talk, desktop): chat list grouped Active / Today / This week / Earlier; conversation in the middle; the Inspector on the right opens from its edge toggle and starts with run status, tool budget and agent counts.
 - Primary actions sit at the trailing edge; paired actions (Approve/Reject) have equal size.
 - Touch targets are at least 40 px high on mobile (`min-h-10`).

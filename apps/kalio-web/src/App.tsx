@@ -224,9 +224,9 @@ export function App() {
   ) : null;
 
   return (
-    <div data-testid="app-root" className="flex h-screen w-screen overflow-hidden bg-base-100">
+    <div data-testid="app-root" className="flex h-dvh w-screen overflow-hidden bg-base-100">
       <div
-        className={`flex min-w-0 flex-1 ${settingsOpen ? 'invisible pointer-events-none' : ''}`}
+        className={`flex min-w-0 min-h-0 flex-1 max-sm:flex-col-reverse ${settingsOpen ? 'invisible pointer-events-none' : ''}`}
         inert={settingsOpen ? true : undefined}
       >
 
@@ -240,7 +240,7 @@ export function App() {
         onOpenSettings={(opener) => openSettings(undefined, opener)}
         onSelectSection={setActiveSection}
       />
-      <main className="flex-1 overflow-hidden min-w-0" data-testid="main-chat">
+      <main className="flex-1 overflow-hidden min-w-0 min-h-0" data-testid="main-chat">
         {activeSection === 'landing' && (
           <LandingPage onNavigateToChat={openConversationFromLanding} onOpenSessionInChat={(sessionId) => openSessionInConversation(sessionId, true)} />
         )}
