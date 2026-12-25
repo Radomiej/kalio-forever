@@ -71,11 +71,11 @@ export function HomeHitlToolCard({ confirmation, session, args, note, onNoteChan
         placeholder="Optional note. Reject notes are sent to the agent; approve notes are logged."
         value={note} onChange={(event) => onNoteChange(event.target.value)}
         data-testid={`home-hitl-note-${confirmation.requestId}`} />
-      <div className="mt-2 flex flex-wrap gap-2">
-        <button type="button" className="btn btn-success btn-xs min-h-8 flex-1 gap-1" onClick={() => onApprove(confirmation)}
-          data-testid={`home-hitl-approve-${confirmation.requestId}`}><Check size={12} aria-hidden="true" />Approve</button>
-        <button type="button" className="btn btn-ghost btn-xs min-h-8 flex-1 gap-1 text-error hover:bg-error/10" onClick={() => onReject(confirmation)}
-          data-testid={`home-hitl-reject-${confirmation.requestId}`}><X size={12} aria-hidden="true" />Reject</button>
+      <div className="mt-2 flex flex-wrap justify-end gap-2">
+        <button type="button" className="btn btn-outline btn-error btn-sm min-w-28 gap-1" onClick={() => onReject(confirmation)}
+          data-testid={`home-hitl-reject-${confirmation.requestId}`}><X size={14} aria-hidden="true" />Reject</button>
+        <button type="button" className="btn btn-success btn-sm min-w-28 gap-1" onClick={() => onApprove(confirmation)}
+          data-testid={`home-hitl-approve-${confirmation.requestId}`}><Check size={14} aria-hidden="true" />Approve</button>
       </div>
       {open && (
         <dialog ref={dialog} id={dialogId} aria-labelledby={titleId} className="modal"

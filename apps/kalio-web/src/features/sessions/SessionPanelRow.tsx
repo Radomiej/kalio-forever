@@ -212,7 +212,7 @@ export function SessionPanelSessionItem({
   return (
     <div
       key={session.id}
-      className={`group flex items-start gap-2 px-3 py-2.5 cursor-pointer border-b border-base-300/40 last:border-0 hover:bg-base-200/50 transition-colors ${isChildSession ? 'border-l border-l-sky-500/20' : ''} ${
+      className={`group flex items-start gap-2 px-3 py-2 cursor-pointer border-b border-base-300/40 last:border-0 hover:bg-base-200/50 transition-colors ${isChildSession ? 'border-l border-l-sky-500/20' : ''} ${
         activeSessionId === session.id ? 'bg-sky-500/10 border-l-2 border-l-sky-500' : ''
       }`}
       style={{ paddingLeft: (originFilter === 'agent' || compactChild) ? `${12 + treeDepth * 14}px` : undefined }}
@@ -259,8 +259,9 @@ export function SessionPanelSessionItem({
                 <SessionKindIcon size={11} aria-hidden="true" />
               </span>
               <span
-                className="min-w-0 flex-1 break-words text-xs font-medium leading-snug"
+                className="min-w-0 flex-1 truncate text-xs font-medium leading-snug"
                 data-testid={`session-title-${session.id}`}
+                title={displayTitle}
               >
                 {displayTitle}
               </span>
@@ -268,7 +269,7 @@ export function SessionPanelSessionItem({
                 <SessionRuntimeStatusIcon sessionId={session.id} state={effectiveRuntimeState} />
               </div>
             </div>
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            <div className="flex min-w-0 items-center gap-1.5 pl-6">
               {session.kind !== 'chat' && (
                 <span
                   className={`text-[9px] rounded px-1 py-0.5 leading-none shrink-0 ${sessionKind.badgeClassName}`}
@@ -278,21 +279,22 @@ export function SessionPanelSessionItem({
                 </span>
               )}
               {personaName && (
-                <span className="max-w-full break-words rounded bg-base-300/50 px-1 py-0.5 text-[10px] leading-none text-base-content/65">
+                <span className="min-w-0 truncate rounded bg-base-300/50 px-1 py-0.5 text-[10px] leading-none text-base-content/65" title={personaName}>
                   {personaName}
                 </span>
               )}
               {architectureLabel && (
                 <span
-                  className="max-w-full break-words rounded border border-sky-500/20 bg-sky-500/10 px-1 py-0.5 text-[9px] leading-none text-sky-200"
+                  className="min-w-0 truncate rounded border border-sky-500/20 bg-sky-500/10 px-1 py-0.5 text-[9px] leading-none text-sky-200"
                   data-testid={`session-architecture-label-${session.id}`}
+                  title={architectureLabel}
                 >
                   {architectureLabel}
                 </span>
               )}
               {activeDescendantLabel && (
                 <span
-                  className={`max-w-full break-words rounded border px-1 py-0.5 text-[9px] leading-none ${
+                  className={`shrink-0 rounded border px-1 py-0.5 text-[9px] leading-none ${
                     descendantStates.waiting > 0
                       ? 'border-warning/30 bg-warning/10 text-warning'
                       : 'border-sky-500/20 bg-sky-500/10 text-sky-200'
@@ -304,7 +306,7 @@ export function SessionPanelSessionItem({
               )}
               {toolBudgetProgress && (
                 <span
-                  className="max-w-full break-words rounded border border-base-300/60 bg-base-200/70 px-1 py-0.5 font-mono text-[9px] leading-none text-base-content/70"
+                  className="shrink-0 rounded border border-base-300/60 bg-base-200/70 px-1 py-0.5 font-mono text-[9px] leading-none text-base-content/70"
                   data-testid={`session-tool-budget-${session.id}`}
                   title={`Tool budget ${toolBudgetProgress.usedIterations}/${toolBudgetProgress.currentLimit}`}
                 >
@@ -317,11 +319,11 @@ export function SessionPanelSessionItem({
             </div>
             {latestToolActivity && (
               <div
-                className="min-w-0 text-[10px] leading-none text-base-content/55"
+                className="min-w-0 truncate pl-6 text-[10px] leading-none text-base-content/55"
                 data-testid={`session-last-tool-${session.id}`}
                 title={`${latestToolActivity.toolName} ${formatToolActivityStatus(latestToolActivity.status)}`}
               >
-                <span className="break-words">
+                <span>
                   {latestToolActivity.toolName} {formatToolActivityStatus(latestToolActivity.status)}
                 </span>
               </div>
