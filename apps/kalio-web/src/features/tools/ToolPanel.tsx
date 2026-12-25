@@ -52,7 +52,8 @@ export function ToolPanel() {
 
   return (
     <div className="flex flex-col h-full overflow-hidden">
-      <div className="shrink-0 space-y-2 border-b border-base-300 px-3 py-2.5">
+      <div className="shrink-0 border-b border-base-300 px-3 py-2.5">
+        <div className="mx-auto w-full max-w-4xl space-y-2">
         <div className="flex items-center justify-between">
           <span className="text-xs text-base-content/60">{tools.length} tool{tools.length !== 1 ? 's' : ''}</span>
           <button
@@ -80,9 +81,11 @@ export function ToolPanel() {
             </button>
           )}
         </label>
+        </div>
       </div>
 
       <div className="flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-4xl">
         {loading && tools.length === 0 && (
           <div className="flex items-center justify-center h-24 text-base-content/40 text-xs">Loading…</div>
         )}
@@ -112,6 +115,7 @@ export function ToolPanel() {
             ))}
           </div>
         ))}
+        </div>
       </div>
     </div>
   );

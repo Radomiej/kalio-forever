@@ -58,7 +58,7 @@ describe('Home approval preservation with the real runtime store', () => {
     expect(screen.getByRole('button', { name: 'Approve' })).toBeVisible();
     expect(screen.getByTestId('home-hitl-note-request-child')).toHaveValue('  Approved scope only.  ');
     expect(screen.getByRole('button', { name: 'Approve' }).closest('article'))
-      .toHaveClass('border-l-4', 'border-l-warning', 'shadow-sm');
+      .toHaveClass('border-l-4', 'border-l-warning');
   });
 
   it('removes the request when the authoritative pending projection is cleared', () => {

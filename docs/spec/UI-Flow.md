@@ -120,7 +120,7 @@ Current behavior:
 
 - `ConversationPanel` renders the session list and lets the user switch sessions; with the `All` and `User` filters, top-level chats are grouped into `Active` (running, pending or waiting for approval, including descendants), `Today`, `This week` and `Earlier`
 - `ChatInterface` owns the live transcript surface
-- `CanvasPanel` (the Inspector) is shown only in conversation view on larger screens; its toggle is available whenever a session is open, and its header shows run status (Idle / Running / Queued / Waiting for you), tool budget used/limit and sub-agent, CLI agent and AgentFlow counts
+- `CanvasPanel` (the Inspector) is shown only in conversation view on larger screens; it starts open on screens at least 1280 px wide, its toggle is available whenever a session is open, and its header shows run status (Idle / Running / Queued / Waiting for you), tool budget used/limit and sub-agent, CLI agent and AgentFlow counts
 - `ExecutionGraphView` is the graph projection for the current session
 - on phones (< 640 px) the main navigation is a bottom bar and the chat header shows only the title row plus view, files and token controls
 - child sessions are opened by session id, not by a separate protocol

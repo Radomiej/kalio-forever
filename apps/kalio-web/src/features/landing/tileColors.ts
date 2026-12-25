@@ -1,21 +1,21 @@
-/** Metro-style tile color palette — deterministic color from app id */
+/** Muted tile palette for the dark-first design: deep, low-chroma tones with light text */
 
 const METRO_PALETTE = [
-  { bg: '#0050ef', text: '#ffffff' }, // cobalt
-  { bg: '#d80073', text: '#ffffff' }, // magenta
-  { bg: '#a4c400', text: '#1a1a1a' }, // lime
-  { bg: '#00aba9', text: '#ffffff' }, // teal
-  { bg: '#fa6800', text: '#ffffff' }, // orange
-  { bg: '#a20025', text: '#ffffff' }, // crimson
-  { bg: '#aa00ff', text: '#ffffff' }, // violet
-  { bg: '#60a917', text: '#ffffff' }, // emerald
-  { bg: '#e3c800', text: '#1a1a1a' }, // yellow
-  { bg: '#1ba1e2', text: '#ffffff' }, // cyan
-  { bg: '#f0a30a', text: '#1a1a1a' }, // amber
-  { bg: '#6d8764', text: '#ffffff' }, // olive
-  { bg: '#e51400', text: '#ffffff' }, // red
-  { bg: '#647687', text: '#ffffff' }, // steel
-  { bg: '#76608a', text: '#ffffff' }, // mauve
+  { bg: '#1f3a5f', text: '#eef1f6' }, // blue
+  { bg: '#4a2a4f', text: '#eef1f6' }, // plum
+  { bg: '#2f4a2c', text: '#eef1f6' }, // moss
+  { bg: '#1d4a4a', text: '#eef1f6' }, // teal
+  { bg: '#5a3a1e', text: '#eef1f6' }, // rust
+  { bg: '#4f2430', text: '#eef1f6' }, // wine
+  { bg: '#3a2f5f', text: '#eef1f6' }, // indigo
+  { bg: '#2a4a3a', text: '#eef1f6' }, // pine
+  { bg: '#4a4220', text: '#eef1f6' }, // olive
+  { bg: '#1e4258', text: '#eef1f6' }, // petrol
+  { bg: '#4f3a24', text: '#eef1f6' }, // bronze
+  { bg: '#3a4038', text: '#eef1f6' }, // sage
+  { bg: '#542626', text: '#eef1f6' }, // brick
+  { bg: '#33404d', text: '#eef1f6' }, // steel
+  { bg: '#433a4d', text: '#eef1f6' }, // mauve
 ] as const;
 
 function hashString(str: string): number {

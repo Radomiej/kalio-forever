@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import { ChatInterface } from './features/chat/ChatInterface';
 import { CanvasPanel } from './features/chat/CanvasPanel';
+import { useWideScreenInspector } from './features/chat/useWideScreenInspector';
 import { ExecutionGraphModeSwitch as ExecutionGraphView } from './features/chat/graph/ExecutionGraphModeSwitch';
 import { ConversationPanel } from './features/sessions/ConversationPanel';
 import { ConversationManagerPanel } from './features/sessions/ConversationManagerPanel';
@@ -103,6 +104,7 @@ export function App() {
   const hasTalkAttention = talkAttentionCount > 0;
   const setCanvasOpen = useAgentStore((s) => s.setCanvasOpen);
   useAppSessionBootstrap({ isTalkActive: activeSection === 'talk', isHomeActive: activeSection === 'landing' });
+  useWideScreenInspector();
 
   useEffect(() => {
     let wasCompact = window.innerWidth < 1024;
