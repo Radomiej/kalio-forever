@@ -46,19 +46,24 @@
   --color-neutral-content: oklch(0.98 0 0);
   --color-primary: oklch(0.53 0.16 245);
   --color-primary-content: oklch(0.99 0 0);
-  --color-success: oklch(0.52 0.12 155);
+  /* Status colours double as small text: 4.5:1 on base-200 with their own 10% tint. */
+  --color-success: oklch(0.5 0.12 155);
   --color-success-content: oklch(0.99 0 0);
-  --color-warning: oklch(0.64 0.15 68);
-  --color-warning-content: oklch(0.25 0.05 75);
+  --color-warning: oklch(0.52 0.13 60);
+  --color-warning-content: oklch(0.99 0 0);
   --color-error: oklch(0.53 0.19 27);
   --color-error-content: oklch(0.99 0 0);
-  --color-info: oklch(0.55 0.13 240);
+  --color-info: oklch(0.5 0.13 240);
+  --color-info-content: oklch(0.99 0 0);
 }
 
 /* The execution graph stays a dark canvas in both themes (Mission Control). */
 .kalio-dark-surface {
   color-scheme: dark;
   color: var(--color-base-content);
+  /* Dark text on the bright fills, instead of the light theme's white. */
+  --color-warning-content: oklch(0.25 0.05 75);
+  --color-info-content: oklch(0.25 0.05 240);
 }
 
 [data-theme="light"] :is([class*="violet-"], [class*="purple-"], [class*="green-"], [class*="yellow-"], [class*="orange-"],

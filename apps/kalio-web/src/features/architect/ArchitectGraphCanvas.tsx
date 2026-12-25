@@ -169,25 +169,31 @@ export function ArchitectGraphCanvas({
     resetConnector();
   }, [resetConnector, resetDrag, resetPan]);
 
-  const cameraRef = useRef({ pan, zoom });
-  cameraRef.current = { pan, zoom };
+  // Which schema the current camera belongs to. Null until the first restore or fit has rendered.
+  const [cameraSchemaId, setCameraSchemaId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!schema) {
       return;
     }
-    const schemaId = schema.id;
-    const saved = readArchitectView(schemaId);
+    const saved = readArchitectView(schema.id);
     if (saved) {
       setCamera(saved);
     } else {
       fitViewport(schema.nodes);
     }
+    setCameraSchemaId(schema.id);
     resetInteraction();
     setEditMode('select');
     setConnectSourceId(null);
-    return () => saveArchitectView(schemaId, cameraRef.current);
   }, [fitViewport, resetInteraction, schema?.id, setCamera]);
+
+  // Save while mounted: a browser refresh does not run effect cleanups.
+  useEffect(() => {
+    if (cameraSchemaId && cameraSchemaId === schema?.id) {
+      saveArchitectView(cameraSchemaId, { pan, zoom });
+    }
+  }, [cameraSchemaId, pan, schema?.id, zoom]);
 
   useEffect(() => {
     if (resetViewportToken === 0 || !schema) {

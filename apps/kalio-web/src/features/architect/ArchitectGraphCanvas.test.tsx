@@ -1,6 +1,8 @@
+import { StrictMode } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ArchitectGraphCanvas } from './ArchitectGraphCanvas';
+import { readArchitectView, saveArchitectView } from './architectViewMemory';
 import type { ArchitectSchema } from './architect.types';
 import type { ArchitectureGraphProjection } from '@kalio/types';
 
@@ -28,6 +30,28 @@ describe('ArchitectGraphCanvas', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Fit whole graph' }));
     expect(screen.getByTestId('architect-zoom-label')).toHaveTextContent(fitted ?? '');
+  });
+
+  it('saves the camera while mounted, so a refresh keeps it', () => {
+    renderCanvas();
+    fireEvent.click(screen.getByLabelText('Zoom in'));
+    const label = screen.getByTestId('architect-zoom-label').textContent;
+    // A browser refresh does not unmount React, so nothing may depend on effect cleanup.
+    expect(`${Math.round((readArchitectView(baseSchema.id)?.zoom ?? 0) * 100)}%`).toBe(label);
+  });
+
+  it('restores a saved camera under StrictMode effect replay', () => {
+    saveArchitectView(baseSchema.id, { pan: { x: 5, y: 7 }, zoom: 0.5 });
+    render(
+      <StrictMode>
+        <ArchitectGraphCanvas
+          schema={baseSchema} selectedNodeId={null} selectedSlotId={null} onSelectNode={vi.fn()} onSelectSlot={vi.fn()}
+          onMoveNode={vi.fn()} onAddNode={vi.fn()} onToggleEdge={vi.fn()} onAutoLayout={vi.fn()} routeHops={[]} runtimeMode={false}
+        />
+      </StrictMode>,
+    );
+    expect(screen.getByTestId('architect-zoom-label')).toHaveTextContent('50%');
+    expect(readArchitectView(baseSchema.id)).toEqual({ pan: { x: 5, y: 7 }, zoom: 0.5 });
   });
 
   it('renders curved directional edges from schema edges', () => {
