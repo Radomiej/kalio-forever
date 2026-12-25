@@ -118,9 +118,9 @@ flowchart LR
 
 Current behavior:
 
-- `ConversationPanel` renders the session list and lets the user switch sessions
+- `ConversationPanel` renders the session list and lets the user switch sessions; with the `All` and `User` filters, top-level chats are grouped into `Active` (running, pending or waiting for approval, including descendants), `Today`, `This week` and `Earlier`
 - `ChatInterface` owns the live transcript surface
-- `CanvasPanel` is shown only in conversation view on larger screens
+- `CanvasPanel` (the Inspector) is shown only in conversation view on larger screens; its toggle is available whenever a session is open, and its header shows run status (Idle / Running / Queued / Waiting for you), tool budget used/limit and sub-agent, CLI agent and AgentFlow counts
 - `ExecutionGraphView` is the graph projection for the current session
 - child sessions are opened by session id, not by a separate protocol
 - moving away from Talk closes the canvas but keeps Talk mounted
