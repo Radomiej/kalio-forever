@@ -30,7 +30,7 @@ export function SubAgentFlowResultBlock({ result }: { result: SubAgentFlowResult
 
   return (
     <div className="space-y-2" data-testid="sub-agentflow-result">
-      <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-[11px] font-mono text-base-content/60 bg-base-200/60 rounded px-2 py-1.5">
+      <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-2xs font-mono text-base-content/60 bg-base-200/60 rounded px-2 py-1.5">
         <span className="text-base-content/35">type</span>
         <span className="truncate">
           {result.flowDefinitionId ? `AgentFlow ${result.flowDefinitionId}` : 'AgentFlow'}
@@ -75,18 +75,18 @@ export function SubAgentFlowResultBlock({ result }: { result: SubAgentFlowResult
         <div className="space-y-2 text-xs text-base-content/60 bg-base-200/40 rounded px-2 py-1.5">
           {result.decisions.length > 0 && (
             <div>
-              <div className="text-[10px] uppercase tracking-[0.14em] text-base-content/35">decisions</div>
+              <div className="text-2xs uppercase tracking-[0.14em] text-base-content/35">decisions</div>
               {result.decisions.map((decision) => <div key={decision}>- {decision}</div>)}
             </div>
           )}
           {result.nextActions.length > 0 && (
             <div>
-              <div className="text-[10px] uppercase tracking-[0.14em] text-base-content/35">next</div>
+              <div className="text-2xs uppercase tracking-[0.14em] text-base-content/35">next</div>
               {result.nextActions.map((action) => <div key={action}>- {action}</div>)}
             </div>
           )}
           {result.tracePreview && result.tracePreview.length > 0 && (
-            <div className="font-mono text-[11px] max-h-32 overflow-y-auto">
+            <div className="font-mono text-2xs max-h-32 overflow-y-auto">
               {result.tracePreview.map((event) => (
                 <div key={event.id} className="truncate">
                   {event.sequence}. {event.type} {event.nodeId ? `(${event.nodeId})` : ''}: {event.message}
@@ -148,7 +148,7 @@ export function SubagentResultBlock({ result }: { result: SubagentToolResult }) 
           ))}
         </div>
       )}
-      <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-[11px] font-mono text-base-content/60 bg-base-200/60 rounded px-2 py-1.5">
+      <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-2xs font-mono text-base-content/60 bg-base-200/60 rounded px-2 py-1.5">
         <span className="text-base-content/35">session</span>
         <span className="truncate">{result.childSessionId}</span>
         <span className="text-base-content/35">vfs</span>
@@ -175,7 +175,7 @@ export function SubagentResultBlock({ result }: { result: SubagentToolResult }) 
         </div>
       )}
       {detailsOpen && hasCopiedFiles && (
-        <div className="font-mono text-[11px] text-base-content/50 bg-base-200/40 rounded px-2 py-1.5 max-h-32 overflow-y-auto">
+        <div className="font-mono text-2xs text-base-content/50 bg-base-200/40 rounded px-2 py-1.5 max-h-32 overflow-y-auto">
           {result.copiedFiles.map((file) => (
             <div key={file.toPath} className="truncate">{file.toPath}</div>
           ))}
@@ -198,7 +198,7 @@ export function CLIAgentSessionStatusBlock({ snapshot }: { snapshot: CLIAgentSes
 
   return (
     <div className="space-y-2">
-      <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-[11px] font-mono text-base-content/60 bg-base-200/60 rounded px-2 py-1.5">
+      <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-2xs font-mono text-base-content/60 bg-base-200/60 rounded px-2 py-1.5">
         <span className="text-base-content/35">session</span>
         <span className="truncate">{snapshot.childSessionId}</span>
         <span className="text-base-content/35">status</span>
@@ -219,7 +219,7 @@ export function CLIAgentSessionStatusBlock({ snapshot }: { snapshot: CLIAgentSes
         )}
       </div>
       {snapshot.lastOutput && (
-        <pre className="text-[11px] text-base-content/70 bg-neutral/60 rounded px-2 py-1.5 max-h-60 overflow-y-auto whitespace-pre-wrap break-words leading-relaxed">
+        <pre className="text-2xs text-base-content/70 bg-neutral/60 rounded px-2 py-1.5 max-h-60 overflow-y-auto whitespace-pre-wrap break-words leading-relaxed">
           {snapshot.lastOutput}
         </pre>
       )}

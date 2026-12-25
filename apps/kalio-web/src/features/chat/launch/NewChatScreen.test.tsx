@@ -93,7 +93,7 @@ describe('compact new chat', () => {
     const configuration = screen.getByRole('button', { name: 'Conversation settings' });
     const panel = document.getElementById(configuration.getAttribute('aria-controls') ?? '');
     expect(configuration).toHaveAttribute('aria-expanded', 'false');
-    expect(panel).toHaveClass('hidden', 'lg:block');
+    expect(panel).toHaveClass('hidden', 'lg:grid');
     expect(prompt.closest('.hidden')).toBeNull();
     fireEvent.change(prompt, { target: { value: 'Improve Home Site' } });
     fireEvent.click(configuration);
@@ -102,7 +102,7 @@ describe('compact new chat', () => {
     expect(screen.getByLabelText('Prompt')).toBe(prompt);
     fireEvent.click(configuration);
     expect(configuration).toHaveAttribute('aria-expanded', 'false');
-    expect(panel).toHaveClass('hidden', 'lg:block');
+    expect(panel).toHaveClass('hidden', 'lg:grid');
     expect(prompt).toHaveValue('Improve Home Site');
     fireEvent.click(screen.getByTestId('welcome-run-prompt'));
     expect(onRunPrompt).toHaveBeenCalledWith('Improve Home Site', undefined);

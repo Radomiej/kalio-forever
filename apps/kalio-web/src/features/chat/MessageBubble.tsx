@@ -41,7 +41,7 @@ function UserMessageContent({ content }: { content: string }) {
       {promptParts.technical && (
         <details className="mt-2 max-w-full rounded-lg border border-white/15 bg-black/10 px-2 py-1 text-xs text-white/80">
           <summary className="cursor-pointer select-none text-white/70">Technical context</summary>
-          <pre className="mt-1 max-h-64 overflow-y-auto whitespace-pre-wrap break-words [overflow-wrap:anywhere] font-mono text-[11px] leading-relaxed">
+          <pre className="mt-1 max-h-64 overflow-y-auto whitespace-pre-wrap break-words [overflow-wrap:anywhere] font-mono text-2xs leading-relaxed">
             {promptParts.technical}
           </pre>
         </details>

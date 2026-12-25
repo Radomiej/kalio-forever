@@ -36,7 +36,7 @@ export function ArchitectAutoRoutingControls({ nodeId, value, onChange }: Archit
           }}
         />
       </label>
-      <p className="text-[11px] leading-4 text-base-content/55">Connect at least one choice route and exactly one default route.</p>
+      <p className="text-2xs leading-4 text-base-content/55">Connect at least one choice route and exactly one default route.</p>
     </section>
   );
 }

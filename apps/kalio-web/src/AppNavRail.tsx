@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { ThemeToggle } from './theme/ThemeToggle';
 import { Activity, BrainCircuit, MessageSquare, Network, Settings, Wrench } from 'lucide-react';
 import type { ActiveSection } from './App.types';
 
@@ -90,6 +91,7 @@ export function AppNavRail({
 
       <div className="flex-1" />
 
+      <ThemeToggle />
       <div className="mb-2 relative">
         <button
           className="btn btn-ghost btn-sm w-10 h-10 p-0 flex items-center justify-center tooltip tooltip-right text-base-content/60 hover:text-primary"

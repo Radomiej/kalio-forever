@@ -22,13 +22,13 @@ function CLIAgentLiveSection({ callId, agentId }: { callId: string; agentId: str
 
   return (
     <div>
-      <p className="text-base-content/40 uppercase tracking-wide text-[10px] mb-1 flex items-center gap-1">
+      <p className="text-base-content/40 uppercase tracking-wide text-2xs mb-1 flex items-center gap-1">
         <Terminal size={9} />
         {AGENT_LABELS[agentId] ?? agentId}
       </p>
       <pre
         ref={scrollRef}
-        className="text-[11px] text-success/80 bg-neutral/80 rounded px-2 py-1.5 max-h-60 overflow-y-auto whitespace-pre-wrap break-words leading-relaxed"
+        className="text-2xs text-success/80 bg-neutral/80 rounded px-2 py-1.5 max-h-60 overflow-y-auto whitespace-pre-wrap break-words leading-relaxed"
       >
         {output || <span className="opacity-40 text-base-content">Waiting for outputâ€¦</span>}
       </pre>
@@ -45,11 +45,11 @@ function CLIAgentResult({ data }: { data: unknown }) {
   return (
     <div>
       {exitCode !== null && (
-        <p className={`text-[10px] mb-1 font-mono ${success ? 'text-success' : 'text-error'}`}>
+        <p className={`text-2xs mb-1 font-mono ${success ? 'text-success' : 'text-error'}`}>
           exit {exitCode}
         </p>
       )}
-      <pre className="text-[11px] text-base-content/70 bg-neutral/60 rounded px-2 py-1.5 max-h-60 overflow-y-auto whitespace-pre-wrap break-words leading-relaxed">
+      <pre className="text-2xs text-base-content/70 bg-neutral/60 rounded px-2 py-1.5 max-h-60 overflow-y-auto whitespace-pre-wrap break-words leading-relaxed">
         {output}
       </pre>
     </div>
@@ -101,7 +101,7 @@ export function ToolCard({ activity }: { activity: ToolActivity }) {
         {getToolTargetLabel(activity.toolName, activity.args) && (
           <span
             data-testid="tool-call-target"
-            className="max-w-28 shrink truncate text-left font-mono text-[10px] text-base-content/60"
+            className="max-w-28 shrink truncate text-left font-mono text-2xs text-base-content/60"
             title={getToolTargetLabel(activity.toolName, activity.args) ?? undefined}
           >
             {getToolTargetLabel(activity.toolName, activity.args)}
@@ -115,8 +115,8 @@ export function ToolCard({ activity }: { activity: ToolActivity }) {
       {open && (
         <div className="px-3 py-2 space-y-2 bg-base-100">
           <div>
-            <p className="text-base-content/40 uppercase tracking-wide text-[10px] mb-1">Args</p>
-            <pre className="text-[11px] text-base-content/70 overflow-x-auto whitespace-pre-wrap break-all">
+            <p className="text-base-content/40 uppercase tracking-wide text-2xs mb-1">Args</p>
+            <pre className="text-2xs text-base-content/70 overflow-x-auto whitespace-pre-wrap break-all">
               {JSON.stringify(activity.args, null, 2)}
             </pre>
           </div>
@@ -128,13 +128,13 @@ export function ToolCard({ activity }: { activity: ToolActivity }) {
           )}
           {activity.result && (
             <div>
-              <p className="text-base-content/40 uppercase tracking-wide text-[10px] mb-1">Result</p>
+              <p className="text-base-content/40 uppercase tracking-wide text-2xs mb-1">Result</p>
               {isCliAgent && activity.result.status === 'success' ? (
                 <CLIAgentResult data={activity.result.data} />
               ) : imageResult ? (
                 <ImageResultRenderer data={imageResult} />
               ) : (
-                <pre className="text-[11px] text-base-content/70 overflow-x-auto whitespace-pre-wrap break-all">
+                <pre className="text-2xs text-base-content/70 overflow-x-auto whitespace-pre-wrap break-all">
                   {activity.result.status === 'success'
                     ? JSON.stringify(activity.result.data, null, 2)
                     : activity.result.errorMessage ?? activity.result.errorCode}
@@ -160,11 +160,11 @@ export function ThinkingPreview() {
     <div className="space-y-2">
       {thinking && (
         <div>
-          <div className="flex items-center gap-1 mb-1 text-[10px] text-base-content/40 uppercase tracking-wide">
+          <div className="flex items-center gap-1 mb-1 text-2xs text-base-content/40 uppercase tracking-wide">
             <BrainCircuit size={10} />
             <span>Thinking</span>
           </div>
-          <div className="text-[11px] text-base-content/50 whitespace-pre-wrap break-words line-clamp-6">
+          <div className="text-2xs text-base-content/50 whitespace-pre-wrap break-words line-clamp-6">
             {thinking}
           </div>
         </div>

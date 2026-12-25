@@ -58,7 +58,7 @@ function StatusBadge({ status }: { status: TimelineStatus | null }) {
     return null;
   }
   return (
-    <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded bg-base-100/80 px-1 text-[9px] font-mono text-base-content/80">
+    <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded bg-base-100/80 px-1 text-2xs font-mono text-base-content/80">
       <TimelineStatusIcon status={status} />
       {status}
     </span>
@@ -107,44 +107,44 @@ function RouterStep({
       <div className="flex items-center gap-2">
         <Route size={12} className="text-amber-300" />
         <span className="text-xs font-medium text-base-content">{label}</span>
-        <span className="rounded bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-mono text-amber-200">router</span>
+        <span className="rounded bg-amber-400/10 px-1.5 py-0.5 text-2xs font-mono text-amber-200">router</span>
         {routeLabel && (
-          <span className="text-[10px] font-mono text-base-content/60">{routeLabel}</span>
+          <span className="text-2xs font-mono text-base-content/60">{routeLabel}</span>
         )}
         {step?.nextNodeId && (
-          <span className="text-[10px] font-mono text-base-content/70">to {step.nextNodeId}</span>
+          <span className="text-2xs font-mono text-base-content/70">to {step.nextNodeId}</span>
         )}
         <StatusBadge status={status} />
       </div>
       {step && (
-        <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-base-content/55" title={compact(step)}>
+        <p className="mt-1 line-clamp-2 text-2xs leading-relaxed text-base-content/55" title={compact(step)}>
           {activitySummary(step)}
         </p>
       )}
       {routerOutput && (
         <div className="mt-2 grid gap-1.5 rounded-md border border-amber-400/15 bg-base-100/40 p-2" data-testid="architecture-router-contract">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="rounded bg-amber-400/10 px-1.5 py-0.5 text-[10px] font-mono text-amber-200">
+            <span className="rounded bg-amber-400/10 px-1.5 py-0.5 text-2xs font-mono text-amber-200">
               confidence {Math.round(routerOutput.confidence * 100)}%
             </span>
-            <span className="rounded bg-base-300/70 px-1.5 py-0.5 text-[10px] font-mono text-base-content/70">
+            <span className="rounded bg-base-300/70 px-1.5 py-0.5 text-2xs font-mono text-base-content/70">
               {routerOutput.nextAction}
             </span>
-            <span className="rounded bg-emerald-400/10 px-1.5 py-0.5 text-[10px] font-mono text-emerald-200">
+            <span className="rounded bg-emerald-400/10 px-1.5 py-0.5 text-2xs font-mono text-emerald-200">
               +{routerOutput.acceptedInputs.length}
             </span>
             {routerOutput.rejectedInputs.length > 0 && (
-              <span className="rounded bg-rose-400/10 px-1.5 py-0.5 text-[10px] font-mono text-rose-200">
+              <span className="rounded bg-rose-400/10 px-1.5 py-0.5 text-2xs font-mono text-rose-200">
                 -{routerOutput.rejectedInputs.length}
               </span>
             )}
             {contractIsFallback && (
-              <span className="rounded border border-amber-300/30 bg-amber-300/10 px-1.5 py-0.5 text-[10px] font-medium text-amber-100">
+              <span className="rounded border border-amber-300/30 bg-amber-300/10 px-1.5 py-0.5 text-2xs font-medium text-amber-100">
                 fallback contract
               </span>
             )}
           </div>
-          <p className="line-clamp-2 text-[10px] leading-relaxed text-base-content/55">
+          <p className="line-clamp-2 text-2xs leading-relaxed text-base-content/55">
             {routerOutput.selectedStrategy}: {routerOutput.mergedDecision}
           </p>
         </div>
@@ -192,7 +192,7 @@ function AgentStep({
         <StatusBadge status={status} />
       </div>
       {step && (
-        <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-base-content/55" title={compact(step)}>
+        <p className="mt-1 line-clamp-2 text-2xs leading-relaxed text-base-content/55" title={compact(step)}>
           {activitySummary(step)}
         </p>
       )}
@@ -218,7 +218,7 @@ function ParallelBranches({
       <div className="mb-2 flex items-center gap-2">
         <GitBranch size={12} className="text-sky-300" />
         <span className="text-xs font-medium text-base-content">Parallel sub-agents</span>
-        <span className="ml-auto rounded bg-sky-400/10 px-1.5 py-0.5 text-[10px] font-mono text-sky-200">
+        <span className="ml-auto rounded bg-sky-400/10 px-1.5 py-0.5 text-2xs font-mono text-sky-200">
           {steps.length}
         </span>
       </div>
@@ -243,11 +243,11 @@ function ParallelBranches({
             }}
           >
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className="truncate text-[11px] font-medium text-base-content">{labelForStep(step)}</span>
+              <span className="truncate text-2xs font-medium text-base-content">{labelForStep(step)}</span>
               <StatusBadge status={status} />
             </div>
             {step && (
-              <p className="mt-1 line-clamp-2 text-[10px] leading-relaxed text-base-content/50" title={compact(step)}>
+              <p className="mt-1 line-clamp-2 text-2xs leading-relaxed text-base-content/50" title={compact(step)}>
                 {activitySummary(step, 92)}
               </p>
             )}
@@ -315,7 +315,7 @@ function FinalizerStep({
         <StatusBadge status={status} />
       </div>
       {step && (
-        <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-base-content/55" title={compact(step)}>
+        <p className="mt-1 line-clamp-2 text-2xs leading-relaxed text-base-content/55" title={compact(step)}>
           {activitySummary(step)}
         </p>
       )}
@@ -332,8 +332,8 @@ function RouteShell({
     <div className="flex min-w-0 flex-wrap items-center gap-1.5" data-testid="architecture-route-shell">
       {segments.map((segment, index) => (
         <div key={`${segment.label}-${index}`} className="flex items-center gap-1.5">
-          {index > 0 && <span className="text-[10px] text-base-content/70"> -&gt; </span>}
-          <span className={`rounded border px-1.5 py-0.5 text-[10px] font-medium ${segment.tone}`}>
+          {index > 0 && <span className="text-2xs text-base-content/70"> -&gt; </span>}
+          <span className={`rounded border px-1.5 py-0.5 text-2xs font-medium ${segment.tone}`}>
             {segment.label}
           </span>
         </div>
@@ -411,7 +411,7 @@ export function ArchitectureRunTimeline({
         <GitBranch size={13} className="text-sky-300" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-xs font-semibold text-base-content">{run.schemaId}</p>
-          <p className="text-[10px] font-mono text-base-content/75">{run.status} / {stepCount} graph steps</p>
+          <p className="text-2xs font-mono text-base-content/75">{run.status} / {stepCount} graph steps</p>
         </div>
         <button
           type="button"

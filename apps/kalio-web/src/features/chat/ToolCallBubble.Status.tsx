@@ -58,7 +58,7 @@ export function ToolCallStatusBadge({ status }: ToolCallStatus) {
   const color = status === 'unavailable' || status === 'expired'
     ? 'text-warning/80 bg-warning/10'
     : status === 'cancelled' ? 'text-base-content/55 bg-base-200/70' : 'text-error/80 bg-error/10';
-  return <span className={`text-[10px] font-mono rounded px-1 ${color}`}>{label}</span>;
+  return <span className={`text-2xs font-mono rounded px-1 ${color}`}>{label}</span>;
 }
 
 export function ToolCallStatusDetails({ value }: { value: ToolCallStatus }) {

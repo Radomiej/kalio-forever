@@ -188,7 +188,7 @@ export function ConversationManagerPanel({
 
       {continuationActions.length > 0 && (
         <div className="shrink-0 px-2 pt-2 pb-1 flex flex-col gap-1">
-          <p className="text-[10px] uppercase tracking-wider text-base-content/30 px-2 pb-0.5">Runtime actions</p>
+          <p className="text-2xs uppercase tracking-wider text-base-content/30 px-2 pb-0.5">Runtime actions</p>
           {continuationActions.map((action) => (
             <div
               key={action.id}
@@ -202,7 +202,7 @@ export function ConversationManagerPanel({
                 onClick={() => openAttentionSession(action.sessionId)}
               >
                 <div className="truncate text-xs font-medium text-base-content/85">{action.label}</div>
-                <p className="mt-0.5 text-[11px] leading-relaxed text-base-content/55">{action.detail}</p>
+                <p className="mt-0.5 text-2xs leading-relaxed text-base-content/55">{action.detail}</p>
               </button>
               <button
                 type="button"
@@ -215,7 +215,7 @@ export function ConversationManagerPanel({
             </div>
           ))}
           {resumeError && (
-            <p className="px-2 text-[11px] text-error">{resumeError}</p>
+            <p className="px-2 text-2xs text-error">{resumeError}</p>
           )}
           {(runtimeAttentionItems.length > 0 || runningLoops.length > 0 || active.length > 0 || done.length > 0 || llmActivities.length > 0) && (
             <div className="border-t border-base-300/40 mt-1" />
@@ -234,7 +234,7 @@ export function ConversationManagerPanel({
             <div className="flex items-start gap-2 px-2.5 py-2">
               <AlertTriangle size={13} className="mt-0.5 shrink-0 text-warning" />
               <div className="min-w-0 flex-1">
-                <p className="text-[10px] uppercase tracking-wider text-base-content/35">Runtime attention</p>
+                <p className="text-2xs uppercase tracking-wider text-base-content/35">Runtime attention</p>
                 <p className="text-xs font-medium text-base-content/85">
                   {runtimeAttentionNotice.totalRecentCount} runtime issue{runtimeAttentionNotice.totalRecentCount === 1 ? '' : 's'} in the last 5 minutes
                 </p>
@@ -269,7 +269,7 @@ export function ConversationManagerPanel({
                     <div className="truncate text-xs font-medium text-base-content/85">{item.label}</div>
                     <p
                       data-testid={`runtime-attention-detail-${item.sessionId}`}
-                      className="mt-0.5 max-h-14 overflow-hidden text-[11px] leading-relaxed text-base-content/55 [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:3]"
+                      className="mt-0.5 max-h-14 overflow-hidden text-2xs leading-relaxed text-base-content/55 [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:3]"
                     >
                       {item.detail}
                     </p>
@@ -277,7 +277,7 @@ export function ConversationManagerPanel({
                 </button>
               ))}
               {runtimeAttentionNotice.hiddenRecentCount > 0 && (
-                <p className="border-t border-warning/10 px-2.5 py-1.5 text-[11px] text-base-content/45">
+                <p className="border-t border-warning/10 px-2.5 py-1.5 text-2xs text-base-content/45">
                   +{runtimeAttentionNotice.hiddenRecentCount} more in Needs attention
                 </p>
               )}
@@ -292,7 +292,7 @@ export function ConversationManagerPanel({
       {/* Active LLM sessions */}
       {runningLoops.length > 0 && (
         <div className="px-2 pt-2 pb-1 flex flex-col gap-1 shrink-0">
-          <p className="text-[10px] uppercase tracking-wider text-base-content/30 px-2 pb-0.5">Running sessions</p>
+          <p className="text-2xs uppercase tracking-wider text-base-content/30 px-2 pb-0.5">Running sessions</p>
           {runningLoops.map((loop) => {
             const session = sessions.find((s) => s.id === loop.sessionId);
             return (
@@ -324,7 +324,7 @@ export function ConversationManagerPanel({
 
       {toolBudgetProgresses.length > 0 && (
         <div className="px-2 pt-2 pb-1 flex flex-col gap-1 shrink-0">
-          <p className="text-[10px] uppercase tracking-wider text-base-content/30 px-2 pb-0.5">Tool budget</p>
+          <p className="text-2xs uppercase tracking-wider text-base-content/30 px-2 pb-0.5">Tool budget</p>
           {toolBudgetProgresses.slice(0, 4).map((progress) => {
             const session = sessions.find((candidate) => candidate.id === progress.sessionId);
             return (
@@ -412,8 +412,8 @@ function LlmActivityRow({ activity }: { activity: LlmActivity }) {
       {activity.status === 'running' && (
         <span className="loading loading-dots loading-xs shrink-0" />
       )}
-      {activity.status === 'done' && <span className="text-success text-[10px] shrink-0">✓</span>}
-      {activity.status === 'error' && <span className="text-error text-[10px] shrink-0">✗</span>}
+      {activity.status === 'done' && <span className="text-success text-2xs shrink-0">✓</span>}
+      {activity.status === 'error' && <span className="text-error text-2xs shrink-0">✗</span>}
     </div>
   );
 }

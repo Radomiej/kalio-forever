@@ -167,7 +167,7 @@ export function ExecutionGraphNodeCard({
       <div className="flex items-start gap-2 pl-1 pr-5">
         <div className="min-w-0 flex-1">
           <div
-            className={`inline-flex min-h-7 max-w-full cursor-grab items-center gap-1.5 rounded border border-white/10 bg-black/22 px-2 py-1 text-[9px] font-semibold uppercase tracking-[0.08em] active:cursor-grabbing ${textTone.eyebrow}`}
+            className={`inline-flex min-h-7 max-w-full cursor-grab items-center gap-1.5 rounded border border-white/10 bg-black/22 px-2 py-1 text-2xs font-semibold uppercase tracking-[0.08em] active:cursor-grabbing ${textTone.eyebrow}`}
             data-testid={`graph-node-drag-handle-${node.id}`}
             title="Drag node"
             aria-label={`Drag ${headline}`}
@@ -180,7 +180,7 @@ export function ExecutionGraphNodeCard({
             <span className="min-w-0 whitespace-normal break-words leading-3 line-clamp-2">{eyebrow}</span>
           </div>
           <div className="mt-1.5 flex items-start gap-1.5">
-            <p className={`min-w-0 flex-1 text-[13px] font-semibold leading-snug line-clamp-3 break-words ${textTone.headline}`}>{headline}</p>
+            <p className={`min-w-0 flex-1 text-sm font-semibold leading-snug line-clamp-3 break-words ${textTone.headline}`}>{headline}</p>
             {supporting ? (
               <span
                 className="tooltip tooltip-left inline-flex h-5 w-5 shrink-0 items-center justify-center rounded border border-white/10 bg-black/28 text-white/45"
@@ -199,7 +199,7 @@ export function ExecutionGraphNodeCard({
         wrapperClassName="mt-1.5 flex min-w-0 flex-wrap gap-1 pl-1" />
 
       {cardDensity === 'detailed' && supporting ? (
-        <p className={`mt-1.5 pl-1 text-[11px] leading-4 line-clamp-2 break-words ${textTone.supporting}`}>{supporting}</p>
+        <p className={`mt-1.5 pl-1 text-2xs leading-4 line-clamp-2 break-words ${textTone.supporting}`}>{supporting}</p>
       ) : null}
 
       {visibleMetadata.length > 0 && (
@@ -223,14 +223,14 @@ export function ExecutionGraphNodeCard({
 
             return (
               <div key={`${item.label}:${item.value}`} className={`rounded border px-1.5 py-1 ${toneClass}`}>
-                <dt className={`text-[8px] uppercase tracking-[0.08em] ${labelClass}`}>{item.label}</dt>
-                <dd className={`mt-0.5 text-[10px] font-medium leading-3 break-words line-clamp-2 ${valueClass}`}>{item.value}</dd>
+                <dt className={`text-2xs uppercase tracking-[0.08em] ${labelClass}`}>{item.label}</dt>
+                <dd className={`mt-0.5 text-2xs font-medium leading-3 break-words line-clamp-2 ${valueClass}`}>{item.value}</dd>
               </div>
             );
           })}
           {cardDensity === 'compact' && metadata.length > visibleMetadata.length ? (
             <div
-              className="tooltip tooltip-left rounded border border-white/10 bg-black/18 px-1.5 py-1 text-[10px] font-medium text-white/60"
+              className="tooltip tooltip-left rounded border border-white/10 bg-black/18 px-1.5 py-1 text-2xs font-medium text-white/60"
               data-tip={metadata.slice(visibleMetadata.length).map((item) => `${item.label}: ${item.value}`).join(' | ')}
               aria-label={`More node metadata: ${metadata.slice(visibleMetadata.length).map((item) => `${item.label}: ${item.value}`).join(', ')}`}
             >

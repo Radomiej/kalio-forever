@@ -14,7 +14,7 @@ function KalioToolOrigin() {
   return (
     <span
       data-testid="tool-execution-origin"
-      className="rounded bg-sky-400/10 px-1 text-[10px] font-mono text-sky-300"
+      className="rounded bg-sky-400/10 px-1 text-2xs font-mono text-sky-300"
       title="Handled by Kalio's tool dispatcher, not the provider's native tool runtime."
     >
       Kalio
@@ -77,7 +77,7 @@ export function Chip({
         {targetLabel && (
           <span
             data-testid="tool-call-target"
-            className="min-w-0 max-w-[16rem] truncate font-mono text-[10px] text-base-content/60"
+            className="min-w-0 max-w-[16rem] truncate font-mono text-2xs text-base-content/60"
             title={targetLabel}
           >
             {targetLabel}
@@ -85,7 +85,7 @@ export function Chip({
         )}
         {badge}
         {elapsed != null && (
-          <span className="text-[10px] font-mono text-base-content/30">{formatMs(elapsed)}</span>
+          <span className="text-2xs font-mono text-base-content/30">{formatMs(elapsed)}</span>
         )}
         {expandable && (
           <button
@@ -153,13 +153,13 @@ export function ConfirmationInlineBubble({ activity }: { activity: ToolActivity 
         {targetLabel && (
           <span
             data-testid="tool-call-target"
-            className="min-w-0 max-w-[16rem] truncate font-mono text-[10px] text-base-content/60"
+            className="min-w-0 max-w-[16rem] truncate font-mono text-2xs text-base-content/60"
             title={targetLabel}
           >
             {targetLabel}
           </span>
         )}
-        <span className="text-[10px] font-mono text-warning/70 bg-warning/10 rounded px-1">awaiting confirmation</span>
+        <span className="text-2xs font-mono text-warning/70 bg-warning/10 rounded px-1">awaiting confirmation</span>
         {argPreview && (
           <button
             className="ml-auto text-base-content/30 hover:text-base-content/60 transition-colors"
@@ -173,13 +173,13 @@ export function ConfirmationInlineBubble({ activity }: { activity: ToolActivity 
       </div>
 
       {argPreview && !argsOpen && (
-        <div className="mt-1 font-mono text-[10px] text-base-content/30 truncate" data-testid="args-preview">
+        <div className="mt-1 font-mono text-2xs text-base-content/30 truncate" data-testid="args-preview">
           {argPreview}
         </div>
       )}
 
       {matchingToolProgress && (
-        <div data-testid="tool-arg-progress-indicator" className="mt-1 font-mono text-[10px] text-base-content/45">
+        <div data-testid="tool-arg-progress-indicator" className="mt-1 font-mono text-2xs text-base-content/45">
           {matchingToolProgress.totalChars > 0 ? (
             <>
               Writing <span className="text-base-content/65">{activity.toolName}</span>…{' '}

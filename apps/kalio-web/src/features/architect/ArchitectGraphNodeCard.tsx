@@ -23,7 +23,7 @@ interface ArchitectGraphNodeCardProps {
 }
 
 function slotButtonClass(slot: ArchitectSlot, selectedSlotId: string | null): string {
-  return `min-h-10 min-w-12 rounded-md border px-2 py-1.5 text-[10px] font-medium leading-tight transition-colors ${
+  return `min-h-10 min-w-12 rounded-md border px-2 py-1.5 text-2xs font-medium leading-tight transition-colors ${
     selectedSlotId === slot.id
       ? 'border-sky-400 bg-sky-500/20 text-sky-100'
       : 'border-base-300 bg-base-100/70 text-base-content/65 hover:border-sky-500/40 hover:text-base-content'
@@ -182,21 +182,21 @@ export function ArchitectGraphNodeCard({
           <span className="block truncate text-xs font-semibold text-base-content">{node.label}</span>
           <span className="mt-0.5 flex flex-wrap items-center gap-1">
             <span
-              className={`rounded border px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide ${kindBadgeClass(node)}`}
+              className={`rounded border px-1.5 py-0.5 text-2xs font-semibold uppercase tracking-wide ${kindBadgeClass(node)}`}
               data-testid={`architect-node-kind-${node.id}`}
             >
               {node.kind === 'status_router' ? 'Status condition' : node.kind}
             </span>
             {behaviorLabel(node) && (
               <span
-                className="rounded border border-sky-500/25 bg-sky-500/10 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-sky-200"
+                className="rounded border border-sky-500/25 bg-sky-500/10 px-1.5 py-0.5 text-2xs font-semibold uppercase tracking-wide text-sky-200"
                 data-testid={`architect-node-behavior-${node.id}`}
               >
                 {behaviorLabel(node)}
               </span>
             )}
             {node.role && (
-              <span className="truncate text-[10px] uppercase tracking-wide text-base-content/60">
+              <span className="truncate text-2xs uppercase tracking-wide text-base-content/60">
                 {node.role}
               </span>
             )}

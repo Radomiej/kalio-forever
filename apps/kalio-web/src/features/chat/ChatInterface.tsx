@@ -372,7 +372,7 @@ export function ChatInterface({ talkView = 'conversation', onTalkViewChange = ()
             <div className="flex justify-center pb-2">
               <button
                 type="button"
-                className="btn btn-ghost btn-xs text-[11px]"
+                className="btn btn-ghost btn-xs text-2xs"
                 onClick={() => void handleLoadOlderMessages()}
                 disabled={loadingOlderMessages}
                 data-testid="chat-load-older-btn"

@@ -26,7 +26,7 @@ export function ImageResultRenderer({ data }: { data: ImageResultData }) {
 
   if (!src || failed) {
     return (
-      <div className="mt-2 rounded-lg border border-base-300/30 px-2 py-1.5 text-[11px] text-base-content/50">
+      <div className="mt-2 rounded-lg border border-base-300/30 px-2 py-1.5 text-2xs text-base-content/50">
         Image file unavailable{data.path ? <span className="font-mono"> · {data.path}</span> : null}
       </div>
     );
@@ -66,7 +66,7 @@ export function ImageResultRenderer({ data }: { data: ImageResultData }) {
       </div>
 
       {/* Metadata strip */}
-      <div className="flex flex-wrap gap-2 text-[10px] font-mono text-base-content/30">
+      <div className="flex flex-wrap gap-2 text-2xs font-mono text-base-content/30">
         {data.model && <span>{data.model}</span>}
         {data.size && <span>{data.size}</span>}
         {data.format && <span>.{data.format}</span>}
@@ -85,7 +85,7 @@ export function ImageResultRenderer({ data }: { data: ImageResultData }) {
               className="w-full h-auto rounded-lg"
             />
             <div className="flex items-center justify-between mt-2 px-1">
-              <span className="font-mono text-[10px] text-base-content/30">{data.path}</span>
+              <span className="font-mono text-2xs text-base-content/30">{data.path}</span>
               <div className="flex gap-2">
                 {data.download_url && (
                   <a

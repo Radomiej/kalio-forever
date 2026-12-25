@@ -77,7 +77,7 @@ export function ToolsPanel() {
                   <CheckCircle2 size={11} />
                   Available
                   {probe.version && (
-                    <code className="font-mono text-[10px] bg-base-300 rounded px-1">{probe.version}</code>
+                    <code className="font-mono text-2xs bg-base-300 rounded px-1">{probe.version}</code>
                   )}
                 </span>
               ) : (

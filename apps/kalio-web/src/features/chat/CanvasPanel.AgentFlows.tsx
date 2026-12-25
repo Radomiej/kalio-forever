@@ -117,7 +117,7 @@ export function AgentFlowConversationCard({
           <SessionResponseBadges sessionId={preview.sessionId} latestOnly />
         </div>
         <span
-          className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] ${
+          className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-2xs ${
             preview.status === 'running' || preview.status === 'waiting'
               ? 'border-info/30 bg-info/10 text-info'
               : preview.status === 'failed' || preview.status === 'blocked' || preview.status === 'cancelled'

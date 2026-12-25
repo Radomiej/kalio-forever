@@ -423,7 +423,7 @@ export const AgentTurnBubble = memo(function AgentTurnBubble({ turn, toolActivit
                 >
                   <div className="mb-2">
                     <div className="text-xs font-medium text-base-content/85">{action.label}</div>
-                    <p className="text-[11px] text-base-content/55">{action.detail}</p>
+                    <p className="text-2xs text-base-content/55">{action.detail}</p>
                   </div>
                   <AgentFlowResumeAction flowRunId={action.flowRunId} />
                 </div>

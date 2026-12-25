@@ -64,13 +64,13 @@ export function ClaudeNativeToolPicker({ selected, onChange, disabled = false }:
               />
               <span className="min-w-0">
                 <span className="block text-xs font-mono font-semibold">{detail.label}</span>
-                <span className="block text-[11px] leading-4 text-base-content/50">{detail.description}</span>
+                <span className="block text-2xs leading-4 text-base-content/50">{detail.description}</span>
               </span>
             </label>
           );
         })}
       </div>
-      <p className="text-[11px] leading-4 text-warning/80">
+      <p className="text-2xs leading-4 text-warning/80">
         Claude child/Agent tools and external MCP tools are intentionally not offered here; use Kalio tool policy for those surfaces.
       </p>
     </fieldset>

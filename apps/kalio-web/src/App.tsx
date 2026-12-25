@@ -281,7 +281,7 @@ export function App() {
                     </span>
                   </button>
                 ))}
-                <span className="ml-1 truncate text-[10px] uppercase tracking-wide text-base-content/65">
+                <span className="ml-1 truncate text-2xs uppercase tracking-wide text-base-content/65">
                   {talkTab === 'conversations' ? 'Chats' : 'Runs'}
                 </span>
                 <button

@@ -39,9 +39,9 @@ export function TerminalOutputBlock({ result, isExpanded, onToggle, agentId }: P
           <XCircle size={11} className="text-error shrink-0" />
         )}
         {!success && (
-          <span className="font-mono text-[10px] text-error" title={`exit code ${exitCode}`}>exit={exitCode}</span>
+          <span className="font-mono text-2xs text-error" title={`exit code ${exitCode}`}>exit={exitCode}</span>
         )}
-        <span className="font-mono text-[10px] text-base-content/30">{formatDuration(durationMs)}</span>
+        <span className="font-mono text-2xs text-base-content/30">{formatDuration(durationMs)}</span>
         <ChevronDown
           size={11}
           className={`text-base-content/40 transition-transform duration-150 ${isExpanded ? 'rotate-180' : ''}`}

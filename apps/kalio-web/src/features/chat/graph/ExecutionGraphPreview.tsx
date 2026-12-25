@@ -107,18 +107,18 @@ export function GraphNodePreviewThumbnail({ node }: { node: ExecutionGraphNode }
         <span className="h-7 w-9 shrink-0 overflow-hidden rounded border border-white/10 bg-black/25">
           <img src={preview.src} alt={preview.alt} className="h-full w-full object-cover" />
         </span>
-        <span className="min-w-0 text-[10px] font-medium leading-3 text-white/70 line-clamp-2">Image preview available</span>
+        <span className="min-w-0 text-2xs font-medium leading-3 text-white/70 line-clamp-2">Image preview available</span>
       </div>
     );
   }
 
   return (
     <div data-testid={`graph-node-preview-${node.id}`} className="mt-2 rounded border border-sky-200/15 bg-sky-400/10 px-2 py-1.5">
-      <div className="flex items-center justify-between gap-2 text-[9px] font-semibold uppercase tracking-[0.12em] text-sky-100/70">
+      <div className="flex items-center justify-between gap-2 text-2xs font-semibold uppercase tracking-[0.12em] text-sky-100/70">
         <span>Preview</span>
         <span className="rounded bg-sky-300/15 px-1.5 py-0.5">{preview.block.type}</span>
       </div>
-      <p className="mt-1 text-[10px] leading-3 text-white/72 line-clamp-2 break-words">{preview.summary}</p>
+      <p className="mt-1 text-2xs leading-3 text-white/72 line-clamp-2 break-words">{preview.summary}</p>
     </div>
   );
 }

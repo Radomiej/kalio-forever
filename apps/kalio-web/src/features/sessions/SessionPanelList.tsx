@@ -124,10 +124,10 @@ function renderEntry({
         data-testid="session-tree-root"
         data-session-id={root.id}
       >
-        <p className="break-words text-[10px] font-semibold uppercase tracking-[0.12em] text-base-content/60">
+        <p className="break-words text-2xs font-semibold uppercase tracking-[0.12em] text-base-content/60">
           {rootTitle}
         </p>
-        <p className="mt-0.5 text-[10px] text-base-content/60">{entry.childCount} child run{entry.childCount === 1 ? '' : 's'}</p>
+        <p className="mt-0.5 text-2xs text-base-content/60">{entry.childCount} child run{entry.childCount === 1 ? '' : 's'}</p>
       </div>
     );
   }

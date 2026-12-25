@@ -31,7 +31,7 @@ export function ProviderCheckList({ checks, testIdPrefix }: { checks: ProviderAg
             <span>
               {label}
               {status === 'skipped' ? ' (skipped)' : ''}
-              {status === 'failed' && item.error ? <span className="block break-words font-mono text-[11px]">{item.error}</span> : null}
+              {status === 'failed' && item.error ? <span className="block break-words font-mono text-2xs">{item.error}</span> : null}
             </span>
           </li>
         );

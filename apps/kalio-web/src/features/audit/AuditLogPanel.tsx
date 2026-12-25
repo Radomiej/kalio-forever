@@ -34,12 +34,12 @@ function EntryRow({ entry }: { entry: AuditLogEntry }) {
     <div className="border-l-2 border-base-300 pl-3 py-1">
       <div className="flex items-center gap-2 flex-wrap">
         <span className={`shrink-0 ${cfg.cls}`}>{cfg.icon}</span>
-        <span className={`text-[10px] font-mono font-semibold ${cfg.cls} shrink-0`}>{cfg.short}</span>
+        <span className={`text-2xs font-mono font-semibold ${cfg.cls} shrink-0`}>{cfg.short}</span>
         <span className="text-xs text-base-content/80 flex-1 truncate">{entry.label}</span>
         {entry.durationMs != null && (
-          <span className="text-[10px] font-mono text-base-content/35 shrink-0">{formatMs(entry.durationMs)}</span>
+          <span className="text-2xs font-mono text-base-content/35 shrink-0">{formatMs(entry.durationMs)}</span>
         )}
-        <span className="text-[10px] font-mono text-base-content/30 shrink-0">{formatTime(entry.createdAt)}</span>
+        <span className="text-2xs font-mono text-base-content/30 shrink-0">{formatTime(entry.createdAt)}</span>
         {entry.data && (
           <button
             className="ml-1 text-base-content/30 hover:text-base-content/60"
@@ -51,7 +51,7 @@ function EntryRow({ entry }: { entry: AuditLogEntry }) {
         )}
       </div>
       {open && entry.data && (
-        <pre className="mt-1 text-[10px] font-mono text-base-content/50 bg-base-200/60 rounded px-2 py-1 overflow-x-auto max-h-32 whitespace-pre-wrap">
+        <pre className="mt-1 text-2xs font-mono text-base-content/50 bg-base-200/60 rounded px-2 py-1 overflow-x-auto max-h-32 whitespace-pre-wrap">
           {JSON.stringify(entry.data, null, 2)}
         </pre>
       )}

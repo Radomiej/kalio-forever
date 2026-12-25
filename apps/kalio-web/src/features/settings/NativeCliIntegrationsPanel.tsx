@@ -351,7 +351,7 @@ export function NativeCliIntegrationsPanel() {
                   <ServerCog size={17} className="shrink-0 text-base-content/55" />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-semibold">{integration.models.join(', ') || integration.displayName}</div>
-                    <div className="mt-0.5 text-[11px] text-base-content/45">
+                    <div className="mt-0.5 text-2xs text-base-content/45">
                       {integration.openSessionCount} {integration.openSessionCount === 1 ? 'session' : 'sessions'} · {integration.probeChecked === false ? 'Status not checked' : integration.connected ? 'Connected' : 'Disconnected'}
                     </div>
                   </div>
@@ -367,11 +367,11 @@ export function NativeCliIntegrationsPanel() {
                       {integration.probeChecked === false ? 'Not checked' : integration.connected ? 'Connected' : 'Not connected'}
                     </span>
                     <details className="ml-auto">
-                      <summary className="flex cursor-pointer list-none items-center gap-1 rounded-md px-1.5 py-1 text-[11px] text-base-content/50 hover:bg-base-200/70 hover:text-base-content/80">
+                      <summary className="flex cursor-pointer list-none items-center gap-1 rounded-md px-1.5 py-1 text-2xs text-base-content/50 hover:bg-base-200/70 hover:text-base-content/80">
                         Details
                         <ChevronDown size={12} className="transition-transform" />
                       </summary>
-                      <div className="mt-2 rounded-lg border border-base-300/70 bg-base-200/25 p-3 text-[11px] text-base-content/60">
+                      <div className="mt-2 rounded-lg border border-base-300/70 bg-base-200/25 p-3 text-2xs text-base-content/60">
                         <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
                           <div><dt className="text-base-content/40">Models</dt><dd className="break-words">{integration.models.join(', ') || 'None'}</dd></div>
                           <div><dt className="text-base-content/40">Profiles</dt><dd className="break-words">{integration.profileIds.join(', ') || 'None'}</dd></div>

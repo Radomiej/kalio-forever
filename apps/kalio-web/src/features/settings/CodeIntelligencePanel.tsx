@@ -135,14 +135,14 @@ function ProjectCard({ project, action, onAction }: { project: ProjectIdeStatus;
   const enabled = project.enabled;
   const trustLabel = project.workspaceTrusted ? 'Trusted' : project.trustAcknowledged ? 'Waiting' : 'Not trusted';
   return <article className="overflow-hidden rounded-xl border border-base-300">
-    <div className="flex items-center gap-3 bg-base-200/40 px-4 py-3"><StatusIcon lifecycle={project.lifecycle} /><div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold">{project.projectName ?? project.projectId}</div><div className="mt-0.5 text-[11px] text-base-content/45">{trustLabel} · {project.bridgeCompatible ? 'Bridge ready' : 'Bridge not ready'}</div></div><StatusBadge lifecycle={project.lifecycle} /></div>
+    <div className="flex items-center gap-3 bg-base-200/40 px-4 py-3"><StatusIcon lifecycle={project.lifecycle} /><div className="min-w-0 flex-1"><div className="truncate text-sm font-semibold">{project.projectName ?? project.projectId}</div><div className="mt-0.5 text-2xs text-base-content/45">{trustLabel} · {project.bridgeCompatible ? 'Bridge ready' : 'Bridge not ready'}</div></div><StatusBadge lifecycle={project.lifecycle} /></div>
     <div className="flex flex-col gap-3 px-4 py-3">
       <div className="flex flex-wrap items-center gap-2 text-xs text-base-content/60">
         <span className="rounded-md bg-base-200/70 px-2 py-1">Workspace {trustLabel}</span>
         <span className={`rounded-md px-2 py-1 ${project.bridgeCompatible ? 'bg-success/10 text-success' : 'bg-base-200/70'}`}>Bridge {project.bridgeCompatible ? 'Ready' : 'Not ready'}</span>
         <details className="ml-auto">
-          <summary className="flex cursor-pointer list-none items-center gap-1 rounded-md px-1.5 py-1 text-[11px] text-base-content/50 hover:bg-base-200/70 hover:text-base-content/80">Details <ChevronDown size={12} /></summary>
-          <div className="mt-2 rounded-lg border border-base-300/70 bg-base-200/25 p-3 text-[11px] text-base-content/60">
+          <summary className="flex cursor-pointer list-none items-center gap-1 rounded-md px-1.5 py-1 text-2xs text-base-content/50 hover:bg-base-200/70 hover:text-base-content/80">Details <ChevronDown size={12} /></summary>
+          <div className="mt-2 rounded-lg border border-base-300/70 bg-base-200/25 p-3 text-2xs text-base-content/60">
             <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
               <div><dt className="text-base-content/40">Lifecycle</dt><dd>{project.lifecycle}{project.errorCode ? ` · ${project.errorCode}` : ''}</dd></div>
               <div><dt className="text-base-content/40">Languages</dt><dd>{project.languages.map((language) => `${language.displayName} (${language.lifecycle})`).join(', ') || 'Not detected'}</dd></div>

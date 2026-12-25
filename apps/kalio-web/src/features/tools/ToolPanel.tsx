@@ -103,9 +103,9 @@ export function ToolPanel() {
         )}
         {grouped.map(({ label, tools: groupTools }) => (
           <div key={label}>
-            <div className="flex items-center justify-between border-b border-base-300/40 bg-base-200/45 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-base-content/55">
+            <div className="flex items-center justify-between border-b border-base-300/40 bg-base-200/45 px-3 py-1.5 text-2xs font-semibold uppercase tracking-wider text-base-content/55">
               <span>{label}</span>
-              <span className="font-mono text-[10px] text-base-content/40">{groupTools.length}</span>
+              <span className="font-mono text-2xs text-base-content/40">{groupTools.length}</span>
             </div>
             {groupTools.map((tool) => (
               <ToolRow key={tool.name} tool={tool} onToggleConfirmation={handleToggleConfirmation} />
@@ -163,7 +163,7 @@ function ToolRow({ tool, onToggleConfirmation }: { tool: ToolMeta; onToggleConfi
         </button>
         {/* requiresConfirmation toggle */}
         <button
-          className={`mr-2 mt-2 inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[11px] font-medium transition-colors ${
+          className={`mr-2 mt-2 inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-2xs font-medium transition-colors ${
             tool.requiresConfirmation
               ? 'bg-warning/10 text-warning hover:bg-warning/15'
               : 'bg-base-200/65 text-base-content/55 hover:bg-base-300 hover:text-base-content/75'

@@ -119,7 +119,7 @@ export function ProjectPicker({ value, onChange, disabled = false, testId = 'pro
 
   return (
     <div className="relative" data-testid={testId}>
-      <span className="mb-1.5 block pl-1 text-[11px] uppercase tracking-wider text-base-content/65">{label}</span>
+      <span className="mb-1.5 block text-xs font-medium text-base-content/70">{label}</span>
       <button
         type="button"
         className="flex min-h-9 w-full items-center gap-2 rounded-lg border border-base-300 bg-base-100 px-3 text-left text-sm hover:border-primary/50 disabled:cursor-not-allowed disabled:opacity-50"
@@ -135,7 +135,7 @@ export function ProjectPicker({ value, onChange, disabled = false, testId = 'pro
       >
         <Folder size={15} className="shrink-0 text-base-content/55" />
         <span className="min-w-0 flex-1 truncate">{selected?.name ?? 'Bez projektu'}</span>
-        <span className="max-w-[45%] truncate text-[11px] text-base-content/60">{selected ? displayPath(selected) : 'Sandbox VFS'}</span>
+        <span className="max-w-[45%] truncate text-2xs text-base-content/60">{selected ? displayPath(selected) : 'Sandbox VFS'}</span>
         <ChevronDown size={14} className="shrink-0 text-base-content/45" />
       </button>
 
@@ -172,7 +172,7 @@ export function ProjectPicker({ value, onChange, disabled = false, testId = 'pro
                 <Folder size={14} className="shrink-0 text-base-content/55" />
                 <span className="min-w-0 flex-1 truncate">
                   <span className="block truncate">{project.name}</span>
-                  <span className="block truncate text-[10px] text-base-content/45">{displayPath(project)}</span>
+                  <span className="block truncate text-2xs text-base-content/45">{displayPath(project)}</span>
                 </span>
                 {project.id === value && <Check size={14} className="shrink-0 text-primary" />}
               </button>

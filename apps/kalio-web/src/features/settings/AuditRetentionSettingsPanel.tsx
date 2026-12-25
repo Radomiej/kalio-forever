@@ -214,13 +214,13 @@ export function AuditRetentionSettingsPanel() {
               }}
               className="input input-bordered input-sm w-full font-mono"
             />
-            <span className="mt-1 block text-[11px] leading-4 text-base-content/45">{field.hint}</span>
+            <span className="mt-1 block text-2xs leading-4 text-base-content/45">{field.hint}</span>
           </label>
         ))}
       </div>
 
       {status && (
-        <div className="grid gap-2 rounded-lg border border-base-300/50 bg-base-100/40 p-3 text-[11px] text-base-content/55 sm:grid-cols-2">
+        <div className="grid gap-2 rounded-lg border border-base-300/50 bg-base-100/40 p-3 text-2xs text-base-content/55 sm:grid-cols-2">
           <span>Hot rows: <span className="font-mono">{status.hotRows.toLocaleString('en-US')}</span></span>
           <span>Cold rows: <span className="font-mono">{status.archivedRows.toLocaleString('en-US')}</span></span>
           <span>Cold storage: <span className="font-mono">{status.coldStorageMode}</span></span>

@@ -21,7 +21,7 @@ export function HomeStaleApprovalNotices() {
   return (
     <div className="mb-2 flex flex-col gap-1" data-testid="home-hitl-stale-notices">
       {entries.map(([sessionId, message]) => (
-        <div key={sessionId} role="status" className="flex items-start gap-2 rounded-lg bg-base-200 px-2 py-1.5 text-[11px] text-base-content/70">
+        <div key={sessionId} role="status" className="flex items-start gap-2 rounded-lg bg-base-200 px-2 py-1.5 text-2xs text-base-content/70">
           <span className="min-w-0 flex-1">
             <span className="font-semibold">{sessions.find((session) => session.id === sessionId)?.title?.trim() || `Session ${sessionId.slice(0, 8)}`}: </span>
             {message}

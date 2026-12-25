@@ -76,7 +76,7 @@ export function ContextStats({ tokenCount, onCompactNow, onClose, systemPrompt, 
       <div className="flex items-center justify-between mb-2">
         <div>
           <span className="font-semibold text-sm">Context Usage</span>
-          <p className="mt-0.5 text-[10px] text-base-content/45" data-testid="context-stats-source">
+          <p className="mt-0.5 text-2xs text-base-content/45" data-testid="context-stats-source">
             Preflight estimate · exact provider usage is logged after completion
           </p>
         </div>
@@ -175,7 +175,7 @@ export function ContextStats({ tokenCount, onCompactNow, onClose, systemPrompt, 
             <ChevronDown size={11} className={`ml-auto transition-transform duration-150 ${promptOpen ? 'rotate-180' : ''}`} />
           </button>
           {promptOpen && (
-            <div className="mt-1.5 bg-base-300/60 rounded px-2 py-1.5 text-[10px] font-mono text-base-content/60 whitespace-pre-wrap max-h-48 overflow-y-auto">
+            <div className="mt-1.5 bg-base-300/60 rounded px-2 py-1.5 text-2xs font-mono text-base-content/60 whitespace-pre-wrap max-h-48 overflow-y-auto">
               {systemPrompt}
             </div>
           )}
@@ -195,7 +195,7 @@ export function ContextStats({ tokenCount, onCompactNow, onClose, systemPrompt, 
           {toolsOpen && (
             <div className="mt-1.5 flex flex-wrap gap-1">
               {activeToolNames.map((name) => (
-                <span key={name} className="font-mono text-[10px] bg-base-300/60 rounded px-1.5 py-0.5 text-sky-400/80">{name}</span>
+                <span key={name} className="font-mono text-2xs bg-base-300/60 rounded px-1.5 py-0.5 text-sky-400/80">{name}</span>
               ))}
             </div>
           )}
@@ -224,7 +224,7 @@ export function ContextStats({ tokenCount, onCompactNow, onClose, systemPrompt, 
             <div
               data-testid="context-preview-panel"
               aria-busy={contextPreviewStatus?.loading ?? false}
-              className="mt-1.5 max-h-72 overflow-y-auto rounded bg-base-300/60 px-2 py-1.5 text-[10px] text-base-content/70"
+              className="mt-1.5 max-h-72 overflow-y-auto rounded bg-base-300/60 px-2 py-1.5 text-2xs text-base-content/70"
             >
               <div data-testid="context-preview-status" className="min-h-4 text-base-content/60">
                 {contextPreviewStatus?.stale && <p>Stale preview</p>}

@@ -146,7 +146,7 @@ export function ArchitectInspector({
           {onCollapsedChange && (
             <button
               type="button"
-              className="btn btn-ghost btn-xs h-7 min-h-7 px-2 text-[10px]"
+              className="btn btn-ghost btn-xs h-7 min-h-7 px-2 text-2xs"
               aria-label="Hide inspector"
               title="Hide inspector"
               onClick={() => onCollapsedChange(true)}
@@ -199,14 +199,14 @@ export function ArchitectInspector({
           <section className="mt-3 rounded-md border border-base-300/80 bg-base-200/45 p-2.5">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <div className="text-[10px] font-bold uppercase tracking-wide text-base-content/55">Node properties</div>
+                <div className="text-2xs font-bold uppercase tracking-wide text-base-content/55">Node properties</div>
                 <div className="mt-1 truncate text-xs text-base-content/70" data-testid="architect-node-properties-summary">
                   {NODE_KIND_LABELS[selectedNodeKind]} · {routingSummary}
                 </div>
               </div>
               <button
                 type="button"
-                className="btn btn-ghost btn-xs h-7 min-h-7 gap-1 px-2 text-[10px]"
+                className="btn btn-ghost btn-xs h-7 min-h-7 gap-1 px-2 text-2xs"
                 onClick={() => setPropertiesOpen(true)}
                 data-testid="architect-node-properties-open"
               >
@@ -221,7 +221,7 @@ export function ArchitectInspector({
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-xs font-semibold text-base-content">{selectedPersona.name}</div>
-                  <div className="mt-1 truncate text-[11px] text-base-content/65">{selectedPersona.model ?? 'default model'}</div>
+                  <div className="mt-1 truncate text-2xs text-base-content/65">{selectedPersona.model ?? 'default model'}</div>
                 </div>
                 <HelpTip label="Persona prompt" value={selectedPersona.systemPrompt} />
               </div>
@@ -230,7 +230,7 @@ export function ArchitectInspector({
 
           {slot && (
             <section className="mt-4 rounded-md border border-sky-500/25 bg-sky-500/10 p-2.5">
-              <div className="text-[10px] font-bold uppercase tracking-wide text-sky-300">Selected slot</div>
+              <div className="text-2xs font-bold uppercase tracking-wide text-sky-300">Selected slot</div>
               <div className="mt-1 flex items-start gap-2">
                 <div className="min-w-0 flex-1 text-sm font-semibold text-base-content">{slot.label}</div>
                 <HelpTip label="Slot description" value={slot.description} />
@@ -294,7 +294,7 @@ export function ArchitectInspector({
 
               {outgoingEdges.length > 0 && (
                 <section className="mt-4 rounded-md border border-base-300/80 bg-base-200/50 p-2.5">
-                  <div className="text-[10px] font-bold uppercase tracking-wide text-base-content/55">{selectedNodeKind === 'status_router' ? 'Routes' : 'Outgoing edge roles'}</div>
+                  <div className="text-2xs font-bold uppercase tracking-wide text-base-content/55">{selectedNodeKind === 'status_router' ? 'Routes' : 'Outgoing edge roles'}</div>
                   <div className="mt-2 space-y-2">
                     {outgoingEdges.map((edge) => {
                       const target = nodeById.get(edge.toNodeId);
@@ -358,7 +358,7 @@ export function ArchitectInspector({
                       onChange={(event) => updateToolOverride(event.target.value)}
                       data-testid="architect-node-tool-override"
                     />
-                    <p id="architect-node-tool-override-help" className="text-[11px] leading-4 text-base-content/55">
+                    <p id="architect-node-tool-override-help" className="text-2xs leading-4 text-base-content/55">
                       Leave blank to inherit the runtime, persona, and slot policy. Enter tool names to replace the allowed tools for this node.
                     </p>
                   </div>
@@ -367,7 +367,7 @@ export function ArchitectInspector({
 
               {selectedNodeKind !== 'status_router' && roleSlotId && (
                 <section className="mt-4 rounded-md border border-base-300/80 bg-base-200/50 p-2.5">
-                  <div className="text-[10px] font-bold uppercase tracking-wide text-base-content/55">Context policy</div>
+                  <div className="text-2xs font-bold uppercase tracking-wide text-base-content/55">Context policy</div>
                   <label className="mt-2 flex items-center justify-between gap-3 text-xs text-base-content/70">
                     <span>Previous node outputs</span>
                     <input
@@ -399,7 +399,7 @@ export function ArchitectInspector({
                     />
                   </label>
                   <div className="mt-2 form-control gap-1">
-                    <label className="label-text text-[11px] font-semibold text-base-content/60">Compression</label>
+                    <label className="label-text text-2xs font-semibold text-base-content/60">Compression</label>
                     <select
                       aria-label="Context compression"
                       className="select select-bordered select-xs h-8 min-h-8 w-full"

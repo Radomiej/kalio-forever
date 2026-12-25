@@ -65,7 +65,7 @@ export function CLIChildConversationCard({
           <span>Starting {projection.agentId} CLI child…</span>
         </div>
         {liveOutput.length > 0 && (
-          <pre className="mt-2 text-[11px] text-base-content/70 bg-neutral/60 rounded px-2 py-1.5 max-h-48 overflow-y-auto whitespace-pre-wrap">
+          <pre className="mt-2 text-2xs text-base-content/70 bg-neutral/60 rounded px-2 py-1.5 max-h-48 overflow-y-auto whitespace-pre-wrap">
             {liveOutput.slice(-4000)}
           </pre>
         )}
@@ -126,7 +126,7 @@ export function CLIChildConversationCard({
         </div>
         <span
           data-testid={`cli-child-status-${projection.childSessionId}`}
-          className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] ${statusTone(status)}`}
+          className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-2xs ${statusTone(status)}`}
         >
           {isRunning && <Loader2 size={10} className="animate-spin" />}
           {status}
@@ -136,7 +136,7 @@ export function CLIChildConversationCard({
       {defaultExpanded && outputTail.length > 0 && (
         <pre
           data-testid={`cli-child-output-${projection.childSessionId}`}
-          className="text-[11px] text-base-content/70 bg-neutral/60 rounded px-2 py-1.5 max-h-48 overflow-y-auto whitespace-pre-wrap break-words leading-relaxed"
+          className="text-2xs text-base-content/70 bg-neutral/60 rounded px-2 py-1.5 max-h-48 overflow-y-auto whitespace-pre-wrap break-words leading-relaxed"
         >
           {outputTail}
         </pre>

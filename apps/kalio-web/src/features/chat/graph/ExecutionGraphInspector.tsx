@@ -65,7 +65,7 @@ function payloadTitle(payload: ExecutionGraphNodePayload): string {
 function InspectorRow({ label, value }: { label: string; value: string | null | undefined }) {
   if (!value) return null;
   return (
-    <div className="grid grid-cols-[64px,1fr] gap-2 text-[12px] leading-5">
+    <div className="grid grid-cols-[64px,1fr] gap-2 text-xs leading-5">
       <span className="text-base-content/45">{label}</span>
       <span className="line-clamp-4 break-words text-base-content/85" title={value}>{value}</span>
     </div>
@@ -78,13 +78,13 @@ function InspectorTextRow({ label, value }: { label: string; value: string | nul
 
   const expandable = value.length > 180;
   return (
-    <div className="space-y-1.5 text-[12px] leading-5">
+    <div className="space-y-1.5 text-xs leading-5">
       <div className="flex items-center justify-between gap-2">
         <span className="text-base-content/45">{label}</span>
         {expandable && (
           <button
             type="button"
-            className="rounded border border-base-300 bg-base-100/70 px-1.5 py-0.5 text-[9px] uppercase tracking-[0.1em] text-base-content/55 hover:text-base-content"
+            className="rounded border border-base-300 bg-base-100/70 px-1.5 py-0.5 text-2xs uppercase tracking-[0.1em] text-base-content/55 hover:text-base-content"
             onClick={() => setExpanded((value) => !value)}
             aria-expanded={expanded}
           >
@@ -104,7 +104,7 @@ function InspectorTextRow({ label, value }: { label: string; value: string | nul
 
 function MetaChip({ label, value }: { label: string; value: string }) {
   return (
-    <span className="rounded border border-base-300 bg-base-100/70 px-1.5 py-0.5 text-[9px] uppercase tracking-[0.1em] text-base-content/60">
+    <span className="rounded border border-base-300 bg-base-100/70 px-1.5 py-0.5 text-2xs uppercase tracking-[0.1em] text-base-content/60">
       {label}: <span className="text-base-content/85">{value}</span>
     </span>
   );
@@ -224,7 +224,7 @@ export function ExecutionGraphInspector({
               {livePreview && (
                 <button
                   type="button"
-                  className="inline-flex items-center gap-1 rounded border border-base-300 bg-base-100/70 px-1.5 py-0.5 text-[9px] uppercase tracking-[0.1em] text-base-content/55 hover:text-base-content"
+                  className="inline-flex items-center gap-1 rounded border border-base-300 bg-base-100/70 px-1.5 py-0.5 text-2xs uppercase tracking-[0.1em] text-base-content/55 hover:text-base-content"
                   onClick={() => setShowLivePreview((value) => !value)}
                   aria-expanded={showLivePreview}
                   data-testid="graph-live-preview-toggle"
@@ -235,14 +235,14 @@ export function ExecutionGraphInspector({
               )}
               <button
                 type="button"
-                className="rounded border border-base-300 bg-base-100/70 px-1.5 py-0.5 text-[9px] uppercase tracking-[0.1em] text-base-content/55 hover:text-base-content"
+                className="rounded border border-base-300 bg-base-100/70 px-1.5 py-0.5 text-2xs uppercase tracking-[0.1em] text-base-content/55 hover:text-base-content"
                 onClick={() => setShowSystemDetails((value) => !value)}
               >
                 {showSystemDetails ? 'Hide details' : 'Details'}
               </button>
               <button
                 type="button"
-                className="inline-flex items-center gap-1 rounded border border-base-300 bg-base-100/70 px-1.5 py-0.5 text-[9px] uppercase tracking-[0.1em] text-base-content/55 hover:text-base-content"
+                className="inline-flex items-center gap-1 rounded border border-base-300 bg-base-100/70 px-1.5 py-0.5 text-2xs uppercase tracking-[0.1em] text-base-content/55 hover:text-base-content"
                 onClick={() => setShowRawData((value) => !value)}
                 aria-expanded={showRawData}
               >
@@ -275,10 +275,10 @@ export function ExecutionGraphInspector({
                 <InspectorTextRow label="Preview" value={selectedNode.payload.textPreview} />
                 {selectedNode.payload.thinkingPreviews.length > 0 && (
                   <div>
-                    <p className="mb-1 text-[12px] text-base-content/45">Thinking preview</p>
+                    <p className="mb-1 text-xs text-base-content/45">Thinking preview</p>
                     <div className="space-y-1.5">
                       {selectedNode.payload.thinkingPreviews.map((thinking, index) => (
-                        <div key={`${selectedNode.id}:thinking:${index}`} className="rounded-lg border border-base-300/70 bg-base-100/65 px-2.5 py-2 text-[12px] leading-5 text-base-content/80">
+                        <div key={`${selectedNode.id}:thinking:${index}`} className="rounded-lg border border-base-300/70 bg-base-100/65 px-2.5 py-2 text-xs leading-5 text-base-content/80">
                           {thinking}
                         </div>
                       ))}

@@ -183,151 +183,15 @@ export function NewChatScreen({
   };
 
   return (
-    <section className="flex min-h-full w-full items-stretch justify-stretch p-2 lg:p-4" data-testid={`${testIdPrefix}-screen`}>
-      <div className="mx-auto flex min-h-full w-full min-w-0 max-w-4xl flex-col rounded-2xl bg-base-100/70 p-3 sm:px-7 lg:px-8 lg:py-5">
-        <p className="text-[11px] uppercase tracking-[0.2em] text-base-content/50">{heading}</p>
+    <section className="flex min-h-full w-full justify-center px-4 py-6 lg:py-12" data-testid={`${testIdPrefix}-screen`}>
+      <div className="flex w-full min-w-0 max-w-3xl flex-col gap-6">
+        <header className="flex flex-col gap-1">
+          <p className="text-xs font-medium text-base-content/60">{heading}</p>
+          <h2 className="text-2xl font-semibold tracking-tight text-base-content">What should we build today?</h2>
+          <p className="text-sm text-base-content/65">{subtitle}</p>
+        </header>
 
-        <div className="mt-2 flex flex-col items-center gap-1 text-center select-none lg:mt-4 lg:gap-1.5">
-          <div className="text-primary font-black text-2xl lg:text-4xl drop-shadow-[0_0_10px_oklch(0.60_0.176_232.6/0.5)]">K</div>
-          <h2 className="text-sm font-semibold text-base-content/80 lg:text-base">KALIO</h2>
-          <p className="max-w-2xl text-sm leading-relaxed text-base-content/65">{subtitle}</p>
-        </div>
-
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm mt-2 min-h-10 self-start gap-2 lg:hidden"
-          aria-controls={`${testIdPrefix}-configuration`}
-          aria-expanded={configurationOpen}
-          onClick={() => setConfigurationOpen((open) => !open)}
-        >
-          Conversation settings
-          <ChevronDown size={14} aria-hidden="true" className={configurationOpen ? 'rotate-180' : undefined} />
-        </button>
-        <div id={`${testIdPrefix}-configuration`} className={configurationOpen ? undefined : 'hidden lg:block'}>
-        <div className="mt-6">
-          <p className="mb-1.5 pl-1 text-[11px] uppercase tracking-wider text-base-content/65">Mode</p>
-          <div className="inline-grid w-full max-w-sm grid-cols-2 gap-1 rounded-xl bg-base-200/70 p-1 ring-1 ring-inset ring-base-300/65" data-testid={`${testIdPrefix}-mode-switcher`}>
-            {[
-              { id: 'chat' as const, label: 'Chat mode', disabled: false },
-              { id: 'workflow' as const, label: 'Workflow mode', disabled: workflowOptions.length === 0 },
-            ].map((modeOption) => (
-              <button
-                key={modeOption.id}
-                type="button"
-                className={`btn btn-sm min-h-0 rounded-xl border ${
-                  launchMode === modeOption.id
-                    ? 'border-primary/40 bg-primary/12 text-primary'
-                    : 'border-transparent bg-transparent text-base-content/65 hover:border-base-300 hover:text-base-content/85'
-                }`}
-                onClick={() => handleModeChange(modeOption.id)}
-                disabled={isBusy || modeOption.disabled}
-                data-testid={`${testIdPrefix}-mode-${modeOption.id}`}
-              >
-                {modeOption.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <div>
-            {launchMode === 'chat' ? (
-              <>
-                <label htmlFor={`${testIdPrefix}-persona-select`} className="mb-1.5 block pl-1 text-[11px] uppercase tracking-wider text-base-content/65">
-                  Persona
-                </label>
-                <PersonaCombobox
-                  id={`${testIdPrefix}-persona-select`}
-                  options={personaOptions}
-                  value={selectedPersonaId}
-                  onChange={onPersonaChange}
-                  disabled={isBusy}
-                  testId={`${testIdPrefix}-persona-select`}
-                />
-              </>
-            ) : (
-              <>
-                <label htmlFor={`${testIdPrefix}-architecture-select`} className="mb-1.5 block pl-1 text-[11px] uppercase tracking-wider text-base-content/65">
-                  Workflow
-                </label>
-                <select
-                  id={`${testIdPrefix}-architecture-select`}
-                  aria-label="Workflow"
-                  className="select select-bordered select-sm w-full text-sm"
-                  value={activeArchitecture?.id ?? workflowOptions[0]?.id ?? ''}
-                  onChange={(event) => handleArchitectureSelection(event.target.value)}
-                  disabled={isBusy || workflowOptions.length === 0}
-                  data-testid={`${testIdPrefix}-architecture-select`}
-                >
-                  {workflowOptions.length === 0 ? (
-                    <option value="">No workflows available</option>
-                  ) : (
-                    workflowOptions.map((schema) => (
-                      <option key={schema.id} value={schema.id}>
-                        {workflowUseCounts[schema.id] ? `${schema.label} · ${workflowUseCounts[schema.id]}×` : schema.label}
-                      </option>
-                    ))
-                  )}
-                </select>
-              </>
-            )}
-          </div>
-
-          <div>
-            {onProjectChange ? (
-              <>
-                <ProjectPicker
-                  value={projectId}
-                  onChange={(project) => {
-                    onProjectChange(project);
-                    onProjectPathChange(project.path ?? '');
-                  }}
-                  disabled={isBusy}
-                  testId={`${testIdPrefix}-project-picker`}
-                />
-                {projectId !== 'system:none' && <CodeIntelligenceQuickTrust projectId={projectId} />}
-              </>
-            ) : (
-              <>
-                <label htmlFor={`${testIdPrefix}-project-path-input`} className="mb-1.5 block pl-1 text-[11px] uppercase tracking-wider text-base-content/65">
-                  Project folder
-                </label>
-                <input
-                  id={`${testIdPrefix}-project-path-input`}
-                  aria-label="Project path"
-                  className="input input-bordered input-sm w-full text-sm"
-                  value={projectPath}
-                  onChange={(event) => onProjectPathChange(event.target.value)}
-                  disabled={isBusy}
-                  data-testid={`${testIdPrefix}-project-path-input`}
-                />
-              </>
-            )}
-          </div>
-        </div>
-
-        {executionProfiles !== undefined && onExecutionProfileChange && (
-          <div className="mt-4">
-            <div className="mb-1.5 block pl-1 text-[11px] uppercase tracking-wider text-base-content/65">
-              Provider and model
-            </div>
-            <ExecutionProfileCombobox
-              profiles={executionProfiles}
-              value={selectedExecutionProfileId ?? ''}
-              onChange={onExecutionProfileChange}
-              disabled={isBusy}
-              testId={`${testIdPrefix}-execution-profile`}
-            />
-            <p className="mt-1 pl-1 text-xs text-base-content/50">
-              {recommendedProfile
-                ? `${recommendedProfile.name} is recommended for this persona. Change it here for this conversation.`
-                : 'Choose a connected runtime/provider and model for this conversation.'}
-            </p>
-          </div>
-        )}
-
-        </div>
-        <div className="mt-4 rounded-xl border border-base-300/70 bg-base-200/45 p-2.5">
+        <div className="rounded-xl border border-base-300 bg-base-100 p-3 shadow-sm">
           <label htmlFor={`${testIdPrefix}-prompt-input`} className="sr-only">
             Prompt
           </label>
@@ -354,7 +218,29 @@ export function NewChatScreen({
             data-testid={`${testIdPrefix}-prompt-input`}
           />
           {imageDraft.preview}
-          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-base-300/70 px-1 pt-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-base-300/70 pt-3">
+            <div className="inline-grid grid-cols-2 gap-1 rounded-lg bg-base-200 p-1" data-testid={`${testIdPrefix}-mode-switcher`}>
+            {[
+              { id: 'chat' as const, label: 'Chat mode', disabled: false },
+              { id: 'workflow' as const, label: 'Workflow mode', disabled: workflowOptions.length === 0 },
+            ].map((modeOption) => (
+              <button
+                key={modeOption.id}
+                type="button"
+                className={`btn btn-sm min-h-8 rounded-md border px-3 text-xs ${
+                  launchMode === modeOption.id
+                    ? 'border-primary/40 bg-primary/12 text-primary'
+                    : 'border-transparent bg-transparent text-base-content/65 hover:border-base-300 hover:text-base-content/85'
+                }`}
+                onClick={() => handleModeChange(modeOption.id)}
+                disabled={isBusy || modeOption.disabled}
+                data-testid={`${testIdPrefix}-mode-${modeOption.id}`}
+              >
+                {modeOption.label}
+              </button>
+            ))}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
             {imageDraft.picker}
             <VoiceInputControl scope={voiceScope} draft={prompt} disabled={isBusy} onDraft={(text) => {
               setPrompt(text); onDraftChange(text);
@@ -370,15 +256,121 @@ export function NewChatScreen({
               <Play size={14} />
               Run
             </button>
+            </div>
           </div>
         </div>
+
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm min-h-10 self-start gap-2 lg:hidden"
+          aria-controls={`${testIdPrefix}-configuration`}
+          aria-expanded={configurationOpen}
+          onClick={() => setConfigurationOpen((open) => !open)}
+        >
+          Conversation settings
+          <ChevronDown size={14} aria-hidden="true" className={configurationOpen ? 'rotate-180' : undefined} />
+        </button>
+        <div id={`${testIdPrefix}-configuration`} className={configurationOpen ? 'grid gap-4' : 'hidden gap-4 lg:grid'}>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div>
+            {launchMode === 'chat' ? (
+              <>
+                <label htmlFor={`${testIdPrefix}-persona-select`} className="mb-1.5 block text-xs font-medium text-base-content/70">
+                  Persona
+                </label>
+                <PersonaCombobox
+                  id={`${testIdPrefix}-persona-select`}
+                  options={personaOptions}
+                  value={selectedPersonaId}
+                  onChange={onPersonaChange}
+                  disabled={isBusy}
+                  testId={`${testIdPrefix}-persona-select`}
+                />
+              </>
+            ) : (
+              <>
+                <label htmlFor={`${testIdPrefix}-architecture-select`} className="mb-1.5 block text-xs font-medium text-base-content/70">
+                  Workflow
+                </label>
+                <select
+                  id={`${testIdPrefix}-architecture-select`}
+                  aria-label="Workflow"
+                  className="select select-bordered select-sm w-full text-sm"
+                  value={activeArchitecture?.id ?? workflowOptions[0]?.id ?? ''}
+                  onChange={(event) => handleArchitectureSelection(event.target.value)}
+                  disabled={isBusy || workflowOptions.length === 0}
+                  data-testid={`${testIdPrefix}-architecture-select`}
+                >
+                  {workflowOptions.length === 0 ? (
+                    <option value="">No workflows available</option>
+                  ) : (
+                    workflowOptions.map((schema) => (
+                      <option key={schema.id} value={schema.id}>
+                        {workflowUseCounts[schema.id] ? `${schema.label} · ${workflowUseCounts[schema.id]}×` : schema.label}
+                      </option>
+                    ))
+                  )}
+                </select>
+              </>
+            )}
+            </div>
+            <div>
+            {onProjectChange ? (
+              <>
+                <ProjectPicker
+                  value={projectId}
+                  onChange={(project) => {
+                    onProjectChange(project);
+                    onProjectPathChange(project.path ?? '');
+                  }}
+                  disabled={isBusy}
+                  testId={`${testIdPrefix}-project-picker`}
+                />
+                {projectId !== 'system:none' && <CodeIntelligenceQuickTrust projectId={projectId} />}
+              </>
+            ) : (
+              <>
+                <label htmlFor={`${testIdPrefix}-project-path-input`} className="mb-1.5 block text-xs font-medium text-base-content/70">
+                  Project folder
+                </label>
+                <input
+                  id={`${testIdPrefix}-project-path-input`}
+                  aria-label="Project path"
+                  className="input input-bordered input-sm w-full text-sm"
+                  value={projectPath}
+                  onChange={(event) => onProjectPathChange(event.target.value)}
+                  disabled={isBusy}
+                  data-testid={`${testIdPrefix}-project-path-input`}
+                />
+              </>
+            )}
+            </div>
+          </div>
+          {executionProfiles !== undefined && onExecutionProfileChange && (
+            <div>
+              <div className="mb-1.5 block text-xs font-medium text-base-content/70">Provider and model</div>
+            <ExecutionProfileCombobox
+              profiles={executionProfiles}
+              value={selectedExecutionProfileId ?? ''}
+              onChange={onExecutionProfileChange}
+              disabled={isBusy}
+              testId={`${testIdPrefix}-execution-profile`}
+            />
+            <p className="mt-1.5 text-xs text-base-content/60">
+              {recommendedProfile
+                ? `${recommendedProfile.name} is recommended for this persona. Change it here for this conversation.`
+                : 'Choose a connected runtime/provider and model for this conversation.'}
+            </p>
+            </div>
+          )}
+        </div>
         {executionProfiles !== undefined && executionProfiles.length === 0 && (
-          <p className="mt-3 text-xs text-warning" role="status">
+          <p className="text-xs text-warning" role="status">
             No execution provider is available. Connect Devin/Codex or add a provider in Settings before starting a chat.
           </p>
         )}
 
-        <div className="mt-3 flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2">
           {WELCOME_PROMPTS.map((quickPrompt) => (
             <button
               key={quickPrompt}
@@ -392,7 +384,7 @@ export function NewChatScreen({
           ))}
         </div>
         {error && (
-          <p className="mt-4 rounded-md border border-error/30 bg-error/10 px-3 py-2 text-xs text-error-content" data-testid={`${testIdPrefix}-send-error`}>
+          <p className="rounded-md border border-error/30 bg-error/10 px-3 py-2 text-xs text-error-content" data-testid={`${testIdPrefix}-send-error`}>
             {error}
           </p>
         )}

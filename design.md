@@ -122,3 +122,56 @@ Ship a demo-ready chat + orchestrator interface for power users: fast to demo, f
   - Confirm default profile resolves to MiMo v2.5 pro and logs include provider/model metadata.
 - MCP migration readiness
   - Verify TOML MCP config parser path exists, Settings reload works, and app reports unresolved/legacy sources clearly.
+
+## Design Tokens and Visual System (as built, T-89)
+Direction chosen 2026-12-25: style A tokens ("Fluent Dense"), Command Center layout on desktop, a Calm Focus start screen and mobile layout, and Mission Control for the execution graph. Dark and light themes, switched from the nav rail.
+
+Sources: Fluent 2 (4 px ramp, type ramp, 44 px targets), Atlassian (spacing bands), IBM Carbon (density rule: sections may be dense, the page must not be crowded), Material 3 (width classes for pane count), Apple HIG (44 pt targets, grouping by negative space).
+
+### Where the tokens live
+- `apps/kalio-web/src/styles/tokens.css` is the only place values are defined. Components use Tailwind and daisyUI names, never raw values.
+- Themes: `data-theme="dark"` (default) and `data-theme="light"` on `<html>`, stored in `localStorage` key `kalio:theme` (`src/theme/theme.ts`, toggle `src/theme/ThemeToggle.tsx`).
+- `.kalio-dark-surface` keeps a region dark in both themes. It is used for the execution graph canvas.
+
+### Type scale (7 steps)
+| Token | Size | Use |
+|---|---|---|
+| `text-2xs` | 11 px | badges, timestamps, counters; nothing smaller exists |
+| `text-xs` | 12 px | secondary text, field labels, table cells |
+| `text-sm` | 13 px | body text in dense panels, inputs, buttons |
+| `text-base` | 14 px | chat messages, default body |
+| `text-lg` | 16 px | panel titles |
+| `text-xl` | 20 px | section titles |
+| `text-2xl` | 28 px | screen headline (one per screen) |
+
+Labels are sentence case (`text-xs font-medium`). Reserve uppercase micro-labels for table/group headers only.
+
+### Spacing (4 px grid, Tailwind steps)
+| Band | Values | Use |
+|---|---|---|
+| Inside components | 4, 8 px (`1`, `2`) | icon–text gap, badge padding, table cells |
+| Between components | 12, 16, 24 px (`3`, `4`, `6`) | card padding, form gaps, list sections |
+| Page layout | 32–64 px (`8`–`16`) | screen margins, gaps between regions |
+Use space instead of divider lines where grouping is clear. Odd half-steps (`1.5`, `2.5`) are allowed only to align with an existing control height.
+
+### Radius
+`rounded-sm` 4 px (chips, badges) · `rounded-md` 6 px (buttons, fields) · `rounded-lg`/`rounded-xl` 8 px (cards, panels) · `rounded-2xl` 12 px (dialogs) · `rounded-full` (avatars, dots).
+
+### Colour roles
+Use semantic colours: `base-100/200/300`, `base-content` (with `/60`–`/80` for secondary text), `primary`, `info`, `success`, `warning`, `error`. Do not add new hard-coded palette shades (`text-sky-300`). The light theme maps existing shades 100–400 to the 700 shade as a legacy fallback (see the TODO in `tokens.css`).
+
+### Layout and breakpoints
+- < 640 px: one pane (list or conversation). 640–1023: list + conversation. ≥ 1024 (`lg`): list + conversation + optional inspector.
+- The start screen is one centred column (`max-w-3xl`): headline, composer, settings, quick prompts.
+- Primary actions sit at the trailing edge; paired actions (Approve/Reject) have equal size.
+- Touch targets are at least 40 px high on mobile (`min-h-10`).
+
+### Forbidden
+- Arbitrary font sizes (`text-[10px]`): blocked by `src/styles/designTokens.guard.test.ts`.
+- New arbitrary radii, spacing or colours when a token exists; new one-off components when `components/ui` has one.
+
+### Visual check procedure (every front-end change)
+1. Read this section before editing.
+2. Build and run the QA stack, then screenshot the changed screens at 1440×900 and iPhone 14, in **both** themes (`localStorage['kalio:theme']`).
+3. Check: alignment to the 4 px grid and shared edges; negative space between groups larger than inside groups; one clear headline per screen; text at least 11 px and readable contrast; nothing clipped or wrapping badly on mobile.
+4. Fix what fails and screenshot again before calling the change done.
