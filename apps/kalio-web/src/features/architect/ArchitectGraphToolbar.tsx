@@ -1,5 +1,5 @@
 import type { ArchitectureNodeKind } from '@kalio/types';
-import { Bot, Box, GitBranch, HelpCircle, LayoutTemplate, LocateFixed, Merge, Minus, MoreHorizontal, MousePointer2, Plus, Route } from 'lucide-react';
+import { Bot, Box, GitBranch, HelpCircle, LayoutTemplate, LocateFixed, Merge, Minus, MoreHorizontal, MousePointer2, Plus, Route, Maximize2 } from 'lucide-react';
 import { useState } from 'react';
 
 type EditMode = 'select' | 'add' | 'connect';
@@ -84,6 +84,9 @@ export function ArchitectGraphToolbar({
       <button type="button" className="btn btn-ghost btn-xs btn-square h-11 min-h-11 w-11" onClick={onZoomIn} aria-label="Zoom in" title="Zoom in">
         <Plus size={16} />
       </button>
+      <button type="button" className="btn btn-ghost btn-xs btn-square h-11 min-h-11 w-11" onClick={onResetViewport} aria-label="Fit whole graph" title="Fit whole graph" data-testid="architect-fit-graph">
+        <Maximize2 size={16} />
+      </button>
       <div className="relative">
         <button
           type="button"
@@ -97,11 +100,11 @@ export function ArchitectGraphToolbar({
         </button>
         {controlsOpen && (
           <div
-            className="absolute left-0 top-full z-20 mt-2 w-72 rounded-md border border-base-300 bg-base-100 p-3 text-[11px] leading-5 text-base-content/70 shadow-[0_12px_28px_rgba(2,12,27,0.22)]"
+            className="absolute left-0 top-full z-20 mt-2 w-72 rounded-md border border-base-300 bg-base-100 p-3 text-2xs leading-5 text-base-content/70 shadow-[0_12px_28px_rgba(2,12,27,0.22)]"
             data-testid="architect-graph-controls-menu"
           >
             <section className="space-y-1.5">
-              <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-base-content/45">Add node</p>
+              <p className="text-2xs font-bold uppercase tracking-[0.12em] text-base-content/45">Add node</p>
               <div className="grid grid-cols-2 gap-1">
                 {PALETTE.map((item) => {
                   const Icon = item.icon;
@@ -109,7 +112,7 @@ export function ArchitectGraphToolbar({
                     <button
                       key={item.kind}
                       type="button"
-                      className={`btn btn-xs min-h-7 justify-start gap-1.5 px-2 text-[11px] ${editMode === 'add' && addNodeKind === item.kind ? 'btn-info' : 'btn-ghost'}`}
+                      className={`btn btn-xs min-h-7 justify-start gap-1.5 px-2 text-2xs ${editMode === 'add' && addNodeKind === item.kind ? 'btn-info' : 'btn-ghost'}`}
                       onClick={() => chooseAddMode(item.kind)}
                       data-testid={item.kind === 'role' ? 'architect-mode-add-node' : `architect-mode-add-${item.kind}`}
                       title={item.title}
@@ -125,7 +128,7 @@ export function ArchitectGraphToolbar({
             <section className="mt-3 grid gap-1">
               <button
                 type="button"
-                className="btn btn-ghost btn-xs min-h-7 justify-start gap-2 px-2 text-[11px]"
+                className="btn btn-ghost btn-xs min-h-7 justify-start gap-2 px-2 text-2xs"
                 onClick={() => {
                   onAutoLayout();
                   closeControls();
@@ -138,7 +141,7 @@ export function ArchitectGraphToolbar({
               </button>
               <button
                 type="button"
-                className="btn btn-ghost btn-xs min-h-7 justify-start gap-2 px-2 text-[11px]"
+                className="btn btn-ghost btn-xs min-h-7 justify-start gap-2 px-2 text-2xs"
                 onClick={() => {
                   onResetViewport();
                   closeControls();
@@ -152,7 +155,7 @@ export function ArchitectGraphToolbar({
             </section>
 
             <section className="mt-3 space-y-1.5">
-              <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.12em] text-base-content/45">
+              <p className="flex items-center gap-1 text-2xs font-bold uppercase tracking-[0.12em] text-base-content/45">
                 <HelpCircle size={11} />
                 Gestures
               </p>

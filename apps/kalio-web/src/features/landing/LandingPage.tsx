@@ -159,10 +159,10 @@ export function LandingPage({ onNavigateToChat, onOpenSessionInChat }: LandingPa
     >
       {/* Header */}
       <div className="mb-5 flex items-center gap-3">
-        <span className="text-primary font-black text-3xl drop-shadow-[0_0_12px_oklch(0.60_0.176_232.6/0.7)]">
-          KALIO
-        </span>
-        <span className="min-w-0 flex-1 text-base-content/40 text-sm">Your apps at a glance</span>
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl font-semibold text-base-content">Home</h1>
+          <p className="text-sm text-base-content/60">Approvals, quick chat and your apps</p>
+        </div>
         <HomeExecutionSettings>
           <label className="flex flex-col gap-1">
             <span className="text-xs font-medium text-base-content/70">App execution profile</span>

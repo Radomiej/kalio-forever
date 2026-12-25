@@ -90,12 +90,12 @@ function ServerRow({ server, onRestart }: ServerRowProps) {
 
       {/* Connection info / error */}
       {(server.url ?? server.command) && (
-        <div className="px-2 py-0.5 text-base-content/30 font-mono text-[10px] bg-base-100/50 truncate">
+        <div className="px-2 py-0.5 text-base-content/30 font-mono text-2xs bg-base-100/50 truncate">
           {server.url ?? server.command}
         </div>
       )}
       {server.lastError && server.status === 'error' && (
-        <div className="flex items-center gap-1 px-2 py-1 text-error text-[10px]">
+        <div className="flex items-center gap-1 px-2 py-1 text-error text-2xs">
           <AlertCircle size={10} className="shrink-0" />
           <span className="truncate">{server.lastError}</span>
         </div>
@@ -104,9 +104,9 @@ function ServerRow({ server, onRestart }: ServerRowProps) {
       {/* Expandable tool list */}
       {open && (
         <div className="px-2 py-2 border-t border-base-300 space-y-1 bg-base-100">
-          {loadingTools && <p className="text-base-content/40 text-[10px]">Loading tools…</p>}
+          {loadingTools && <p className="text-base-content/40 text-2xs">Loading tools…</p>}
           {!loadingTools && tools.length === 0 && (
-            <p className="text-base-content/40 text-[10px]">No tools exposed.</p>
+            <p className="text-base-content/40 text-2xs">No tools exposed.</p>
           )}
           {tools.map((t) => {
             const displayName = cleanToolName(t.name, server.serverKey);
@@ -114,9 +114,9 @@ function ServerRow({ server, onRestart }: ServerRowProps) {
               <div key={t.name} className="flex items-start gap-1.5">
                 <Wrench size={9} className="mt-0.5 text-base-content/30 shrink-0" />
                 <div className="min-w-0">
-                  <span className="font-mono text-[10px] text-primary">{displayName}</span>
+                  <span className="font-mono text-2xs text-primary">{displayName}</span>
                   {t.description && (
-                    <p className="text-base-content/40 text-[10px] leading-tight">{t.description}</p>
+                    <p className="text-base-content/40 text-2xs leading-tight">{t.description}</p>
                   )}
                 </div>
               </div>

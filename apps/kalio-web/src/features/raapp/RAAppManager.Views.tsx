@@ -68,7 +68,7 @@ export function CatalogView({
           className="textarea textarea-bordered w-full font-mono text-xs"
           aria-describedby="raapp-run-inputs-help"
         />
-        <span id="raapp-run-inputs-help" className="text-[11px] text-base-content/45">
+        <span id="raapp-run-inputs-help" className="text-2xs text-base-content/45">
           Passed to the first run_raapp call. Leave empty when the app has no inputs.
         </span>
       </label>

@@ -1,5 +1,6 @@
 import { useEffect, useId, useState } from 'react';
 import { CodeBlock } from './CodeBlock';
+import { useBaseTheme } from '../../theme/useBaseTheme';
 
 type RenderState =
   | { status: 'pending' }
@@ -24,10 +25,12 @@ let renderQueue: Promise<unknown> = Promise.resolve();
 let renderAttempt = 0;
 const RENDER_DEBOUNCE_MS = 200;
 
-function renderSerialized(baseId: string, code: string): Promise<{ svg: string }> {
+function renderSerialized(baseId: string, code: string, theme: 'dark' | 'light'): Promise<{ svg: string }> {
   const attemptId = `${baseId}-${++renderAttempt}`;
   const run = renderQueue.then(async () => {
     const mermaid = await loadMermaid();
+    // Diagrams follow the app theme: Mermaid's 'default' palette is the light one.
+    mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: theme === 'light' ? 'default' : 'dark' });
     try {
       return await mermaid.render(attemptId, code);
     } finally {
@@ -49,12 +52,13 @@ export function MermaidDiagram({ code }: MermaidDiagramProps) {
   const reactId = useId();
   const diagramId = `mermaid-${reactId.replace(/[^a-zA-Z0-9_-]/g, '')}`;
   const [state, setState] = useState<RenderState>({ status: 'pending' });
+  const baseTheme = useBaseTheme();
 
   useEffect(() => {
     let cancelled = false;
     // Debounce so a streaming reply renders once it stops changing, not on every chunk.
     const timer = setTimeout(() => {
-      renderSerialized(diagramId, code)
+      renderSerialized(diagramId, code, baseTheme)
         .then(({ svg }) => {
           if (!cancelled) setState({ status: 'ready', svg });
         })
@@ -69,7 +73,7 @@ export function MermaidDiagram({ code }: MermaidDiagramProps) {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [code, diagramId]);
+  }, [code, diagramId, baseTheme]);
 
   if (state.status === 'ready') {
     return (

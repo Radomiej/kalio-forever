@@ -349,7 +349,7 @@ export function ArchitectPage() {
       <header className="flex min-h-12 shrink-0 items-center gap-3 border-b border-base-300 bg-base-100/95 px-4">
         <div className="min-w-0 shrink-0">
           <h1 className="truncate text-sm font-semibold text-base-content">Architect</h1>
-          <p className="truncate text-[11px] text-base-content/65">
+          <p className="truncate text-2xs text-base-content/65">
             {selectedSchema ? `Architecture Graph: ${selectedSchema.name}` : 'Architecture Graph editor'}
           </p>
         </div>

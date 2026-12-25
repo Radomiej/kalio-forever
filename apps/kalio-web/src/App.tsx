@@ -4,6 +4,7 @@ import {
 } from 'lucide-react';
 import { ChatInterface } from './features/chat/ChatInterface';
 import { CanvasPanel } from './features/chat/CanvasPanel';
+import { useWideScreenInspector } from './features/chat/useWideScreenInspector';
 import { ExecutionGraphModeSwitch as ExecutionGraphView } from './features/chat/graph/ExecutionGraphModeSwitch';
 import { ConversationPanel } from './features/sessions/ConversationPanel';
 import { ConversationManagerPanel } from './features/sessions/ConversationManagerPanel';
@@ -103,6 +104,7 @@ export function App() {
   const hasTalkAttention = talkAttentionCount > 0;
   const setCanvasOpen = useAgentStore((s) => s.setCanvasOpen);
   useAppSessionBootstrap({ isTalkActive: activeSection === 'talk', isHomeActive: activeSection === 'landing' });
+  useWideScreenInspector();
 
   useEffect(() => {
     let wasCompact = window.innerWidth < 1024;
@@ -224,9 +226,9 @@ export function App() {
   ) : null;
 
   return (
-    <div data-testid="app-root" className="flex h-screen w-screen overflow-hidden bg-base-100">
+    <div data-testid="app-root" className="flex h-dvh w-screen overflow-hidden bg-base-100">
       <div
-        className={`flex min-w-0 flex-1 ${settingsOpen ? 'invisible pointer-events-none' : ''}`}
+        className={`flex min-w-0 min-h-0 flex-1 max-sm:flex-col-reverse ${settingsOpen ? 'invisible pointer-events-none' : ''}`}
         inert={settingsOpen ? true : undefined}
       >
 
@@ -240,7 +242,7 @@ export function App() {
         onOpenSettings={(opener) => openSettings(undefined, opener)}
         onSelectSection={setActiveSection}
       />
-      <main className="flex-1 overflow-hidden min-w-0" data-testid="main-chat">
+      <main className="flex-1 overflow-hidden min-w-0 min-h-0" data-testid="main-chat">
         {activeSection === 'landing' && (
           <LandingPage onNavigateToChat={openConversationFromLanding} onOpenSessionInChat={(sessionId) => openSessionInConversation(sessionId, true)} />
         )}
@@ -281,7 +283,7 @@ export function App() {
                     </span>
                   </button>
                 ))}
-                <span className="ml-1 truncate text-[10px] uppercase tracking-wide text-base-content/65">
+                <span className="ml-1 truncate text-2xs uppercase tracking-wide text-base-content/65">
                   {talkTab === 'conversations' ? 'Chats' : 'Runs'}
                 </span>
                 <button

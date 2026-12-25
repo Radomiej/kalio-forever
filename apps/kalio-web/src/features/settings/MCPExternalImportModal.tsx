@@ -178,14 +178,14 @@ export function MCPExternalImportModal({ isOpen, onClose, onImported }: Props) {
                       {entry.store && <span className="badge badge-ghost badge-xs uppercase">{entry.store}</span>}
                       {entry.equivalentToExisting && <span className="badge badge-warning badge-xs">Equivalent to existing</span>}
                     </div>
-                    <p className="text-[11px] text-base-content/55 font-mono mt-1 break-all">{entry.configPath}</p>
-                    <p className="text-[11px] text-base-content/70 mt-1">
+                    <p className="text-2xs text-base-content/55 font-mono mt-1 break-all">{entry.configPath}</p>
+                    <p className="text-2xs text-base-content/70 mt-1">
                       {entry.dto.transport === 'http'
                         ? `HTTP: ${entry.dto.url ?? ''}`
                         : `stdio: ${entry.dto.command ?? ''} ${(entry.dto.args ?? []).join(' ')}`}
                     </p>
                     {(entry.serverKey || entry.effectiveState || entry.originSource || entry.sourceKey) && (
-                      <p className="text-[11px] text-base-content/60 mt-1">
+                      <p className="text-2xs text-base-content/60 mt-1">
                         {entry.serverKey
                           ? `serverKey: ${entry.serverKey} | sourceKey: ${entry.sourceKey}`
                           : `sourceKey: ${entry.sourceKey}`}
@@ -194,12 +194,12 @@ export function MCPExternalImportModal({ isOpen, onClose, onImported }: Props) {
                       </p>
                     )}
                     {(entry.details.envKeys.length > 0 || entry.details.headerKeys.length > 0) && (
-                      <p className="text-[11px] text-base-content/60 mt-1">
+                      <p className="text-2xs text-base-content/60 mt-1">
                         env: {entry.details.envKeys.join(', ') || '-'} | headers: {entry.details.headerKeys.join(', ') || '-'}
                       </p>
                     )}
                     {entry.equivalentToExisting && (
-                      <p className="text-[11px] text-warning mt-1" data-testid={`mcp-external-duplicate-${index}`}>
+                      <p className="text-2xs text-warning mt-1" data-testid={`mcp-external-duplicate-${index}`}>
                         Equivalent config already exists in Kalio. Selection is still allowed and imports as a separate SQLite entry.
                       </p>
                     )}

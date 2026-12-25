@@ -94,11 +94,11 @@ export function ArchitectRunProjection({
                 <div className="text-xs font-semibold text-base-content">
                   {event.message}
                 </div>
-                <div className="mt-1 text-[11px] text-base-content/65">
+                <div className="mt-1 text-2xs text-base-content/65">
                   #{event.sequence} {event.type} {event.nodeId ?? ''}
                 </div>
                 {formatEventSessionMeta(event.data) && (
-                  <div className="mt-1 font-mono text-[10px] text-base-content/60">
+                  <div className="mt-1 font-mono text-2xs text-base-content/60">
                     {formatEventSessionMeta(event.data)}
                   </div>
                 )}
@@ -127,7 +127,7 @@ export function ArchitectRunProjection({
                 className="rounded-lg border border-base-300 bg-base-200/60 p-2"
                 data-testid="architect-chat-message"
               >
-                <div className="text-[10px] font-bold uppercase tracking-wide text-sky-300">
+                <div className="text-2xs font-bold uppercase tracking-wide text-sky-300">
                   {message.speaker}
                 </div>
                 <p className="mt-1 text-xs leading-relaxed text-base-content/70">{message.content}</p>
@@ -171,9 +171,9 @@ function ResumeQualityGateForm({
 
   return (
     <div className="absolute right-3 top-10 z-20 w-80 rounded-lg border border-base-300 bg-base-100 p-3 shadow-xl">
-      <div className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-base-content/60">External QA Gate</div>
+      <div className="mb-2 text-2xs font-semibold uppercase tracking-wide text-base-content/60">External QA Gate</div>
       <label className="form-control">
-        <span className="label-text text-[11px]">Summary</span>
+        <span className="label-text text-2xs">Summary</span>
         <textarea
           className="textarea textarea-bordered textarea-xs min-h-16"
           value={summary}
@@ -183,7 +183,7 @@ function ResumeQualityGateForm({
       </label>
       <div className="mt-2 grid grid-cols-[6rem_minmax(0,1fr)] gap-2">
         <label className="form-control">
-          <span className="label-text text-[11px]">High</span>
+          <span className="label-text text-2xs">High</span>
           <input
             className="input input-bordered input-xs"
             min={0}
@@ -194,7 +194,7 @@ function ResumeQualityGateForm({
           />
         </label>
         <label className="form-control">
-          <span className="label-text text-[11px]">Artifact path</span>
+          <span className="label-text text-2xs">Artifact path</span>
           <input
             className="input input-bordered input-xs"
             value={artifactPath}
@@ -272,7 +272,7 @@ function GraphStatus({ run, schema }: Pick<ArchitectRunProjectionProps, 'run' | 
               <div className="min-w-0">
                 <div className="truncate text-xs font-semibold text-base-content">{node.label}</div>
                 <SessionResponseBadges sessionId={'sessionId' in node ? node.sessionId : undefined} latestOnly />
-                <div className="mt-0.5 flex items-center gap-1 text-[10px] uppercase tracking-wide text-base-content/60">
+                <div className="mt-0.5 flex items-center gap-1 text-2xs uppercase tracking-wide text-base-content/60">
                   <span>{node.status}</span>
                   <span>/</span>
                   <span>{node.kind}</span>
@@ -294,10 +294,10 @@ function GraphStatus({ run, schema }: Pick<ArchitectRunProjectionProps, 'run' | 
       </div>
 
       <div className="rounded-lg border border-base-300 bg-base-200/60 p-3">
-        <div className="mb-2 text-[10px] font-bold uppercase tracking-wide text-base-content/65">Transitions</div>
+        <div className="mb-2 text-2xs font-bold uppercase tracking-wide text-base-content/65">Transitions</div>
         <div className="space-y-1.5">
           {edges.map((edge) => (
-            <div key={edge.id} className="flex items-center gap-2 text-[11px] text-base-content/60">
+            <div key={edge.id} className="flex items-center gap-2 text-2xs text-base-content/60">
               <span className="min-w-0 truncate font-mono">{edge.fromNodeId}</span>
               <ArrowRight size={12} className="shrink-0 text-sky-400" />
               <span className="min-w-0 truncate font-mono">{edge.toNodeId}</span>
@@ -307,7 +307,7 @@ function GraphStatus({ run, schema }: Pick<ArchitectRunProjectionProps, 'run' | 
         </div>
         {(run?.graph.routeHops?.length ?? 0) > 0 && (
           <div className="mt-3 border-t border-base-300/70 pt-3">
-            <div className="mb-2 text-[10px] font-bold uppercase tracking-wide text-base-content/65">Executed route</div>
+            <div className="mb-2 text-2xs font-bold uppercase tracking-wide text-base-content/65">Executed route</div>
             <div className="space-y-1.5" data-testid="architect-executed-route">
               {run?.graph.routeHops?.map((hop, index) => (
                 <RouteLine key={`${hop.eventId}:${hop.toNodeId}:${index}`} source={hop.source} fromNodeId={hop.fromNodeId} toNodeId={hop.toNodeId} />
@@ -323,7 +323,7 @@ function GraphStatus({ run, schema }: Pick<ArchitectRunProjectionProps, 'run' | 
 function RouteHop({ route }: { route?: ArchitectureRouteDecision }) {
   if (!route) return null;
   return (
-    <div className="mt-2 inline-flex max-w-full items-center gap-1 rounded-md border border-sky-500/25 bg-sky-500/10 px-2 py-1 text-[10px] text-sky-100">
+    <div className="mt-2 inline-flex max-w-full items-center gap-1 rounded-md border border-sky-500/25 bg-sky-500/10 px-2 py-1 text-2xs text-sky-100">
       <span className="shrink-0 font-semibold uppercase tracking-wide">{route.source}</span>
       <span className="min-w-0 truncate font-mono">{formatRoute(route)}</span>
     </div>
@@ -332,7 +332,7 @@ function RouteHop({ route }: { route?: ArchitectureRouteDecision }) {
 
 function RouteLine({ source, fromNodeId, toNodeId }: { source: ArchitectureRouteDecision['source']; fromNodeId: string; toNodeId: string }) {
   return (
-    <div className="flex min-w-0 items-center gap-2 text-[11px] text-base-content/65">
+    <div className="flex min-w-0 items-center gap-2 text-2xs text-base-content/65">
       <span className="badge badge-ghost badge-xs shrink-0">{source}</span>
       <span className="min-w-0 truncate font-mono">{fromNodeId} -&gt; {toNodeId}</span>
     </div>

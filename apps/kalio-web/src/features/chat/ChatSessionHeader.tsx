@@ -81,7 +81,7 @@ export function ChatSessionHeader({
         )}
         {architectureLabel && (
           <span
-            className="max-w-full min-w-0 truncate rounded border border-sky-500/25 bg-sky-500/10 px-2 py-0.5 text-[10px] font-medium text-sky-200"
+            className="max-w-full min-w-0 truncate rounded border border-sky-500/25 bg-sky-500/10 px-2 py-0.5 text-2xs font-medium text-sky-200"
             data-testid="chat-session-architecture-label"
           >
             {architectureLabel}
@@ -97,7 +97,7 @@ export function ChatSessionHeader({
       {!pendingHostSession && <ConversationFilesBar sessionId={activeSessionId} refreshSignal={vfsRefreshSignal + attachmentCount} />}
       {messages.length > 0 && (
         <button
-          className="btn btn-ghost btn-xs text-base-content/40 hover:text-base-content/70"
+          className="btn btn-ghost btn-xs text-base-content/40 hover:text-base-content/70 max-sm:hidden"
           onClick={onCopyChat}
           title="Copy chat to clipboard"
           aria-label="Copy chat to clipboard"
@@ -121,7 +121,7 @@ export function ChatSessionHeader({
       </div>
       {runtimeLabel && (
         <span
-          className="w-full min-w-0 truncate rounded-md border border-base-300/70 bg-base-200/50 px-2 py-1 text-[10px] font-medium text-base-content/65 sm:w-auto sm:max-w-[14rem]"
+          className="hidden min-w-0 truncate rounded-md border border-base-300/70 bg-base-200/50 px-2 py-1 text-2xs font-medium text-base-content/65 sm:inline sm:max-w-[14rem]"
           title={runtimeLabel}
           data-testid="chat-runtime-label"
         >

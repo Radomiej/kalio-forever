@@ -71,7 +71,7 @@ export function ArchitectRegistryPanel({
             Presets
           </span>
           <div className="flex items-center gap-1.5">
-            <span className="text-[11px] normal-case tracking-normal text-base-content/65" data-testid="architect-registry-count">
+            <span className="text-2xs normal-case tracking-normal text-base-content/65" data-testid="architect-registry-count">
               {filteredSchemas.length}/{schemas.length}
             </span>
             {onCollapsedChange && (

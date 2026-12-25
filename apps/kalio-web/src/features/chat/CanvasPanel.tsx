@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
-  Loader2, ArrowLeftFromLine, ArrowRightToLine, Info,
+  ArrowLeftFromLine, ArrowRightToLine,
 } from 'lucide-react';
 import { useAgentStore } from '../../store/agentStore';
 import { useSessionStore } from '../../store/sessionStore';
@@ -20,6 +20,7 @@ import { AgentFlowResumeAction, isResumableAgentFlowStatus } from '../agent-flow
 import { filterRenderableSessions } from '../sessions/sessionRenderableFilter';
 import { architectureRunIdForSession, sameArchitectureRunId } from '../sessions/sessionTreeDisplay';
 import { resolveLiveTurnState } from './liveTurnState';
+import { CanvasRunSummary } from './CanvasPanel.RunSummary';
 import { activateConversationSession } from './activeConversationSession';
 import {
   mergeRuntimeQueuedDepthBySession,
@@ -243,7 +244,7 @@ export function CanvasPanel() {
     chunkSessionIds,
   });
   const hasActiveSessionLiveTurn = activeSessionLiveTurn.phase !== 'idle';
-  // Show toggle only when agent has activity or canvas is already open
+  // Command Center: the inspector toggle is available whenever a session is open
   const visibleMasterActivities = masterActivities.filter((activity) => (
     (activity.toolName !== 'run_subagent' && activity.toolName !== 'run_sub_agentflow')
     || !previewToolCallIds.has(activity.callId)
@@ -254,7 +255,7 @@ export function CanvasPanel() {
     || visibleSubagentPreviews.length > 0
     || cliChildPreviews.length > 0
     || agentFlowPreviews.length > 0
-    || open;
+    || open || Boolean(activeSessionId);
 
   useEffect(() => {
     if (!eventBus.connected) return;
@@ -337,16 +338,16 @@ export function CanvasPanel() {
           className="shrink-0 border-l border-base-300 bg-base-100 flex w-[20.5rem] flex-col overflow-hidden xl:w-[21rem]"
         >
           <div className="flex h-full w-full flex-col overflow-hidden">
-            <div className="flex shrink-0 items-center gap-2 border-b border-base-300 bg-base-200 px-4 py-2">
-              <Info size={14} className="text-base-content/50" />
-              <span className="flex-1 text-sm font-semibold">Canvas</span>
-              {hasActiveSessionLiveTurn && <Loader2 size={12} className="animate-spin text-info" />}
-            </div>
+            <CanvasRunSummary
+              phase={activeSessionLiveTurn.phase}
+              toolBudget={activeRuntimeSnapshot?.toolBudgetProgress}
+              childCounts={{ subagents: visibleSubagentPreviews.length, cli: cliChildPreviews.length, flows: agentFlowPreviews.length }}
+            />
 
             <div className="flex-1 space-y-4 overflow-y-auto p-3">
               {hasActiveSessionLiveTurn && (
                 <section>
-                  <p className="mb-2 text-[10px] uppercase tracking-wide text-base-content/40">Live</p>
+                  <p className="mb-2 text-2xs uppercase tracking-wide text-base-content/60">Live</p>
                   <ThinkingPreview />
                 </section>
               )}
@@ -383,7 +384,7 @@ export function CanvasPanel() {
 
               {focusedSubAgentFlowResult && (
                 <section data-testid="agentflow-canvas-section">
-                  <p className="mb-2 text-[10px] uppercase tracking-wide text-base-content/40">AgentFlow</p>
+                  <p className="mb-2 text-2xs uppercase tracking-wide text-base-content/60">AgentFlow</p>
                   <SubAgentFlowResultBlock result={focusedSubAgentFlowResult} />
                   {isResumableAgentFlowStatus(focusedSubAgentFlowResult.status) && (
                     <AgentFlowResumeAction flowRunId={focusedSubAgentFlowResult.flowRunId} />
@@ -393,7 +394,7 @@ export function CanvasPanel() {
 
               {agentFlowPreviews.length > 0 && (
                 <section data-testid="canvas-agentflows-section">
-                  <p className="mb-2 text-[10px] uppercase tracking-wide text-base-content/40">AgentFlows</p>
+                  <p className="mb-2 text-2xs uppercase tracking-wide text-base-content/60">AgentFlows</p>
                   <div className="space-y-1.5">
                     {agentFlowPreviews.map((preview) => (
                       <AgentFlowConversationCard
@@ -416,7 +417,7 @@ export function CanvasPanel() {
 
               {cliChildPreviews.length > 0 && (
                 <section data-testid="canvas-cli-children-section">
-                  <p className="mb-2 text-[10px] uppercase tracking-wide text-base-content/40">CLI children</p>
+                  <p className="mb-2 text-2xs uppercase tracking-wide text-base-content/60">CLI children</p>
                   <div className="space-y-1.5">
                     {cliChildPreviews.map((preview) => (
                       <CliChildConversationCanvasCard
@@ -438,7 +439,7 @@ export function CanvasPanel() {
 
               {visibleSubagentPreviews.length > 0 && (
                 <section data-testid="canvas-subagents-section">
-                  <p className="mb-2 text-[10px] uppercase tracking-wide text-base-content/40">Sub-agents</p>
+                  <p className="mb-2 text-2xs uppercase tracking-wide text-base-content/60">Sub-agents</p>
                   <div className="space-y-1.5">
                     {visibleSubagentPreviews.map((preview) => (
                       <SubagentConversationCard
@@ -461,7 +462,7 @@ export function CanvasPanel() {
 
               {subagentActivities.length > 0 && (
                 <section>
-                  <p className="mb-2 text-[10px] uppercase tracking-wide text-base-content/40">
+                  <p className="mb-2 text-2xs uppercase tracking-wide text-base-content/60">
                     Sub-agent tools ({subagentActivities.length})
                   </p>
                   <div className="space-y-1.5">
@@ -474,7 +475,7 @@ export function CanvasPanel() {
 
               {visibleMasterActivities.length > 0 && (
                 <section>
-                  <p className="mb-2 text-[10px] uppercase tracking-wide text-base-content/40">
+                  <p className="mb-2 text-2xs uppercase tracking-wide text-base-content/60">
                     Tools ({visibleMasterActivities.length})
                   </p>
                   <div className="space-y-1.5">
@@ -486,7 +487,7 @@ export function CanvasPanel() {
               )}
 
               <section>
-                <p className="mb-2 text-[10px] uppercase tracking-wide text-base-content/40">Session</p>
+                <p className="mb-2 text-2xs uppercase tracking-wide text-base-content/60">Session</p>
                 <SessionStats />
               </section>
             </div>

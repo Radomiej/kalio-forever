@@ -131,7 +131,7 @@ function PendingChildSessionScreen({ activeSession }: { activeSession: ChatSessi
       data-testid="pending-child-session-screen"
     >
       <div className="max-w-xl">
-        <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-base-content/45">
+        <p className="text-2xs font-semibold uppercase tracking-[0.12em] text-base-content/45">
           {waitingLabel}
         </p>
         <h2 className="mt-2 text-lg font-semibold text-base-content">
@@ -141,7 +141,7 @@ function PendingChildSessionScreen({ activeSession }: { activeSession: ChatSessi
           This child session already exists, but the agent has not written visible chat output yet.
         </p>
         <div className="mt-4 rounded-xl border border-base-300 bg-base-200/40 px-4 py-3 text-left">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-base-content/45">
+          <p className="text-2xs font-semibold uppercase tracking-[0.12em] text-base-content/45">
             Current activity
           </p>
           <p className="mt-2 text-sm font-medium text-base-content">
@@ -362,7 +362,7 @@ export function PendingAssistantBubble({ liveTurnState }: PendingAssistantBubble
   return (
     <div className="flex justify-start" data-testid="pending-agent-bubble">
       <div className="max-w-[min(42rem,92%)] rounded-2xl border border-sky-500/20 bg-base-300/85 px-4 py-3 text-sm text-base-content shadow-sm">
-        <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.12em] text-sky-300/90">
+        <div className="flex items-center gap-2 text-2xs font-medium uppercase tracking-[0.12em] text-sky-300/90">
           {liveTurnState.phase !== 'awaiting_confirmation' && <span className="loading loading-dots loading-xs" />}
           <span data-testid="pending-agent-phase">{liveTurnStatusLabel(liveTurnState)}</span>
         </div>

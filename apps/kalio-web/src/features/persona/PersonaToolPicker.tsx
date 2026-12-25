@@ -208,7 +208,7 @@ export function PersonaToolPicker({ selected, mcpPolicy, onChange }: Props) {
         <div className="flex gap-1">
           <button
             type="button"
-            className="btn btn-xs btn-ghost py-0 h-5 min-h-0 text-[10px]"
+            className="btn btn-xs btn-ghost py-0 h-5 min-h-0 text-2xs"
             onClick={enableAll}
             data-testid="tools-enable-all"
           >
@@ -216,7 +216,7 @@ export function PersonaToolPicker({ selected, mcpPolicy, onChange }: Props) {
           </button>
           <button
             type="button"
-            className="btn btn-xs btn-ghost py-0 h-5 min-h-0 text-[10px] text-base-content/50"
+            className="btn btn-xs btn-ghost py-0 h-5 min-h-0 text-2xs text-base-content/50"
             onClick={disableAll}
             data-testid="tools-disable-all"
           >
@@ -251,7 +251,7 @@ export function PersonaToolPicker({ selected, mcpPolicy, onChange }: Props) {
                 onClick={() => setCollapsed((c) => ({ ...c, [group.key]: !c[group.key] }))}
               >
                 <span className="text-xs font-medium text-base-content/80">{group.label}</span>
-                <span className="text-[10px] text-base-content/40 ml-auto">
+                <span className="text-2xs text-base-content/40 ml-auto">
                   {enabledCount}/{names.length}
                 </span>
                 <ChevronDown
@@ -276,7 +276,7 @@ export function PersonaToolPicker({ selected, mcpPolicy, onChange }: Props) {
                       checked={selectedSet.has(tool.name)}
                       onChange={() => toggleTool(tool.name)}
                     />
-                    <span className="font-mono text-[11px] text-primary/80 truncate">{tool.name}</span>
+                    <span className="font-mono text-2xs text-primary/80 truncate">{tool.name}</span>
                     {tool.requiresConfirmation && (
                       <span className="badge badge-xs badge-warning shrink-0">confirm</span>
                     )}
@@ -293,7 +293,7 @@ export function PersonaToolPicker({ selected, mcpPolicy, onChange }: Props) {
         <div className="flex items-center gap-2 px-2 py-1.5 bg-base-200/60">
           <span className="text-xs font-medium text-base-content/80 flex-1">MCP Tools</span>
           {mcpTools.length > 0 && (
-            <span className="text-[10px] text-base-content/40">
+            <span className="text-2xs text-base-content/40">
               {mcpPolicy === 'allow_list' ? `${mcpAllowListNames.length}/${mcpTools.length}` : `${mcpTools.length} available`}
             </span>
           )}
@@ -314,7 +314,7 @@ export function PersonaToolPicker({ selected, mcpPolicy, onChange }: Props) {
                   checked={mcpPolicy === p}
                   onChange={() => setPolicy(p)}
                 />
-                <span className="text-[11px] text-base-content/70">{MCP_POLICY_LABELS[p]}</span>
+                <span className="text-2xs text-base-content/70">{MCP_POLICY_LABELS[p]}</span>
               </label>
             ))}
           </div>
@@ -322,7 +322,7 @@ export function PersonaToolPicker({ selected, mcpPolicy, onChange }: Props) {
           {/* Allow-list checkboxes */}
           {mcpPolicy === 'allow_list' && (
             mcpTools.length === 0 ? (
-              <span className="text-[10px] text-base-content/30">No MCP servers connected</span>
+              <span className="text-2xs text-base-content/30">No MCP servers connected</span>
             ) : (
               <div className="space-y-0.5 border-t border-base-300 pt-1.5">
                 {mcpTools.map((tool) => (
@@ -337,7 +337,7 @@ export function PersonaToolPicker({ selected, mcpPolicy, onChange }: Props) {
                       checked={isMcpToolSelected(selectedSet, tool.name)}
                       onChange={() => toggleMcpTool(tool.name)}
                     />
-                    <span className="font-mono text-[11px] text-secondary/80 truncate">{tool.name}</span>
+                    <span className="font-mono text-2xs text-secondary/80 truncate">{tool.name}</span>
                     {tool.requiresConfirmation && (
                       <span className="badge badge-xs badge-warning shrink-0">confirm</span>
                     )}
@@ -347,10 +347,10 @@ export function PersonaToolPicker({ selected, mcpPolicy, onChange }: Props) {
             )
           )}
           {mcpPolicy === 'allow_all' && (
-            <span className="text-[10px] text-base-content/40">All connected MCP tools are accessible</span>
+            <span className="text-2xs text-base-content/40">All connected MCP tools are accessible</span>
           )}
           {mcpPolicy === 'deny_all' && (
-            <span className="text-[10px] text-base-content/40">MCP tools are blocked for this persona</span>
+            <span className="text-2xs text-base-content/40">MCP tools are blocked for this persona</span>
           )}
         </div>
       </div>
@@ -375,7 +375,7 @@ export function PersonaToolBadges({ tools, mcpPolicy }: { tools: string[]; mcpPo
     }
   }
   if (knownNativeTools.length === 0 && (!mcpPolicy || mcpPolicy === 'deny_all')) {
-    return <span className="text-[10px] text-base-content/30">No tools enabled</span>;
+    return <span className="text-2xs text-base-content/30">No tools enabled</span>;
   }
   const byGroup = new Map<string, string[]>();
   for (const name of knownNativeTools) {

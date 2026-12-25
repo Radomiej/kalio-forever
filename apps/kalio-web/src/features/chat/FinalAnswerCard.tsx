@@ -62,7 +62,7 @@ export function FinalAnswerCard({ content, sessionId, attribution, attributionSe
         <div className="flex flex-wrap items-center gap-2">
           <Workflow size={16} aria-hidden="true" className="text-primary" />
           <h3 className="text-sm font-semibold">Final answer</h3>
-          <span className="rounded border border-base-300 px-1.5 py-0.5 text-[10px] text-base-content/70">Kalio workflow</span>
+          <span className="rounded border border-base-300 px-1.5 py-0.5 text-2xs text-base-content/70">Kalio workflow</span>
           {attribution ? <ResponseModelBadge attribution={attribution} /> : <SessionResponseBadges sessionId={attributionSessionId} latestOnly />}
         </div>
         {result && <span className={`inline-flex items-center gap-1.5 text-xs font-medium ${result.status === 'accepted' ? 'text-success' : 'text-warning'}`}>

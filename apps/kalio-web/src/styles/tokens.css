@@ -1,0 +1,136 @@
+/* Kalio design tokens. Rules and rationale: design.md § Design tokens.
+   Change values here only; components use Tailwind/daisyUI names, never raw px. */
+
+@theme {
+  /* Type scale: 11 / 12 / 13 / 14 / 16 / 20 / 28. Nothing smaller than 11 px. */
+  --text-2xs: 0.6875rem;  --text-2xs--line-height: 1rem;
+  --text-xs: 0.75rem;     --text-xs--line-height: 1.125rem;
+  --text-sm: 0.8125rem;   --text-sm--line-height: 1.25rem;
+  --text-base: 0.875rem;  --text-base--line-height: 1.375rem;
+  --text-lg: 1rem;        --text-lg--line-height: 1.5rem;
+  --text-xl: 1.25rem;     --text-xl--line-height: 1.75rem;
+  --text-2xl: 1.75rem;    --text-2xl--line-height: 2.25rem;
+
+  /* Radius scale: 4 (chips) / 6 (fields, buttons) / 8 (cards, panels) / 12 (dialogs). */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+  --radius-2xl: 12px;
+
+  --font-sans: Inter, "Segoe UI Variable", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Unlayered so it beats daisyUI's layered theme output. */
+[data-theme="dark"],
+.kalio-dark-surface {
+  --color-base-100: oklch(0.215 0.014 256);
+  --color-base-200: oklch(0.185 0.013 256);
+  --color-base-300: oklch(0.29 0.016 256);
+  --color-base-content: oklch(0.93 0.008 256);
+  --color-primary: oklch(0.64 0.15 236);
+  --color-primary-content: oklch(0.99 0 0);
+  --color-success: oklch(0.66 0.12 160);
+  --color-success-content: oklch(0.18 0.03 160);
+  --color-warning: oklch(0.78 0.13 80);
+  --color-error: oklch(0.64 0.17 22);
+}
+
+[data-theme="light"] {
+  --color-base-100: oklch(1 0 0);
+  --color-base-200: oklch(0.975 0.004 255);
+  --color-base-300: oklch(0.91 0.008 255);
+  --color-base-content: oklch(0.28 0.04 262);
+  --color-neutral: oklch(0.29 0.04 262);
+  --color-neutral-content: oklch(0.98 0 0);
+  --color-primary: oklch(0.53 0.16 245);
+  --color-primary-content: oklch(0.99 0 0);
+  --color-success: oklch(0.52 0.12 155);
+  --color-success-content: oklch(0.99 0 0);
+  --color-warning: oklch(0.64 0.15 68);
+  --color-warning-content: oklch(0.25 0.05 75);
+  --color-error: oklch(0.53 0.19 27);
+  --color-error-content: oklch(0.99 0 0);
+  --color-info: oklch(0.55 0.13 240);
+}
+
+/* The execution graph stays a dark canvas in both themes (Mission Control). */
+.kalio-dark-surface {
+  color-scheme: dark;
+  color: var(--color-base-content);
+}
+
+[data-theme="light"] :is([class*="sky-"], [class*="emerald-"], [class*="amber-"], [class*="violet-"],
+  [class*="cyan-"], [class*="rose-"], [class*="blue-"], [class*="indigo-"], [class*="teal-"],
+  [class*="slate-"], [class*="zinc-"]):not(.kalio-dark-surface, .kalio-dark-surface *) {
+  /* TODO: legacy fallback — components still hard-code light palette shades
+     (text-sky-300, text-amber-200 …) that were picked for a dark background.
+     On white they fail contrast, so the light theme maps shades 100–400 to the
+     700 shade on elements outside dark surfaces. Remove once components use semantic colours (primary, info,
+     success, warning, error). */
+  --color-sky-100: oklch(50% 0.134 242.7);     --color-sky-200: oklch(50% 0.134 242.7);
+  --color-sky-300: oklch(50% 0.134 242.7);     --color-sky-400: oklch(50% 0.134 242.7);
+  --color-emerald-100: oklch(50.8% 0.118 165.6); --color-emerald-200: oklch(50.8% 0.118 165.6);
+  --color-emerald-300: oklch(50.8% 0.118 165.6); --color-emerald-400: oklch(50.8% 0.118 165.6);
+  --color-amber-100: oklch(55.5% 0.163 49);    --color-amber-200: oklch(55.5% 0.163 49);
+  --color-amber-300: oklch(55.5% 0.163 49);    --color-amber-400: oklch(55.5% 0.163 49);
+  --color-violet-100: oklch(49.1% 0.27 292.6); --color-violet-200: oklch(49.1% 0.27 292.6);
+  --color-violet-300: oklch(49.1% 0.27 292.6); --color-violet-400: oklch(49.1% 0.27 292.6);
+  --color-cyan-100: oklch(52% 0.105 223.1);    --color-cyan-200: oklch(52% 0.105 223.1);
+  --color-cyan-300: oklch(52% 0.105 223.1);    --color-cyan-400: oklch(52% 0.105 223.1);
+  --color-rose-100: oklch(51.4% 0.222 16.9);   --color-rose-200: oklch(51.4% 0.222 16.9);
+  --color-rose-300: oklch(51.4% 0.222 16.9);   --color-rose-400: oklch(51.4% 0.222 16.9);
+  --color-blue-100: oklch(48.8% 0.243 264.4);  --color-blue-200: oklch(48.8% 0.243 264.4);
+  --color-blue-300: oklch(48.8% 0.243 264.4);  --color-blue-400: oklch(48.8% 0.243 264.4);
+  --color-indigo-100: oklch(45.7% 0.24 277);   --color-indigo-200: oklch(45.7% 0.24 277);
+  --color-indigo-300: oklch(45.7% 0.24 277);   --color-indigo-400: oklch(45.7% 0.24 277);
+  --color-teal-100: oklch(51.1% 0.096 186.4);  --color-teal-200: oklch(51.1% 0.096 186.4);
+  --color-teal-300: oklch(51.1% 0.096 186.4);  --color-teal-400: oklch(51.1% 0.096 186.4);
+  --color-slate-300: oklch(37.2% 0.044 257.3); --color-slate-400: oklch(37.2% 0.044 257.3);
+  --color-zinc-300: oklch(37% 0.013 285.8);    --color-zinc-400: oklch(37% 0.013 285.8);
+}
+
+/* daisyUI component shape, shared by both themes. */
+[data-theme="dark"],
+[data-theme="light"] {
+  --radius-selector: 6px;
+  --radius-field: 6px;
+  --radius-box: 8px;
+  --border: 1px;
+  --depth: 0;
+}
+
+/* High contrast: the dark base with near-black surfaces, white text, visible borders
+   and brighter status colours (aim: WCAG AAA 7:1 for body text). */
+[data-contrast="high"] {
+  --color-base-100: oklch(0.12 0 0);
+  --color-base-200: oklch(0.16 0 0);
+  --color-base-300: oklch(0.3 0 0);
+  --color-base-content: oklch(0.99 0 0);
+  --color-neutral: oklch(0.25 0 0);
+  --color-neutral-content: oklch(0.99 0 0);
+  --color-primary: oklch(0.8 0.14 230);
+  --color-primary-content: oklch(0.12 0 0);
+  --color-info: oklch(0.82 0.12 225);
+  --color-success: oklch(0.82 0.16 155);
+  --color-success-content: oklch(0.12 0 0);
+  --color-warning: oklch(0.88 0.16 90);
+  --color-warning-content: oklch(0.12 0 0);
+  --color-error: oklch(0.75 0.17 25);
+  --color-error-content: oklch(0.12 0 0);
+}
+
+/* Faded helper text (text-base-content/40 …) is lifted to 85% so nothing drops below 7:1. */
+[data-contrast="high"] [class*="text-base-content/"] {
+  color: color-mix(in oklab, var(--color-base-content) 85%, transparent);
+}
+
+/* base-300 is also a surface colour, so borders are brightened separately. */
+[data-contrast="high"] :is([class*="border-base-300"], .border, .input, .select, .textarea) {
+  border-color: oklch(0.62 0 0);
+}
+
+[data-contrast="high"] :focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}

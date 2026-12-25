@@ -1,15 +1,15 @@
-import { useEffect, useState, useCallback, type ReactNode } from 'react';
-import { Search, BrainCircuit, Plus, Database, Sparkles, TextSearch, Globe2, Users } from 'lucide-react';
+import { useEffect, useState, useCallback } from 'react';
+import { Search, BrainCircuit, Plus, Database, Sparkles, TextSearch } from 'lucide-react';
 import { apiClient } from '../../services/apiClient';
 import type {
   Persona,
-  MemoryScopeStats,
   MemoryScopeSummary,
   MemorySearchResult,
   MemorySearchMode,
   MemoryIngestResult,
 } from '@kalio/types';
 import { ModeButton, ResultCard } from './MemoryPage.Parts';
+import { MemoryScopeOverview } from './MemoryPage.ScopeOverview';
 
 type FreshnessReason = 'load' | 'search' | 'browse' | 'ingest' | 'delete';
 type MemoryScopeId = 'all' | 'web_search' | string;
@@ -27,45 +27,6 @@ function withScope(result: MemorySearchResult, scopeLabel: string, scopeId: stri
       scopeId,
     },
   };
-}
-
-function ScopeCard({
-  stat,
-  icon,
-  selected,
-  onClick,
-  testId,
-}: {
-  stat: MemoryScopeStats;
-  icon: ReactNode;
-  selected: boolean;
-  onClick: () => void;
-  testId: string;
-}) {
-  return (
-    <button
-      type="button"
-      className={`min-h-20 rounded-xl border px-4 py-3 text-left transition ${
-        selected
-          ? 'border-primary/60 bg-primary/12 text-base-content'
-          : 'border-base-300 bg-base-200/40 hover:border-primary/50 hover:bg-base-200/70'
-      }`}
-      onClick={onClick}
-      data-testid={testId}
-    >
-      <span className="flex items-start justify-between gap-3">
-        <span className="flex min-w-0 items-center gap-2">
-          <span className="text-primary">{icon}</span>
-          <span className="truncate text-sm font-semibold">{stat.label}</span>
-        </span>
-        <span className="badge badge-sm badge-ghost">{stat.count}</span>
-      </span>
-      <span className="mt-3 flex items-center gap-3 text-xs text-base-content/55">
-        <span>Stored memory</span>
-        <span>{formatKb(stat.size)}</span>
-      </span>
-    </button>
-  );
 }
 
 export function MemoryPage() {
@@ -366,32 +327,7 @@ export function MemoryPage() {
 
       <div className="flex-1 overflow-y-auto p-4">
         {summary && (
-          <div className="mb-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4" data-testid="memory-scope-overview">
-            <ScopeCard
-              stat={{ id: 'all', label: 'All memory', count: summary.totalCount, size: summary.totalSize }}
-              icon={<Database size={16} />}
-              selected={selectedScopeId === 'all'}
-              onClick={() => void selectScope('all')}
-              testId="memory-scope-all"
-            />
-            <ScopeCard
-              stat={summary.webSearch}
-              icon={<Globe2 size={16} />}
-              selected={selectedScopeId === 'web_search'}
-              onClick={() => void selectScope('web_search')}
-              testId="memory-scope-web_search"
-            />
-            {summary.personas.map((stat) => (
-              <ScopeCard
-                key={stat.id}
-                stat={stat}
-                icon={<Users size={16} />}
-                selected={selectedScopeId === stat.id}
-                onClick={() => void selectScope(stat.id)}
-                testId={`memory-scope-persona-${stat.id}`}
-              />
-            ))}
-          </div>
+          <MemoryScopeOverview summary={summary} selectedScopeId={selectedScopeId} onSelect={(id) => void selectScope(id)} />
         )}
 
         {results.length === 0 ? (

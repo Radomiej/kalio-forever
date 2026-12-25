@@ -348,7 +348,7 @@ export function ExecutionGraphBoard({
     <div
       ref={viewportRef}
       data-testid="execution-graph-viewport"
-      className={graphViewportClassName({ dragging: panController.dragging, extraClassName: 'relative min-h-[320px] flex-1 overscroll-contain xl:min-h-0' })}
+      className={graphViewportClassName({ dragging: panController.dragging, extraClassName: 'kalio-dark-surface relative min-h-[320px] flex-1 overscroll-contain xl:min-h-0' })}
       data-space-panning={spacePanning ? 'true' : 'false'}
       onPointerDown={panController.handlers.onPointerDown}
       onPointerMove={panController.handlers.onPointerMove}

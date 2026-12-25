@@ -8,6 +8,8 @@ import {
   hasExpandedAncestor,
 } from './sessionTreeDisplay';
 import { renderSessionChildRows, SessionPanelSessionItem } from './SessionPanelRow';
+import { countDescendantRuntimeStates, descendantActivityState, sessionRuntimeState } from './sessionRowRuntimeState';
+import { groupByActivity, sessionActivityGroupId } from './sessionActivityGroups';
 
 type SessionListEntry = ConversationTreeModel['sessionListEntries'][number];
 type SessionPanelItemProps = Omit<
@@ -50,21 +52,58 @@ export function SessionPanelList({
     [deferredEntries, expandedRoots, originFilter, sessionById],
   );
 
+  const renderOne = (entry: SessionListEntry) => renderEntry({
+    entry,
+    activeSessionId,
+    childSessionsByParent,
+    descendantCountByParent,
+    expandedRoots,
+    getPersonaName,
+    itemProps,
+    originFilter,
+  });
+  const groups = originFilter === 'all' || originFilter === 'user'
+    ? groupByActivity(entries, (entry) => sessionActivityGroupId(
+      entry.session.updatedAt,
+      isLiveSession(entry.session.id, childSessionsByParent, itemProps),
+    ))
+    : null;
+
   return (
     <div className="flex-1 overflow-y-auto" data-testid="session-panel-list">
       {visibleSessionsCount === 0 && !loading ? emptyState : null}
-      {entries.map((entry) => renderEntry({
-        entry,
-        activeSessionId,
-        childSessionsByParent,
-        descendantCountByParent,
-        expandedRoots,
-        getPersonaName,
-        itemProps,
-        originFilter,
-      }))}
+      {groups
+        ? groups.map((group) => (
+          <section key={group.id} aria-label={group.label} data-testid={`session-activity-group-${group.id}`}>
+            <h3 className="px-3 pb-1 pt-3 text-2xs font-semibold uppercase tracking-wide text-base-content/60">
+              {group.label} <span className="font-normal">· {group.items.length}</span>
+            </h3>
+            {group.items.map(renderOne)}
+          </section>
+        ))
+        : entries.map(renderOne)}
     </div>
   );
+}
+
+function isLiveSession(
+  sessionId: string,
+  childSessionsByParent: Map<string, ChatSession[]>,
+  props: SessionPanelItemProps,
+): boolean {
+  const maps = [
+    props.pendingConfirmations,
+    props.pendingBudgetApprovals,
+    props.activeLoopSessionIds,
+    props.queuedDepthBySession,
+    props.sessionStatusSnapshots,
+    props.sessionAgentTurns,
+    props.sessionMessages,
+    props.architectureSessionRuntimeStates,
+  ] as const;
+  const own = sessionRuntimeState(null, sessionId, ...maps);
+  const descendants = descendantActivityState(countDescendantRuntimeStates(sessionId, childSessionsByParent, ...maps));
+  return [own, descendants].some((state) => state === 'running' || state === 'waiting' || state === 'pending');
 }
 
 function isEntryHidden(
@@ -124,10 +163,10 @@ function renderEntry({
         data-testid="session-tree-root"
         data-session-id={root.id}
       >
-        <p className="break-words text-[10px] font-semibold uppercase tracking-[0.12em] text-base-content/60">
+        <p className="break-words text-2xs font-semibold uppercase tracking-[0.12em] text-base-content/60">
           {rootTitle}
         </p>
-        <p className="mt-0.5 text-[10px] text-base-content/60">{entry.childCount} child run{entry.childCount === 1 ? '' : 's'}</p>
+        <p className="mt-0.5 text-2xs text-base-content/60">{entry.childCount} child run{entry.childCount === 1 ? '' : 's'}</p>
       </div>
     );
   }

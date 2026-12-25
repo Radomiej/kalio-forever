@@ -134,7 +134,7 @@ export function ConversationFilesBar({ sessionId, refreshSignal }: ConversationF
         <span className={files.length > 0 ? 'font-medium text-base-content/70' : 'font-medium text-base-content/70'}>Files</span>
         {files.length > 0
           ? <span className="badge badge-xs badge-primary">{files.length}</span>
-          : <span className="text-[10px] text-base-content/70">empty</span>
+          : <span className="text-2xs text-base-content/70">empty</span>
         }
         {loading && <Loader size={10} className="animate-spin text-base-content/60 ml-1" />}
       </button>
@@ -201,7 +201,7 @@ export function ConversationFilesBar({ sessionId, refreshSignal }: ConversationF
           <div className="flex flex-1 overflow-hidden">
             <div className="w-64 shrink-0 border-r border-base-300 overflow-y-auto bg-base-200/30">
               {listError && (
-                <div className="m-3 rounded border border-warning/25 bg-warning/10 p-2 text-[11px] leading-4 text-warning" data-testid="conversation-files-list-error">
+                <div className="m-3 rounded border border-warning/25 bg-warning/10 p-2 text-2xs leading-4 text-warning" data-testid="conversation-files-list-error">
                   {listError}
                 </div>
               )}
@@ -218,9 +218,9 @@ export function ConversationFilesBar({ sessionId, refreshSignal }: ConversationF
                   <div className="flex-1 min-w-0">
                     <div className="text-sm truncate font-medium">{f.path.split('/').pop()}</div>
                     {f.path.includes('/') && (
-                      <div className="text-[10px] text-base-content/40 truncate">{f.path}</div>
+                      <div className="text-2xs text-base-content/40 truncate">{f.path}</div>
                     )}
-                    <div className="text-[10px] text-base-content/35 mt-0.5">
+                    <div className="text-2xs text-base-content/35 mt-0.5">
                       {formatSize(f.sizeBytes)} · {formatDate(f.updatedAt)}
                     </div>
                   </div>
@@ -230,7 +230,7 @@ export function ConversationFilesBar({ sessionId, refreshSignal }: ConversationF
                 <div className="flex flex-col items-center justify-center h-full p-4 gap-2">
                   <File size={24} className="text-base-content/20" />
                   <p className="text-xs text-base-content/40 text-center">No files yet</p>
-                  <p className="text-[10px] text-base-content/30 text-center max-w-[160px]">
+                  <p className="text-2xs text-base-content/30 text-center max-w-[160px]">
                     Ask the agent to create files — they'll appear here.
                   </p>
                 </div>
@@ -253,7 +253,7 @@ export function ConversationFilesBar({ sessionId, refreshSignal }: ConversationF
                       title="Download file"
                     >
                       <Download size={12} />
-                      <span className="text-[10px]">Download</span>
+                      <span className="text-2xs">Download</span>
                     </button>
                   </div>
                   {loadingPreview ? (

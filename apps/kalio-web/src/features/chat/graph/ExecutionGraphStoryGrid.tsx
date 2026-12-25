@@ -79,7 +79,7 @@ export const ExecutionGraphStoryGrid = forwardRef<HTMLDivElement, ExecutionGraph
             <g key={edge.id} data-testid={`story-edge-${edge.kind}`} className={edge.kind === 'route-back' ? 'text-amber-300/80' : 'text-sky-300/60'}>
               <path d={edge.d} fill="none" stroke="currentColor" strokeWidth={1.6} strokeDasharray={edge.kind === 'route-back' ? '6 5' : undefined} markerEnd="url(#story-arrow)" />
               {edge.label && (
-                <text x={edge.labelX} y={edge.labelY - 4} textAnchor="middle" paintOrder="stroke" stroke="#0a1220" strokeWidth={4} className="fill-amber-200 text-[11px]">{edge.label}</text>
+                <text x={edge.labelX} y={edge.labelY - 4} textAnchor="middle" paintOrder="stroke" stroke="#0a1220" strokeWidth={4} className="fill-amber-200 text-2xs">{edge.label}</text>
               )}
             </g>
           ))}

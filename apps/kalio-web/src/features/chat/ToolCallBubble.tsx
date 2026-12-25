@@ -169,7 +169,7 @@ export function LiveToolCallBubble({ activity }: { activity: ToolActivity }) {
       >
       {descendantActivities.length > 0 && (
         <div className="space-y-2 rounded border border-base-300/60 bg-base-200/50 px-2 py-2">
-          <div className="text-[10px] font-mono uppercase tracking-[0.14em] text-base-content/45">
+          <div className="text-2xs font-mono uppercase tracking-[0.14em] text-base-content/45">
             Sub-agent activity
           </div>
           {descendantActivities.map((childActivity) => (
@@ -335,10 +335,10 @@ export function HistoryToolCallBubble({
         badge={
           <>
             <ToolCallStatusBadge {...status} />
-            {isAnswered && <span className="text-[10px] font-mono text-base-content/60 bg-base-200/60 rounded px-1">answered</span>}
+            {isAnswered && <span className="text-2xs font-mono text-base-content/60 bg-base-200/60 rounded px-1">answered</span>}
             {displayedSubAgentFlowResult != null && agentFlowOpenChatSessionId && (
               <button
-                className="ml-1 text-[10px] text-sky-400/60 hover:text-sky-400 flex items-center gap-0.5"
+                className="ml-1 text-2xs text-sky-400/60 hover:text-sky-400 flex items-center gap-0.5"
                 title="Open child chat"
                 data-testid="open-agentflow-chat"
                 onClick={(e) => {
@@ -351,7 +351,7 @@ export function HistoryToolCallBubble({
             )}
             {(isSubagent || cliSessionSnapshot != null || displayedSubAgentFlowResult != null) && (
               <button
-                className="ml-1 text-[10px] text-sky-400/60 hover:text-sky-400 flex items-center gap-0.5"
+                className="ml-1 text-2xs text-sky-400/60 hover:text-sky-400 flex items-center gap-0.5"
                 title="View in canvas"
                 data-testid={displayedSubAgentFlowResult != null ? 'open-agentflow-canvas' : isSubagent ? 'open-subagent-canvas' : 'open-cli-agent-canvas'}
                 onClick={(e) => {
@@ -370,7 +370,7 @@ export function HistoryToolCallBubble({
       >
         {hasArgs && (
           <div className="font-mono bg-base-200/60 rounded px-2 py-1 text-xs text-base-content/50">
-            <div className="text-[10px] text-base-content/30 mb-0.5">input</div>
+            <div className="text-2xs text-base-content/30 mb-0.5">input</div>
             <FullToolArguments args={args!} />
           </div>
         )}

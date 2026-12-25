@@ -107,7 +107,7 @@ export function AllowedPathsPanel() {
             Add
           </button>
         </div>
-        <p className="text-[10px] text-base-content/40">
+        <p className="text-2xs text-base-content/40">
           Tip: On Windows use double backslashes (C:\\Users\\...) or forward slashes (C:/Users/...).
         </p>
       </div>

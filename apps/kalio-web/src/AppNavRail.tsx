@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { ThemeToggle } from './theme/ThemeToggle';
 import { Activity, BrainCircuit, MessageSquare, Network, Settings, Wrench } from 'lucide-react';
 import type { ActiveSection } from './App.types';
 
@@ -28,9 +29,9 @@ export function AppNavRail({
   onSelectSection: (section: ActiveSection) => void;
 }) {
   return (
-    <nav className="w-14 shrink-0 flex flex-col items-center py-3 gap-1 border-r border-base-300 bg-base-200 z-10">
+    <nav aria-label="Main" className="w-14 shrink-0 flex flex-col items-center py-3 gap-1 border-r border-base-300 bg-base-200 z-10 max-sm:h-14 max-sm:w-full max-sm:flex-row max-sm:justify-around max-sm:border-r-0 max-sm:border-t max-sm:px-1 max-sm:py-0">
       <button
-        className={`mb-1 btn btn-ghost btn-sm w-10 h-10 p-0 flex items-center justify-center ${
+        className={`mb-1 max-sm:mb-0 btn btn-ghost btn-sm w-10 h-10 p-0 flex items-center justify-center ${
           activeSection === 'landing'
             ? 'bg-sky-500/15 text-sky-400 border-l-2 border-sky-500'
             : ''
@@ -47,7 +48,7 @@ export function AppNavRail({
         }`}>K</span>
       </button>
 
-      <div className="w-8 border-b border-base-300 my-1" />
+      <div className="w-8 border-b border-base-300 my-1 max-sm:hidden" />
 
       {NAV.map((item) => (
         <div key={item.id} className="relative">
@@ -88,9 +89,10 @@ export function AppNavRail({
         </div>
       ))}
 
-      <div className="flex-1" />
+      <div className="flex-1 max-sm:hidden" />
 
-      <div className="mb-2 relative">
+      <ThemeToggle />
+      <div className="mb-2 relative max-sm:mb-0">
         <button
           className="btn btn-ghost btn-sm w-10 h-10 p-0 flex items-center justify-center tooltip tooltip-right text-base-content/60 hover:text-primary"
           data-tip="Settings"

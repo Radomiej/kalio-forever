@@ -137,7 +137,7 @@ export function ExecutionGraphHeader({
           >
             <ZoomOut size={14} />
           </button>
-          <span className="rounded-md border border-sky-500/20 bg-sky-500/10 px-2 py-1 text-[11px] uppercase tracking-[0.12em] text-sky-300">
+          <span className="rounded-md border border-sky-500/20 bg-sky-500/10 px-2 py-1 text-2xs uppercase tracking-[0.12em] text-sky-300">
             {Math.round(zoom * 100)}%
           </span>
           <button
@@ -183,7 +183,7 @@ export function ExecutionGraphHeader({
                 </button>
 
                 <section className="space-y-1.5">
-                  <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-base-content/35">Card density</p>
+                  <p className="text-2xs font-semibold uppercase tracking-[0.12em] text-base-content/35">Card density</p>
                   <div className="inline-flex rounded-md border border-base-300 bg-base-200/40 p-0.5" aria-label="Graph card density">
                     {[
                       { id: 'compact' as const, label: 'Compact' },
@@ -193,7 +193,7 @@ export function ExecutionGraphHeader({
                         key={option.id}
                         type="button"
                         data-testid={`graph-card-density-${option.id}`}
-                        className={`min-h-6 rounded px-2 text-[10px] font-semibold uppercase tracking-[0.1em] transition-colors ${
+                        className={`min-h-6 rounded px-2 text-2xs font-semibold uppercase tracking-[0.1em] transition-colors ${
                           cardDensity === option.id
                             ? 'bg-cyan-500/20 text-cyan-200'
                             : 'text-base-content/45 hover:text-base-content/80'
@@ -208,7 +208,7 @@ export function ExecutionGraphHeader({
 
                 {showFocusToggle && (
                   <section className="space-y-1.5">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-base-content/35">Run scope</p>
+                    <p className="text-2xs font-semibold uppercase tracking-[0.12em] text-base-content/35">Run scope</p>
                     <div className="inline-flex rounded-md border border-base-300 bg-base-200/40 p-0.5" aria-label="Graph run scope">
                       {[
                         { id: 'latest-architecture' as const, label: 'Latest run' },
@@ -218,7 +218,7 @@ export function ExecutionGraphHeader({
                           key={option.id}
                           type="button"
                           data-testid={`graph-focus-${option.id}`}
-                          className={`min-h-6 rounded px-2 text-[10px] font-semibold uppercase tracking-[0.1em] transition-colors ${
+                          className={`min-h-6 rounded px-2 text-2xs font-semibold uppercase tracking-[0.1em] transition-colors ${
                             focusMode === option.id
                               ? 'bg-sky-500/20 text-sky-200'
                               : 'text-base-content/45 hover:text-base-content/80'
@@ -240,11 +240,11 @@ export function ExecutionGraphHeader({
                     onClick={() => setHelpOpen((value) => !value)}
                   >
                     <span className="shrink-0">Input help</span>
-                    <span className="truncate text-[10px] uppercase tracking-[0.12em] text-base-content/40">{statusSummary}</span>
+                    <span className="truncate text-2xs uppercase tracking-[0.12em] text-base-content/40">{statusSummary}</span>
                   </button>
                   {helpOpen && (
                     <div className="space-y-2" data-testid="graph-help-disclosure">
-                      <div className="grid gap-1.5 text-[11px] text-base-content/65" data-testid="graph-gesture-hints">
+                      <div className="grid gap-1.5 text-2xs text-base-content/65" data-testid="graph-gesture-hints">
                         <span className="rounded-md border border-base-300 px-2 py-1">
                           Drag empty canvas, middle-drag, or hold Space over nodes to pan.
                         </span>
@@ -255,7 +255,7 @@ export function ExecutionGraphHeader({
                           Wheel zoom keeps the cursor point anchored.
                         </span>
                       </div>
-                      <div className="grid gap-1.5 text-[11px] text-base-content/55">
+                      <div className="grid gap-1.5 text-2xs text-base-content/55">
                         <span className={`rounded-md border px-2 py-1 uppercase tracking-[0.12em] ${collapseTools ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-200' : 'border-base-300 text-base-content/45'}`}>
                           {collapseTools ? 'tools grouped' : 'tools expanded'}
                         </span>

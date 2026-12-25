@@ -17,7 +17,7 @@ function ScoreSparkline({ series }: { series: Array<{ round: number; score?: Sto
   });
   const title = points.map((point) => `R${point.round}: ${point.score.value}/${point.score.scale} (${point.score.label})`).join(', ');
   return (
-    <span className="inline-flex items-center gap-1 text-[11px] text-base-content/60" title={title} data-testid="story-score-sparkline">
+    <span className="inline-flex items-center gap-1 text-2xs text-base-content/60" title={title} data-testid="story-score-sparkline">
       <svg width={width} height={20} aria-label={`Lowest judge score per round: ${title}`}>
         <polyline points={coords.map((c) => `${c.x},${c.y}`).join(' ')} fill="none" stroke="currentColor" strokeWidth={1.5} className="text-emerald-300" />
         {coords.map((c) => <circle key={c.point.round} cx={c.x} cy={c.y} r={2} className="fill-emerald-300" />)}
@@ -34,7 +34,7 @@ function Filmstrip({ frames, rootSessionId }: { frames: StoryFilmFrame[]; rootSe
       {frames.map((frame) => {
         const url = getSessionVfsServeUrl(rootSessionId, frame.path);
         return (
-          <a key={`${frame.label}:${frame.path}`} href={url} target="_blank" rel="noreferrer" className="shrink-0 text-center text-[10px] text-base-content/60" title={frame.path}>
+          <a key={`${frame.label}:${frame.path}`} href={url} target="_blank" rel="noreferrer" className="shrink-0 text-center text-2xs text-base-content/60" title={frame.path}>
             <img src={url} alt={frame.label} loading="lazy" className="h-14 w-20 rounded border border-base-300 bg-base-300/40 object-contain" />
             <span className="block max-w-20 truncate">{frame.label}</span>
           </a>

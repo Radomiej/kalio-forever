@@ -119,7 +119,7 @@ export function ChatInput({
           {!activeSessionId && onArchitectureChange && (
             <select
               aria-label="Architecture runtime"
-              className="select select-bordered select-xs h-8 min-h-8 w-full shrink-0 bg-base-200 text-[11px] sm:w-48"
+              className="select select-bordered select-xs h-8 min-h-8 w-full shrink-0 bg-base-200 text-2xs sm:w-48"
               value={selectedArchitectureId}
               onChange={(event) => onArchitectureChange(event.target.value)}
               disabled={disabled || architectureLocked}
@@ -169,7 +169,7 @@ export function ChatInput({
               type="button"
             >
               <Zap size={14} />
-              <span className="hidden sm:inline text-[11px]">Interrupt</span>
+              <span className="hidden sm:inline text-2xs">Interrupt</span>
             </button>
           )}
           {imageDraft.picker}

@@ -44,7 +44,7 @@ export function WorkflowTraceCard({ trace, output, attributionSessionId }: {
       <header className="flex flex-wrap items-center gap-2">
         <Icon size={15} aria-hidden="true" className={router ? 'text-warning' : 'text-primary'} />
         <h3 className="text-sm font-semibold">{router ? 'Router decision' : 'Finalizer'}</h3>
-        <span className="rounded border border-base-300 px-1.5 py-0.5 text-[10px] text-base-content/70">Kalio workflow</span>
+        <span className="rounded border border-base-300 px-1.5 py-0.5 text-2xs text-base-content/70">Kalio workflow</span>
         <SessionResponseBadges sessionId={attributionSessionId} latestOnly />
       </header>
       {trace.to && <p className="mt-2 inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-md bg-base-100/70 px-2 py-1 text-xs">
@@ -53,7 +53,7 @@ export function WorkflowTraceCard({ trace, output, attributionSessionId }: {
       {confidence !== undefined && <dl className="mt-2 grid grid-cols-[repeat(auto-fit,minmax(105px,1fr))] gap-1.5" data-testid="router-decision-fields">
         {fields.filter(field => field.value !== undefined).map(({ label, value, icon: FieldIcon }) => (
           <div key={label} className="min-w-0 rounded-md border border-base-300 bg-base-100/70 px-2 py-1.5">
-            <dt className="flex items-center gap-1 text-[11px] text-base-content/70"><FieldIcon size={13} aria-hidden="true" />{label}</dt>
+            <dt className="flex items-center gap-1 text-2xs text-base-content/70"><FieldIcon size={13} aria-hidden="true" />{label}</dt>
             <dd className="mt-0.5 break-words text-sm font-semibold tabular-nums">{value}</dd>
           </div>
         ))}

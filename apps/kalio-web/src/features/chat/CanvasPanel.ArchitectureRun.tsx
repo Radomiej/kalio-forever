@@ -132,7 +132,7 @@ function StatusBadge({ status }: { status: TimelineStatus | null }) {
     return null;
   }
   return (
-    <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded bg-base-100/80 px-1 text-[9px] font-mono text-base-content/80">
+    <span className="ml-auto inline-flex shrink-0 items-center gap-1 rounded bg-base-100/80 px-1 text-2xs font-mono text-base-content/80">
       <TimelineStatusIcon status={status} />
       {status}
     </span>
@@ -206,7 +206,7 @@ function ArchitectureTraceCard({
         </div>
         <div className="min-w-0 flex-1">
           <p className="font-medium text-base-content truncate">{stepLabel(step, label)}</p>
-          <p className="text-[10px] uppercase tracking-wide text-base-content/40">
+          <p className="text-2xs uppercase tracking-wide text-base-content/40">
             {step.speaker}
             {step.nextNodeId ? ` -> ${step.nextNodeId}` : ''}
           </p>
@@ -230,7 +230,7 @@ function ArchitectureTraceCard({
       </p>
       {openableBranchSessionId && <BranchTranscriptPreview sessionId={openableBranchSessionId} messages={visibleMessages} />}
       {step.stream && (
-        <div className="flex gap-2 text-[10px] font-mono text-base-content/45">
+        <div className="flex gap-2 text-2xs font-mono text-base-content/45">
           <span>{step.stream.status}</span>
           <span>{step.stream.chunkCount} chunks</span>
         </div>
@@ -264,11 +264,11 @@ function ArchitectureParallelGroup({
         <GitBranch size={12} className="text-sky-300" />
         <div className="min-w-0 flex-1">
           <p className="text-xs font-medium text-base-content">Parallel sub-agents</p>
-          <p className="text-[10px] text-base-content/45">
+          <p className="text-2xs text-base-content/45">
             {steps.length} branch{steps.length === 1 ? '' : 'es'} execute from the router output.
           </p>
         </div>
-        <span className="rounded bg-sky-400/10 px-1.5 py-0.5 text-[10px] font-mono text-sky-200" data-testid="architecture-run-branch-count">
+        <span className="rounded bg-sky-400/10 px-1.5 py-0.5 text-2xs font-mono text-sky-200" data-testid="architecture-run-branch-count">
           {steps.length}
         </span>
       </div>
@@ -400,11 +400,11 @@ function ArchitectureTranscriptEntry({
           <ShieldCheck size={11} className="text-emerald-300" />
         )}
         <p className="font-medium text-base-content">{stepLabel(step, label)}</p>
-        <span className="ml-auto rounded bg-base-100/70 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-base-content/45">
+        <span className="ml-auto rounded bg-base-100/70 px-1.5 py-0.5 text-2xs uppercase tracking-wide text-base-content/45">
           {step.speaker}
         </span>
       </div>
-      <p className="mb-1 text-[10px] font-mono text-base-content/40">
+      <p className="mb-1 text-2xs font-mono text-base-content/40">
         {step.nodeId ?? step.speaker}{step.nextNodeId ? ` -> ${step.nextNodeId}` : ''}
       </p>
       <p className="text-base-content/60 leading-relaxed">
@@ -464,7 +464,7 @@ export function ArchitectureRunCanvasSection({
     >
       <div className="mb-2 flex items-center gap-2">
         <ShieldCheck size={12} className="text-sky-400" />
-        <p className="text-[10px] uppercase tracking-wide text-base-content/40">Architecture run</p>
+        <p className="text-2xs uppercase tracking-wide text-base-content/40">Architecture run</p>
       </div>
       <div className="rounded-xl border border-base-300 bg-base-200/35 px-3 py-2 text-xs mb-2">
         <p className="font-medium text-base-content truncate">{run.schemaId}</p>
@@ -489,7 +489,7 @@ export function ArchitectureRunCanvasSection({
       </div>
 
       <div className="mt-3 space-y-1.5" data-testid="architecture-run-internal-transcript">
-        <p className="text-[10px] uppercase tracking-wide text-base-content/40">Internal transcript</p>
+        <p className="text-2xs uppercase tracking-wide text-base-content/40">Internal transcript</p>
         {run.trace.map((step, index) => (
           <ArchitectureTranscriptEntry
             key={step.eventId ?? `${step.speaker}-${step.nodeId ?? index}-${step.visitIndex ?? 0}`}

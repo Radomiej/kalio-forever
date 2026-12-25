@@ -83,11 +83,11 @@ function Thumbnail({ visit, rootSessionId, fileUpdatedAt }: { visit: StoryVisit;
   return (
     <div className="relative h-20 w-full overflow-hidden rounded-md border border-base-300 bg-base-300/40">
       {overwritten ? (
-        <div className="flex h-full items-center justify-center text-[11px] text-amber-200" data-testid="story-render-overwritten">
+        <div className="flex h-full items-center justify-center text-2xs text-amber-200" data-testid="story-render-overwritten">
           {visit.renderName}: overwritten later
         </div>
       ) : failed ? (
-        <div className="flex h-full items-center justify-center gap-1 text-[11px] text-base-content/50">
+        <div className="flex h-full items-center justify-center gap-1 text-2xs text-base-content/50">
           <ImageOff size={12} /> {visit.renderName} not available
         </div>
       ) : (
@@ -100,7 +100,7 @@ function Thumbnail({ visit, rootSessionId, fileUpdatedAt }: { visit: StoryVisit;
           data-testid="story-card-thumbnail"
         />
       )}
-      <span className="absolute bottom-0.5 left-1 rounded bg-base-100/80 px-1 text-[10px]">{visit.renderName}</span>
+      <span className="absolute bottom-0.5 left-1 rounded bg-base-100/80 px-1 text-2xs">{visit.renderName}</span>
     </div>
   );
 }
@@ -147,7 +147,7 @@ export function ExecutionGraphStoryCard({
       className={`relative flex flex-col gap-1.5 overflow-hidden rounded-xl border p-2.5 text-xs transition-colors ${STATE_CLASS[visit.state]} ${selected ? 'ring-2 ring-primary' : ''}`}
     >
       {stackSize > 1 && (
-        <div className="absolute right-1.5 top-1.5 flex items-center gap-0.5 rounded bg-base-100/90 px-1 text-[10px]" data-testid="story-card-stack">
+        <div className="absolute right-1.5 top-1.5 flex items-center gap-0.5 rounded bg-base-100/90 px-1 text-2xs" data-testid="story-card-stack">
           <button type="button" className="btn btn-ghost btn-xs h-4 min-h-0 px-0" aria-label="Older visit" onClick={(event) => { event.stopPropagation(); onCycleStack(-1); }}>
             <ChevronLeft size={11} />
           </button>
@@ -181,7 +181,7 @@ export function ExecutionGraphStoryCard({
       {visit.tools.length > 0 && (
         <div className="flex flex-wrap gap-1" data-testid="story-card-tools">
           {visit.tools.map((tool) => (
-            <span key={tool.name} className={`rounded border px-1 text-[10px] ${tool.failed > 0 ? 'border-rose-500/60 text-rose-200' : 'border-base-300 text-base-content/70'}`}>
+            <span key={tool.name} className={`rounded border px-1 text-2xs ${tool.failed > 0 ? 'border-rose-500/60 text-rose-200' : 'border-base-300 text-base-content/70'}`}>
               {tool.name} ×{tool.count}{tool.failed > 0 ? ` (${tool.failed} failed)` : ''}{tool.running > 0 ? ' …' : ''}
             </span>
           ))}

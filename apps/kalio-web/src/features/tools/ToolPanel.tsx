@@ -52,7 +52,8 @@ export function ToolPanel() {
 
   return (
     <div className="flex flex-col h-full overflow-hidden">
-      <div className="shrink-0 space-y-2 border-b border-base-300 px-3 py-2.5">
+      <div className="shrink-0 border-b border-base-300 px-3 py-2.5">
+        <div className="mx-auto w-full max-w-4xl space-y-2">
         <div className="flex items-center justify-between">
           <span className="text-xs text-base-content/60">{tools.length} tool{tools.length !== 1 ? 's' : ''}</span>
           <button
@@ -80,9 +81,11 @@ export function ToolPanel() {
             </button>
           )}
         </label>
+        </div>
       </div>
 
       <div className="flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-4xl">
         {loading && tools.length === 0 && (
           <div className="flex items-center justify-center h-24 text-base-content/40 text-xs">Loading…</div>
         )}
@@ -103,15 +106,16 @@ export function ToolPanel() {
         )}
         {grouped.map(({ label, tools: groupTools }) => (
           <div key={label}>
-            <div className="flex items-center justify-between border-b border-base-300/40 bg-base-200/45 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-base-content/55">
+            <div className="flex items-center justify-between border-b border-base-300/40 bg-base-200/45 px-3 py-1.5 text-2xs font-semibold uppercase tracking-wider text-base-content/55">
               <span>{label}</span>
-              <span className="font-mono text-[10px] text-base-content/40">{groupTools.length}</span>
+              <span className="font-mono text-2xs text-base-content/40">{groupTools.length}</span>
             </div>
             {groupTools.map((tool) => (
               <ToolRow key={tool.name} tool={tool} onToggleConfirmation={handleToggleConfirmation} />
             ))}
           </div>
         ))}
+        </div>
       </div>
     </div>
   );
@@ -163,7 +167,7 @@ function ToolRow({ tool, onToggleConfirmation }: { tool: ToolMeta; onToggleConfi
         </button>
         {/* requiresConfirmation toggle */}
         <button
-          className={`mr-2 mt-2 inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-[11px] font-medium transition-colors ${
+          className={`mr-2 mt-2 inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-2xs font-medium transition-colors ${
             tool.requiresConfirmation
               ? 'bg-warning/10 text-warning hover:bg-warning/15'
               : 'bg-base-200/65 text-base-content/55 hover:bg-base-300 hover:text-base-content/75'

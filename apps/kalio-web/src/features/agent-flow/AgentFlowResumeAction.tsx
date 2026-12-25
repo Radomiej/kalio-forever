@@ -53,7 +53,7 @@ export function AgentFlowResumeAction({
           {resuming ? 'Resuming...' : 'Resume AgentFlow'}
         </button>
       </div>
-      {error && <p className="text-[11px] text-error">{error}</p>}
+      {error && <p className="text-2xs text-error">{error}</p>}
     </div>
   );
 }

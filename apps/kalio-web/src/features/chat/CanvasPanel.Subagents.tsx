@@ -250,7 +250,7 @@ export function SubagentConversationCard({
         <span
           data-testid={`canvas-subagent-status-${preview.sessionId}`}
           data-status={preview.status}
-          className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] ${
+          className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-2xs ${
             preview.status === 'running'
               ? 'border-info/30 bg-info/10 text-info'
               : preview.status === 'waiting'
@@ -276,7 +276,7 @@ export function SubagentConversationCard({
 
       {visibleMessages.length > 0 && (
         <div>
-          <p className="text-[10px] uppercase tracking-wide text-base-content/40 mb-1 flex items-center gap-1">
+          <p className="text-2xs uppercase tracking-wide text-base-content/40 mb-1 flex items-center gap-1">
             <MessageSquareText size={10} />
             Chat
           </p>
@@ -299,13 +299,13 @@ export function SubagentConversationCard({
 
       {preview.copiedFiles.length > 0 && (
         <div>
-          <p className="text-[10px] uppercase tracking-wide text-base-content/40 mb-1 flex items-center gap-1">
+          <p className="text-2xs uppercase tracking-wide text-base-content/40 mb-1 flex items-center gap-1">
             <FolderTree size={10} />
             VFS outputs
           </p>
           <div className="space-y-1">
             {preview.copiedFiles.map((file) => (
-              <div key={file.toPath} className="rounded bg-base-200/60 px-2 py-1 font-mono text-[11px] text-base-content/55 break-all">
+              <div key={file.toPath} className="rounded bg-base-200/60 px-2 py-1 font-mono text-2xs text-base-content/55 break-all">
                 {file.toPath}
               </div>
             ))}

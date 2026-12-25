@@ -18,7 +18,7 @@ export function TokenBadge({ tokenCount, onClick }: TokenBadgeProps) {
   return (
     <button
       type="button"
-      className={`badge badge-sm ${badgeColor} font-mono text-[10px] shrink-0 cursor-pointer hover:opacity-80 transition-opacity`}
+      className={`badge badge-sm ${badgeColor} font-mono text-2xs shrink-0 cursor-pointer hover:opacity-80 transition-opacity`}
       onClick={onClick}
       title={`Context usage: ~${total.toLocaleString()} / ${contextLimit.toLocaleString()} tokens (${usagePercent}%)`}
       data-testid="token-badge"

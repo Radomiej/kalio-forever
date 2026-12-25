@@ -150,17 +150,17 @@ export function HomeHitlInbox({
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="font-mono text-xs font-bold text-amber-300">Agent budget approval</span>
-                    <span className="rounded bg-warning/10 px-1.5 py-0.5 font-mono text-[10px] text-warning/80">
+                    <span className="rounded bg-warning/10 px-1.5 py-0.5 font-mono text-2xs text-warning/80">
                       no timeout
                     </span>
                   </div>
                   <p className="mt-1 text-xs font-semibold text-base-content/80">
                     {sessionTitle(session, approval.sessionId)}
                   </p>
-                  <p className="text-[11px] text-base-content/45">
+                  <p className="text-2xs text-base-content/45">
                     Tool loop reached {approval.usedIterations}/{approval.currentLimit}. Add +10 to continue.
                   </p>
-                  <p className="mt-1 font-mono text-[10px] text-base-content/45">
+                  <p className="mt-1 font-mono text-2xs text-base-content/45">
                     +10 to {nextLimit}
                   </p>
                 </div>
@@ -210,17 +210,17 @@ export function HomeHitlInbox({
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <span className="font-mono text-xs font-bold text-amber-300">RA-App approval</span>
-                    <span className="max-w-[14rem] truncate font-mono text-[10px] text-base-content/45" title={approval.system}>
+                    <span className="max-w-[14rem] truncate font-mono text-2xs text-base-content/45" title={approval.system}>
                       {approval.system}
                     </span>
-                    <span className="rounded bg-warning/10 px-1.5 py-0.5 font-mono text-[10px] text-warning/80">
+                    <span className="rounded bg-warning/10 px-1.5 py-0.5 font-mono text-2xs text-warning/80">
                       no timeout
                     </span>
                   </div>
                   <p className="mt-1 text-xs font-semibold text-base-content/80">
                     {sessionTitle(session, approval.sessionId)}
                   </p>
-                  <p className="text-[11px] text-base-content/45">{approval.displayLabel}</p>
+                  <p className="text-2xs text-base-content/45">{approval.displayLabel}</p>
                 </div>
                 <button
                   type="button"

@@ -318,7 +318,7 @@ export function ImageSettingsPanel() {
             onChange={(e) => setForm((f) => ({ ...f, compressionEnabled: e.target.checked }))}
           />
         </div>
-        <p className="text-[10px] text-base-content/30">
+        <p className="text-2xs text-base-content/30">
           Applied to reference images passed to <code className="font-mono">image_edit</code> to reduce token usage.
         </p>
 

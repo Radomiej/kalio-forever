@@ -118,10 +118,11 @@ flowchart LR
 
 Current behavior:
 
-- `ConversationPanel` renders the session list and lets the user switch sessions
+- `ConversationPanel` renders the session list and lets the user switch sessions; with the `All` and `User` filters, top-level chats are grouped into `Active` (running, pending or waiting for approval, including descendants), `Today`, `This week` and `Earlier`
 - `ChatInterface` owns the live transcript surface
-- `CanvasPanel` is shown only in conversation view on larger screens
+- `CanvasPanel` (the Inspector) is shown only in conversation view on larger screens; it starts open on screens at least 1280 px wide, its toggle is available whenever a session is open, and its header shows run status (Idle / Running / Queued / Waiting for you), tool budget used/limit and sub-agent, CLI agent and AgentFlow counts
 - `ExecutionGraphView` is the graph projection for the current session
+- on phones (< 640 px) the main navigation is a bottom bar and the chat header shows only the title row plus view, files and token controls
 - child sessions are opened by session id, not by a separate protocol
 - moving away from Talk closes the canvas but keeps Talk mounted
 - the `Active` tab surfaces live agent runs and pending confirmations
@@ -204,6 +205,7 @@ Current behavior:
 
 - the page loads schemas, personas, runtime config, and active credential state
 - users can select a schema, edit node positions and overrides, and save a variant
+- the canvas toolbar has a `Fit whole graph` button next to zoom; fit sizes the graph to the visible canvas (zoom range 35–160%), so the largest presets show in full
 - runs open a projection surface with explicit `Editor`, `Timeline`, `Execution Graph`, and `Chat` tabs
 - when the run reaches `waiting_on_orchestrator`, the projection shows the QA gate resume form and requires external evidence before resuming
 - the page can reopen the linked Talk session or graph projection

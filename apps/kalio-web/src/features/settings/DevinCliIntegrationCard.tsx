@@ -74,7 +74,7 @@ export function DevinCliIntegrationCard({
         <ServerCog size={17} className="shrink-0 text-base-content/55" />
         <div className="min-w-0 flex-1">
           <div className="text-sm font-semibold">Devin CLI (host)</div>
-          <div className="mt-0.5 text-[11px] text-base-content/45">
+          <div className="mt-0.5 text-2xs text-base-content/45">
             {status ? `${status.hostCount} ${status.hostCount === 1 ? 'model host' : 'model hosts'} · ${status.executable}` : 'Local executable and ACP status'}
           </div>
         </div>
@@ -159,7 +159,7 @@ export function DevinCliIntegrationCard({
               Use environment fallback
             </button>
           </div>
-          <p className="mt-2 text-[11px] text-base-content/45">
+          <p className="mt-2 text-2xs text-base-content/45">
             The token is stored locally and never returned by the status endpoint. Clearing the override reveals the environment value, if configured.
           </p>
         </div>
@@ -181,10 +181,10 @@ export function DevinCliIntegrationCard({
           </div>
         )}
         <details>
-          <summary className="flex cursor-pointer list-none items-center gap-1 rounded-md px-1.5 py-1 text-[11px] text-base-content/50 hover:bg-base-200/70 hover:text-base-content/80">
+          <summary className="flex cursor-pointer list-none items-center gap-1 rounded-md px-1.5 py-1 text-2xs text-base-content/50 hover:bg-base-200/70 hover:text-base-content/80">
             Details <ChevronDown size={12} />
           </summary>
-          <div className="mt-2 rounded-lg border border-base-300/70 bg-base-200/25 p-3 text-[11px] text-base-content/60">
+          <div className="mt-2 rounded-lg border border-base-300/70 bg-base-200/25 p-3 text-2xs text-base-content/60">
             <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
               <div><dt className="text-base-content/40">Version</dt><dd>{!probeChecked ? 'Not checked' : status.version ?? 'Unknown'}</dd></div>
               <div><dt className="text-base-content/40">Executable</dt><dd className="break-all font-mono">{status?.executable ?? 'Unknown'}</dd></div>

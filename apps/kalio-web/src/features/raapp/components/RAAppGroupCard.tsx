@@ -109,7 +109,7 @@ export function RAAppGroupCard({
           <div className="flex items-center gap-2 flex-wrap">
             <p className="text-xs font-semibold text-base-content truncate">{current.meta.name}</p>
             <span
-              className="badge badge-xs badge-success text-[10px]"
+              className="badge badge-xs badge-success text-2xs"
               data-testid={`raapp-group-version-${group.slug}`}
             >
               v{current.version}
@@ -136,7 +136,7 @@ export function RAAppGroupCard({
         >
           <div className="flex items-center gap-1.5">
             <AlertCircle size={11} className="text-warning shrink-0" />
-            <span className="text-[11px] font-medium text-warning">
+            <span className="text-2xs font-medium text-warning">
               Draft ready — v{draft.meta.version}
             </span>
           </div>
@@ -184,7 +184,7 @@ export function RAAppGroupCard({
       {history.length > 0 && (
         <div>
           <button
-            className="flex items-center gap-1 text-[11px] text-base-content/40 hover:text-base-content/70 transition-colors"
+            className="flex items-center gap-1 text-2xs text-base-content/40 hover:text-base-content/70 transition-colors"
             onClick={() => setHistoryOpen((v) => !v)}
           >
             {historyOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
@@ -193,7 +193,7 @@ export function RAAppGroupCard({
           {historyOpen && (
             <div className="mt-1 flex flex-col gap-1 pl-2 border-l border-base-300">
               {history.map((entry) => (
-                <div key={entry.version} className="flex items-center gap-2 text-[11px] text-base-content/50">
+                <div key={entry.version} className="flex items-center gap-2 text-2xs text-base-content/50">
                   <span className="flex-1">v{entry.version}</span>
                   {onDownloadVersion && (
                     <button
@@ -224,7 +224,7 @@ export function RAAppGroupCard({
 
       {/* Error */}
       {actionError && (
-        <p className="text-[10px] text-error">{actionError}</p>
+        <p className="text-2xs text-error">{actionError}</p>
       )}
 
       {/* Actions */}

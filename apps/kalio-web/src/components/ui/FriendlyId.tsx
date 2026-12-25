@@ -57,14 +57,14 @@ export function FriendlyId({ id, context, resolvedTitle, className = '' }: Frien
       aria-label={`${displayName} (click to copy ID)`}
     >
       {copied ? (
-        <span className="flex items-center gap-0.5 text-success font-mono text-[10px]">
+        <span className="flex items-center gap-0.5 text-success font-mono text-2xs">
           <Check size={9} />
           copied!
         </span>
       ) : (
-        <span className="flex items-center gap-1 font-mono text-[10px] text-base-content/30 hover:text-base-content/60 transition-colors">
+        <span className="flex items-center gap-1 font-mono text-2xs text-base-content/30 hover:text-base-content/60 transition-colors">
           {context && (
-            <span className="text-[8px] uppercase tracking-wide text-base-content/20 font-sans font-semibold">
+            <span className="text-2xs uppercase tracking-wide text-base-content/20 font-sans font-semibold">
               {context}
             </span>
           )}

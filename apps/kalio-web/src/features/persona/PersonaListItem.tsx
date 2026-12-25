@@ -27,9 +27,9 @@ export function PersonaListItem({ persona, selected, onSelect }: Props) {
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 min-w-0">
             <span className="text-sm font-medium truncate">{persona.name}</span>
-            <span className="text-[10px] text-base-content/40 font-mono truncate">{persona.model}</span>
+            <span className="text-2xs text-base-content/40 font-mono truncate">{persona.model}</span>
           </div>
-          <p className="mt-0.5 text-[11px] text-base-content/45 truncate">
+          <p className="mt-0.5 text-2xs text-base-content/45 truncate">
             {formatPersonaListMeta(persona)}
           </p>
         </div>

@@ -173,7 +173,7 @@ function EntryRow({ entry, sessionTitles }: { entry: AuditLogEntry; sessionTitle
     <div className={`min-w-0 rounded-lg border border-base-300 px-3 py-2 ${cfg.bg} transition-all`} data-testid={`audit-entry-row:${entry.id}`}>
       <div className="flex items-center gap-2 flex-wrap min-w-0">
         {/* type badge */}
-        <span className={`shrink-0 flex items-center gap-1 text-[10px] font-mono font-semibold px-1.5 py-0.5 rounded ${cfg.cls} bg-base-300`}>
+        <span className={`shrink-0 flex items-center gap-1 text-2xs font-mono font-semibold px-1.5 py-0.5 rounded ${cfg.cls} bg-base-300`}>
           {cfg.icon}
           {cfg.short}
         </span>
@@ -187,12 +187,12 @@ function EntryRow({ entry, sessionTitles }: { entry: AuditLogEntry; sessionTitle
 
         {/* chunkCount badge for llm_response */}
         {entry.type === 'llm_response' && entry.chunkCount != null && (
-          <span className="text-[10px] font-mono text-sky-400/70 shrink-0">{entry.chunkCount}c</span>
+          <span className="text-2xs font-mono text-sky-400/70 shrink-0">{entry.chunkCount}c</span>
         )}
 
         {/* duration */}
         {entry.durationMs != null && (
-          <span className={`text-[10px] font-mono shrink-0 ${entry.durationMs > 5000 ? 'text-warning' : 'text-base-content/65'}`}>
+          <span className={`text-2xs font-mono shrink-0 ${entry.durationMs > 5000 ? 'text-warning' : 'text-base-content/65'}`}>
             {formatMs(entry.durationMs)}
           </span>
         )}
@@ -208,7 +208,7 @@ function EntryRow({ entry, sessionTitles }: { entry: AuditLogEntry; sessionTitle
         )}
 
         {/* time */}
-        <span className="text-[10px] font-mono text-base-content/65 shrink-0">{formatTime(entry.createdAt)}</span>
+        <span className="text-2xs font-mono text-base-content/65 shrink-0">{formatTime(entry.createdAt)}</span>
 
         {/* expand */}
         {entry.data && (
@@ -226,7 +226,7 @@ function EntryRow({ entry, sessionTitles }: { entry: AuditLogEntry; sessionTitle
       {chips.length > 0 && (
         <div className="mt-1.5 flex flex-wrap gap-1.5">
           {chips.map((chip) => (
-            <span key={chip} className="max-w-full truncate rounded border border-base-300 bg-base-300/35 px-1.5 py-0.5 text-[10px] font-mono text-base-content/65" title={chip}>
+            <span key={chip} className="max-w-full truncate rounded border border-base-300 bg-base-300/35 px-1.5 py-0.5 text-2xs font-mono text-base-content/65" title={chip}>
               {chip}
             </span>
           ))}
@@ -235,11 +235,11 @@ function EntryRow({ entry, sessionTitles }: { entry: AuditLogEntry; sessionTitle
 
       {open && entry.data && (
         <div className="mt-2 rounded border border-base-300/70 bg-base-300/35 p-2">
-          <div className="mb-1 flex items-center justify-between gap-2 text-[10px] uppercase tracking-[0.14em] text-base-content/65">
+          <div className="mb-1 flex items-center justify-between gap-2 text-2xs uppercase tracking-[0.14em] text-base-content/65">
             <span>Developer payload</span>
             <span>raw json</span>
           </div>
-          <pre className="max-h-40 overflow-x-auto rounded bg-base-100/80 px-2 py-1.5 text-[10px] font-mono text-base-content/50 whitespace-pre-wrap break-words">
+          <pre className="max-h-40 overflow-x-auto rounded bg-base-100/80 px-2 py-1.5 text-2xs font-mono text-base-content/50 whitespace-pre-wrap break-words">
             {JSON.stringify(entry.data, null, 2)}
           </pre>
         </div>
@@ -270,7 +270,7 @@ function StatsBar({ entries }: { entries: AuditLogEntry[] }) {
     <div className="flex flex-wrap gap-x-3 gap-y-1">
       {counts.map((lane) => {
         return (
-          <span key={lane.id} className={`flex items-center gap-1 text-[10px] font-mono ${lane.cls}`} title={lane.label}>
+          <span key={lane.id} className={`flex items-center gap-1 text-2xs font-mono ${lane.cls}`} title={lane.label}>
             {lane.icon}
             <span>{lane.count}</span>
           </span>
@@ -338,7 +338,7 @@ function RetentionStrip({ status }: { status: AuditRetentionStatus | null }) {
       : 'text-base-content/65 border-base-300 bg-base-200/35';
 
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-1.5 rounded border border-base-300 bg-base-200/25 px-2.5 py-1 text-[10px] text-base-content/65" data-testid="audit-retention-strip">
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5 rounded border border-base-300 bg-base-200/25 px-2.5 py-1 text-2xs text-base-content/65" data-testid="audit-retention-strip">
       <span className="font-semibold uppercase tracking-[0.12em] text-base-content/65">Storage</span>
       <span className={`rounded border px-1.5 py-0.5 font-mono ${pressureClass}`}>
         visible {formatCompactNumber(status.hotRows)}/{formatCompactNumber(status.maxHotRows)}
@@ -377,60 +377,60 @@ function ArchitectureRunGroup({ entries, runId, sessionTitles }: { entries: Audi
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
       >
-        <span className="shrink-0 flex items-center gap-1 rounded bg-base-300 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-warning">
+        <span className="shrink-0 flex items-center gap-1 rounded bg-base-300 px-1.5 py-0.5 text-2xs font-mono font-semibold text-warning">
           <Zap size={12} />
           Run
         </span>
         <span className="min-w-0 flex-1 truncate text-xs font-semibold text-base-content/90">
           Architecture run {runId.length > 12 ? `${runId.slice(0, 10)}...` : runId}
         </span>
-        <span className="shrink-0 rounded border border-warning/25 bg-base-300/40 px-1.5 py-0.5 text-[10px] font-mono text-base-content/55">
+        <span className="shrink-0 rounded border border-warning/25 bg-base-300/40 px-1.5 py-0.5 text-2xs font-mono text-base-content/55">
           {sorted.length} events
         </span>
-        <span className="hidden shrink-0 rounded border border-base-300 bg-base-300/35 px-1.5 py-0.5 text-[10px] font-mono text-base-content/65 sm:inline">
+        <span className="hidden shrink-0 rounded border border-base-300 bg-base-300/35 px-1.5 py-0.5 text-2xs font-mono text-base-content/65 sm:inline">
           {nodes.size} nodes
         </span>
         {hasFinal && (
-          <span className="hidden shrink-0 rounded border border-emerald-400/25 bg-emerald-400/10 px-1.5 py-0.5 text-[10px] font-mono text-emerald-300 sm:inline">
+          <span className="hidden shrink-0 rounded border border-emerald-400/25 bg-emerald-400/10 px-1.5 py-0.5 text-2xs font-mono text-emerald-300 sm:inline">
             final
           </span>
         )}
         {proofTools.size > 0 && (
-          <span className="shrink-0 rounded border border-emerald-400/25 bg-emerald-400/10 px-1.5 py-0.5 text-[10px] font-mono text-emerald-300">
+          <span className="shrink-0 rounded border border-emerald-400/25 bg-emerald-400/10 px-1.5 py-0.5 text-2xs font-mono text-emerald-300">
             proof {proofTools.size}
           </span>
         )}
         {tokenUsage && (
-          <span className="shrink-0 rounded border border-sky-400/25 bg-sky-400/10 px-1.5 py-0.5 text-[10px] font-mono text-sky-300" title={formatTokenUsage(tokenUsage)}>
+          <span className="shrink-0 rounded border border-sky-400/25 bg-sky-400/10 px-1.5 py-0.5 text-2xs font-mono text-sky-300" title={formatTokenUsage(tokenUsage)}>
             {formatTokenUsage(tokenUsage)}
           </span>
         )}
         {incompleteCount > 0 && (
-          <span className="shrink-0 rounded border border-warning/30 bg-warning/10 px-1.5 py-0.5 text-[10px] font-mono text-warning">
+          <span className="shrink-0 rounded border border-warning/30 bg-warning/10 px-1.5 py-0.5 text-2xs font-mono text-warning">
             incomplete {incompleteCount}
           </span>
         )}
-        <span className="shrink-0 text-[10px] font-mono text-base-content/65">{latest ? formatTime(latest.createdAt) : ''}</span>
+        <span className="shrink-0 text-2xs font-mono text-base-content/65">{latest ? formatTime(latest.createdAt) : ''}</span>
         <ChevronDown size={12} className={`shrink-0 text-base-content/65 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       <div className="mt-1.5 flex flex-wrap gap-1.5">
         {[...eventTypes].slice(0, 6).map((eventType) => (
-          <span key={eventType} className="rounded border border-base-300 bg-base-300/35 px-1.5 py-0.5 text-[10px] font-mono text-base-content/65">
+          <span key={eventType} className="rounded border border-base-300 bg-base-300/35 px-1.5 py-0.5 text-2xs font-mono text-base-content/65">
             {eventType}
           </span>
         ))}
         {[...proofTools].slice(0, 4).map((toolName) => (
-          <span key={toolName} className="rounded border border-emerald-400/25 bg-emerald-400/10 px-1.5 py-0.5 text-[10px] font-mono text-emerald-300">
+          <span key={toolName} className="rounded border border-emerald-400/25 bg-emerald-400/10 px-1.5 py-0.5 text-2xs font-mono text-emerald-300">
             {toolName}
           </span>
         ))}
         {incompleteCount > 0 && (
-          <span className="rounded border border-warning/30 bg-warning/10 px-1.5 py-0.5 text-[10px] font-mono text-warning">
+          <span className="rounded border border-warning/30 bg-warning/10 px-1.5 py-0.5 text-2xs font-mono text-warning">
             incomplete output
           </span>
         )}
         {tokenUsage && (
-          <span className="rounded border border-sky-400/25 bg-sky-400/10 px-1.5 py-0.5 text-[10px] font-mono text-sky-300">
+          <span className="rounded border border-sky-400/25 bg-sky-400/10 px-1.5 py-0.5 text-2xs font-mono text-sky-300">
             {formatTokenUsage(tokenUsage)}
           </span>
         )}
@@ -464,37 +464,37 @@ function SessionWorkflowGroup({ entries, sessionId, sessionTitles }: { entries: 
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
       >
-        <span className="shrink-0 flex items-center gap-1 rounded bg-base-300 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-sky-300">
+        <span className="shrink-0 flex items-center gap-1 rounded bg-base-300 px-1.5 py-0.5 text-2xs font-mono font-semibold text-sky-300">
           <BrainCircuit size={12} />
           Chat
         </span>
         <span className="min-w-0 flex-1 truncate text-xs font-semibold text-base-content/90">
           {title}
         </span>
-        <span className="shrink-0 rounded border border-base-300 bg-base-300/35 px-1.5 py-0.5 text-[10px] font-mono text-base-content/50">
+        <span className="shrink-0 rounded border border-base-300 bg-base-300/35 px-1.5 py-0.5 text-2xs font-mono text-base-content/50">
           {sorted.length} events
         </span>
         {tokenUsage && (
-          <span className="hidden shrink-0 rounded border border-sky-400/25 bg-sky-400/10 px-1.5 py-0.5 text-[10px] font-mono text-sky-300 sm:inline" title={formatTokenUsage(tokenUsage)}>
+          <span className="hidden shrink-0 rounded border border-sky-400/25 bg-sky-400/10 px-1.5 py-0.5 text-2xs font-mono text-sky-300 sm:inline" title={formatTokenUsage(tokenUsage)}>
             {formatTokenUsage(tokenUsage)}
           </span>
         )}
-        <span className="shrink-0 text-[10px] font-mono text-base-content/65">{latest ? formatTime(latest.createdAt) : ''}</span>
+        <span className="shrink-0 text-2xs font-mono text-base-content/65">{latest ? formatTime(latest.createdAt) : ''}</span>
         <ChevronDown size={12} className={`shrink-0 text-base-content/65 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       <div className="mt-1.5 flex flex-wrap gap-1.5">
         {[...lanes].slice(0, 5).map((lane) => (
-          <span key={lane} className="rounded border border-base-300 bg-base-300/35 px-1.5 py-0.5 text-[10px] font-mono text-base-content/65">
+          <span key={lane} className="rounded border border-base-300 bg-base-300/35 px-1.5 py-0.5 text-2xs font-mono text-base-content/65">
             {lane}
           </span>
         ))}
         {[...proofTools].slice(0, 3).map((toolName) => (
-          <span key={toolName} className="rounded border border-emerald-400/25 bg-emerald-400/10 px-1.5 py-0.5 text-[10px] font-mono text-emerald-300">
+          <span key={toolName} className="rounded border border-emerald-400/25 bg-emerald-400/10 px-1.5 py-0.5 text-2xs font-mono text-emerald-300">
             {toolName}
           </span>
         ))}
         {incompleteCount > 0 && (
-          <span className="rounded border border-warning/30 bg-warning/10 px-1.5 py-0.5 text-[10px] font-mono text-warning">
+          <span className="rounded border border-warning/30 bg-warning/10 px-1.5 py-0.5 text-2xs font-mono text-warning">
             incomplete output
           </span>
         )}
@@ -698,7 +698,7 @@ export function ObservabilityPage() {
             }`}
             title="Show workflow events: LLM, sub-agents, architecture, HITL, and errors"
           >
-            Workflow <span className="font-mono text-[10px]">{workflowCount}</span>
+            Workflow <span className="font-mono text-2xs">{workflowCount}</span>
           </button>
           <button
             type="button"
@@ -711,7 +711,7 @@ export function ObservabilityPage() {
             }`}
             title="Show tool and VFS rows"
           >
-            Tools <span className="font-mono text-[10px]">{toolCount}</span>
+            Tools <span className="font-mono text-2xs">{toolCount}</span>
           </button>
           <button
             type="button"
@@ -724,7 +724,7 @@ export function ObservabilityPage() {
             }`}
             title="Show every audit row"
           >
-            All <span className="font-mono text-[10px]">{entries.length}</span>
+            All <span className="font-mono text-2xs">{entries.length}</span>
           </button>
           <span className="text-base-content/20 text-xs mx-1">|</span>
           {TIME_RANGES.map((r) => (
@@ -747,7 +747,7 @@ export function ObservabilityPage() {
         {/* Row 3: type filter chips */}
         <div className="flex items-center gap-1 flex-wrap">
           <button
-            className={`min-h-8 rounded border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+            className={`min-h-8 rounded border px-2.5 py-1 text-2xs font-medium transition-colors ${
               allSelected
                 ? 'bg-base-300 text-base-content/70 border-base-300'
                 : 'border-dashed border-base-300 text-base-content/65'
@@ -763,7 +763,7 @@ export function ObservabilityPage() {
               <button
                 key={t}
                 onClick={() => toggleType(t)}
-                className={`flex min-h-8 items-center gap-1 rounded border px-2.5 py-1 text-[11px] font-medium transition-colors ${
+                className={`flex min-h-8 items-center gap-1 rounded border px-2.5 py-1 text-2xs font-medium transition-colors ${
                   active
                     ? `${cfg.bg} ${cfg.cls} border-current/30`
                     : 'border-base-300 text-base-content/65 opacity-80'
@@ -822,7 +822,7 @@ export function ObservabilityPage() {
             return (
               <div key={`date-${i}`} className="flex items-center gap-2 py-1">
                 <div className="flex-1 h-px bg-base-300" />
-                <span className="text-[10px] text-base-content/65 font-mono">{row.date}</span>
+                <span className="text-2xs text-base-content/65 font-mono">{row.date}</span>
                 <div className="flex-1 h-px bg-base-300" />
               </div>
             );
