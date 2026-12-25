@@ -206,6 +206,7 @@ Current behavior:
 - the page loads schemas, personas, runtime config, and active credential state
 - users can select a schema, edit node positions and overrides, and save a variant
 - the canvas toolbar has a `Fit whole graph` button next to zoom; fit sizes the graph to the visible canvas (zoom range 35–160%), so the largest presets show in full
+- each preset keeps its own pan and zoom for the browser tab, including across F5; switching to a preset not opened yet fits it
 - runs open a projection surface with explicit `Editor`, `Timeline`, `Execution Graph`, and `Chat` tabs
 - when the run reaches `waiting_on_orchestrator`, the projection shows the QA gate resume form and requires external evidence before resuming
 - the page can reopen the linked Talk session or graph projection

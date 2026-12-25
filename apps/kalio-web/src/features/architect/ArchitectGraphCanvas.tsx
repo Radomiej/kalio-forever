@@ -12,6 +12,7 @@ import { ArchitectGraphEdges } from './ArchitectGraphEdges';
 import { ArchitectGraphNodeLayer } from './ArchitectGraphNodeLayer';
 import { inputPin, outputPin } from './ArchitectGraphGeometry';
 import { DEFAULT_PAN, DEFAULT_ZOOM, EMPTY_EDGES, EMPTY_NODES, FREE_SPACE_HEIGHT, FREE_SPACE_WIDTH, architectCanvasStyle, connectionPath, edgeKind, fitArchitectGraphViewport, nextArchitectZoom } from './ArchitectGraphCanvas.model';
+import { readArchitectView, saveArchitectView } from './architectViewMemory';
 
 interface ArchitectGraphCanvasProps {
   schema: ArchitectSchema | null;
@@ -168,15 +169,25 @@ export function ArchitectGraphCanvas({
     resetConnector();
   }, [resetConnector, resetDrag, resetPan]);
 
+  const cameraRef = useRef({ pan, zoom });
+  cameraRef.current = { pan, zoom };
+
   useEffect(() => {
     if (!schema) {
       return;
     }
-    fitViewport(schema.nodes);
+    const schemaId = schema.id;
+    const saved = readArchitectView(schemaId);
+    if (saved) {
+      setCamera(saved);
+    } else {
+      fitViewport(schema.nodes);
+    }
     resetInteraction();
     setEditMode('select');
     setConnectSourceId(null);
-  }, [fitViewport, resetInteraction, schema?.id]);
+    return () => saveArchitectView(schemaId, cameraRef.current);
+  }, [fitViewport, resetInteraction, schema?.id, setCamera]);
 
   useEffect(() => {
     if (resetViewportToken === 0 || !schema) {

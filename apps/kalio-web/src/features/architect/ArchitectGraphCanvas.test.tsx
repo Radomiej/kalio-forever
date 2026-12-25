@@ -1,10 +1,35 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ArchitectGraphCanvas } from './ArchitectGraphCanvas';
 import type { ArchitectSchema } from './architect.types';
 import type { ArchitectureGraphProjection } from '@kalio/types';
 
 describe('ArchitectGraphCanvas', () => {
+  beforeEach(() => sessionStorage.clear());
+
+  it('keeps each schema\'s zoom when switching presets and back', () => {
+    const other: ArchitectSchema = { ...baseSchema, id: 'schema-2', name: 'Other' };
+    const props = {
+      selectedNodeId: null, selectedSlotId: null, onSelectNode: vi.fn(), onSelectSlot: vi.fn(), onMoveNode: vi.fn(),
+      onAddNode: vi.fn(), onToggleEdge: vi.fn(), onAutoLayout: vi.fn(), routeHops: [], runtimeMode: false,
+    };
+    const { rerender } = render(<ArchitectGraphCanvas schema={baseSchema} {...props} />);
+    const fitted = screen.getByTestId('architect-zoom-label').textContent;
+    fireEvent.click(screen.getByLabelText('Zoom in'));
+    fireEvent.click(screen.getByLabelText('Zoom in'));
+    const zoomed = screen.getByTestId('architect-zoom-label').textContent;
+    expect(zoomed).not.toBe(fitted);
+
+    rerender(<ArchitectGraphCanvas schema={other} {...props} />);
+    expect(screen.getByTestId('architect-zoom-label')).toHaveTextContent(fitted ?? '');
+
+    rerender(<ArchitectGraphCanvas schema={baseSchema} {...props} />);
+    expect(screen.getByTestId('architect-zoom-label')).toHaveTextContent(zoomed ?? '');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fit whole graph' }));
+    expect(screen.getByTestId('architect-zoom-label')).toHaveTextContent(fitted ?? '');
+  });
+
   it('renders curved directional edges from schema edges', () => {
     renderCanvas();
 
