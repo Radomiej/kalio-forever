@@ -17,11 +17,11 @@ describe('voice control', () => {
     mock.voice.level.received = true;
     const { container, rerender } = render(<VoiceInputControl scope={{ draftId: 'launch' }} draft="" onDraft={vi.fn()} />);
     expect(screen.queryByText('Cisza')).not.toBeInTheDocument();
-    expect(container.querySelectorAll('span.bg-emerald-300')).toHaveLength(0);
+    expect(container.querySelectorAll('span.bg-success')).toHaveLength(0);
     mock.voice.level = { rms: 0.2, peak: 0.8, signal: true, received: true, bars: [0, 0.1, 0.2, 0.4, 0.6, 1, 0.8, 0.4, 0.2, 0.1, 0] };
     rerender(<VoiceInputControl scope={{ draftId: 'launch' }} draft="" onDraft={vi.fn()} />);
     expect(screen.queryByText('M\u00f3w\u2026')).not.toBeInTheDocument();
-    expect(container.querySelectorAll('span.bg-emerald-300')).toHaveLength(9);
+    expect(container.querySelectorAll('span.bg-success')).toHaveLength(9);
     const bars = container.querySelectorAll('[data-audio-bar]');
     expect(bars[0]).toHaveStyle({ height: '3px' });
     expect(bars[5]).toHaveStyle({ height: '34px' });

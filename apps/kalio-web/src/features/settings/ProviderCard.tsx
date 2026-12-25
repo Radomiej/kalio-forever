@@ -76,7 +76,7 @@ export function ProviderCard({ credential, isActive, inUse = isActive, isSyncing
       >
         {/* Activate toggle */}
         <button
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-base-content/60 transition-colors hover:bg-base-300 hover:text-sky-400"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-base-content/60 transition-colors hover:bg-base-300 hover:text-info"
           onClick={(e) => { e.stopPropagation(); onActivate(credential.id); }}
           title={inUse ? 'In use' : 'Use this provider'}
           aria-label={inUse ? `${credential.name} provider in use` : selectedNotInUse ? `${credential.name} provider selected but not in use` : `Activate ${credential.name} provider`}
@@ -88,7 +88,7 @@ export function ProviderCard({ credential, isActive, inUse = isActive, isSyncing
           ) : selectedNotInUse ? (
             <AlertTriangle size={16} className="text-error" />
           ) : inUse ? (
-            <CheckCircle2 size={16} className="text-sky-400" />
+            <CheckCircle2 size={16} className="text-info" />
           ) : (
             <Circle size={16} />
           )}

@@ -338,7 +338,7 @@ export function HistoryToolCallBubble({
             {isAnswered && <span className="text-2xs font-mono text-base-content/60 bg-base-200/60 rounded px-1">answered</span>}
             {displayedSubAgentFlowResult != null && agentFlowOpenChatSessionId && (
               <button
-                className="ml-1 text-2xs text-sky-400/60 hover:text-sky-400 flex items-center gap-0.5"
+                className="ml-1 text-2xs text-info/60 hover:text-info flex items-center gap-0.5"
                 title="Open child chat"
                 data-testid="open-agentflow-chat"
                 onClick={(e) => {
@@ -351,7 +351,7 @@ export function HistoryToolCallBubble({
             )}
             {(isSubagent || cliSessionSnapshot != null || displayedSubAgentFlowResult != null) && (
               <button
-                className="ml-1 text-2xs text-sky-400/60 hover:text-sky-400 flex items-center gap-0.5"
+                className="ml-1 text-2xs text-info/60 hover:text-info flex items-center gap-0.5"
                 title="View in canvas"
                 data-testid={displayedSubAgentFlowResult != null ? 'open-agentflow-canvas' : isSubagent ? 'open-subagent-canvas' : 'open-cli-agent-canvas'}
                 onClick={(e) => {

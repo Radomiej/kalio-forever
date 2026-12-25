@@ -124,7 +124,7 @@ describe('ArchitectRunProjection', () => {
       />,
     );
 
-    expect(screen.getByTestId('architect-projection-node-orchestrator')).toHaveClass('border-sky-400/50');
+    expect(screen.getByTestId('architect-projection-node-orchestrator')).toHaveClass('border-info/50');
     expect(screen.getByTestId('architect-projection-node-orchestrator')).toHaveTextContent('running');
   });
 

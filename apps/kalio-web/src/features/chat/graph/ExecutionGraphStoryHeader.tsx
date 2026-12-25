@@ -19,8 +19,8 @@ function ScoreSparkline({ series }: { series: Array<{ round: number; score?: Sto
   return (
     <span className="inline-flex items-center gap-1 text-2xs text-base-content/60" title={title} data-testid="story-score-sparkline">
       <svg width={width} height={20} aria-label={`Lowest judge score per round: ${title}`}>
-        <polyline points={coords.map((c) => `${c.x},${c.y}`).join(' ')} fill="none" stroke="currentColor" strokeWidth={1.5} className="text-emerald-300" />
-        {coords.map((c) => <circle key={c.point.round} cx={c.x} cy={c.y} r={2} className="fill-emerald-300" />)}
+        <polyline points={coords.map((c) => `${c.x},${c.y}`).join(' ')} fill="none" stroke="currentColor" strokeWidth={1.5} className="text-success" />
+        {coords.map((c) => <circle key={c.point.round} cx={c.x} cy={c.y} r={2} className="fill-success" />)}
       </svg>
       {points[points.length - 1].score.value}/{points[points.length - 1].score.scale}
     </span>

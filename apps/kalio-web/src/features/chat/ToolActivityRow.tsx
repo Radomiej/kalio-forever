@@ -19,7 +19,7 @@ function formatArg(value: unknown): string {
 
 const STATUS_ICON: Record<ToolActivity['status'], React.ReactNode> = {
   awaiting_confirmation: <Clock size={14} className="text-warning animate-pulse" />,
-  running:               <Loader2 size={14} className="text-sky-400 animate-spin" />,
+  running:               <Loader2 size={14} className="text-info animate-spin" />,
   success:               <CheckCircle2 size={14} className="text-success" />,
   error:                 <XCircle size={14} className="text-error" />,
   cancelled:             <XCircle size={14} className="text-base-content/40" />,
@@ -56,7 +56,7 @@ export function ToolActivityRow({ activity }: ToolActivityRowProps) {
         {/* Header row */}
         <div className="flex items-center gap-2">
           <Wrench size={12} className="text-base-content/40 shrink-0" />
-          <span className="font-mono font-medium text-sky-400">{activity.toolName}</span>
+          <span className="font-mono font-medium text-info">{activity.toolName}</span>
           <span className="text-base-content/40">{STATUS_LABEL[activity.status]}</span>
           {STATUS_ICON[activity.status]}
           {elapsed != null && (

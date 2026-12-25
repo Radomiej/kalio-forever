@@ -263,7 +263,7 @@ export function App() {
                     type="button"
                     className={`btn btn-ghost btn-xs h-7 min-h-0 w-8 rounded-md p-0 ${
                       talkTab === t.id
-                        ? 'bg-sky-500/15 text-sky-300'
+                        ? 'bg-sky-500/15 text-info'
                         : 'text-base-content/45 hover:text-base-content/80'
                     }`}
                     onClick={() => setTalkTab(t.id)}
@@ -346,7 +346,7 @@ export function App() {
                   data-testid={`tools-tab-${t.id}`}
                   className={`flex-1 py-3 text-sm font-medium ${
                     toolsTab === t.id
-                      ? 'text-sky-400 border-b-2 border-sky-500 bg-sky-500/10'
+                      ? 'text-info border-b-2 border-sky-500 bg-sky-500/10'
                       : 'text-base-content/50 hover:bg-base-200'
                   }`}
                   onClick={() => setToolsTab(t.id)}
@@ -387,7 +387,7 @@ export function App() {
                   data-testid={`mind-tab-${t.id}`}
                   className={`flex-1 py-3 text-sm font-medium ${
                     mindTab === t.id
-                      ? 'text-sky-400 border-b-2 border-sky-500 bg-sky-500/10'
+                      ? 'text-info border-b-2 border-sky-500 bg-sky-500/10'
                       : 'text-base-content/50 hover:bg-base-200'
                   }`}
                   onClick={() => setMindTab(t.id)}

@@ -82,14 +82,14 @@ export function ExecutionGraphLiveSidebar({
       </div>
       <section className="space-y-2">
         <div className="flex items-center gap-2">
-          <BrainCircuit size={14} className="text-sky-400" />
+          <BrainCircuit size={14} className="text-info" />
           <h4 className="text-sm font-semibold tracking-tight">Live agents</h4>
         </div>
         {runningLoops.length > 0 ? (
           <div className="space-y-2">
             {runningLoops.map((loop) => (
               <div key={`${loop.sessionId}-${loop.turnId}`} className="rounded-lg border border-sky-500/15 bg-sky-500/8 px-3 py-2">
-                <p className="text-xs font-semibold text-sky-300">{formatSidebarLoopLabel(loop, sessionTitleById)}</p>
+                <p className="text-xs font-semibold text-info">{formatSidebarLoopLabel(loop, sessionTitleById)}</p>
                 <p className="mt-1 text-xs text-base-content/60">{sessionTitleById.get(loop.sessionId) ?? loop.sessionId}</p>
               </div>
             ))}
@@ -101,14 +101,14 @@ export function ExecutionGraphLiveSidebar({
 
       <section className="space-y-2">
         <div className="flex items-center gap-2">
-          <Wrench size={14} className="text-amber-400" />
+          <Wrench size={14} className="text-warning" />
           <h4 className="text-sm font-semibold tracking-tight">Running tools</h4>
         </div>
         {runningToolActivities.length > 0 ? (
           <div className="space-y-2">
             {runningToolActivities.map((activity) => (
               <div key={activity.callId} className="rounded-lg border border-amber-500/15 bg-amber-500/8 px-3 py-2">
-                <p className="text-xs font-semibold text-amber-200">{activity.toolName}</p>
+                <p className="text-xs font-semibold text-warning">{activity.toolName}</p>
                 <p className="mt-1 text-xs text-base-content/60">session {sessionTitleById.get(activity.sessionId ?? '') ?? 'active chat'}</p>
               </div>
             ))}

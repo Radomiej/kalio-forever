@@ -34,7 +34,7 @@ describe('ArchitectGraphCanvas', () => {
       toNodeId: 'end',
     }]);
 
-    expect(screen.getByTestId('architect-edge-start-end')).toHaveClass('stroke-emerald-300/90');
+    expect(screen.getByTestId('architect-edge-start-end')).toHaveClass('stroke-success/90');
     expect(screen.getByTestId('architect-edge-start-end')).toHaveClass('animate-pulse');
   });
 
@@ -59,7 +59,7 @@ describe('ArchitectGraphCanvas', () => {
     expect(screen.getByTestId('architect-edge-parallel-agent')).toHaveClass('stroke-violet-300/70');
     expect(screen.getByTestId('architect-edge-router-done')).toHaveAttribute('data-edge-kind', 'routing');
     expect(screen.getByTestId('architect-edge-router-done')).toHaveAttribute('stroke-dasharray', '7 5');
-    expect(screen.getByTestId('architect-edge-router-done')).toHaveClass('stroke-amber-300/75');
+    expect(screen.getByTestId('architect-edge-router-done')).toHaveClass('stroke-warning/75');
     expect(screen.getByTestId('architect-edge-agent-done')).toHaveAttribute('data-edge-kind', 'forced');
     expect(screen.getByTestId('architect-edge-agent-done')).not.toHaveAttribute('stroke-dasharray');
   });
@@ -84,7 +84,7 @@ describe('ArchitectGraphCanvas', () => {
     expect(screen.getByTestId('architect-edge-fanout-target-a')).toHaveClass('stroke-violet-300/70');
     expect(screen.getByTestId('architect-edge-rank-target-b')).toHaveAttribute('data-edge-kind', 'routing');
     expect(screen.getByTestId('architect-edge-rank-target-b')).toHaveAttribute('stroke-dasharray', '7 5');
-    expect(screen.getByTestId('architect-edge-rank-target-b')).toHaveClass('stroke-amber-300/75');
+    expect(screen.getByTestId('architect-edge-rank-target-b')).toHaveClass('stroke-warning/75');
   });
 
   it('keeps node and slot selection working after transform support', () => {
@@ -102,9 +102,9 @@ describe('ArchitectGraphCanvas', () => {
   it('uses kind-specific node accents', () => {
     renderCanvas();
 
-    expect(screen.getByTestId('architect-node-drag-start')).toHaveClass('text-sky-100');
-    expect(screen.getByTestId('architect-node-drag-end')).toHaveClass('text-amber-100');
-    expect(screen.getByTestId('architect-node-kind-end')).toHaveClass('text-amber-200');
+    expect(screen.getByTestId('architect-node-drag-start')).toHaveClass('text-info');
+    expect(screen.getByTestId('architect-node-drag-end')).toHaveClass('text-warning');
+    expect(screen.getByTestId('architect-node-kind-end')).toHaveClass('text-warning');
   });
 
   it('zooms the canvas with wheel and controls within the clamp', () => {

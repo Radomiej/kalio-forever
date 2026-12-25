@@ -53,7 +53,7 @@ function HelpTip({ label, value }: { label: string; value: string | undefined })
 
   return (
     <span
-      className="tooltip tooltip-left inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-base-300/80 bg-base-200/60 text-base-content/45 hover:text-sky-200"
+      className="tooltip tooltip-left inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-base-300/80 bg-base-200/60 text-base-content/45 hover:text-info"
       data-tip={value}
       aria-label={`${label}: ${value}`}
     >
@@ -131,7 +131,7 @@ export function ArchitectInspector({
           onClick={() => onCollapsedChange?.(false)}
           data-testid="architect-inspector-expand"
         >
-          <UserRoundCog size={14} className="text-sky-400" />
+          <UserRoundCog size={14} className="text-info" />
         </button>
       </aside>
     );
@@ -141,7 +141,7 @@ export function ArchitectInspector({
     <aside className="flex h-full w-[300px] shrink-0 flex-col border-l border-base-300/80 bg-base-100/95" data-testid="architect-inspector">
       <div className="border-b border-base-300/80 px-3 py-2.5">
         <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-base-content/70">
-          <UserRoundCog size={14} className="text-sky-400" />
+          <UserRoundCog size={14} className="text-info" />
           <span className="min-w-0 flex-1">Inspector</span>
           {onCollapsedChange && (
             <button
@@ -230,7 +230,7 @@ export function ArchitectInspector({
 
           {slot && (
             <section className="mt-4 rounded-md border border-sky-500/25 bg-sky-500/10 p-2.5">
-              <div className="text-2xs font-bold uppercase tracking-wide text-sky-300">Selected slot</div>
+              <div className="text-2xs font-bold uppercase tracking-wide text-info">Selected slot</div>
               <div className="mt-1 flex items-start gap-2">
                 <div className="min-w-0 flex-1 text-sm font-semibold text-base-content">{slot.label}</div>
                 <HelpTip label="Slot description" value={slot.description} />

@@ -56,7 +56,7 @@ export function ArchitectRegistryPanel({
           onClick={() => onCollapsedChange?.(false)}
           data-testid="architect-registry-expand"
         >
-          <Workflow size={14} className="text-sky-400" />
+          <Workflow size={14} className="text-info" />
         </button>
       </aside>
     );
@@ -67,7 +67,7 @@ export function ArchitectRegistryPanel({
       <div className="border-b border-base-300/80 px-3 py-2.5">
         <div className="flex items-center justify-between gap-2 text-xs font-semibold uppercase tracking-wide text-base-content/70">
           <span className="flex items-center gap-2">
-            <Workflow size={14} className="text-sky-400" />
+            <Workflow size={14} className="text-info" />
             Presets
           </span>
           <div className="flex items-center gap-1.5">
@@ -108,7 +108,7 @@ export function ArchitectRegistryPanel({
               key={schema.id}
               className={`group flex w-full items-center gap-1 px-3 py-1.5 transition-colors ${
                 selectedSchemaId === schema.id
-                  ? 'bg-sky-500/10 text-sky-200'
+                  ? 'bg-sky-500/10 text-info'
                   : 'text-base-content/70 hover:bg-base-200/70 hover:text-base-content'
               }`}
             >
@@ -123,7 +123,7 @@ export function ArchitectRegistryPanel({
                   <span className="flex shrink-0 items-center gap-1">
                     {schema.description && (
                       <span
-                        className="tooltip tooltip-left inline-flex h-6 w-6 items-center justify-center rounded-md text-base-content/45 hover:bg-base-200 hover:text-sky-200"
+                        className="tooltip tooltip-left inline-flex h-6 w-6 items-center justify-center rounded-md text-base-content/45 hover:bg-base-200 hover:text-info"
                         data-tip={schema.description}
                         aria-label={`Preset description: ${schema.description}`}
                         data-testid={`architect-schema-description-${schema.id}`}

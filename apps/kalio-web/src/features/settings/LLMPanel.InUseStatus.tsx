@@ -34,7 +34,7 @@ export function LLMInUseStatus({
       ) : null}
       {effective ? (
         <p className="flex items-center gap-2 text-sm" data-testid="provider-in-use-line">
-          <CheckCircle2 size={14} className="shrink-0 text-sky-400" />
+          <CheckCircle2 size={14} className="shrink-0 text-info" />
           <span>
             In use now: <span className="font-medium">{providerLabel}</span>
             {effective.model ? <> · <span className="font-mono">{effective.model}</span></> : null}

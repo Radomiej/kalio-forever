@@ -33,7 +33,7 @@ export function AppNavRail({
       <button
         className={`mb-1 max-sm:mb-0 btn btn-ghost btn-sm w-10 h-10 p-0 flex items-center justify-center ${
           activeSection === 'landing'
-            ? 'bg-sky-500/15 text-sky-400 border-l-2 border-sky-500'
+            ? 'bg-sky-500/15 text-info border-l-2 border-sky-500'
             : ''
         }`}
         onClick={onGoHome}
@@ -43,7 +43,7 @@ export function AppNavRail({
       >
         <span className={`font-black text-lg select-none ${
           activeSection === 'landing'
-            ? 'text-sky-400 drop-shadow-[0_0_10px_oklch(0.60_0.176_232.6/0.9)]'
+            ? 'text-info drop-shadow-[0_0_10px_oklch(0.60_0.176_232.6/0.9)]'
             : 'text-primary drop-shadow-[0_0_8px_oklch(0.60_0.176_232.6/0.7)]'
         }`}>K</span>
       </button>
@@ -55,7 +55,7 @@ export function AppNavRail({
           <button
             className={`btn btn-ghost btn-sm w-10 h-10 p-0 flex flex-col items-center justify-center tooltip tooltip-right ${
               activeSection === item.id && activeSection !== 'landing'
-                ? 'bg-sky-500/15 text-sky-400 border-l-2 border-sky-500'
+                ? 'bg-sky-500/15 text-info border-l-2 border-sky-500'
                 : 'text-base-content/60 hover:text-base-content/90'
             }`}
             data-tip={item.label}

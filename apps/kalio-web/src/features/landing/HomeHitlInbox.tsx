@@ -149,7 +149,7 @@ export function HomeHitlInbox({
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-mono text-xs font-bold text-amber-300">Agent budget approval</span>
+                    <span className="font-mono text-xs font-bold text-warning">Agent budget approval</span>
                     <span className="rounded bg-warning/10 px-1.5 py-0.5 font-mono text-2xs text-warning/80">
                       no timeout
                     </span>
@@ -209,7 +209,7 @@ export function HomeHitlInbox({
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-mono text-xs font-bold text-amber-300">RA-App approval</span>
+                    <span className="font-mono text-xs font-bold text-warning">RA-App approval</span>
                     <span className="max-w-[14rem] truncate font-mono text-2xs text-base-content/45" title={approval.system}>
                       {approval.system}
                     </span>

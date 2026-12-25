@@ -19,18 +19,18 @@ function sessionKindPresentation(session: ChatSession) {
   if (session.kind === 'subagent') {
     return {
       icon: BrainCircuit,
-      iconClassName: 'text-sky-300 bg-sky-500/10 border-sky-500/20',
+      iconClassName: 'text-info bg-sky-500/10 border-sky-500/20',
       label: 'Sub-agent',
-      badgeClassName: 'text-sky-300 bg-sky-500/10 border border-sky-500/20',
+      badgeClassName: 'text-info bg-sky-500/10 border border-sky-500/20',
       testId: `subagent-session-badge-${session.id}`,
     };
   }
   if (session.kind === 'cli-agent') {
     return {
       icon: TerminalSquare,
-      iconClassName: 'text-amber-300 bg-amber-500/10 border-amber-500/20',
+      iconClassName: 'text-warning bg-amber-500/10 border-amber-500/20',
       label: 'CLI agent',
-      badgeClassName: 'text-amber-300 bg-amber-500/10 border border-amber-500/20',
+      badgeClassName: 'text-warning bg-amber-500/10 border border-amber-500/20',
       testId: `cli-agent-session-badge-${session.id}`,
     };
   }
@@ -285,7 +285,7 @@ export function SessionPanelSessionItem({
               )}
               {architectureLabel && (
                 <span
-                  className="min-w-0 truncate rounded border border-sky-500/20 bg-sky-500/10 px-1 py-0.5 text-2xs leading-none text-sky-200"
+                  className="min-w-0 truncate rounded border border-sky-500/20 bg-sky-500/10 px-1 py-0.5 text-2xs leading-none text-info"
                   data-testid={`session-architecture-label-${session.id}`}
                   title={architectureLabel}
                 >
@@ -297,7 +297,7 @@ export function SessionPanelSessionItem({
                   className={`shrink-0 rounded border px-1 py-0.5 text-2xs leading-none ${
                     descendantStates.waiting > 0
                       ? 'border-warning/30 bg-warning/10 text-warning'
-                      : 'border-sky-500/20 bg-sky-500/10 text-sky-200'
+                      : 'border-sky-500/20 bg-sky-500/10 text-info'
                   }`}
                   data-testid={`session-descendant-activity-${session.id}`}
                 >
@@ -331,7 +331,7 @@ export function SessionPanelSessionItem({
           </div>
           <div className="flex min-w-0 shrink-0 items-start justify-end gap-1 pt-0.5">
             <button
-              className="btn btn-ghost btn-xs p-0 w-7 h-7 shrink-0 opacity-0 group-hover:opacity-100 text-base-content/40 hover:text-sky-400"
+              className="btn btn-ghost btn-xs p-0 w-7 h-7 shrink-0 opacity-0 group-hover:opacity-100 text-base-content/40 hover:text-info"
               onClick={(event) => onStartRename(event, session)}
               title="Rename"
               aria-label={`Rename session ${displayTitle}`}
@@ -371,7 +371,7 @@ export function SessionPanelSessionItem({
             {childToggle && (
               <button
                 type="button"
-                className="grid h-6 min-w-7 shrink-0 place-items-center rounded border border-sky-500/20 bg-sky-500/10 px-1 text-2xs font-mono text-sky-300 hover:bg-sky-500/15"
+                className="grid h-6 min-w-7 shrink-0 place-items-center rounded border border-sky-500/20 bg-sky-500/10 px-1 text-2xs font-mono text-info hover:bg-sky-500/15"
                 aria-label={`${childToggle.expanded ? 'Collapse' : 'Expand'} child conversations for ${displayTitle}`}
                 data-testid={`toggle-session-children-${session.id}`}
                 onClick={(event) => onToggleRootExpansion(event, session.id)}

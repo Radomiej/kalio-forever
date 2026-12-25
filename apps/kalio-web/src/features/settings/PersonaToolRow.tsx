@@ -27,7 +27,7 @@ export function PersonaToolRow({
       />
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2">
-          <span className="font-mono text-xs font-semibold text-sky-400">{tool.name}</span>
+          <span className="font-mono text-xs font-semibold text-info">{tool.name}</span>
           {tool.requiresConfirmation && <span className="badge badge-xs badge-warning">HITL</span>}
         </div>
         <p className="text-xs text-base-content/60 mt-0.5 line-clamp-2">{tool.description}</p>

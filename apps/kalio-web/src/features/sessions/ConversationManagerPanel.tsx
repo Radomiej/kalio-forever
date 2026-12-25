@@ -301,8 +301,8 @@ export function ConversationManagerPanel({
                 className="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-sky-500/10 border border-sky-500/20 text-xs"
                 data-testid={`active-loop-${loop.sessionId}`}
               >
-                <Zap size={11} className="text-sky-400 animate-pulse shrink-0" />
-                <span className="flex-1 truncate text-sky-300">
+                <Zap size={11} className="text-info animate-pulse shrink-0" />
+                <span className="flex-1 truncate text-info">
                   {session?.title ?? loop.sessionId}
                 </span>
                 <button
@@ -348,8 +348,8 @@ export function ConversationManagerPanel({
       <div className="flex items-center gap-2 px-3 py-2 border-b border-base-300 shrink-0">
         {hasLiveRuntime ? (
           <>
-            <Zap size={12} className="text-sky-400 animate-pulse" />
-            <span className="text-xs text-sky-400 font-medium">Agent running</span>
+            <Zap size={12} className="text-info animate-pulse" />
+            <span className="text-xs text-info font-medium">Agent running</span>
           </>
         ) : hasAttention || hasContinuationActions ? (
           <>
@@ -402,12 +402,12 @@ export function ConversationManagerPanel({
 
 function LlmActivityRow({ activity }: { activity: LlmActivity }) {
   const statusColor =
-    activity.status === 'running' ? 'text-sky-400' :
+    activity.status === 'running' ? 'text-info' :
     activity.status === 'error' ? 'text-error' :
     'text-base-content/40';
   return (
     <div className="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-base-300/30 text-xs">
-      <Brain size={11} className={`shrink-0 ${activity.status === 'running' ? 'animate-pulse text-sky-400' : 'text-base-content/30'}`} />
+      <Brain size={11} className={`shrink-0 ${activity.status === 'running' ? 'animate-pulse text-info' : 'text-base-content/30'}`} />
       <span className={`flex-1 truncate ${statusColor}`}>{activity.label}</span>
       {activity.status === 'running' && (
         <span className="loading loading-dots loading-xs shrink-0" />

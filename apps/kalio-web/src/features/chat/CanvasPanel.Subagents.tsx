@@ -241,9 +241,9 @@ export function SubagentConversationCard({
       data-session-id={preview.sessionId}
     >
       <div className="flex items-start gap-2">
-        <BrainCircuit size={12} className="text-sky-400 mt-0.5 shrink-0" />
+        <BrainCircuit size={12} className="text-info mt-0.5 shrink-0" />
         <div className="min-w-0 flex-1">
-          <p className="text-sky-300 truncate">{preview.label}</p>
+          <p className="text-info truncate">{preview.label}</p>
           <p className="text-base-content/50 truncate">{preview.title}</p>
           <SessionResponseBadges sessionId={preview.sessionId} latestOnly />
         </div>

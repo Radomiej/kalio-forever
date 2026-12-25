@@ -390,7 +390,7 @@ export function ArchitectGraphCanvas({
             <path
               d={connectionPreviewPath}
               fill="none"
-              className="stroke-sky-200/85"
+              className="stroke-info/85"
               strokeDasharray="6 6"
               strokeLinecap="round"
               strokeWidth={2.4}

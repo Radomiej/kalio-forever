@@ -59,7 +59,7 @@ export function SubAgentFlowResultBlock({ result }: { result: SubAgentFlowResult
             <span className="text-base-content/35">details</span>
             <button
               type="button"
-              className="justify-self-start text-sky-400/70 hover:text-sky-400 transition-colors"
+              className="justify-self-start text-info/70 hover:text-info transition-colors"
               onClick={() => setDetailsOpen((value) => !value)}
               aria-label="Toggle AgentFlow details"
             >
@@ -160,7 +160,7 @@ export function SubagentResultBlock({ result }: { result: SubagentToolResult }) 
             <span className="text-base-content/35">details</span>
             <button
               type="button"
-              className="justify-self-start text-sky-400/70 hover:text-sky-400 transition-colors"
+              className="justify-self-start text-info/70 hover:text-info transition-colors"
               onClick={() => setDetailsOpen((value) => !value)}
               aria-label="Toggle sub-agent details"
             >

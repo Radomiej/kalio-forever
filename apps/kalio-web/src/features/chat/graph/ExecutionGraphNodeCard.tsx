@@ -22,10 +22,10 @@ function isRouterRouteNode(node: ExecutionGraphNode): boolean {
 }
 
 function statusDotClass(status: ExecutionGraphNode['status']): string {
-  if (status === 'error') return 'bg-rose-300 shadow-[0_0_8px_rgba(251,113,133,0.55)]';
-  if (status === 'waiting') return 'bg-amber-300 shadow-[0_0_8px_rgba(251,191,36,0.58)]';
-  if (status === 'running') return 'bg-sky-300 shadow-[0_0_8px_rgba(56,189,248,0.55)]';
-  if (status === 'success') return 'bg-emerald-300 shadow-[0_0_8px_rgba(16,185,129,0.45)]';
+  if (status === 'error') return 'bg-error shadow-[0_0_8px_rgba(251,113,133,0.55)]';
+  if (status === 'waiting') return 'bg-warning shadow-[0_0_8px_rgba(251,191,36,0.58)]';
+  if (status === 'running') return 'bg-info shadow-[0_0_8px_rgba(56,189,248,0.55)]';
+  if (status === 'success') return 'bg-success shadow-[0_0_8px_rgba(16,185,129,0.45)]';
   return 'bg-base-content/35';
 }
 
@@ -74,9 +74,9 @@ export function ExecutionGraphNodeCard({
   const metadataGridClass = metadataColumns === 1 ? 'grid-cols-1' : 'grid-cols-2';
   const isRouterRoute = isRouterRouteNode(node);
   const outputPinClass = isRouterRoute
-    ? 'border-amber-100/80 shadow-[0_0_10px_rgba(251,191,36,0.46)]'
-    : 'border-emerald-200/70 shadow-[0_0_10px_rgba(16,185,129,0.38)]';
-  const outputPinDotClass = isRouterRoute ? 'bg-amber-200' : 'bg-emerald-200';
+    ? 'border-warning/80 shadow-[0_0_10px_rgba(251,191,36,0.46)]'
+    : 'border-success/70 shadow-[0_0_10px_rgba(16,185,129,0.38)]';
+  const outputPinDotClass = isRouterRoute ? 'bg-warning' : 'bg-success';
   const inputDropTarget = connectorDropTargetDirection === 'input';
   const outputDropTarget = connectorDropTargetDirection === 'output';
   const connectorHitboxSize = Math.max(48, Math.round(60 / Math.max(zoom, 0.2)));
@@ -108,7 +108,7 @@ export function ExecutionGraphNodeCard({
       data-session-id={node.sessionId ?? undefined}
       data-graph-node-card="true"
       data-graph-connector-drop-target={connectorDropTargetDirection ?? undefined}
-      className={`absolute cursor-grab overflow-visible text-left rounded-md border px-3 py-2.5 shadow-[0_8px_18px_rgba(2,12,27,0.22)] transition-[border-color,background-color,box-shadow,opacity,filter] active:cursor-grabbing ${nodeTone.card} ${selected ? 'ring-2 ring-sky-200/90 shadow-[0_0_0_1px_rgba(125,211,252,0.45),0_12px_24px_rgba(8,47,73,0.28)]' : 'hover:border-white/35 hover:bg-opacity-100'} ${related ? '' : 'opacity-70 saturate-75'}`}
+      className={`absolute cursor-grab overflow-visible text-left rounded-md border px-3 py-2.5 shadow-[0_8px_18px_rgba(2,12,27,0.22)] transition-[border-color,background-color,box-shadow,opacity,filter] active:cursor-grabbing ${nodeTone.card} ${selected ? 'ring-2 ring-info/90 shadow-[0_0_0_1px_rgba(125,211,252,0.45),0_12px_24px_rgba(8,47,73,0.28)]' : 'hover:border-white/35 hover:bg-opacity-100'} ${related ? '' : 'opacity-70 saturate-75'}`}
       style={{ left: node.x, top: node.y, width: node.width, height: node.height }}
       onClick={onSelect}
       onPointerDown={handleCardPointerDown}
@@ -134,7 +134,7 @@ export function ExecutionGraphNodeCard({
         data-graph-connector-hitbox="true"
         data-graph-connector-node-id={node.id}
         data-graph-connector-direction="input"
-        className={`group absolute left-0 top-1/2 z-10 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 cursor-crosshair items-center justify-center rounded-full bg-transparent transition-transform hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200 ${inputDropTarget ? 'scale-110 rounded-full ring-2 ring-sky-200/80 ring-offset-2 ring-offset-[#08111f]' : ''}`}
+        className={`group absolute left-0 top-1/2 z-10 flex h-14 w-14 -translate-x-1/2 -translate-y-1/2 cursor-crosshair items-center justify-center rounded-full bg-transparent transition-transform hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-info ${inputDropTarget ? 'scale-110 rounded-full ring-2 ring-info/80 ring-offset-2 ring-offset-[#08111f]' : ''}`}
         style={{ height: connectorHitboxSize, width: connectorHitboxSize }}
         title={`${headline} input`}
         aria-label={`Select ${headline} input connector`}
@@ -144,7 +144,7 @@ export function ExecutionGraphNodeCard({
         onPointerUp={onConnectorPointerUp}
         onPointerCancel={onConnectorPointerCancel}
       >
-        <span className={`h-2 w-2 rounded-full border border-sky-200/70 bg-[#08111f] shadow-[0_0_5px_rgba(56,189,248,0.32)] group-hover:h-2.5 group-hover:w-2.5 group-hover:bg-sky-950 ${inputDropTarget ? 'h-2.5 w-2.5 bg-sky-200 shadow-[0_0_12px_rgba(125,211,252,0.8)]' : ''}`} />
+        <span className={`h-2 w-2 rounded-full border border-info/70 bg-[#08111f] shadow-[0_0_5px_rgba(56,189,248,0.32)] group-hover:h-2.5 group-hover:w-2.5 group-hover:bg-sky-950 ${inputDropTarget ? 'h-2.5 w-2.5 bg-info shadow-[0_0_12px_rgba(125,211,252,0.8)]' : ''}`} />
       </button>
       <button
         type="button"
@@ -152,7 +152,7 @@ export function ExecutionGraphNodeCard({
         data-graph-connector-hitbox="true"
         data-graph-connector-node-id={node.id}
         data-graph-connector-direction="output"
-        className={`group absolute right-0 top-1/2 z-10 flex h-14 w-14 translate-x-1/2 -translate-y-1/2 cursor-crosshair items-center justify-center rounded-full bg-transparent transition-transform hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-200 ${outputDropTarget ? 'scale-110 rounded-full ring-2 ring-emerald-200/80 ring-offset-2 ring-offset-[#08111f]' : ''}`}
+        className={`group absolute right-0 top-1/2 z-10 flex h-14 w-14 translate-x-1/2 -translate-y-1/2 cursor-crosshair items-center justify-center rounded-full bg-transparent transition-transform hover:scale-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-info ${outputDropTarget ? 'scale-110 rounded-full ring-2 ring-success/80 ring-offset-2 ring-offset-[#08111f]' : ''}`}
         style={{ height: connectorHitboxSize, width: connectorHitboxSize }}
         title={`${headline} output`}
         aria-label={`Select ${headline} output connector`}
@@ -206,12 +206,12 @@ export function ExecutionGraphNodeCard({
         <dl className={`mt-1.5 border-t border-white/10 pt-1.5 pl-1 grid ${metadataGridClass} gap-1`}>
           {visibleMetadata.map((item) => {
             const toneClass = item.tone === 'warning'
-              ? 'border-amber-200/22 bg-amber-500/10'
+              ? 'border-warning/22 bg-amber-500/10'
               : item.tone === 'accent'
                 ? 'border-white/12 bg-white/10'
                 : 'border-white/10 bg-black/18';
             const labelClass = item.tone === 'warning'
-              ? 'text-amber-100/80'
+              ? 'text-warning/80'
               : item.tone === 'accent'
                 ? textTone.accentLabel
                 : 'text-white/52';

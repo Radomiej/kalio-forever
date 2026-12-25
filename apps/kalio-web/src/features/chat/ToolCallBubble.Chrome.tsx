@@ -14,7 +14,7 @@ function KalioToolOrigin() {
   return (
     <span
       data-testid="tool-execution-origin"
-      className="rounded bg-sky-400/10 px-1 text-2xs font-mono text-sky-300"
+      className="rounded bg-info/10 px-1 text-2xs font-mono text-info"
       title="Handled by Kalio's tool dispatcher, not the provider's native tool runtime."
     >
       Kalio
@@ -32,7 +32,7 @@ export function formatArgValue(value: unknown): string {
 export function FullToolArguments({ args }: { args: Record<string, unknown> }) {
   return (
     <div role="region" aria-label="Full tool arguments" tabIndex={0} data-testid="args-expanded"
-      className="min-w-0 max-h-40 overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere] font-mono bg-base-200/60 rounded px-2 py-1 text-xs text-base-content/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400">
+      className="min-w-0 max-h-40 overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere] font-mono bg-base-200/60 rounded px-2 py-1 text-xs text-base-content/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-info">
       {Object.entries(args).map(([key, value]) => (
         <div key={key}>
           <span className="text-base-content/50">{key}:</span>{' '}
@@ -72,7 +72,7 @@ export function Chip({
     >
       <div data-testid="tool-call-chip" className="flex items-center gap-1.5 flex-wrap">
         {icon}
-        <span className="font-mono text-xs text-sky-400">{toolName}</span>
+        <span className="font-mono text-xs text-info">{toolName}</span>
         <KalioToolOrigin />
         {targetLabel && (
           <span
@@ -144,11 +144,11 @@ export function ConfirmationInlineBubble({ activity }: { activity: ToolActivity 
   return (
     <div
       data-testid="tool-call-bubble"
-      className="border-l-[3px] border-l-amber-400/70 pl-3 py-1.5 my-1"
+      className="border-l-[3px] border-l-warning/70 pl-3 py-1.5 my-1"
     >
       <div data-testid="tool-call-chip" className="flex items-center gap-1.5 flex-wrap">
         <AlertTriangle size={12} className="text-warning animate-pulse shrink-0" data-testid="awaiting-confirmation-icon" />
-        <span className="font-mono text-xs text-amber-400">{activity.toolName}</span>
+        <span className="font-mono text-xs text-warning">{activity.toolName}</span>
         <KalioToolOrigin />
         {targetLabel && (
           <span

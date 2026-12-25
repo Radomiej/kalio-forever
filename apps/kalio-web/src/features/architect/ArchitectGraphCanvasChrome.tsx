@@ -43,7 +43,7 @@ export function ArchitectRuntimeModeIndicator({ runtimeMode }: { runtimeMode: bo
     <div
       className={`absolute right-3 top-3 z-10 rounded-md border px-2 py-1 text-2xs font-bold uppercase tracking-wide ${
         runtimeMode
-          ? 'border-sky-400/40 bg-sky-500/15 text-sky-100'
+          ? 'border-info/40 bg-sky-500/15 text-info'
           : 'border-base-300/70 bg-base-100/80 text-base-content/65'
       }`}
       data-testid="architect-runtime-mode-indicator"

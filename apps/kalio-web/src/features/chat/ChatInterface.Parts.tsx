@@ -362,7 +362,7 @@ export function PendingAssistantBubble({ liveTurnState }: PendingAssistantBubble
   return (
     <div className="flex justify-start" data-testid="pending-agent-bubble">
       <div className="max-w-[min(42rem,92%)] rounded-2xl border border-sky-500/20 bg-base-300/85 px-4 py-3 text-sm text-base-content shadow-sm">
-        <div className="flex items-center gap-2 text-2xs font-medium uppercase tracking-[0.12em] text-sky-300/90">
+        <div className="flex items-center gap-2 text-2xs font-medium uppercase tracking-[0.12em] text-info/90">
           {liveTurnState.phase !== 'awaiting_confirmation' && <span className="loading loading-dots loading-xs" />}
           <span data-testid="pending-agent-phase">{liveTurnStatusLabel(liveTurnState)}</span>
         </div>

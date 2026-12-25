@@ -34,6 +34,7 @@
   --color-success-content: oklch(0.18 0.03 160);
   --color-warning: oklch(0.78 0.13 80);
   --color-error: oklch(0.64 0.17 22);
+  --color-info: oklch(0.746 0.16 232.7);
 }
 
 [data-theme="light"] {
@@ -60,26 +61,21 @@
   color: var(--color-base-content);
 }
 
-[data-theme="light"] :is([class*="sky-"], [class*="emerald-"], [class*="amber-"], [class*="violet-"],
-  [class*="cyan-"], [class*="rose-"], [class*="blue-"], [class*="indigo-"], [class*="teal-"],
+[data-theme="light"] :is([class*="violet-"], [class*="purple-"], [class*="green-"], [class*="yellow-"], [class*="orange-"],
+  [class*="cyan-"], [class*="blue-"], [class*="indigo-"], [class*="teal-"],
   [class*="slate-"], [class*="zinc-"]):not(.kalio-dark-surface, .kalio-dark-surface *) {
   /* TODO: legacy fallback — components still hard-code light palette shades
-     (text-sky-300, text-amber-200 …) that were picked for a dark background.
+     (text-violet-300, text-cyan-200 …) that were picked for a dark background.
      On white they fail contrast, so the light theme maps shades 100–400 to the
      700 shade on elements outside dark surfaces. Remove once components use semantic colours (primary, info,
-     success, warning, error). */
-  --color-sky-100: oklch(50% 0.134 242.7);     --color-sky-200: oklch(50% 0.134 242.7);
-  --color-sky-300: oklch(50% 0.134 242.7);     --color-sky-400: oklch(50% 0.134 242.7);
-  --color-emerald-100: oklch(50.8% 0.118 165.6); --color-emerald-200: oklch(50.8% 0.118 165.6);
-  --color-emerald-300: oklch(50.8% 0.118 165.6); --color-emerald-400: oklch(50.8% 0.118 165.6);
-  --color-amber-100: oklch(55.5% 0.163 49);    --color-amber-200: oklch(55.5% 0.163 49);
-  --color-amber-300: oklch(55.5% 0.163 49);    --color-amber-400: oklch(55.5% 0.163 49);
+     success, warning, error); status colours sky/emerald/amber/rose are already migrated. */
   --color-violet-100: oklch(49.1% 0.27 292.6); --color-violet-200: oklch(49.1% 0.27 292.6);
   --color-violet-300: oklch(49.1% 0.27 292.6); --color-violet-400: oklch(49.1% 0.27 292.6);
+  --color-purple-300: oklch(49.6% 0.265 301.9); --color-purple-400: oklch(49.6% 0.265 301.9);
+  --color-green-400: oklch(52.7% 0.154 150.1);  --color-yellow-400: oklch(55.4% 0.135 66.4);
+  --color-orange-400: oklch(55.3% 0.195 38.4);
   --color-cyan-100: oklch(52% 0.105 223.1);    --color-cyan-200: oklch(52% 0.105 223.1);
   --color-cyan-300: oklch(52% 0.105 223.1);    --color-cyan-400: oklch(52% 0.105 223.1);
-  --color-rose-100: oklch(51.4% 0.222 16.9);   --color-rose-200: oklch(51.4% 0.222 16.9);
-  --color-rose-300: oklch(51.4% 0.222 16.9);   --color-rose-400: oklch(51.4% 0.222 16.9);
   --color-blue-100: oklch(48.8% 0.243 264.4);  --color-blue-200: oklch(48.8% 0.243 264.4);
   --color-blue-300: oklch(48.8% 0.243 264.4);  --color-blue-400: oklch(48.8% 0.243 264.4);
   --color-indigo-100: oklch(45.7% 0.24 277);   --color-indigo-200: oklch(45.7% 0.24 277);

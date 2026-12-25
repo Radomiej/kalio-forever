@@ -31,7 +31,7 @@ export function VoiceInputControl({ scope, draft, onDraft, disabled = false, rec
             <span className="tabular-nums" aria-label="Recording duration">{voice.seconds}s</span>
             <div aria-hidden="true" className="flex h-9 items-center gap-0.5 motion-reduce:hidden">
               {voice.level.bars.map((amplitude, index) => (
-                <span key={index} data-audio-bar className={`w-1 rounded-full ${amplitude >= 0.05 ? 'bg-emerald-300' : 'bg-white/20'}`}
+                <span key={index} data-audio-bar className={`w-1 rounded-full ${amplitude >= 0.05 ? 'bg-success' : 'bg-white/20'}`}
                   style={{ height: `${Math.max(3, amplitude * 34)}px` }} />
               ))}
             </div>
@@ -41,7 +41,7 @@ export function VoiceInputControl({ scope, draft, onDraft, disabled = false, rec
           </span>}
         </div>
         <button type="button" aria-label="Stop recording" title="Confirm and transcribe" disabled={!recording}
-          onClick={() => void voice.stop()} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#99e8ad] text-[#14291c] hover:bg-[#b8f3c7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-green-200 disabled:opacity-30"><Check size={18} /></button>
+          onClick={() => void voice.stop()} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[#99e8ad] text-[#14291c] hover:bg-[#b8f3c7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-success disabled:opacity-30"><Check size={18} /></button>
       </> : voice.ready ? <button type="button" aria-label="Record voice input" title="Record" disabled={disabled}
         onClick={() => void voice.start()} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-violet-300"><Mic size={16} className="text-violet-200" /></button>
         : <button type="button" disabled={disabled || !scope} onClick={() => openSettings('voice')}

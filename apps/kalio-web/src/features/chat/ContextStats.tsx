@@ -195,7 +195,7 @@ export function ContextStats({ tokenCount, onCompactNow, onClose, systemPrompt, 
           {toolsOpen && (
             <div className="mt-1.5 flex flex-wrap gap-1">
               {activeToolNames.map((name) => (
-                <span key={name} className="font-mono text-2xs bg-base-300/60 rounded px-1.5 py-0.5 text-sky-400/80">{name}</span>
+                <span key={name} className="font-mono text-2xs bg-base-300/60 rounded px-1.5 py-0.5 text-info/80">{name}</span>
               ))}
             </div>
           )}

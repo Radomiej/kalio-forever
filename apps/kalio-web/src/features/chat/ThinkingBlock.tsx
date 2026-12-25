@@ -15,7 +15,7 @@ export function ThinkingBlock({ content, isStreaming }: { content: string; isStr
   return (
     <div className="border border-base-content/10 rounded-lg overflow-hidden">
       <button type="button" aria-expanded={open} aria-controls={contentId} className="flex items-center gap-2 w-full px-3 py-2 text-xs text-base-content/50 hover:text-base-content/70 transition-colors bg-base-200/50" onClick={() => setOpen((v) => !v)}>
-        <BrainCircuit size={12} className={isStreaming ? 'text-sky-400 animate-pulse' : 'text-base-content/40'} />
+        <BrainCircuit size={12} className={isStreaming ? 'text-info animate-pulse' : 'text-base-content/40'} />
         <span>Thinking</span>
         {isStreaming && <span className="loading loading-dots loading-xs ml-1" />}
         <ChevronDown size={12} className={`ml-auto transition-transform duration-150 ${open ? 'rotate-180' : ''}`} />

@@ -50,7 +50,7 @@ export function SessionRuntimeStatusIcon({
     return (
       <Loader2
         size={10}
-        className="shrink-0 animate-spin text-sky-300"
+        className="shrink-0 animate-spin text-info"
         aria-label={label}
         data-testid={`session-running-${sessionId}`}
       >
@@ -62,7 +62,7 @@ export function SessionRuntimeStatusIcon({
     return (
       <CheckCircle2
         size={10}
-        className="shrink-0 text-emerald-300"
+        className="shrink-0 text-success"
         aria-label={label}
         data-testid={`session-done-${sessionId}`}
       >
@@ -74,7 +74,7 @@ export function SessionRuntimeStatusIcon({
   return (
     <XCircle
       size={10}
-      className={`shrink-0 ${state === 'error' ? 'text-rose-300' : 'text-base-content/45'}`}
+      className={`shrink-0 ${state === 'error' ? 'text-error' : 'text-base-content/45'}`}
       aria-label={label}
       data-testid={state === 'error' ? `session-error-${sessionId}` : `session-stopped-${sessionId}`}
     >

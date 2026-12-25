@@ -153,7 +153,7 @@ export function WebSearchPanel() {
             <div className={`border rounded-lg p-4 flex flex-col gap-1 ${config.configured ? 'border-sky-500/30 bg-sky-500/5' : 'border-base-300 bg-base-200/50'}`}>
               <div className="flex items-center gap-2 text-sm font-medium">
                 {config.configured ? (
-                  <Check size={14} className="text-sky-400 shrink-0" />
+                  <Check size={14} className="text-info shrink-0" />
                 ) : (
                   <AlertCircle size={14} className="text-warning shrink-0" />
                 )}
@@ -278,7 +278,7 @@ export function WebSearchPanel() {
             </form>
           ) : (
             <button
-              className="btn btn-ghost btn-sm gap-2 self-start text-sky-400 hover:text-sky-300"
+              className="btn btn-ghost btn-sm gap-2 self-start text-info hover:text-info"
               onClick={() => setShowForm(true)}
               data-testid="configure-search-btn"
             >

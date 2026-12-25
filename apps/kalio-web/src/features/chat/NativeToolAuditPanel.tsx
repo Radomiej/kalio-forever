@@ -32,7 +32,7 @@ function DevinAuditContent({ sessionId, turnId }: { sessionId: string; turnId: s
   const rows = loading || error ? [] : projectNativeToolAudit(entries ?? [], sessionId, turnId);
   return (
     <div className="text-xs" data-testid="native-tool-audit-panel">
-      <button type="button" className="text-sky-300" aria-expanded={open} onClick={() => {
+      <button type="button" className="text-info" aria-expanded={open} onClick={() => {
         setOpen(!open);
         if (!open && entries === null && !loading) void load();
       }}>Devin tool permissions</button>
@@ -45,7 +45,7 @@ function DevinAuditContent({ sessionId, turnId }: { sessionId: string; turnId: s
           {!loading && !error && rows.length === 0 && <p>No correlated native evidence for this turn. Older unscoped events cannot be assigned reliably.</p>}
           {!loading && !error && (entries?.length ?? 0) >= 2000 && <p role="alert">Audit limit reached; this snapshot may be incomplete.</p>}
           {rows.map((row) => (
-            <div key={row.key} className="break-words border-l-2 border-amber-400/40 pl-2">
+            <div key={row.key} className="break-words border-l-2 border-warning/40 pl-2">
               <span className="font-mono">{row.name}</span> · Native Devin · {row.status.replaceAll('_', ' ')}
               <div className="text-base-content/60">Call: {row.callId}</div>
             </div>

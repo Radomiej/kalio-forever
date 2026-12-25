@@ -460,7 +460,7 @@ export function EmbeddingsPanel() {
             />
           ) : (
             <button
-              className="btn btn-ghost btn-sm gap-2 self-start text-sky-400 hover:text-sky-300"
+              className="btn btn-ghost btn-sm gap-2 self-start text-info hover:text-info"
               onClick={() => setShowForm(true)}
               data-testid="add-embedding-provider-btn"
             >

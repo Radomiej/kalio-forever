@@ -117,7 +117,7 @@ export const MessageBubble = memo(function MessageBubble({ message }: MessageBub
                 className="flex items-center gap-2 w-full px-3 py-2 text-xs text-base-content/50 hover:text-base-content/70 transition-colors bg-base-200/50"
                 onClick={() => setThinkingOpen((v) => !v)}
               >
-                <BrainCircuit size={12} className={thinkingActive ? 'text-sky-400 animate-pulse' : 'text-base-content/40'} />
+                <BrainCircuit size={12} className={thinkingActive ? 'text-info animate-pulse' : 'text-base-content/40'} />
                 <span>Thinking</span>
                 {thinkingActive && (
                   <span className="loading loading-dots loading-xs ml-1" />

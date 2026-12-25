@@ -46,7 +46,7 @@ export function toolCallStatusDetails(value: ToolCallStatus): string | undefined
 }
 
 export function ToolCallStatusIcon({ status }: ToolCallStatus) {
-  if (status === 'running') return <Loader2 size={12} className="text-sky-400 animate-spin shrink-0" />;
+  if (status === 'running') return <Loader2 size={12} className="text-info animate-spin shrink-0" />;
   if (status === 'success') return <CheckCircle2 size={12} className="text-success shrink-0" />;
   if (status === 'unavailable' || status === 'expired') return <AlertTriangle size={12} className="text-warning shrink-0" />;
   return <XCircle size={12} className={status === 'cancelled' ? 'text-base-content/40 shrink-0' : 'text-error shrink-0'} />;

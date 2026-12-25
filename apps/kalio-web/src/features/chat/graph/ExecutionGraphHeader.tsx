@@ -43,10 +43,10 @@ function formatLoopLabel(
 
 function hydrationToneClass(status: ExecutionGraphHydrationStatus | null): string {
   if (status?.tone === 'success') {
-    return 'border-emerald-500/25 bg-emerald-500/10 text-emerald-200';
+    return 'border-emerald-500/25 bg-emerald-500/10 text-success';
   }
   if (status?.tone === 'warning') {
-    return 'border-amber-500/25 bg-amber-500/10 text-amber-200';
+    return 'border-amber-500/25 bg-amber-500/10 text-warning';
   }
   return 'border-base-300 text-base-content/45';
 }
@@ -137,7 +137,7 @@ export function ExecutionGraphHeader({
           >
             <ZoomOut size={14} />
           </button>
-          <span className="rounded-md border border-sky-500/20 bg-sky-500/10 px-2 py-1 text-2xs uppercase tracking-[0.12em] text-sky-300">
+          <span className="rounded-md border border-sky-500/20 bg-sky-500/10 px-2 py-1 text-2xs uppercase tracking-[0.12em] text-info">
             {Math.round(zoom * 100)}%
           </span>
           <button
@@ -220,7 +220,7 @@ export function ExecutionGraphHeader({
                           data-testid={`graph-focus-${option.id}`}
                           className={`min-h-6 rounded px-2 text-2xs font-semibold uppercase tracking-[0.1em] transition-colors ${
                             focusMode === option.id
-                              ? 'bg-sky-500/20 text-sky-200'
+                              ? 'bg-sky-500/20 text-info'
                               : 'text-base-content/45 hover:text-base-content/80'
                           }`}
                           onClick={() => handleFocusModeChange(option.id)}
@@ -256,7 +256,7 @@ export function ExecutionGraphHeader({
                         </span>
                       </div>
                       <div className="grid gap-1.5 text-2xs text-base-content/55">
-                        <span className={`rounded-md border px-2 py-1 uppercase tracking-[0.12em] ${collapseTools ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-200' : 'border-base-300 text-base-content/45'}`}>
+                        <span className={`rounded-md border px-2 py-1 uppercase tracking-[0.12em] ${collapseTools ? 'border-emerald-500/20 bg-emerald-500/10 text-success' : 'border-base-300 text-base-content/45'}`}>
                           {collapseTools ? 'tools grouped' : 'tools expanded'}
                         </span>
                         <span className="rounded-md border border-base-300 px-2 py-1 uppercase tracking-[0.12em] text-base-content/45">
@@ -291,7 +291,7 @@ export function ExecutionGraphHeader({
           {runningLoops.map((loop) => (
             <div
               key={`${loop.sessionId}-${loop.turnId}`}
-              className="inline-flex items-center gap-1.5 rounded-md border border-sky-500/20 bg-sky-500/10 px-2 py-1 text-xs text-sky-300"
+              className="inline-flex items-center gap-1.5 rounded-md border border-sky-500/20 bg-sky-500/10 px-2 py-1 text-xs text-info"
             >
               <Zap size={12} className="shrink-0" />
               <span>{formatLoopLabel(loop, sessionTitleById)}</span>
@@ -300,7 +300,7 @@ export function ExecutionGraphHeader({
           {runningToolActivities.slice(0, 4).map((activity) => (
             <div
               key={activity.callId}
-              className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/20 bg-amber-500/10 px-2 py-1 text-xs text-amber-200"
+              className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/20 bg-amber-500/10 px-2 py-1 text-xs text-warning"
             >
               <Wrench size={12} className="shrink-0" />
               <span>{activity.toolName}</span>

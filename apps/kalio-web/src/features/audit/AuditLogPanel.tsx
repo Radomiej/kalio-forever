@@ -3,10 +3,10 @@ import { BrainCircuit, Wrench, CheckCircle2, XCircle, RefreshCw, ChevronDown, Za
 import type { AuditLogEntry } from '@kalio/types';
 
 const TYPE_CONFIG: Record<AuditLogEntry['type'], { icon: React.ReactNode; cls: string; short: string }> = {
-  llm_request:          { icon: <BrainCircuit size={12} />, cls: 'text-sky-400',    short: 'LLM →' },
-  llm_response:         { icon: <BrainCircuit size={12} />, cls: 'text-sky-400',    short: '← LLM' },
-  tool_call:            { icon: <Wrench size={12} />,        cls: 'text-emerald-400', short: 'Tool →' },
-  tool_result:          { icon: <CheckCircle2 size={12} />,  cls: 'text-emerald-400', short: '← Tool' },
+  llm_request:          { icon: <BrainCircuit size={12} />, cls: 'text-info',    short: 'LLM →' },
+  llm_response:         { icon: <BrainCircuit size={12} />, cls: 'text-info',    short: '← LLM' },
+  tool_call:            { icon: <Wrench size={12} />,        cls: 'text-success', short: 'Tool →' },
+  tool_result:          { icon: <CheckCircle2 size={12} />,  cls: 'text-success', short: '← Tool' },
   architecture_event:   { icon: <Zap size={12} />,           cls: 'text-warning',     short: 'Arch' },
   runtime_event:        { icon: <Zap size={12} />,           cls: 'text-cyan-300',    short: 'Run' },
   error:                { icon: <XCircle size={12} />,       cls: 'text-error',       short: 'Error' },

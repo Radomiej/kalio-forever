@@ -301,7 +301,7 @@ export function ExecutionGraphInspector({
                   <details key={tool.callId} className="rounded-xl border border-base-300/70 bg-base-100/65 px-3 py-2">
                     <summary className="cursor-pointer rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
                       <span className="font-medium">{tool.toolName}</span>
-                      <span className="ml-2 text-xs text-sky-300" title="Handled by Kalio's tool dispatcher, not the provider's native tool runtime.">Kalio</span>
+                      <span className="ml-2 text-xs text-info" title="Handled by Kalio's tool dispatcher, not the provider's native tool runtime.">Kalio</span>
                       <span className="ml-3 text-xs uppercase tracking-[0.18em] text-base-content/45">{statusLabel(tool.status)}</span>
                     </summary>
                     <div className="mt-2 space-y-2">
@@ -425,7 +425,7 @@ export function ExecutionGraphInspector({
                 {selectedNode.payload.kind === 'artifact' ? <FileImage size={16} /> : <FileCode2 size={16} />}
                 <h4 className="text-sm font-semibold tracking-tight">Raw developer payload</h4>
               </div>
-              <pre className="max-h-80 overflow-auto rounded-lg bg-[#0c1627] p-3 text-xs leading-5 text-sky-100/90 whitespace-pre-wrap break-words">
+              <pre className="max-h-80 overflow-auto rounded-lg bg-[#0c1627] p-3 text-xs leading-5 text-info/90 whitespace-pre-wrap break-words">
                 {prettyPrint(selectedNode.payload)}
               </pre>
             </section>

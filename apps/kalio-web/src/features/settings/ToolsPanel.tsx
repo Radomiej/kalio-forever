@@ -40,7 +40,7 @@ export function ToolsPanel() {
       {/* Copilot CLI card */}
       <div className="border border-base-300 rounded-lg overflow-hidden">
         <div className="flex items-center gap-3 px-4 py-3 bg-base-200/50 border-b border-base-300">
-          <Terminal size={16} className="text-sky-400 shrink-0" />
+          <Terminal size={16} className="text-info shrink-0" />
           <div className="flex-1 min-w-0">
             <div className="text-sm font-medium">GitHub Copilot CLI</div>
             <div className="text-xs text-base-content/50">
@@ -108,7 +108,7 @@ export function ToolsPanel() {
               <p>
                 Use the <strong>Fullstack Dev</strong> persona to access <code className="font-mono">run_cli_agent</code>.
                 The tool requires a project directory registered in{' '}
-                <span className="text-sky-400 font-medium">Settings → Allowed Paths</span>.
+                <span className="text-info font-medium">Settings → Allowed Paths</span>.
               </p>
               <p>
                 Copilot CLI will read, write, and run commands in the specified directory.

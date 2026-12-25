@@ -12,10 +12,10 @@ import { decisionSettingsRequest } from '../settings/decision-settings.transport
 // ─── Config ───────────────────────────────────────────────────────────────────
 
 const TYPE_CONFIG: Record<AuditType, { icon: React.ReactNode; cls: string; bg: string; short: string; label: string }> = {
-  llm_request:          { icon: <BrainCircuit size={12} />, cls: 'text-sky-400',     bg: 'bg-sky-400/10',     short: 'LLM →',   label: 'LLM Request' },
-  llm_response:         { icon: <BrainCircuit size={12} />, cls: 'text-sky-400',     bg: 'bg-sky-400/10',     short: '← LLM',   label: 'LLM Response' },
-  tool_call:            { icon: <Wrench size={12} />,        cls: 'text-emerald-400', bg: 'bg-emerald-400/10', short: 'Tool →',  label: 'Tool Call' },
-  tool_result:          { icon: <CheckCircle2 size={12} />,  cls: 'text-emerald-400', bg: 'bg-emerald-400/10', short: '← Tool',  label: 'Tool Result' },
+  llm_request:          { icon: <BrainCircuit size={12} />, cls: 'text-info',     bg: 'bg-info/10',     short: 'LLM →',   label: 'LLM Request' },
+  llm_response:         { icon: <BrainCircuit size={12} />, cls: 'text-info',     bg: 'bg-info/10',     short: '← LLM',   label: 'LLM Response' },
+  tool_call:            { icon: <Wrench size={12} />,        cls: 'text-success', bg: 'bg-success/10', short: 'Tool →',  label: 'Tool Call' },
+  tool_result:          { icon: <CheckCircle2 size={12} />,  cls: 'text-success', bg: 'bg-success/10', short: '← Tool',  label: 'Tool Result' },
   architecture_event:   { icon: <Zap size={12} />,           cls: 'text-warning',     bg: 'bg-warning/10',     short: 'Arch',    label: 'Architecture Event' },
   runtime_event:        { icon: <Zap size={12} />,           cls: 'text-cyan-300',    bg: 'bg-cyan-400/10',    short: 'Run',     label: 'Runtime Event' },
   error:                { icon: <XCircle size={12} />,       cls: 'text-error',       bg: 'bg-error/10',       short: 'Error',   label: 'Error' },
@@ -187,7 +187,7 @@ function EntryRow({ entry, sessionTitles }: { entry: AuditLogEntry; sessionTitle
 
         {/* chunkCount badge for llm_response */}
         {entry.type === 'llm_response' && entry.chunkCount != null && (
-          <span className="text-2xs font-mono text-sky-400/70 shrink-0">{entry.chunkCount}c</span>
+          <span className="text-2xs font-mono text-info/70 shrink-0">{entry.chunkCount}c</span>
         )}
 
         {/* duration */}
@@ -251,7 +251,7 @@ function EntryRow({ entry, sessionTitles }: { entry: AuditLogEntry; sessionTitle
 // ─── Stats bar ────────────────────────────────────────────────────────────────
 
 const LANE_STATS = [
-  { id: 'llm', label: 'LLM', icon: <BrainCircuit size={12} />, cls: 'text-sky-400' },
+  { id: 'llm', label: 'LLM', icon: <BrainCircuit size={12} />, cls: 'text-info' },
   { id: 'subagents', label: 'Sub-agents', icon: <Wrench size={12} />, cls: 'text-indigo-300' },
   { id: 'architecture', label: 'Architecture', icon: <Zap size={12} />, cls: 'text-warning' },
   { id: 'hooks', label: 'HITL', icon: <ShieldAlert size={12} />, cls: 'text-purple-300' },
@@ -346,7 +346,7 @@ function RetentionStrip({ status }: { status: AuditRetentionStatus | null }) {
       <span className="rounded border border-base-300 bg-base-300/30 px-1.5 py-0.5 font-mono">
         retention {status.retentionDays}d
       </span>
-      <span className={`rounded border px-1.5 py-0.5 font-mono ${status.coldStorageEnabled ? 'border-emerald-400/25 bg-emerald-400/10 text-emerald-300' : 'border-base-300 bg-base-300/30 text-base-content/65'}`}>
+      <span className={`rounded border px-1.5 py-0.5 font-mono ${status.coldStorageEnabled ? 'border-success/25 bg-success/10 text-success' : 'border-base-300 bg-base-300/30 text-base-content/65'}`}>
         archived {formatCompactNumber(status.archivedRows)}
       </span>
       <span className="rounded border border-base-300 bg-base-300/30 px-1.5 py-0.5 font-mono">
@@ -391,17 +391,17 @@ function ArchitectureRunGroup({ entries, runId, sessionTitles }: { entries: Audi
           {nodes.size} nodes
         </span>
         {hasFinal && (
-          <span className="hidden shrink-0 rounded border border-emerald-400/25 bg-emerald-400/10 px-1.5 py-0.5 text-2xs font-mono text-emerald-300 sm:inline">
+          <span className="hidden shrink-0 rounded border border-success/25 bg-success/10 px-1.5 py-0.5 text-2xs font-mono text-success sm:inline">
             final
           </span>
         )}
         {proofTools.size > 0 && (
-          <span className="shrink-0 rounded border border-emerald-400/25 bg-emerald-400/10 px-1.5 py-0.5 text-2xs font-mono text-emerald-300">
+          <span className="shrink-0 rounded border border-success/25 bg-success/10 px-1.5 py-0.5 text-2xs font-mono text-success">
             proof {proofTools.size}
           </span>
         )}
         {tokenUsage && (
-          <span className="shrink-0 rounded border border-sky-400/25 bg-sky-400/10 px-1.5 py-0.5 text-2xs font-mono text-sky-300" title={formatTokenUsage(tokenUsage)}>
+          <span className="shrink-0 rounded border border-info/25 bg-info/10 px-1.5 py-0.5 text-2xs font-mono text-info" title={formatTokenUsage(tokenUsage)}>
             {formatTokenUsage(tokenUsage)}
           </span>
         )}
@@ -420,7 +420,7 @@ function ArchitectureRunGroup({ entries, runId, sessionTitles }: { entries: Audi
           </span>
         ))}
         {[...proofTools].slice(0, 4).map((toolName) => (
-          <span key={toolName} className="rounded border border-emerald-400/25 bg-emerald-400/10 px-1.5 py-0.5 text-2xs font-mono text-emerald-300">
+          <span key={toolName} className="rounded border border-success/25 bg-success/10 px-1.5 py-0.5 text-2xs font-mono text-success">
             {toolName}
           </span>
         ))}
@@ -430,7 +430,7 @@ function ArchitectureRunGroup({ entries, runId, sessionTitles }: { entries: Audi
           </span>
         )}
         {tokenUsage && (
-          <span className="rounded border border-sky-400/25 bg-sky-400/10 px-1.5 py-0.5 text-2xs font-mono text-sky-300">
+          <span className="rounded border border-info/25 bg-info/10 px-1.5 py-0.5 text-2xs font-mono text-info">
             {formatTokenUsage(tokenUsage)}
           </span>
         )}
@@ -464,7 +464,7 @@ function SessionWorkflowGroup({ entries, sessionId, sessionTitles }: { entries: 
         onClick={() => setOpen((value) => !value)}
         aria-expanded={open}
       >
-        <span className="shrink-0 flex items-center gap-1 rounded bg-base-300 px-1.5 py-0.5 text-2xs font-mono font-semibold text-sky-300">
+        <span className="shrink-0 flex items-center gap-1 rounded bg-base-300 px-1.5 py-0.5 text-2xs font-mono font-semibold text-info">
           <BrainCircuit size={12} />
           Chat
         </span>
@@ -475,7 +475,7 @@ function SessionWorkflowGroup({ entries, sessionId, sessionTitles }: { entries: 
           {sorted.length} events
         </span>
         {tokenUsage && (
-          <span className="hidden shrink-0 rounded border border-sky-400/25 bg-sky-400/10 px-1.5 py-0.5 text-2xs font-mono text-sky-300 sm:inline" title={formatTokenUsage(tokenUsage)}>
+          <span className="hidden shrink-0 rounded border border-info/25 bg-info/10 px-1.5 py-0.5 text-2xs font-mono text-info sm:inline" title={formatTokenUsage(tokenUsage)}>
             {formatTokenUsage(tokenUsage)}
           </span>
         )}
@@ -489,7 +489,7 @@ function SessionWorkflowGroup({ entries, sessionId, sessionTitles }: { entries: 
           </span>
         ))}
         {[...proofTools].slice(0, 3).map((toolName) => (
-          <span key={toolName} className="rounded border border-emerald-400/25 bg-emerald-400/10 px-1.5 py-0.5 text-2xs font-mono text-emerald-300">
+          <span key={toolName} className="rounded border border-success/25 bg-success/10 px-1.5 py-0.5 text-2xs font-mono text-success">
             {toolName}
           </span>
         ))}
@@ -673,7 +673,7 @@ export function ObservabilityPage() {
             <span className="hidden text-xs sm:inline">Clear</span>
           </button>
           <button
-            className={`btn btn-ghost btn-xs gap-1 ${autoRefresh ? 'text-sky-400' : 'text-base-content/65'}`}
+            className={`btn btn-ghost btn-xs gap-1 ${autoRefresh ? 'text-info' : 'text-base-content/65'}`}
             onClick={() => setAutoRefresh((v) => !v)}
             title={autoRefresh ? 'Pause auto-refresh' : 'Resume auto-refresh'}
           >
@@ -693,7 +693,7 @@ export function ObservabilityPage() {
             onClick={() => setViewMode('workflow')}
             className={`min-h-8 rounded-md border px-3 py-1 text-xs font-semibold transition-colors ${
               viewMode === 'workflow'
-                ? 'bg-sky-500/20 text-sky-300 border-sky-500/40'
+                ? 'bg-sky-500/20 text-info border-sky-500/40'
                 : 'border-base-300 text-base-content/65 hover:border-base-content/50 hover:text-base-content/80'
             }`}
             title="Show workflow events: LLM, sub-agents, architecture, HITL, and errors"
@@ -706,7 +706,7 @@ export function ObservabilityPage() {
             onClick={() => setViewMode('tools')}
             className={`min-h-8 rounded-md border px-3 py-1 text-xs font-semibold transition-colors ${
               viewMode === 'tools'
-                ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
+                ? 'bg-emerald-500/15 text-success border-emerald-500/35'
                 : 'border-base-300 text-base-content/65 hover:border-base-content/50 hover:text-base-content/80'
             }`}
             title="Show tool and VFS rows"
@@ -733,7 +733,7 @@ export function ObservabilityPage() {
               onClick={() => setTimeRange(r.id)}
               className={`min-h-8 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
                 timeRange === r.id
-                  ? 'bg-sky-500/20 text-sky-400 border-sky-500/40'
+                  ? 'bg-sky-500/20 text-info border-sky-500/40'
                   : 'border-base-300 text-base-content/50 hover:border-base-content/30 hover:text-base-content/70'
               }`}
             >

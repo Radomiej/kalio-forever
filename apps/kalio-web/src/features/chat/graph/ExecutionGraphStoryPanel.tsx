@@ -30,7 +30,7 @@ export function ExecutionGraphStoryPanel({ visit, laneLabel, sessionId, onClose,
           <ExternalLink size={12} /> Open session
         </button>
       )}
-      {visit.failureMessage && <p className="whitespace-pre-wrap text-rose-200">{visit.failureMessage}</p>}
+      {visit.failureMessage && <p className="whitespace-pre-wrap text-error">{visit.failureMessage}</p>}
       {verdict && (
         <section className="space-y-1.5">
           <h4 className="font-semibold">Verdict: {verdict.state === 'not_parsed' ? 'verdict not parsed' : verdict.state === 'accepted' ? 'accepted' : 'sent back'}</h4>
@@ -45,7 +45,7 @@ export function ExecutionGraphStoryPanel({ visit, laneLabel, sessionId, onClose,
             <ol className="list-decimal space-y-1.5 pl-4" data-testid="story-panel-fixes">
               {verdict.fixes.map((fix, index) => (
                 <li key={`${index}:${fix.text}`}>
-                  <span className={fix.severity === 'blocking' ? 'text-rose-300' : 'text-base-content/60'}>{fix.severity ?? 'fix'}</span>
+                  <span className={fix.severity === 'blocking' ? 'text-error' : 'text-base-content/60'}>{fix.severity ?? 'fix'}</span>
                   {fix.part ? <span className="font-medium"> · {fix.part}</span> : null}
                   {fix.view ? <span className="text-base-content/50"> ({fix.view})</span> : null}
                   {fix.observed && <p className="text-base-content/60">Observed: {fix.observed}</p>}

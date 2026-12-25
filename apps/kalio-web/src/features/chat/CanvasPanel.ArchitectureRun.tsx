@@ -119,12 +119,12 @@ function TimelineStatusIcon({
     return <AlertTriangle size={10} className="text-warning" />;
   }
   if (status === 'running') {
-    return <Loader2 size={10} className="animate-spin text-sky-300" />;
+    return <Loader2 size={10} className="animate-spin text-info" />;
   }
   if (status === 'completed') {
-    return <CheckCircle2 size={10} className="text-emerald-300" />;
+    return <CheckCircle2 size={10} className="text-success" />;
   }
-  return <XCircle size={10} className="text-rose-300" />;
+  return <XCircle size={10} className="text-error" />;
 }
 
 function StatusBadge({ status }: { status: TimelineStatus | null }) {
@@ -196,7 +196,7 @@ function ArchitectureTraceCard({
 
   return (
     <div
-      className={`rounded-xl border px-3 py-2 text-xs space-y-2 ${tone} ${focused ? 'ring-1 ring-sky-300/70 shadow-[0_0_0_1px_rgba(125,211,252,0.26)]' : ''}`}
+      className={`rounded-xl border px-3 py-2 text-xs space-y-2 ${tone} ${focused ? 'ring-1 ring-info/70 shadow-[0_0_0_1px_rgba(125,211,252,0.26)]' : ''}`}
       data-testid={`architecture-run-step-${stepTestId}`}
       data-focused-step={focused ? 'true' : 'false'}
     >
@@ -261,14 +261,14 @@ function ArchitectureParallelGroup({
   return (
     <div className="rounded-xl border border-sky-500/20 bg-sky-500/[0.04] p-2" data-testid="architecture-run-parallel-group">
       <div className="mb-2 flex items-center gap-2">
-        <GitBranch size={12} className="text-sky-300" />
+        <GitBranch size={12} className="text-info" />
         <div className="min-w-0 flex-1">
           <p className="text-xs font-medium text-base-content">Parallel sub-agents</p>
           <p className="text-2xs text-base-content/45">
             {steps.length} branch{steps.length === 1 ? '' : 'es'} execute from the router output.
           </p>
         </div>
-        <span className="rounded bg-sky-400/10 px-1.5 py-0.5 text-2xs font-mono text-sky-200" data-testid="architecture-run-branch-count">
+        <span className="rounded bg-info/10 px-1.5 py-0.5 text-2xs font-mono text-info" data-testid="architecture-run-branch-count">
           {steps.length}
         </span>
       </div>
@@ -393,11 +393,11 @@ function ArchitectureTranscriptEntry({
     <div className="rounded-lg border border-base-300 bg-base-200/30 px-2.5 py-2 text-xs" data-testid="architecture-run-transcript-entry">
       <div className="mb-1 flex items-center gap-2">
         {step.speaker === 'participant' ? (
-          <GitBranch size={11} className="text-sky-300" />
+          <GitBranch size={11} className="text-info" />
         ) : step.speaker === 'router' ? (
-          <Route size={11} className="text-amber-300" />
+          <Route size={11} className="text-warning" />
         ) : (
-          <ShieldCheck size={11} className="text-emerald-300" />
+          <ShieldCheck size={11} className="text-success" />
         )}
         <p className="font-medium text-base-content">{stepLabel(step, label)}</p>
         <span className="ml-auto rounded bg-base-100/70 px-1.5 py-0.5 text-2xs uppercase tracking-wide text-base-content/45">
@@ -460,10 +460,10 @@ export function ArchitectureRunCanvasSection({
     <section
       data-testid="architecture-run-canvas-section"
       data-focused={focused ? 'true' : 'false'}
-      className={focused ? 'rounded-xl ring-1 ring-sky-400/40 ring-offset-0' : undefined}
+      className={focused ? 'rounded-xl ring-1 ring-info/40 ring-offset-0' : undefined}
     >
       <div className="mb-2 flex items-center gap-2">
-        <ShieldCheck size={12} className="text-sky-400" />
+        <ShieldCheck size={12} className="text-info" />
         <p className="text-2xs uppercase tracking-wide text-base-content/40">Architecture run</p>
       </div>
       <div className="rounded-xl border border-base-300 bg-base-200/35 px-3 py-2 text-xs mb-2">

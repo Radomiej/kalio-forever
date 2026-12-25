@@ -81,7 +81,7 @@ export function ChatSessionHeader({
         )}
         {architectureLabel && (
           <span
-            className="max-w-full min-w-0 truncate rounded border border-sky-500/25 bg-sky-500/10 px-2 py-0.5 text-2xs font-medium text-sky-200"
+            className="max-w-full min-w-0 truncate rounded border border-sky-500/25 bg-sky-500/10 px-2 py-0.5 text-2xs font-medium text-info"
             data-testid="chat-session-architecture-label"
           >
             {architectureLabel}

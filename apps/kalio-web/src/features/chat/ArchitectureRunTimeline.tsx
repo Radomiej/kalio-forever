@@ -89,7 +89,7 @@ function RouterStep({
   return (
     <button
       type="button"
-      className="w-full rounded-lg border border-amber-400/20 bg-amber-400/5 px-2.5 py-2 text-left transition-colors hover:border-amber-300/40 hover:bg-amber-400/10 disabled:cursor-default disabled:hover:border-amber-400/20 disabled:hover:bg-amber-400/5"
+      className="w-full rounded-lg border border-warning/20 bg-warning/5 px-2.5 py-2 text-left transition-colors hover:border-warning/40 hover:bg-warning/10 disabled:cursor-default disabled:hover:border-warning/20 disabled:hover:bg-warning/5"
       data-testid="architecture-route-router"
       data-session-id={openableSessionId}
       data-status={status ?? undefined}
@@ -105,9 +105,9 @@ function RouterStep({
       disabled={!step}
     >
       <div className="flex items-center gap-2">
-        <Route size={12} className="text-amber-300" />
+        <Route size={12} className="text-warning" />
         <span className="text-xs font-medium text-base-content">{label}</span>
-        <span className="rounded bg-amber-400/10 px-1.5 py-0.5 text-2xs font-mono text-amber-200">router</span>
+        <span className="rounded bg-warning/10 px-1.5 py-0.5 text-2xs font-mono text-warning">router</span>
         {routeLabel && (
           <span className="text-2xs font-mono text-base-content/60">{routeLabel}</span>
         )}
@@ -122,24 +122,24 @@ function RouterStep({
         </p>
       )}
       {routerOutput && (
-        <div className="mt-2 grid gap-1.5 rounded-md border border-amber-400/15 bg-base-100/40 p-2" data-testid="architecture-router-contract">
+        <div className="mt-2 grid gap-1.5 rounded-md border border-warning/15 bg-base-100/40 p-2" data-testid="architecture-router-contract">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="rounded bg-amber-400/10 px-1.5 py-0.5 text-2xs font-mono text-amber-200">
+            <span className="rounded bg-warning/10 px-1.5 py-0.5 text-2xs font-mono text-warning">
               confidence {Math.round(routerOutput.confidence * 100)}%
             </span>
             <span className="rounded bg-base-300/70 px-1.5 py-0.5 text-2xs font-mono text-base-content/70">
               {routerOutput.nextAction}
             </span>
-            <span className="rounded bg-emerald-400/10 px-1.5 py-0.5 text-2xs font-mono text-emerald-200">
+            <span className="rounded bg-success/10 px-1.5 py-0.5 text-2xs font-mono text-success">
               +{routerOutput.acceptedInputs.length}
             </span>
             {routerOutput.rejectedInputs.length > 0 && (
-              <span className="rounded bg-rose-400/10 px-1.5 py-0.5 text-2xs font-mono text-rose-200">
+              <span className="rounded bg-error/10 px-1.5 py-0.5 text-2xs font-mono text-error">
                 -{routerOutput.rejectedInputs.length}
               </span>
             )}
             {contractIsFallback && (
-              <span className="rounded border border-amber-300/30 bg-amber-300/10 px-1.5 py-0.5 text-2xs font-medium text-amber-100">
+              <span className="rounded border border-warning/30 bg-warning/10 px-1.5 py-0.5 text-2xs font-medium text-warning">
                 fallback contract
               </span>
             )}
@@ -174,7 +174,7 @@ function AgentStep({
   return (
     <button
       type="button"
-      className="min-w-0 rounded-lg border border-sky-400/20 bg-sky-400/5 px-2.5 py-2 text-left transition-colors hover:border-sky-400/40 hover:bg-sky-400/10 disabled:cursor-default disabled:hover:border-sky-400/20 disabled:hover:bg-sky-400/5"
+      className="min-w-0 rounded-lg border border-info/20 bg-info/5 px-2.5 py-2 text-left transition-colors hover:border-info/40 hover:bg-info/10 disabled:cursor-default disabled:hover:border-info/20 disabled:hover:bg-info/5"
       data-testid="architecture-route-agent"
       data-session-id={openableBranchSessionId}
       data-status={status ?? undefined}
@@ -187,7 +187,7 @@ function AgentStep({
       }}
     >
       <div className="flex items-center gap-2">
-        <GitBranch size={12} className="text-sky-300" />
+        <GitBranch size={12} className="text-info" />
         <span className="truncate text-xs font-medium text-base-content">{label}</span>
         <StatusBadge status={status} />
       </div>
@@ -214,11 +214,11 @@ function ParallelBranches({
   onOpenStep: (step: TraceStep) => void;
 }) {
   return (
-    <div className="rounded-lg border border-sky-400/20 bg-sky-400/5 px-2.5 py-2" data-testid="architecture-route-parallel-agents">
+    <div className="rounded-lg border border-info/20 bg-info/5 px-2.5 py-2" data-testid="architecture-route-parallel-agents">
       <div className="mb-2 flex items-center gap-2">
-        <GitBranch size={12} className="text-sky-300" />
+        <GitBranch size={12} className="text-info" />
         <span className="text-xs font-medium text-base-content">Parallel sub-agents</span>
-        <span className="ml-auto rounded bg-sky-400/10 px-1.5 py-0.5 text-2xs font-mono text-sky-200">
+        <span className="ml-auto rounded bg-info/10 px-1.5 py-0.5 text-2xs font-mono text-info">
           {steps.length}
         </span>
       </div>
@@ -230,7 +230,7 @@ function ParallelBranches({
           <button
             type="button"
             key={step.eventId ?? `${step.nodeId}-${step.visitIndex ?? 0}`}
-            className="min-w-0 rounded-md border border-base-content/10 bg-base-300/45 px-2 py-1.5 text-left transition-colors hover:border-sky-400/40 hover:bg-sky-400/10 disabled:cursor-default disabled:hover:border-base-content/10 disabled:hover:bg-base-300/45"
+            className="min-w-0 rounded-md border border-base-content/10 bg-base-300/45 px-2 py-1.5 text-left transition-colors hover:border-info/40 hover:bg-info/10 disabled:cursor-default disabled:hover:border-base-content/10 disabled:hover:bg-base-300/45"
             data-testid="architecture-route-agent"
             data-session-id={openableBranchSessionId}
             data-status={status ?? undefined}
@@ -271,12 +271,12 @@ function TimelineStatusIcon({
     return <AlertTriangle size={10} className="text-warning" />;
   }
   if (status === 'running') {
-    return <Loader2 size={10} className="animate-spin text-sky-300" />;
+    return <Loader2 size={10} className="animate-spin text-info" />;
   }
   if (status === 'completed') {
-    return <CheckCircle2 size={10} className="text-emerald-300" />;
+    return <CheckCircle2 size={10} className="text-success" />;
   }
-  return <XCircle size={10} className="text-rose-300" />;
+  return <XCircle size={10} className="text-error" />;
 }
 
 function FinalizerStep({
@@ -294,7 +294,7 @@ function FinalizerStep({
   return (
     <button
       type="button"
-      className="w-full rounded-lg border border-emerald-400/20 bg-emerald-400/5 px-2.5 py-2 text-left transition-colors hover:border-emerald-300/40 hover:bg-emerald-400/10 disabled:cursor-default disabled:hover:border-emerald-400/20 disabled:hover:bg-emerald-400/5"
+      className="w-full rounded-lg border border-success/20 bg-success/5 px-2.5 py-2 text-left transition-colors hover:border-success/40 hover:bg-success/10 disabled:cursor-default disabled:hover:border-success/20 disabled:hover:bg-success/5"
       data-testid="architecture-route-finalizer"
       data-session-id={openableSessionId}
       data-status={status ?? undefined}
@@ -310,7 +310,7 @@ function FinalizerStep({
       disabled={!step}
     >
       <div className="flex items-center gap-2">
-        <ShieldCheck size={12} className="text-emerald-300" />
+        <ShieldCheck size={12} className="text-success" />
         <span className="text-xs font-medium text-base-content">Finalizer</span>
         <StatusBadge status={status} />
       </div>
@@ -403,12 +403,12 @@ export function ArchitectureRunTimeline({
 
   return (
     <div
-      className="space-y-2 rounded-xl border border-sky-400/20 bg-base-200/45 p-2.5 shadow-sm shadow-sky-950/20"
+      className="space-y-2 rounded-xl border border-info/20 bg-base-200/45 p-2.5 shadow-sm shadow-sky-950/20"
       data-testid="architecture-run-timeline"
       data-status={run.status}
     >
       <div className="flex items-start gap-2">
-        <GitBranch size={13} className="text-sky-300" />
+        <GitBranch size={13} className="text-info" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-xs font-semibold text-base-content">{run.schemaId}</p>
           <p className="text-2xs font-mono text-base-content/75">{run.status} / {stepCount} graph steps</p>
@@ -425,7 +425,7 @@ export function ArchitectureRunTimeline({
 
       <RouteShell segments={shellSegments} />
 
-      <div className="grid gap-2 border-l border-sky-400/20 pl-2">
+      <div className="grid gap-2 border-l border-info/20 pl-2">
         {stages.map((stage, index) => {
           if (stage.kind === 'parallel') {
             return (

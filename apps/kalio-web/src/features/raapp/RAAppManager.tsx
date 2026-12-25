@@ -264,7 +264,7 @@ export function RAAppManager({ onOpenVFS, onRunWithAgent }: RAAppManagerProps) {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <Package size={18} className="text-sky-400" />
+              <Package size={18} className="text-info" />
               <h1 className="text-lg font-semibold text-base-content">RAApps</h1>
               <span className="badge badge-sm badge-ghost">{catalogCount} catalog</span>
               <span className="badge badge-sm badge-ghost">{workDrafts.length} drafts</span>
@@ -301,7 +301,7 @@ export function RAAppManager({ onOpenVFS, onRunWithAgent }: RAAppManagerProps) {
                 type="button"
                 className={`rounded-lg border px-3 py-2 text-left transition-colors ${
                   activeSource === item.id
-                    ? 'border-sky-500 bg-sky-500/12 text-sky-300'
+                    ? 'border-sky-500 bg-sky-500/12 text-info'
                     : 'border-base-300 bg-base-100/60 text-base-content/65 hover:border-base-content/20 hover:text-base-content'
                 }`}
                 onClick={() => setActiveSource(item.id)}

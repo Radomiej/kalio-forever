@@ -36,7 +36,7 @@ export function EnvProviderCard({
         onClick={() => setCollapsed((value) => !value)}
       >
         <button
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-base-content/60 transition-colors hover:bg-base-300 hover:text-sky-400"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-base-content/60 transition-colors hover:bg-base-300 hover:text-info"
           onClick={(event) => {
             event.stopPropagation();
             onActivate();
@@ -49,7 +49,7 @@ export function EnvProviderCard({
           {isSyncing ? (
             <Loader2 size={16} className="animate-spin" />
           ) : isActive ? (
-            <CheckCircle2 size={16} className="text-sky-400" />
+            <CheckCircle2 size={16} className="text-info" />
           ) : (
             <Circle size={16} />
           )}

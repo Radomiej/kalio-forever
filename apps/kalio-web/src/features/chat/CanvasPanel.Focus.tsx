@@ -45,7 +45,7 @@ export function CanvasFocusSection({
   return (
     <section data-testid="canvas-focus-section">
       <div className="mb-2 flex items-center gap-2">
-        <MessageSquareText size={12} className="text-sky-400" />
+        <MessageSquareText size={12} className="text-info" />
         <p className="text-2xs uppercase tracking-wide text-base-content/40">Focused branch</p>
         <button
           type="button"
@@ -61,7 +61,7 @@ export function CanvasFocusSection({
       <div className="rounded-xl border border-sky-500/20 bg-sky-500/5 px-3 py-2.5 text-xs space-y-2">
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
-            <p className="truncate font-medium text-sky-300">{sessionTitle(sessions, focus)}</p>
+            <p className="truncate font-medium text-info">{sessionTitle(sessions, focus)}</p>
             <p className="font-mono text-2xs text-base-content/40">{focus.sessionId}</p>
           </div>
           {hasSession && (

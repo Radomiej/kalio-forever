@@ -222,7 +222,7 @@ export function SessionView({
             key={`session:${app.messageId}:${i}`}
             onClick={() => onSelect(i)}
             className={`rounded-lg border px-3 py-3 text-left transition-colors ${
-              selectedIdx === i ? 'border-sky-500 bg-sky-500/12 text-sky-300' : 'border-base-300 bg-base-200/60 text-base-content/70 hover:border-base-content/20'
+              selectedIdx === i ? 'border-sky-500 bg-sky-500/12 text-info' : 'border-base-300 bg-base-200/60 text-base-content/70 hover:border-base-content/20'
             }`}
           >
             <span className="flex items-center gap-2">

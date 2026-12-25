@@ -137,7 +137,7 @@ export function MCPSettingsPanel() {
       {!gatewayConnected && (
         <div className="flex items-center justify-between px-3 py-2 rounded-lg border border-base-300 bg-base-200/40">
           <div className="flex items-center gap-2 min-w-0">
-            <Container size={14} className="text-sky-400 shrink-0" />
+            <Container size={14} className="text-info shrink-0" />
             <div className="min-w-0">
               <p className="text-xs font-medium">Docker MCP Gateway</p>
               <p className="text-2xs text-base-content/50 truncate">Requires Docker Desktop with MCP Toolkit</p>

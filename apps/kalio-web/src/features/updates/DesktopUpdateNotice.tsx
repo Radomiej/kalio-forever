@@ -21,14 +21,14 @@ export function DesktopUpdateNotice(): React.ReactElement | null {
 
   return (
     <div
-      className="fixed bottom-4 right-4 z-50 w-[min(28rem,calc(100vw-2rem))] rounded-lg border border-sky-400/40 bg-base-200/95 p-3 text-sm shadow-xl backdrop-blur"
+      className="fixed bottom-4 right-4 z-50 w-[min(28rem,calc(100vw-2rem))] rounded-lg border border-info/40 bg-base-200/95 p-3 text-sm shadow-xl backdrop-blur"
       data-testid="desktop-update-notice"
       role="status"
       aria-live="polite"
       aria-busy={isInstalling || isChecking}
     >
       <div className="flex items-start gap-3">
-        <Download className="mt-0.5 shrink-0 text-sky-300" size={18} aria-hidden="true" />
+        <Download className="mt-0.5 shrink-0 text-info" size={18} aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <p className="font-semibold text-base-content">
             {update ? 'Kalio update available' : 'Kalio updates'}
@@ -45,10 +45,10 @@ export function DesktopUpdateNotice(): React.ReactElement | null {
             <p className="mt-2 text-xs text-error" role="alert">{errorMessage}</p>
           )}
           {isChecking && (
-            <p className="mt-2 text-xs text-sky-300">Checking for updates…</p>
+            <p className="mt-2 text-xs text-info">Checking for updates…</p>
           )}
           {isInstalling && (
-            <p className="mt-2 text-xs text-sky-300">
+            <p className="mt-2 text-xs text-info">
               Installing update{progress !== null ? ` — ${progress}%` : '…'}
             </p>
           )}

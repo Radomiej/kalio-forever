@@ -49,7 +49,7 @@ export function MCPServerRow({ server, onRestart, onRemove }: Props) {
         <span className={`badge badge-xs font-mono ${statusClass}`}>{server.status}</span>
         <span className="font-medium text-sm flex-1 truncate">{server.name}</span>
         <span
-          className={`badge badge-xs ${server.store === 'toml' ? 'border-sky-500/30 bg-sky-500/10 text-sky-300' : 'badge-ghost'}`}
+          className={`badge badge-xs ${server.store === 'toml' ? 'border-sky-500/30 bg-sky-500/10 text-info' : 'badge-ghost'}`}
           data-testid={`mcp-store-${server.testIdSuffix}`}
         >
           {storeLabel}
