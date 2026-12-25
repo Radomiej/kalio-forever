@@ -72,7 +72,7 @@ export function TruthBoard({ entries }: { entries: AuditLogEntry[] }) {
             </span>
           </div>
           <div className="mt-1 text-lg font-mono font-semibold text-base-content">{lane.count}</div>
-          <div className="mt-0.5 break-words text-2xs leading-4 text-base-content/55" title={lane.summary}>{lane.summary}</div>
+          <div className="mt-0.5 line-clamp-3 break-words text-2xs leading-4 text-base-content/65" title={lane.summary}>{lane.summary}</div>
           <div className="mt-1 text-2xs leading-4 text-base-content/65" title={lane.laneEntries.at(-1)?.label}>
             {formatLaneLatestLabel(lane.laneEntries.at(-1))}
           </div>

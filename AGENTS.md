@@ -207,7 +207,7 @@ Prefer single-file or single-test runs during iteration. Full suites are for the
 - For architecture/runtime work, load `kalio-architecture-runtime-guard`; keep the repo copy aligned at `docs/agent-skills/kalio-architecture-runtime-guard.md`.
 - For release/versioning work, load `kalio-release`; keep the repo copy aligned at `docs/agent-skills/kalio-release.md` and use the version sync script instead of editing version files individually.
 - For critical architecture/runtime work, keep bug-hunter agents running by default: two backend-focused hunters, one frontend-focused hunter, plus one coverage guardian tracking meaningful 80%+ FE/BE coverage. Scope them to disjoint files, require real regression evidence, and do not accept coverage-only or mock-only tests that miss user-visible behavior.
-- For any front-end change, read `design.md` § Design Tokens and Visual System first, use only its tokens, and finish with its visual check procedure (screenshots in dark and light, desktop and mobile).
+- For any front-end change, read `design.md` § Design Tokens and Visual System first, use only its tokens, and finish with its visual check procedure (screenshots in dark and light, plus high contrast for colour or border changes, desktop and mobile).
 - **File size hard limit: 500 LOC.** Any file approaching this must be split before adding more code.
   - React components: extract sub-components to co-located files (`ComponentName.SubPart.tsx` or `components/` subfolder)
   - Services/Controllers: extract domain helpers to separate `.utils.ts` or `.helpers.ts` files

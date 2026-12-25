@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { Moon, Sun } from 'lucide-react';
-import { applyTheme, readStoredTheme, storeTheme, type KalioTheme } from './theme';
+import { Contrast, Moon, Sun } from 'lucide-react';
+import { THEME_LABELS, applyTheme, nextTheme, readStoredTheme, storeTheme, type KalioTheme } from './theme';
+
+const NEXT_ICON: Record<KalioTheme, typeof Sun> = { light: Sun, contrast: Contrast, dark: Moon };
 
 export function ThemeToggle() {
   const [theme, setTheme] = useState<KalioTheme>(readStoredTheme);
-  const next: KalioTheme = theme === 'dark' ? 'light' : 'dark';
-  const label = `Switch to ${next} theme`;
+  const next = nextTheme(theme);
+  const label = `Switch to ${THEME_LABELS[next]} theme`;
+  const Icon = NEXT_ICON[next];
 
   return (
     <button
@@ -21,7 +24,7 @@ export function ThemeToggle() {
         setTheme(next);
       }}
     >
-      {theme === 'dark' ? <Sun size={18} aria-hidden="true" /> : <Moon size={18} aria-hidden="true" />}
+      <Icon size={18} aria-hidden="true" />
     </button>
   );
 }

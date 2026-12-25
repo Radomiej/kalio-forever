@@ -99,3 +99,38 @@
   --border: 1px;
   --depth: 0;
 }
+
+/* High contrast: the dark base with near-black surfaces, white text, visible borders
+   and brighter status colours (aim: WCAG AAA 7:1 for body text). */
+[data-contrast="high"] {
+  --color-base-100: oklch(0.12 0 0);
+  --color-base-200: oklch(0.16 0 0);
+  --color-base-300: oklch(0.3 0 0);
+  --color-base-content: oklch(0.99 0 0);
+  --color-neutral: oklch(0.25 0 0);
+  --color-neutral-content: oklch(0.99 0 0);
+  --color-primary: oklch(0.8 0.14 230);
+  --color-primary-content: oklch(0.12 0 0);
+  --color-info: oklch(0.82 0.12 225);
+  --color-success: oklch(0.82 0.16 155);
+  --color-success-content: oklch(0.12 0 0);
+  --color-warning: oklch(0.88 0.16 90);
+  --color-warning-content: oklch(0.12 0 0);
+  --color-error: oklch(0.75 0.17 25);
+  --color-error-content: oklch(0.12 0 0);
+}
+
+/* Faded helper text (text-base-content/40 …) is lifted to 85% so nothing drops below 7:1. */
+[data-contrast="high"] [class*="text-base-content/"] {
+  color: color-mix(in oklab, var(--color-base-content) 85%, transparent);
+}
+
+/* base-300 is also a surface colour, so borders are brightened separately. */
+[data-contrast="high"] :is([class*="border-base-300"], .border, .input, .select, .textarea) {
+  border-color: oklch(0.62 0 0);
+}
+
+[data-contrast="high"] :focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}

@@ -27,6 +27,17 @@ describe('MermaidDiagram via MarkdownViewer', () => {
     expect(screen.queryByTestId('mermaid-error')).toBeNull();
   });
 
+  it('uses the light Mermaid palette in the light theme and re-renders when the theme changes', async () => {
+    mermaidMock.render.mockResolvedValue({ svg: '<svg data-x="themed"></svg>' });
+    document.documentElement.setAttribute('data-theme', 'light');
+    render(<MarkdownViewer content={'```mermaid\ngraph TD; A-->B;\n```'} />);
+    await screen.findByTestId('mermaid-diagram');
+    expect(mermaidMock.initialize).toHaveBeenLastCalledWith(expect.objectContaining({ theme: 'default' }));
+
+    document.documentElement.setAttribute('data-theme', 'dark');
+    await waitFor(() => expect(mermaidMock.initialize).toHaveBeenLastCalledWith(expect.objectContaining({ theme: 'dark' })));
+  });
+
   it('shows the raw code and an error note when rendering fails', async () => {
     mermaidMock.render.mockRejectedValue(new Error('Parse error'));
     render(<MarkdownViewer content={'```mermaid\ngraph TD; A--\n```'} />);

@@ -167,7 +167,11 @@ Use semantic colours: `base-100/200/300`, `base-content` (with `/60`–`/80` for
 - Home: plain `Home` heading (no glowing logo), approval cards on `base-200` with a warning left border, note field and Reject/Approve on one row from `sm`, app tiles in a muted deep palette with light text.
 - Tools: list content capped at `max-w-4xl` and centred so badges stay next to tool names.
 - The Inspector opens by default from 1280 px wide; below that it opens from its edge toggle.
-- Dark is the primary design guide; light must stay readable but is secondary; a high-contrast theme may follow.
+- Dark is the primary design guide; light must stay readable but is secondary.
+- Themes cycle dark → light → high contrast on the rail switch (`localStorage['kalio:theme']` = `dark` | `light` | `contrast`). High contrast is the dark daisyUI base plus `data-contrast="high"`: near-black surfaces, white text, `base-300` kept as a surface (0.30) with borders lifted separately to 0.62, brighter status colours, faded `text-base-content/N` lifted to 85%, and a 2 px focus ring.
+- Mermaid diagrams follow the base theme (`default` palette on light, `dark` otherwise) and re-render when it changes; the execution graph canvas stays dark in every theme.
+- Mind: memory scopes with entries are cards; personas without memory collapse into one "No memory yet · N personas" disclosure of chips (opened when one of them is selected).
+- Observability: lane summaries are clamped to 3 lines, with the full text in the tooltip.
 - Command Center (Talk, desktop): chat list grouped Active / Today / This week / Earlier; conversation in the middle; the Inspector on the right opens from its edge toggle and starts with run status, tool budget and agent counts.
 - Primary actions sit at the trailing edge; paired actions (Approve/Reject) have equal size.
 - Touch targets are at least 40 px high on mobile (`min-h-10`).
@@ -178,6 +182,6 @@ Use semantic colours: `base-100/200/300`, `base-content` (with `/60`–`/80` for
 
 ### Visual check procedure (every front-end change)
 1. Read this section before editing.
-2. Build and run the QA stack, then screenshot the changed screens at 1440×900 and iPhone 14, in **both** themes (`localStorage['kalio:theme']`).
+2. Build and run the QA stack, then screenshot the changed screens at 1440×900 and iPhone 14, in dark and light, plus high contrast for colour or border changes (`localStorage['kalio:theme']`).
 3. Check: alignment to the 4 px grid and shared edges; negative space between groups larger than inside groups; one clear headline per screen; text at least 11 px and readable contrast; nothing clipped or wrapping badly on mobile.
 4. Fix what fails and screenshot again before calling the change done.
