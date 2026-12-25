@@ -172,6 +172,7 @@ Use semantic colours: `base-100/200/300`, `base-content` (with `/60`–`/80` for
 - Mermaid diagrams follow the base theme (`default` palette on light, `dark` otherwise) and re-render when it changes; the execution graph canvas stays dark in every theme.
 - Mind: memory scopes with entries are cards; personas without memory collapse into one "No memory yet · N personas" disclosure of chips (opened when one of them is selected).
 - Observability: lane summaries are clamped to 3 lines, with the full text in the tooltip.
+- Architect: a `Fit whole graph` icon button sits next to zoom. The canvas takes the height of its pane (not the free-space size), and the minimum zoom is 35% so tall graphs fit.
 - Command Center (Talk, desktop): chat list grouped Active / Today / This week / Earlier; conversation in the middle; the Inspector on the right opens from its edge toggle and starts with run status, tool budget and agent counts.
 - Primary actions sit at the trailing edge; paired actions (Approve/Reject) have equal size.
 - Touch targets are at least 40 px high on mobile (`min-h-10`).

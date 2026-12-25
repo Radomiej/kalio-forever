@@ -1,5 +1,5 @@
 import type { ArchitectureNodeKind } from '@kalio/types';
-import { Bot, Box, GitBranch, HelpCircle, LayoutTemplate, LocateFixed, Merge, Minus, MoreHorizontal, MousePointer2, Plus, Route } from 'lucide-react';
+import { Bot, Box, GitBranch, HelpCircle, LayoutTemplate, LocateFixed, Merge, Minus, MoreHorizontal, MousePointer2, Plus, Route, Maximize2 } from 'lucide-react';
 import { useState } from 'react';
 
 type EditMode = 'select' | 'add' | 'connect';
@@ -83,6 +83,9 @@ export function ArchitectGraphToolbar({
       </div>
       <button type="button" className="btn btn-ghost btn-xs btn-square h-11 min-h-11 w-11" onClick={onZoomIn} aria-label="Zoom in" title="Zoom in">
         <Plus size={16} />
+      </button>
+      <button type="button" className="btn btn-ghost btn-xs btn-square h-11 min-h-11 w-11" onClick={onResetViewport} aria-label="Fit whole graph" title="Fit whole graph" data-testid="architect-fit-graph">
+        <Maximize2 size={16} />
       </button>
       <div className="relative">
         <button

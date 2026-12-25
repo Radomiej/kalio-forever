@@ -358,7 +358,7 @@ export function ArchitectGraphCanvas({
   return (
     <section
       ref={canvasRef}
-      className="relative flex-1 overflow-hidden bg-[#080b12]"
+      className="relative h-full flex-1 overflow-hidden bg-[#080b12]"
       data-testid="architect-graph-canvas"
       data-space-panning={spacePanning ? 'true' : 'false'}
       onPointerDown={panController.handlers.onPointerDown}

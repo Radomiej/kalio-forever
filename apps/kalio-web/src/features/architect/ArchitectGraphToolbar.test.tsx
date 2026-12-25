@@ -37,6 +37,12 @@ describe('ArchitectGraphToolbar', () => {
     expect(props.onModeChange).toHaveBeenCalledWith('connect');
   });
 
+  it('shows a fit-whole-graph button next to the zoom controls', () => {
+    const props = renderToolbar();
+    fireEvent.click(screen.getByRole('button', { name: 'Fit whole graph' }));
+    expect(props.onResetViewport).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps secondary graph controls in an overflow menu', () => {
     const props = renderToolbar();
 

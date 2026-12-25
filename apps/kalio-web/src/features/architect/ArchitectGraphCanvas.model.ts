@@ -1,7 +1,7 @@
 import type { ArchitectNode, ArchitectSchema } from './architect.types';
 import { getNodeDimensions, PIN_ANCHOR_DEFAULT_ZOOM, pinHitboxSize, pinOutwardOffset } from './ArchitectGraphGeometry';
 
-export const MIN_ZOOM = 0.65;
+export const MIN_ZOOM = 0.35;
 export const MAX_ZOOM = 1.6;
 export const ZOOM_STEP = 0.1;
 export const ZOOM_FACTOR = 1.12;
