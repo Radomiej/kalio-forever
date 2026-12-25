@@ -198,7 +198,7 @@ describe('SessionPanel', () => {
     vi.clearAllMocks();
     mockGetProjects.mockResolvedValue([{
       id: 'system:none',
-      name: 'Bez projektu',
+      name: 'No project',
       path: null,
       kind: 'none',
       isSystem: true,
@@ -2488,7 +2488,7 @@ describe('SessionPanel', () => {
   it('quick new chat on a project header opens a draft bound to that project', async () => {
     useProjectStore.setState({ projects: [], pendingLaunchProjectId: null });
     mockGetProjects.mockResolvedValue([
-      { id: 'system:none', name: 'Bez projektu', path: null, kind: 'none', isSystem: true, createdAt: 1, updatedAt: 1 },
+      { id: 'system:none', name: 'No project', path: null, kind: 'none', isSystem: true, createdAt: 1, updatedAt: 1 },
       { id: 'proj-1', name: 'imperium-map-engine', path: 'E:/imperium', kind: 'workspace', isSystem: false, createdAt: 1, updatedAt: 1 },
     ]);
     render(<SessionPanel />);

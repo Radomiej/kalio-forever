@@ -30,7 +30,7 @@ function CLIAgentLiveSection({ callId, agentId }: { callId: string; agentId: str
         ref={scrollRef}
         className="text-2xs text-success/80 bg-neutral/80 rounded px-2 py-1.5 max-h-60 overflow-y-auto whitespace-pre-wrap break-words leading-relaxed"
       >
-        {output || <span className="opacity-40 text-base-content">Waiting for outputâ€¦</span>}
+        {output || <span className="opacity-40 text-base-content">Waiting for output…</span>}
       </pre>
     </div>
   );

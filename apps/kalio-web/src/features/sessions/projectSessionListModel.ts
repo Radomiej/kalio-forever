@@ -83,10 +83,10 @@ export function buildProjectSessionGroups({
 function buildFallbackProject(kind: ProjectKind): Project {
   const names: Record<ProjectKind, string> = {
     workspace: 'Workspace',
-    none: 'Bez projektu',
-    external: 'Zewnętrzne',
-    audit: 'Audyt',
-    other: 'Inne',
+    none: 'No project',
+    external: 'External',
+    audit: 'Audit',
+    other: 'Other',
   };
   return {
     id: `system:${kind}`,

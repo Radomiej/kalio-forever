@@ -42,7 +42,7 @@ describe('ProjectPicker', () => {
     projectState.projects = [
       makeProject(),
       makeProject({ id: 'project-2', name: 'Portal App', path: 'C:\\Work\\portal-app' }),
-      makeProject({ id: 'system:none', name: 'Bez projektu', path: null, kind: 'none', isSystem: true }),
+      makeProject({ id: 'system:none', name: 'No project', path: null, kind: 'none', isSystem: true }),
     ];
     projectState.loadProjects.mockReset();
     projectState.loadProjects.mockResolvedValue(projectState.projects);
@@ -68,10 +68,10 @@ describe('ProjectPicker', () => {
     render(<ProjectPicker value="system:none" onChange={onChange} />);
 
     fireEvent.click(screen.getByTestId('project-picker-trigger'));
-    fireEvent.click(screen.getByRole('button', { name: /Nowy projekt/i }));
-    fireEvent.change(screen.getByLabelText('Ścieżka'), { target: { value: created.path } });
-    fireEvent.change(screen.getByLabelText('Nazwa'), { target: { value: created.name } });
-    fireEvent.click(screen.getByRole('button', { name: /Utwórz/i }));
+    fireEvent.click(screen.getByRole('button', { name: /New project/i }));
+    fireEvent.change(screen.getByLabelText('Path'), { target: { value: created.path } });
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: created.name } });
+    fireEvent.click(screen.getByRole('button', { name: /Create/i }));
 
     await waitFor(() => expect(onChange).toHaveBeenCalledWith(created));
     expect(projectState.addProject).toHaveBeenCalledWith({ name: created.name, path: created.path });
@@ -82,12 +82,12 @@ describe('ProjectPicker', () => {
     render(<ProjectPicker value="project-1" onChange={onChange} />);
 
     fireEvent.click(screen.getByTestId('project-picker-trigger'));
-    fireEvent.click(screen.getByRole('button', { name: /Pracuj bez projektu/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Work without a project/i }));
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ id: 'system:none', kind: 'none' }));
 
     fireEvent.click(screen.getByTestId('project-picker-trigger'));
-    fireEvent.click(screen.getByRole('button', { name: /Nowy projekt/i }));
-    fireEvent.click(screen.getByRole('button', { name: /Utwórz/i }));
+    fireEvent.click(screen.getByRole('button', { name: /New project/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Create/i }));
     expect(screen.getByRole('alert')).toBeInTheDocument();
     expect(projectState.addProject).not.toHaveBeenCalled();
   });
@@ -97,9 +97,9 @@ describe('ProjectPicker', () => {
     render(<ProjectPicker value="system:none" onChange={() => undefined} />);
 
     fireEvent.click(screen.getByTestId('project-picker-trigger'));
-    fireEvent.click(screen.getByRole('button', { name: /Nowy projekt/i }));
-    fireEvent.change(screen.getByLabelText('Ścieżka'), { target: { value: 'C:\\Work\\duplicate' } });
-    fireEvent.click(screen.getByRole('button', { name: /Utwórz/i }));
+    fireEvent.click(screen.getByRole('button', { name: /New project/i }));
+    fireEvent.change(screen.getByLabelText('Path'), { target: { value: 'C:\\Work\\duplicate' } });
+    fireEvent.click(screen.getByRole('button', { name: /Create/i }));
 
     await waitFor(() => expect(screen.getByRole('alert')).toBeInTheDocument());
     expect(projectState.addProject).toHaveBeenCalledTimes(1);
@@ -109,7 +109,7 @@ describe('ProjectPicker', () => {
     render(<ProjectPicker value="system:none" onChange={() => undefined} />);
 
     fireEvent.click(screen.getByTestId('project-picker-trigger'));
-    fireEvent.click(screen.getByRole('button', { name: /Nowy projekt/i }));
+    fireEvent.click(screen.getByRole('button', { name: /New project/i }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

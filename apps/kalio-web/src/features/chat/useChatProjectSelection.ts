@@ -50,7 +50,7 @@ export function useChatProjectSelection({
       updateSession(response.id, response);
     } catch (error: unknown) {
       console.error('[ChatInterface] project assignment failed', error instanceof Error ? error : new Error(String(error)));
-      onError('Nie udało się przypisać projektu do tego chatu.');
+      onError('Could not assign the project to this chat.');
     }
   }, [activeSession?.projectId, activeSessionId, onError, updateSession]);
 

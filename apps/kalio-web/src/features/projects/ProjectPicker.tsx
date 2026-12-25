@@ -37,7 +37,7 @@ function isDuplicateError(error: unknown): boolean {
     && (error as { response?: { status?: number } }).response?.status === 409;
 }
 
-export function ProjectPicker({ value, onChange, disabled = false, testId = 'project-picker', label = 'Projekt' }: ProjectPickerProps) {
+export function ProjectPicker({ value, onChange, disabled = false, testId = 'project-picker', label = 'Project' }: ProjectPickerProps) {
   const projects = useProjectStore((state) => state.projects);
   const loadProjects = useProjectStore((state) => state.loadProjects);
   const addProject = useProjectStore((state) => state.addProject);
@@ -96,12 +96,12 @@ export function ProjectPicker({ value, onChange, disabled = false, testId = 'pro
   const submitCreate = async () => {
     const trimmedPath = path.trim();
     if (!trimmedPath) {
-      setError('Podaj ścieżkę projektu.');
+      setError('Enter a project path.');
       return;
     }
     const duplicate = projects.find((project) => project.path && comparablePath(project.path) === comparablePath(trimmedPath));
     if (duplicate) {
-      setError(`Projekt dla tej ścieżki już istnieje: ${duplicate.name}.`);
+      setError(`A project for this path already exists: ${duplicate.name}.`);
       return;
     }
     try {
@@ -112,8 +112,8 @@ export function ProjectPicker({ value, onChange, disabled = false, testId = 'pro
       setName('');
     } catch (createError) {
       setError(isDuplicateError(createError)
-        ? 'Projekt dla tej ścieżki już istnieje. Wybierz istniejący projekt.'
-        : 'Nie udało się utworzyć projektu. Sprawdź ścieżkę.');
+        ? 'A project for this path already exists. Choose the existing project.'
+        : 'Could not create the project. Check the path.');
     }
   };
 
@@ -134,13 +134,13 @@ export function ProjectPicker({ value, onChange, disabled = false, testId = 'pro
         data-testid={`${testId}-trigger`}
       >
         <Folder size={15} className="shrink-0 text-base-content/55" />
-        <span className="min-w-0 flex-1 truncate">{selected?.name ?? 'Bez projektu'}</span>
+        <span className="min-w-0 flex-1 truncate">{selected?.name ?? 'No project'}</span>
         <span className="max-w-[45%] truncate text-2xs text-base-content/60">{selected ? displayPath(selected) : 'Sandbox VFS'}</span>
         <ChevronDown size={14} className="shrink-0 text-base-content/45" />
       </button>
 
       {open && (
-        <div className="absolute z-30 mt-1 w-full min-w-72 overflow-hidden rounded-xl border border-base-300 bg-base-200 p-1.5 shadow-2xl" role="listbox" aria-label="Wybierz projekt">
+        <div className="absolute z-30 mt-1 w-full min-w-72 overflow-hidden rounded-xl border border-base-300 bg-base-200 p-1.5 shadow-2xl" role="listbox" aria-label="Choose a project">
           <div className="flex items-center gap-2 rounded-lg bg-base-100 px-2">
             <Search size={14} className="text-base-content/45" />
             <input
@@ -153,9 +153,9 @@ export function ProjectPicker({ value, onChange, disabled = false, testId = 'pro
                 if (event.key === 'Enter' && options[activeIndex]) { event.preventDefault(); selectProject(options[activeIndex]); }
                 if (event.key === 'Escape') setOpen(false);
               }}
-              placeholder="Szukaj projektów"
+              placeholder="Search projects"
               className="h-8 min-w-0 flex-1 bg-transparent text-xs outline-none"
-              aria-label="Szukaj projektów"
+              aria-label="Search projects"
             />
           </div>
           <div className="mt-1 max-h-64 overflow-y-auto">
@@ -177,34 +177,34 @@ export function ProjectPicker({ value, onChange, disabled = false, testId = 'pro
                 {project.id === value && <Check size={14} className="shrink-0 text-primary" />}
               </button>
             ))}
-            {options.length === 0 && <p className="px-2 py-3 text-xs text-base-content/50">Brak pasujących projektów.</p>}
+            {options.length === 0 && <p className="px-2 py-3 text-xs text-base-content/50">No matching projects.</p>}
           </div>
           <div className="mt-1 border-t border-base-300 pt-1">
             <button type="button" className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-base-300/70" onClick={openCreate}>
-              <Plus size={14} /> Nowy projekt
+              <Plus size={14} /> New project
             </button>
-            <button type="button" className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-base-300/70" onClick={() => selectProject(projects.find((project) => project.kind === 'none') ?? { id: 'system:none', name: 'Bez projektu', path: null, kind: 'none', isSystem: true, createdAt: 0, updatedAt: 0 })}>
-              <X size={14} /> Pracuj bez projektu
+            <button type="button" className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-base-300/70" onClick={() => selectProject(projects.find((project) => project.kind === 'none') ?? { id: 'system:none', name: 'No project', path: null, kind: 'none', isSystem: true, createdAt: 0, updatedAt: 0 })}>
+              <X size={14} /> Work without a project
             </button>
           </div>
         </div>
       )}
 
       {createOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="Nowy projekt">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-label="New project">
           <div className="w-full max-w-md rounded-2xl border border-base-300 bg-base-200 p-5 shadow-2xl">
             <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold">Nowy projekt</h3>
-              <button type="button" className="btn btn-ghost btn-xs" onClick={() => setCreateOpen(false)} aria-label="Zamknij"><X size={15} /></button>
+              <h3 className="text-sm font-semibold">New project</h3>
+              <button type="button" className="btn btn-ghost btn-xs" onClick={() => setCreateOpen(false)} aria-label="Close"><X size={15} /></button>
             </div>
-            <label className="mt-4 block text-xs text-base-content/65" htmlFor={`${testId}-name`}>Nazwa</label>
+            <label className="mt-4 block text-xs text-base-content/65" htmlFor={`${testId}-name`}>Name</label>
             <input id={`${testId}-name`} className="input input-bordered input-sm mt-1 w-full" value={name} onChange={(event) => setName(event.target.value)} />
-            <label className="mt-3 block text-xs text-base-content/65" htmlFor={`${testId}-path`}>Ścieżka</label>
+            <label className="mt-3 block text-xs text-base-content/65" htmlFor={`${testId}-path`}>Path</label>
             <input id={`${testId}-path`} className="input input-bordered input-sm mt-1 w-full" value={path} onChange={(event) => { setPath(event.target.value); if (!name) setName(defaultProjectName(event.target.value)); }} autoFocus />
             {error && <p className="mt-3 text-xs text-error" role="alert">{error}</p>}
             <div className="mt-5 flex justify-end gap-2">
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setCreateOpen(false)}>Anuluj</button>
-              <button type="button" className="btn btn-primary btn-sm" onClick={() => void submitCreate()}>Utwórz</button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setCreateOpen(false)}>Cancel</button>
+              <button type="button" className="btn btn-primary btn-sm" onClick={() => void submitCreate()}>Create</button>
             </div>
           </div>
         </div>
