@@ -1,4 +1,4 @@
-import { createSqliteDatabase } from '../../database/sqlite-runtime';
+import { createSqliteDatabase, loadSqliteVec } from '../../database/sqlite-runtime';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { EmbeddingSpace, MemorySearchResult } from '@kalio/types';
@@ -32,6 +32,31 @@ export function readMemorySource(dbPath: string): VecEntry[] {
     return rows.map(row => ({ id: row.id, content: row.content,
       metadata: JSON.parse(row.metadata) as Record<string, string>,
       embeddingModel: row.embedding_model, createdAt: row.created_at }));
+  } finally {
+    db.close();
+  }
+}
+
+/**
+ * Deletes one entry, or all of them, from any memory file of any embedding model. The file's own tables are used as
+ * they are, so its vector dimensions do not matter.
+ */
+export function deleteFromMemorySource(dbPath: string, id?: string): boolean {
+  const db = createSqliteDatabase(dbPath, undefined, { fileMustExist: true }).client;
+  try {
+    const tables = (db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('memories', 'memories_vec', 'memories_fts')")
+      .all() as { name: string }[]).map((table) => table.name);
+    if (tables.includes('memories_vec')) loadSqliteVec(db);
+    let deleted = false;
+    db.transaction(() => {
+      for (const table of tables) {
+        const { changes } = id === undefined
+          ? db.prepare(`DELETE FROM ${table}`).run()
+          : db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(id);
+        if (table === 'memories') deleted = changes > 0;
+      }
+    })();
+    return deleted;
   } finally {
     db.close();
   }

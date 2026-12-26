@@ -78,7 +78,10 @@ with installation/readiness separate from configuration. The same tab contains
 existing model selection/install controls and Project Context: opt-in,
 registered-project selection, manual refresh and search. There are no user-facing
 revision/scope fields. Changing the selected model invalidates old UI state and
-checks its separate index; previous indexes are retained. Failed loading blocks
+checks its separate index; previous indexes are retained. Deleting a memory, or all
+memories of a persona, removes it from the files of every model and from legacy
+files, because a re-index reads them all; the files in use go last, so after a
+failure the entry stays visible and the delete can be repeated. Failed loading blocks
 operations and offers retry. Unsupported project-index models are shown as
 unavailable, rather than offering an operation known to fail.
 Remote consent is consumed per operation, never persisted globally.

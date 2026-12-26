@@ -94,7 +94,7 @@ function makeWebChunks(query = 'local embeddings'): WebSearchChunk[] {
 }
 
 describe('MemoryService reembedPersona', () => {
-  it('partitions conversation and memory while aggregating FTS and deleting only the active space', async () => {
+  it('partitions conversation and memory while aggregating FTS, and deletes from both', async () => {
     const { memoryService, embeddingService, memoryPath } = makeMemoryService();
     await memoryService.ingest('boron memory', 'partition');
     await memoryService.ingestConversation([{ role: 'user', content: 'boron conversation' }], 'partition');
@@ -113,6 +113,45 @@ describe('MemoryService reembedPersona', () => {
     expect(memoryService.count('partition')).toBe(0);
     memoryService.onModuleDestroy();
   });
+  it('deletes from the files of every embedding model, so a re-index brings nothing back', async () => {
+    const { memoryService, memoryPath } = makeMemoryService();
+    const other = path.join(memoryPath, 'p.ollama-other.memory.db');
+    const stored = new VectorStoreService(other, 7);
+    for (const id of ['gone', 'kept']) stored.insert(id, Array<number>(7).fill(1), `${id} text`, {}, 'other');
+    stored.close();
+    const legacy = new Database(path.join(memoryPath, 'p.db'));
+    legacy.exec("CREATE TABLE memories (id TEXT, content TEXT, metadata TEXT, created_at INTEGER); INSERT INTO memories VALUES ('gone', 'legacy text', '{}', 1)");
+    legacy.close();
+    const neighbour = new VectorStoreService(path.join(memoryPath, 'p2.ollama-other.memory.db'), 7);
+    neighbour.insert('gone', Array<number>(7).fill(1), 'of another persona', {}, 'other');
+    neighbour.close();
+    expect(await memoryService.reembedPersona('p')).toMatchObject({ count: 2 });
+
+    expect(memoryService.delete('gone', 'p')).toBe(true);
+    expect(memoryService.delete('gone', 'p')).toBe(false);
+    expect(await memoryService.reembedPersona('p')).toMatchObject({ count: 1 });
+    expect(memoryService.getAll('p').map(entry => entry.id)).toEqual(['kept']);
+    expect(await memoryService.search('kept', 'p')).toHaveLength(1);
+
+    memoryService.deleteAll('p');
+    expect(await memoryService.reembedPersona('p')).toMatchObject({ count: 0 });
+    expect(await memoryService.reembedPersona('p2')).toMatchObject({ count: 1 });
+    memoryService.onModuleDestroy();
+  });
+
+  it('keeps an entry visible when a file of another model cannot be changed, so the delete can be repeated', async () => {
+    const { memoryService, memoryPath } = makeMemoryService();
+    await memoryService.ingest('still here', 'p');
+    const [entry] = memoryService.getAll('p');
+    const broken = path.join(memoryPath, 'p.ollama-other.memory.db');
+    fs.writeFileSync(broken, 'not a database, but long enough to be read as a header of one');
+    expect(() => memoryService.delete(entry!.id, 'p')).toThrow();
+    expect(memoryService.getAll('p')).toHaveLength(1);
+    fs.rmSync(broken);
+    expect(memoryService.delete(entry!.id, 'p')).toBe(true);
+    memoryService.onModuleDestroy();
+  });
+
   it('reembeds old dimensions without modifying the mixed source and routes conversation metadata', async () => {
     const { memoryService, memoryPath, embeddingService } = makeMemoryService();
     const sourcePath = path.join(memoryPath, 'old.ollama-old-profile.db');
@@ -367,7 +406,7 @@ describe('MemoryService reembedPersona', () => {
     expect(await memoryService.searchWebResults('after wipe')).toHaveLength(2);
   });
 
-  it('deletes only current partitions and preserves old profile and legacy sources', async () => {
+  it('clears the files of earlier profiles and the legacy file too', async () => {
     const { memoryService, embeddingService, memoryPath } = makeMemoryService();
     const getProfileId = vi.mocked(embeddingService.getProfileId);
 
@@ -383,10 +422,10 @@ describe('MemoryService reembedPersona', () => {
 
     expect(memoryService.getAll('persona-delete')).toHaveLength(0);
     getProfileId.mockReturnValue('local-transformers-xenova-multilingual-e5-small-384-auto');
-    expect(memoryService.getAll('persona-delete')).toHaveLength(1);
+    expect(memoryService.getAll('persona-delete')).toHaveLength(0);
 
     const legacyCheck = new VectorStoreService(path.join(memoryPath, 'persona-delete.db'), 384);
-    expect(legacyCheck.count()).toBe(1);
+    expect(legacyCheck.count()).toBe(0);
     legacyCheck.close();
   });
 });

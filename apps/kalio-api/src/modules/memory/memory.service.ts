@@ -9,7 +9,7 @@ import { AppSettingsService } from '../../database/app-settings.service';
 import { WebResultsMemoryStore } from './web-results-memory.store';
 import { buildMemoryScopeSummary } from './memory-summary.utils';
 import type { WebSearchChunk } from './web-search-chunking';
-import { MEMORY_KINDS, MEMORY_PROFILE_PREFIXES, currentStorageSpace, partitionPath, listMemorySources, readMemorySource, fuseMemoryRanks, type MemoryKind } from './memory-partitions';
+import { MEMORY_KINDS, MEMORY_PROFILE_PREFIXES, currentStorageSpace, partitionPath, deleteFromMemorySource, listMemorySources, readMemorySource, fuseMemoryRanks, type MemoryKind } from './memory-partitions';
 
 // ── Text splitting constants ────────────────────────────────────────────────
 
@@ -308,12 +308,23 @@ export class MemoryService implements OnModuleDestroy {
   }
 
   delete(id: string, personaId: string): boolean {
-    const results = this.getStores(personaId).map(store => store.delete(id));
-    return results.some(Boolean);
+    return this.deleteEverywhere(personaId, id);
   }
 
   deleteAll(personaId: string): void {
-    for (const store of this.getStores(personaId)) store.deleteAll();
+    this.deleteEverywhere(personaId);
+  }
+
+  /**
+   * Files of other embedding models keep copies, and a re-index reads them all, so a delete has to reach every file.
+   * The files in use go last: when another one fails, the entry stays visible and the user can repeat the delete.
+   */
+  private deleteEverywhere(personaId: string, id?: string): boolean {
+    const space = currentStorageSpace(this.embeddingService);
+    const active = new Set(MEMORY_KINDS.map(kind => partitionPath(this.dbBasePath, personaId, space.id, kind)));
+    const sources = listMemorySources(this.dbBasePath, personaId).map(source => source.dbPath);
+    const ordered = [...sources.filter(file => !active.has(file)), ...sources.filter(file => active.has(file))];
+    return ordered.map(file => deleteFromMemorySource(file, id)).some(Boolean);
   }
 
   count(personaId: string): number {
