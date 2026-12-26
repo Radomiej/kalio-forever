@@ -483,6 +483,7 @@ On reconnect, the relay hydrates devices from a fresh host overview and keeps ov
 ## Who may use the API (2026-12-26)
 - Kalio has no login. REST and Socket.IO accept only requests addressed to this computer or a configured host, and writes and sockets only from Kalio's own page or a configured origin. One rule for both: `docs/spec/request-origin-policy.md`. `CORS_ORIGIN=*` is not honoured.
 - Files served from a workspace always open in an isolated origin.
+- JavaScript written by a model for RA-Apps runs in QuickJS/WebAssembly with JSON copies only, never in `node:vm`: `docs/spec/raapp-script-sandbox.md`.
 - A Telegram bot obeys one private chat, linked with a one-time code shown in Settings: `docs/spec/telegram-linking.md`.
 
 ## macOS source installation
