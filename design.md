@@ -131,7 +131,7 @@ Sources: Fluent 2 (4 px ramp, type ramp, 44 px targets), Atlassian (spacing band
 ### Where the tokens live
 - `apps/kalio-web/src/styles/tokens.css` is the only place values are defined. Components use Tailwind and daisyUI names, never raw values.
 - Themes: `data-theme="dark"` (default) and `data-theme="light"` on `<html>`, stored in `localStorage` key `kalio:theme` (`src/theme/theme.ts`, toggle `src/theme/ThemeToggle.tsx`).
-- `.kalio-dark-surface` keeps a region dark in both themes. It is used for the execution graph canvas.
+- `.kalio-dark-surface` keeps a region dark in both themes. It is used for the execution graph and Architect canvas, and for code blocks, because the syntax colours need a dark background.
 
 ### Type scale (7 steps)
 | Token | Size | Use |
@@ -158,7 +158,7 @@ Use space instead of divider lines where grouping is clear. Odd half-steps (`1.5
 `rounded-sm` 4 px (chips, badges) · `rounded-md` 6 px (buttons, fields) · `rounded-lg`/`rounded-xl` 8 px (cards, panels) · `rounded-2xl` 12 px (dialogs) · `rounded-full` (avatars, dots).
 
 ### Colour roles
-Use semantic colours: `base-100/200/300`, `base-content`, `muted` for secondary text, `primary`, `info`, `success`, `warning`, `error`. Do not add new hard-coded palette shades (`text-sky-300`). Status colours are migrated: sky→`info`, emerald→`success`, amber→`warning`, rose→`error`, and `designTokens.guard.test.ts` fails on light sky/emerald/amber/rose shades. The light theme still maps the remaining identity colours (violet, purple, cyan, blue, indigo, teal, slate, zinc, green, yellow, orange) to a darker shade as a legacy fallback (see the TODO in `tokens.css`). Status colours double as small text, so in dark and light they keep 4.5:1 on every surface with their own 10% tint (`themeContrast.test.ts`). Secondary text is `text-muted`; each theme sets its strength in `tokens.css`, so do not use `text-base-content/65` or fainter for text. Use `*-content` only on a solid fill, never on a tint. Surfaces that stay dark in every theme (Execution Graph, Architect canvas) carry `kalio-dark-surface`. Dark `info` is defined so the execution graph keeps a bright accent in every theme.
+Use semantic colours: `base-100/200/300`, `base-content`, `muted` for secondary text, `primary`, `info`, `success`, `warning`, `error`. Do not add new hard-coded palette shades (`text-sky-300`). Status colours are migrated: sky→`info`, emerald→`success`, amber→`warning`, rose→`error`, and `designTokens.guard.test.ts` fails on light sky/emerald/amber/rose shades. The light theme still maps the remaining identity colours (violet, purple, cyan, blue, indigo, teal, slate, zinc, green, yellow, orange) to a darker shade as a legacy fallback (see the TODO in `tokens.css`). Status colours double as small text, so in dark and light they keep 4.5:1 on every surface with their own 10% tint (`themeContrast.test.ts`). Secondary text is `text-muted`; each theme sets its strength in `tokens.css`, so do not use `text-base-content/65` or fainter for text. Use `*-content` only on a solid fill, never on a tint. Surfaces that stay dark in every theme (Execution Graph, Architect canvas, code blocks) carry `kalio-dark-surface`. Dark `info` is defined so the execution graph keeps a bright accent in every theme.
 
 ### Layout and breakpoints
 - < 640 px: one pane (list or conversation). 640–1023: list + conversation. ≥ 1024 (`lg`): list + conversation + optional inspector.
