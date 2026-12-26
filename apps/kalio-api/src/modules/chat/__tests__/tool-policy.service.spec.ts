@@ -58,6 +58,18 @@ function makeServiceWithToolCatalog(
 }
 
 describe('ToolPolicyService', () => {
+  it('R6: a persona that no longer exists gets no tools instead of all of them', async () => {
+    const mcp: ToolMeta = { name: 'mcp_demo_run', description: 'MCP', parameters: {}, requiresConfirmation: true, serverId: 'demo' } as ToolMeta;
+    const service = new ToolPolicyService({ getSessionConfig: vi.fn().mockResolvedValue(null) } as unknown as PersonaService,
+      { getToolMetas: vi.fn().mockReturnValue([...allTools, mcp]) } as unknown as ToolDispatchService);
+    for (const request of [{ runtimeKind: 'chat' as const }, { runtimeKind: 'subagent' as const },
+      { runtimeKind: 'subagent' as const, explicitToolNames: ['terminal_spawn', 'mcp_demo_run'] }, { runtimeKind: 'agent-flow-branch' as const }]) {
+      const decision = await service.decide({ ...request, personaId: 'deleted' });
+      expect(decision.allowedToolNames).toEqual([]);
+      expect(decision.warnings.join()).toContain('no longer exists');
+    }
+  });
+
   it('chat uses exactly persona.allowedTools', async () => {
     const service = makeService(['vfs_read', 'vfs_list']);
     const decision = await service.decide({ runtimeKind: 'chat', personaId: 'qa' });
