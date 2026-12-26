@@ -15,6 +15,13 @@ export interface UpdateStatus {
   notes: string | null;
   checkedAt: number | null;
   error: string | null;
+  /** Why the last update did not finish; written by the updater, so it survives the restart. */
+  lastUpdateError: UpdateFailure | null;
+}
+
+export interface UpdateFailure {
+  at: number;
+  message: string;
 }
 
 interface InstalledRuntime {
@@ -25,6 +32,7 @@ interface InstalledRuntime {
 }
 
 const CACHE_TTL_MS = 3_600_000;
+const UPDATE_GIVE_UP_MS = 30 * 60_000;
 const REPOSITORY_PATTERN = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const DEFAULT_REPOSITORY = 'Radomiej/kalio-forever';
 
@@ -47,7 +55,7 @@ export class UpdatesService {
   private readonly logger = new Logger(UpdatesService.name);
   private cache: { at: number; latest: string; url: string; notes: string } | null = null;
   private lastError: string | null = null;
-  private updating = false;
+  private updateStartedAt: number | null = null;
 
   constructor(private readonly env: NodeJS.ProcessEnv = process.env) {}
 
@@ -63,8 +71,8 @@ export class UpdatesService {
     return this.build(currentVersion, installed, this.cache, this.cache ? null : this.lastError);
   }
 
-  async apply(): Promise<{ started: true; targetVersion: string }> {
-    if (this.updating) throw new ConflictException('An update is already in progress.');
+  async apply(): Promise<{ started: true; targetVersion: string; startedAt: number }> {
+    if (this.isUpdating(await this.readLastFailure())) throw new ConflictException('An update is already in progress.');
     const status = await this.getStatus(true);
     if (!status.updateAvailable || !status.latestVersion) throw new ConflictException('Kalio is already up to date.');
     const installed = await this.findInstalledRuntime().catch(() => null);
@@ -72,9 +80,11 @@ export class UpdatesService {
       throw new ConflictException('Auto-update needs an installed Kalio runtime. Update this checkout manually or run `kalio update`.');
     }
 
-    this.updating = true;
-    // The updater stops this server, installs beside the old version, restarts and health-checks (rolls back on failure).
-    const child = spawn(installed.runtimePath, [installed.updaterPath], {
+    const startedAt = Date.now();
+    this.updateStartedAt = startedAt;
+    // The updater stops this server (--force: the user has confirmed it), installs beside the old version, restarts and
+    // health-checks (rolls back on failure). It must not be our descendant when it stops us, hence --relaunch.
+    const child = spawn(installed.runtimePath, [installed.updaterPath, '--relaunch', '--force'], {
       cwd: installed.versionRoot,
       detached: true,
       stdio: 'ignore',
@@ -82,26 +92,45 @@ export class UpdatesService {
       env: { ...this.env, KALIO_HOME: installed.home, KALIO_DATA_ROOT: join(installed.home, 'data') },
     });
     child.once('error', (error) => {
-      this.updating = false;
+      this.updateStartedAt = null;
       this.logger.error(`Updater failed to start: ${error.message}`);
     });
     child.unref();
     this.logger.log(`Update to ${status.latestVersion} started; see ${join(installed.home, 'logs', 'updater.log')}`);
-    return { started: true, targetVersion: status.latestVersion };
+    return { started: true, targetVersion: status.latestVersion, startedAt };
   }
 
-  private build(
+  private isUpdating(failure: UpdateFailure | null): boolean {
+    const startedAt = this.updateStartedAt;
+    return startedAt !== null && !(failure && failure.at >= startedAt) && Date.now() - startedAt < UPDATE_GIVE_UP_MS;
+  }
+
+  private async readLastFailure(): Promise<UpdateFailure | null> {
+    const home = this.env['KALIO_HOME'];
+    if (!home) return null;
+    try {
+      const saved = JSON.parse(await readFile(join(resolve(home), 'logs', 'last-update-error.json'), 'utf8')) as Partial<UpdateFailure>;
+      return typeof saved.at === 'number' && typeof saved.message === 'string' ? { at: saved.at, message: saved.message } : null;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') this.logger.warn(`Cannot read the last update error: ${String(error)}`);
+      return null;
+    }
+  }
+
+  private async build(
     currentVersion: string,
     installed: InstalledRuntime | null,
     release: { at: number; latest: string; url: string; notes: string } | null,
     error: string | null,
-  ): UpdateStatus {
+  ): Promise<UpdateStatus> {
+    const lastUpdateError = await this.readLastFailure();
     return {
       currentVersion,
       latestVersion: release?.latest ?? null,
       updateAvailable: !!release && isNewerVersion(release.latest, currentVersion),
       canAutoUpdate: installed !== null,
-      updating: this.updating,
+      updating: this.isUpdating(lastUpdateError),
+      lastUpdateError,
       releaseUrl: release?.url ?? null,
       notes: release?.notes ?? null,
       checkedAt: release?.at ?? null,

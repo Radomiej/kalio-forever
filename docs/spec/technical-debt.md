@@ -356,3 +356,9 @@ Update 2026-06-04:
 - `agentflow:paid-readiness` now checks `/api/search/config` and `/api/search/test`, failing closed before paid research/source-persistence runs when Web Search is not configured.
 - `agentflow:paid-readiness` can now run an additional model-specific completion smoke with `AGENTFLOW_REQUIRED_HIGH_LEVEL_MODEL`, allowing `mimo-v2.5-pro` to be tested without changing the active worker credential model.
 - 2026-06-05 live recheck with `AGENTFLOW_REQUIRED_HIGH_LEVEL_MODEL=mimo-v2.5-pro` failed again with XiaomiMiMo MiFE `451` cross-border isolation policy, so `mimo-v2.5-pro` remains an external/provider access blocker for the requested high-level proof.
+
+## Personas And Built-In Items (2026-12-26)
+
+- `sessions.persona_id` still has `ON DELETE CASCADE`. `PersonaService.remove` moves the chats first and a test guards that it is the only delete; a migration to `ON DELETE RESTRICT` would let the database enforce it (it needs a rebuild of the `sessions` table).
+- A built-in persona that the user deleted comes back at the next start, and a field the user changed never receives a needed fix. Both need a visible "restore the built-in version" action and a list of deleted built-ins; see `seeded-items.md`.
+- Resuming a saved run whose persona was deleted runs without persona instructions instead of saying so.

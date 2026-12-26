@@ -24,8 +24,6 @@ import {
 import { normalizeFlowEventType, normalizeFlowLifecycle, normalizeFlowStatus } from './agent-flow-trace-mapping';
 import { schemaIdForFlow } from './agent-flow-schema-alias';
 
-const DEFAULT_LIVE_IDLE_TIMEOUT_MS = 5 * 60 * 1000;
-
 function normalizeStatus(status: ArchitectureRun['status']): SubAgentFlowResult['status'] {
   if (status === 'completed') return 'done';
   if (status === 'failed') return 'failed';
@@ -83,14 +81,6 @@ function normalizeContext(args: RunSubAgentFlowArgs): Record<string, unknown> | 
       ...(args.maxSteps !== undefined ? { maxSteps: args.maxSteps } : {}),
     },
   };
-}
-
-function liveIdleTimeoutMs(args: RunSubAgentFlowArgs): number {
-  const context = isRecord(args.context) ? args.context : undefined;
-  const configured = context?.['maxArchitectureIdleMs'];
-  return typeof configured === 'number' && Number.isFinite(configured) && configured > 0
-    ? configured
-    : DEFAULT_LIVE_IDLE_TIMEOUT_MS;
 }
 
 function normalizeResumeContext(args: RunSubAgentFlowArgs, dto: ResumeAgentFlowRunDto): Record<string, unknown> | undefined {
@@ -790,71 +780,6 @@ function toRuntimeMissingEvent(snapshot: AgentFlowRunSnapshot): AgentFlowTraceIt
   };
 }
 
-function blockStaleLiveRunningSnapshot(
-  args: RunSubAgentFlowArgs,
-  snapshot: AgentFlowRunSnapshot,
-  idleMs: number,
-): AgentFlowRunSnapshot {
-  const lastCreatedAt = snapshot.events.at(-1)?.createdAt ?? snapshot.run.updatedAt;
-  const event: AgentFlowTraceItem = {
-    id: `agent-flow:${snapshot.run.id}:event:${snapshot.events.length + 1}:runtime_stalled`,
-    sequence: snapshot.events.length + 1,
-    type: 'flow:runtime_stalled',
-    lifecycle: 'runtime_stalled',
-    message: `Architecture run made no observable progress for ${idleMs}ms and was stopped by the runtime watchdog.`,
-    data: { reasonCode: 'runtime_stalled', idleMs },
-    status: 'blocked',
-    createdAt: Date.now(),
-  };
-  return {
-    ...snapshot,
-    run: {
-      ...snapshot.run,
-      status: 'blocked',
-      summary: 'Blocked because the architecture runtime stopped making observable progress.',
-      updatedAt: event.createdAt,
-      finishedAt: event.createdAt,
-    },
-    result: {
-      flowRunId: snapshot.run.id,
-      parentSessionId: snapshot.run.parentSessionId,
-      parentToolCallId: snapshot.run.parentToolCallId,
-      childSessionId: snapshot.run.childSessionId,
-      status: 'blocked',
-      summary: `AgentFlow ${args.flowId} is blocked because the architecture runtime stopped making observable progress.`,
-      decisions: [],
-      nextActions: [
-        `Inspect the child AgentFlow trace after event ${lastCreatedAt}; the runtime watchdog detected stale running state.`,
-      ],
-      artifacts: [],
-      tracePreview: [
-        ...snapshot.events.slice(-19),
-        event,
-      ],
-      openChatSessionId: snapshot.run.openChatSessionId,
-      openGraphRunId: snapshot.run.openGraphRunId,
-    },
-    events: [
-      ...snapshot.events,
-      event,
-    ],
-  };
-}
-
-function isStaleLiveRunningSnapshot(
-  run: ArchitectureRun,
-  snapshot: AgentFlowRunSnapshot,
-  idleTimeoutMs: number,
-): boolean {
-  if (run.status !== 'running' || snapshot.run.status !== 'running' || snapshot.events.length === 0) {
-    return false;
-  }
-  if (run.updatedAt < Date.UTC(2000, 0, 1)) {
-    return false;
-  }
-  return Date.now() - run.updatedAt >= idleTimeoutMs;
-}
-
 function blockReconstructedRunningSnapshot(
   args: RunSubAgentFlowArgs,
   snapshot: AgentFlowRunSnapshot,
@@ -917,14 +842,15 @@ export class ArchitectureAgentFlowAdapter implements AgentFlowRuntimePort {
   }
 
   async getSnapshot(runId: string, args: RunSubAgentFlowArgs): Promise<AgentFlowRunSnapshot | null> {
-    const liveRun = (this.architectureRuntime as LiveArchitectureRuntimeLookup).findRun?.(runId) ?? null;
-    const run = liveRun ?? await this.architectureRuntime.findRunDurable(runId);
+    const findLive = () => (this.architectureRuntime as LiveArchitectureRuntimeLookup).findRun?.(runId) ?? null;
+    const run = findLive() ?? await this.architectureRuntime.findRunDurable(runId);
     if (!run) return null;
+    // Asked again: the durable read brings a run that waits for a decision back to life after a restart.
+    const liveRun = findLive();
     const events = await this.architectureRuntime.getEventsDurable(runId);
     const snapshot = toSnapshot(args, run, events);
-    if (liveRun && isStaleLiveRunningSnapshot(liveRun, snapshot, liveIdleTimeoutMs(args))) {
-      return blockStaleLiveRunningSnapshot(args, snapshot, liveIdleTimeoutMs(args));
-    }
+    // A live run is never reported as ended here, however quiet it is: its steps have their own deadline
+    // that really stops them, and "ended" would let Resume start a second copy.
     return !liveRun && run.status === 'running'
       ? blockReconstructedRunningSnapshot(args, snapshot)
       : snapshot;

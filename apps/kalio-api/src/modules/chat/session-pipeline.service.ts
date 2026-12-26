@@ -10,11 +10,8 @@ import { StaleApprovalReconciler } from './stale-approval-reconciler';
 import { ActiveSessionRegistry } from './active-session-registry.service';
 import { SessionExecutionAdmission, type SessionExecutionReservation, type SessionStopLease } from './session-execution-admission';
 import {
-  claimQueuedDispatchItem,
-  persistQueuedChatRun,
-  queuedRunPosition,
-  type DispatchItem,
-  type QueuedItem,
+  claimQueuedDispatchItem, persistQueuedChatRun, queuedRunPosition, reportUnclaimedQueuedItem,
+  type DispatchItem, type QueuedItem,
 } from './session-pipeline-queue.utils';
 
 type ChatSendPayload = SocketEvents['chat:send'];
@@ -243,12 +240,12 @@ export class SessionPipelineService {
       dispatch = await this.toDispatchItem(sessionId, first);
     } catch (error) {
       const next = await this.advance(sessionId, slot);
-      if (next) void this.runWithDrain(next);
+      if (next) this.startDrain(next);
       throw error;
     }
-    if (dispatch) { void this.runWithDrain(dispatch); return; }
+    if (dispatch) { this.startDrain(dispatch); return; }
     const next = await this.advance(sessionId, slot);
-    if (next) void this.runWithDrain(next);
+    if (next) this.startDrain(next);
   }
 
   /**
@@ -370,6 +367,13 @@ export class SessionPipelineService {
     if (errors.length > 0) throw new AggregateError(errors, 'Durable queued chat cancellation failed');
   }
 
+  /** Background drain: a rejection here has no caller, and an unhandled one would stop the whole API. */
+  private startDrain(initial: DispatchItem): void {
+    void this.runWithDrain(initial).catch((error: unknown) => {
+      this.logger.error(`Queue drain failed for session ${initial.payload.sessionId}: ${error instanceof Error ? error.message : String(error)}`);
+    });
+  }
+
   private async runWithDrain(initial: DispatchItem): Promise<void> {
     const sid = initial.payload.sessionId;
     let current: DispatchItem | null = initial;
@@ -400,8 +404,11 @@ export class SessionPipelineService {
           try {
             dispatch = await this.toDispatchItem(sid, next, effects);
           } catch (error) {
+            // Not claimed, so the message stays queued: here for the next turn, in the journal for a reconnect.
             this.deleteActive(sid, nextSlot);
-            throw error;
+            this.queues.set(sid, [next, ...queue]);
+            effects.push(() => reportUnclaimedQueuedItem(sid, next, error, this.logger));
+            return null;
           }
           if (!dispatch) {
             this.deleteActive(sid, nextSlot);

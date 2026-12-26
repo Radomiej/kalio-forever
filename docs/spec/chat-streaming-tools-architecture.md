@@ -293,3 +293,12 @@ Every assistant message records which runtime/provider/model produced it, so the
 - `session:identify` must be sent both after reconnect and when the UI starts watching another session.
 - `tool:start` and `tool:result` ordering must stay stable, because the frontend uses those to build turn items and persistent result messages.
 - The turn abort signal must reach auto-HITL helpers and nested tool-side approval checks, otherwise `chat:stop` only cancels top-level streaming while background approval work keeps running.
+## Execution slots (as-built)
+All chats and sub-agents share five execution slots (`RuntimeExecutionScheduler`). Only work that talks to a model or runs a tool needs one:
+- a chat or a sub-agent that waits for a person (tool approval, more iterations) gives its slot back and queues for a new one before it goes on;
+- so does a turn whose tool only waits for another agent (`run_subagent`, `spawn_subagent`, `message_subagent`, `run_sub_agentflow`), because that agent needs a slot of its own;
+- time in the queue does not count towards a sub-agent's time limit;
+- a slot that arrives after its owner has stopped goes back at once.
+
+## Images that are gone (as-built)
+An attached image that was deleted, or that cannot be read, is replaced by a short note in the text sent to the model (`ImageHydratorService.hydrateHistory`). The chat goes on; before, every later message failed.

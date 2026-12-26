@@ -52,7 +52,7 @@ describe('ContextPreviewService', () => {
         { provide: RunJournalService, useValue: { getNonReplayableTurnIds: vi.fn().mockResolvedValue(new Set()) } },
         { provide: SessionsService, useValue: { get: vi.fn().mockResolvedValue({ id: 'sid', personaId: 'persona-1', title: 't', createdAt: 1, updatedAt: 1 }) } },
         { provide: MESSAGE_REPOSITORY, useValue: repo },
-        { provide: ImageHydratorService, useValue: { hydrate: vi.fn().mockResolvedValue([]) } },
+        { provide: ImageHydratorService, useValue: { hydrateHistory: vi.fn().mockResolvedValue([]) } },
         { provide: CredentialsService, useValue: { getContextWindowSize: vi.fn().mockResolvedValue(32000) } },
         {
           provide: PersonaService,
@@ -128,7 +128,7 @@ describe('ContextPreviewService', () => {
         { provide: RunJournalService, useValue: { getNonReplayableTurnIds: vi.fn().mockResolvedValue(new Set()) } },
         { provide: SessionsService, useValue: { get: vi.fn().mockResolvedValue({ id: 'sid', personaId: 'persona-1', title: 't', createdAt: 1, updatedAt: 1 }) } },
         { provide: MESSAGE_REPOSITORY, useValue: repo },
-        { provide: ImageHydratorService, useValue: { hydrate: vi.fn().mockResolvedValue([]) } },
+        { provide: ImageHydratorService, useValue: { hydrateHistory: vi.fn().mockResolvedValue([]) } },
         { provide: CredentialsService, useValue: { getContextWindowSize: vi.fn().mockResolvedValue(512) } },
         {
           provide: PersonaService,
@@ -185,7 +185,7 @@ describe('ContextPreviewService', () => {
         { provide: RunJournalService, useValue: { getNonReplayableTurnIds: vi.fn().mockResolvedValue(new Set()) } },
         { provide: SessionsService, useValue: { get: vi.fn().mockResolvedValue({ id: 'sid', personaId: 'persona-1', title: 't', createdAt: 1, updatedAt: 1 }) } },
         { provide: MESSAGE_REPOSITORY, useValue: repo },
-        { provide: ImageHydratorService, useValue: { hydrate: vi.fn().mockResolvedValue([]) } },
+        { provide: ImageHydratorService, useValue: { hydrateHistory: vi.fn().mockResolvedValue([]) } },
         // The safe target never drops below 256 tokens, so a 1-token window cannot fit the active turn.
         { provide: CredentialsService, useValue: { getContextWindowSize: vi.fn().mockResolvedValue(1) } },
         {
@@ -232,7 +232,7 @@ describe('ContextPreviewService', () => {
         { provide: RunJournalService, useValue: { getNonReplayableTurnIds: vi.fn().mockResolvedValue(new Set()) } },
         { provide: SessionsService, useValue: { get: vi.fn().mockResolvedValue({ id: 'sid', personaId: 'persona-1', title: 't', createdAt: 1, updatedAt: 1 }) } },
         { provide: MESSAGE_REPOSITORY, useValue: repo },
-        { provide: ImageHydratorService, useValue: { hydrate: vi.fn().mockResolvedValue([]) } },
+        { provide: ImageHydratorService, useValue: { hydrateHistory: vi.fn().mockResolvedValue([]) } },
         { provide: CredentialsService, useValue: { getContextWindowSize: vi.fn().mockResolvedValue(2_000) } },
         {
           provide: PersonaService,
@@ -285,7 +285,7 @@ describe('ContextPreviewService', () => {
         { provide: RunJournalService, useValue: { getNonReplayableTurnIds: vi.fn().mockResolvedValue(new Set()) } },
         { provide: SessionsService, useValue: sessions },
         { provide: MESSAGE_REPOSITORY, useValue: repo },
-        { provide: ImageHydratorService, useValue: { hydrate: vi.fn().mockResolvedValue([]) } },
+        { provide: ImageHydratorService, useValue: { hydrateHistory: vi.fn().mockResolvedValue([]) } },
         { provide: CredentialsService, useValue: { getContextWindowSize: vi.fn().mockResolvedValue(32000) } },
         {
           provide: PersonaService,
@@ -366,7 +366,7 @@ describe('ContextPreviewService', () => {
         { provide: RunJournalService, useValue: { getNonReplayableTurnIds: vi.fn().mockResolvedValue(new Set()) } },
         { provide: SessionsService, useValue: { get: vi.fn().mockResolvedValue({ id: 'branch-session', personaId: 'persona-1', title: 'Branch', createdAt: 1, updatedAt: 1 }) } },
         { provide: MESSAGE_REPOSITORY, useValue: repo },
-        { provide: ImageHydratorService, useValue: { hydrate: vi.fn().mockResolvedValue([]) } },
+        { provide: ImageHydratorService, useValue: { hydrateHistory: vi.fn().mockResolvedValue([]) } },
         { provide: CredentialsService, useValue: { getContextWindowSize: vi.fn().mockResolvedValue(32000) } },
         {
           provide: PersonaService,

@@ -172,3 +172,13 @@ flowchart TD
 
 - The 11 new FE behaviour tests were red before the code.
 - The tests that pin the failed-fetch case and Jev without fallback passed before the code; they guard current behaviour.
+
+## Chats of a deleted persona (2026-12-26)
+
+The database deletes a persona's chats together with it (`sessions.persona_id … ON DELETE CASCADE`). `PersonaService.remove` therefore moves the chats to the `default` persona first, in the same transaction:
+
+- Chats and messages are kept, and their time of last change too. From the next message they use the default persona's instructions and tools; the delete dialog says so.
+- `default` itself cannot be deleted (409). When it is missing, no persona is deleted (409).
+- The persona's own saved values (`persona_kv`) are deleted with it. Its memory files stay.
+- Saved AgentFlow runs and architecture nodes hold the persona id as text and are not changed. A run that is resumed with a deleted id gets no persona instructions, as before.
+- `PersonaService.remove` must stay the only place that deletes personas; `persona.service.integration.spec.ts` fails when another one appears.

@@ -21,6 +21,8 @@ import { ArchitectureRegistryService } from './architecture-registry.service';
 import { ArchitectureRuntimeService } from './architecture-runtime.service';
 import { ArchitectureRunsController } from './architecture-runs.controller';
 import type { ArchitectureRunPreparationService } from './architecture-run-preparation.service';
+import { ArchitectureRouteDecisionRecorder } from './architecture-route-decision-recorder.service';
+import { ArchitectureRouteDecisionService } from './architecture-route-decision.service';
 import { unknownSessions } from './workflow-launch-host-guard.test-stub';
 
 const clients: Database.Database[] = [];
@@ -53,9 +55,10 @@ function fixture() {
     branchSessionIds: { pragmatist: 'branch' }, createdAt: 1, updatedAt: 1 };
   const projection = Object.assign(Object.create(SessionManagerService.prototype) as SessionManagerService, { repo: repository });
   const executor = { execute: vi.fn(async () => ({ message: 'Fixture output', data: {} })) };
+  const recorder = new ArchitectureRouteDecisionRecorder(requests);
   const open = (preparation?: ArchitectureRunPreparationService) => new ArchitectureRuntimeService(
     registry, sessions, projection, executor, audit, undefined, undefined, undefined, preparation,
-    undefined, undefined, undefined, undefined, undefined, undefined, undefined, stop,
+    undefined, undefined, undefined, undefined, undefined, undefined, undefined, stop, recorder,
   );
   const seed = async (terminal?: 'completed' | 'failed' | 'cancelled') => {
     await audit.logRequired('start', { sessionId: 'root', type: 'architecture_event', label: 'Fixture start', data: {
@@ -82,7 +85,21 @@ function fixture() {
     });
     return turn;
   };
-  return { client, journal, requests, stop, audit, registry, runtimeSchema, run, executor, open, seed, seedTurn, repository };
+  /** The run finished its open step, then the router asked the user where to go. */
+  const pause = async (options: { stepStillRunning?: boolean } = {}) => {
+    const row = (id: string, eventType: string, nodeId: string, sequence: number, extra: Record<string, unknown> = {}) =>
+      audit.logRequired(id, { sessionId: 'root', type: 'architecture_event', label: id, data: {
+        kind: 'architecture_event', runId: run.id, schemaId: run.schemaId, eventId: id, eventType, nodeId, sequence, ...extra } });
+    if (!options.stepStillRunning) await row('step-done', 'node_completed', 'pragmatist', 24);
+    await row('pause', 'human_gate', 'router', 25, { reasonCode: 'runtime_pause' });
+    await row('router-done', 'node_completed', 'router', 26);
+    recorder.onEvent({ ...run, context: { parentSessionId: 'host', projectNote: 'keep me' }, slotOverrides: { pragmatist: 'persona' } }, {
+      id: 'pause', runId: run.id, sequence: 25, type: 'human_gate', nodeId: 'router', message: 'Pick', createdAt: 2, reasonCode: 'runtime_pause',
+      data: { reasonCode: 'runtime_pause', humanDecision: { routerLabel: 'Router', question: 'Which way?', options: [{ id: 'pragmatist', label: 'Pragmatist' }] } },
+    });
+    await vi.waitFor(async () => expect(await requests.listPendingByKind('route_decision')).toHaveLength(1));
+  };
+  return { recorder, pause, client, journal, requests, stop, audit, registry, runtimeSchema, run, executor, open, seed, seedTurn, repository };
 }
 
 describe('architecture interruption recovery (isolated migrated SQLite, no servers)', () => {
@@ -141,6 +158,40 @@ describe('architecture interruption recovery (isolated migrated SQLite, no serve
     await f.open().findRunDurable(f.run.id); await f.open().findRunDurable(f.run.id);
     expect(f.client.prepare('SELECT * FROM audit_log').all()).toEqual(before);
     expect(cleanup).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a run that waits for a routing decision, and continues it with its own settings after the answer', async () => {
+    const f = fixture(); await f.seed(); await f.pause();
+    const cleanup = vi.spyOn(f.stop, 'stopSessionTrees');
+    const runtime = f.open(); // a new process: nothing in memory
+    const decisions = new ArchitectureRouteDecisionService(f.requests, runtime, f.recorder);
+
+    const [pending] = await decisions.listPending('root');
+    expect(pending).toMatchObject({ id: 'route-pause', question: 'Which way?' });
+    expect(cleanup).not.toHaveBeenCalled();
+    expect(runtime.findRun(f.run.id)).toMatchObject({ status: 'running', prompt: 'Interrupted work',
+      context: { projectNote: 'keep me' }, slotOverrides: { pragmatist: 'persona' } });
+
+    const resume = vi.spyOn(runtime, 'resumeRun');
+    expect(await decisions.answer(pending!.id, pending!.revision, 'pragmatist', 'web')).toBe('resumed');
+    await resume.mock.results[0]!.value;
+    expect(f.executor.execute).toHaveBeenCalled();
+    const input = (f.executor.execute.mock.calls as unknown as [{ run: ArchitectureRun; personaId: string }][])[0]![0];
+    expect(input.run.context).toMatchObject({ projectNote: 'keep me' });
+    expect(input.personaId).toBe('persona');
+  });
+
+  it('Stop still ends a run that was kept across the restart', async () => {
+    const f = fixture(); await f.seed(); await f.pause();
+    const runtime = f.open();
+    await runtime.findRunDurable(f.run.id);
+    expect(await runtime.stopRunsForSessions(['root'])).toEqual([f.run.id]);
+    expect(await new ArchitectureRouteDecisionService(f.requests, runtime, f.recorder).listPending()).toEqual([]);
+  });
+
+  it('still fails a run whose other step was working when the API stopped', async () => {
+    const f = fixture(); await f.seed(); await f.pause({ stepStillRunning: true });
+    expect(await f.open().findRunDurable(f.run.id)).toMatchObject({ status: 'failed', errorCode: 'ARCHITECTURE_RUN_INTERRUPTED' });
   });
 
   it('leaves an in-process executor untouched', async () => {

@@ -5,7 +5,7 @@ import { RouteDecisionAnswerRegistry, type RouteDecisionAnswerResult } from '../
 import type { HitlRequestRow } from '../../database/schema';
 import { ArchitectureRuntimeService } from './architecture-runtime.service';
 import { ArchitectureRouteDecisionRecorder } from './architecture-route-decision-recorder.service';
-import { routeDecisionResumeCursor } from './architecture-route-decision.utils';
+import { isLatestRouterPause, routeDecisionResumeCursor } from './architecture-route-decision.utils';
 
 interface RouteDecisionPayload {
   question: string; options: RouteDecisionOption[]; finalizeNodeId?: string; routerNodeId: string;
@@ -91,8 +91,7 @@ export class ArchitectureRouteDecisionService implements OnModuleInit {
     const run = await this.runtime.findRunDurable(payload.architectureRunId);
     if (!run || run.status !== 'running') return false;
     const events = known ?? await this.runtime.getEventsDurable(payload.architectureRunId);
-    return !events.some((event) => event.sequence > payload.pauseSequence
-      && !(event.type === 'node_completed' && event.nodeId === payload.routerNodeId));
+    return isLatestRouterPause(events, payload.pauseSequence, payload.routerNodeId);
   }
 
   private async close(row: HitlRequestRow, status: 'cancelled', outcome: Record<string, unknown>): Promise<void> {

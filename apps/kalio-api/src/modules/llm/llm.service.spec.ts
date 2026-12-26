@@ -228,6 +228,21 @@ describe('LLMService - DB credential overrides env', () => {
   });
 
   describe('streamChat()', () => {
+    it.each([
+      ['claude-opus-5-5', { maxTokens: 16_384, maxTokensIsDefault: true }, 128_000],
+      ['claude-opus-5-5', { maxTokens: 8_000, maxTokensIsDefault: false }, 8_000],
+    ])('C4: %s gets its own output limit unless the user has set one', async (model, settings, expected) => {
+      credentialsService.getActiveProviderConfig.mockResolvedValue({ provider: 'anthropic', apiKey: 'test-key', model });
+      credentialsService.getGenerationSettings.mockResolvedValue({ temperature: 0.7, ...settings });
+      const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('{}', { status: 400 }));
+      try {
+        await expect(service.streamChat([{ role: 'user', content: 'hello' }], [], { sessionId: 's', messageId: 'm', onChunk: () => {} })).rejects.toThrow();
+        expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({ max_tokens: expected });
+      } finally {
+        fetchMock.mockRestore();
+      }
+    });
+
     it('uses the persisted generation token limit when a request does not override it', async () => {
       credentialsService.getActiveProviderConfig.mockResolvedValue({
         provider: 'openrouter',

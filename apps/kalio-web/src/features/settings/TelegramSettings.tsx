@@ -4,6 +4,7 @@ interface TelegramStatus {
   connected: boolean;
   botUsername?: string;
   chatIdRegistered: boolean;
+  linkCode?: string;
 }
 
 async function apiFetch<T>(path: string, opts?: RequestInit): Promise<T> {
@@ -49,6 +50,7 @@ export function TelegramSettings() {
       });
       setStatus({ connected: true, botUsername: result.botUsername, chatIdRegistered: false });
       setBotToken('');
+      await loadStatus();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -75,8 +77,8 @@ export function TelegramSettings() {
         <h2 className="text-base font-semibold mb-1">Telegram Notifications</h2>
         <p className="text-sm text-muted">
           Connect a Telegram bot to receive escalation alerts and control agent sessions remotely.
-          Only your bot token is needed - after connecting, send any message or /register in Telegram
-          to link the chat.
+          Paste your bot token, then link your private chat with a one-time code. Only that chat can
+          use the bot.
         </p>
       </div>
 
@@ -87,7 +89,7 @@ export function TelegramSettings() {
         </span>
         {status.connected && (
           <span className={`badge badge-sm ${status.chatIdRegistered ? 'badge-success' : 'badge-warning'}`}>
-            {status.chatIdRegistered ? 'Chat: registered' : 'Chat: not registered'}
+            {status.chatIdRegistered ? 'Chat: linked' : 'Chat: not linked'}
           </span>
         )}
       </div>
@@ -100,13 +102,30 @@ export function TelegramSettings() {
 
       {status.connected ? (
         <div className="flex flex-col gap-4">
+          {status.chatIdRegistered && (
+            <p className="text-sm text-muted">To use another chat, disconnect the bot and connect it again.</p>
+          )}
           {!status.chatIdRegistered && (
-            <div className="alert alert-warning text-sm py-2">
-              <span>
-                Open Telegram, find your bot <strong>@{status.botUsername}</strong>, and send any
-                message or <code>/register</code> to link this chat. Then use refresh below to pull
-                the latest status.
-              </span>
+            <div className="rounded border border-warning/40 bg-base-200 px-3 py-2 text-sm">
+              {status.linkCode ? (
+                <div className="flex flex-col gap-2">
+                  <a
+                    className="btn btn-primary btn-sm w-fit"
+                    href={`https://t.me/${encodeURIComponent(status.botUsername ?? '')}?start=${status.linkCode}`}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Link this bot to my Telegram
+                  </a>
+                  <span>
+                    Or send this to <strong>@{status.botUsername}</strong> in a private chat:{' '}
+                    <code className="font-mono select-all">/register {status.linkCode}</code>
+                  </span>
+                  <span>The code works once. Keep it to yourself, then use refresh below.</span>
+                </div>
+              ) : (
+                <span>Refresh the status to get your one-time code.</span>
+              )}
             </div>
           )}
           <div className="flex items-center gap-2 flex-wrap">
@@ -153,8 +172,7 @@ export function TelegramSettings() {
                 <a href="https://t.me/BotFather" target="_blank" rel="noreferrer" className="link">
                   @BotFather
                 </a>{' '}
-                and paste the token here. After connecting, send any message or <code>/register</code>
-                to your bot in Telegram to link your chat.
+                and paste the token here. After connecting, Kalio shows a link that connects your chat.
               </span>
             </div>
           </label>
@@ -176,7 +194,7 @@ export function TelegramSettings() {
         <div className="text-sm text-muted space-y-1">
           <p className="font-medium text-base-content/80">Available commands in Telegram:</p>
           <ul className="list-disc list-inside space-y-0.5">
-            <li><code>/register</code> - link this chat to receive notifications</li>
+            <li><code>/register &lt;code&gt;</code> - link your private chat with the code from here</li>
             <li><code>/status</code> - show active sessions</li>
             <li><code>/stop</code> - stop all running sessions</li>
             <li><code>/help</code> - list all commands</li>

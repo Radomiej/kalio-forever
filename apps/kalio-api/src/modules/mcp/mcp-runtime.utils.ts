@@ -12,6 +12,7 @@ import { mcpServers } from '../../database/schema';
 import {
   buildMcpSignature,
   buildServerKey,
+  type MCPRegistryEntryMeta,
 } from './mcp-registry.utils';
 
 type MCPServerRow = typeof mcpServers.$inferSelect;
@@ -80,6 +81,23 @@ export function configToMcpHandle(
       env: envVars,
       headers,
     }),
+  };
+}
+
+export function handleToRegistryEntry(handle: ServerHandle): MCPRegistryEntryMeta {
+  return {
+    id: handle.id,
+    serverKey: handle.serverKey,
+    name: handle.name,
+    store: handle.store,
+    originSource: handle.originSource,
+    createdAt: handle.createdAt,
+    transport: handle.transport,
+    url: handle.url,
+    command: handle.command,
+    args: handle.args,
+    env: handle.envVars,
+    headers: handle.headers,
   };
 }
 

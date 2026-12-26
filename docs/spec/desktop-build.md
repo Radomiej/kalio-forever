@@ -17,7 +17,7 @@ pnpm desktop:build
 The installer is created at:
 
 ```text
-src-tauri/target/release/bundle/nsis/Kalio_1.4.1_x64-setup.exe
+src-tauri/target/release/bundle/nsis/Kalio_1.5.0_x64-setup.exe
 ```
 
 `desktop:build` performs the following release steps:
@@ -42,7 +42,8 @@ The script installers provide the same entry point without the desktop shell:
 `-NoDesktopIcon`), and `install.sh` writes a freedesktop
 `applications/kalio.desktop` entry with `Exec=.../bin/kalio start` (opt out
 with `--no-desktop-icon`). A repeated `start` while Kalio is already running
-just opens the app page instead of failing on the runtime lock. Uninstall
+just opens the app page instead of failing on the runtime lock. A lock left by
+a crash or a reboot is replaced (see `restart-recovery.md`). Uninstall
 paths (`uninstall.ps1`, `kalio uninstall`) remove the shortcut/entry.
 
 ## Runtime data
@@ -92,8 +93,8 @@ additionally produce Tauri `.sig` files and the release job generates
 `latest.json` from those signed assets. A matching version tag creates or
 updates a draft GitHub Release.
 
-The tag must match `src-tauri/tauri.conf.json`, for example `v1.4.1` for
-version `1.4.1`. The following three Actions secrets are the optional Tauri
+The tag must match `src-tauri/tauri.conf.json`, for example `v1.5.0` for
+version `1.5.0`. The following three Actions secrets are the optional Tauri
 updater-signing set:
 
 - `TAURI_SIGNING_PRIVATE_KEY` — Tauri updater private key content;

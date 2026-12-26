@@ -1,6 +1,7 @@
 import { useSessionStore } from '../../../store/sessionStore';
 import { useAgentStore } from '../../../store/agentStore';
 import { eventBus } from '../../../services/eventBus';
+import { registerMissedMessageReload } from './useChatSocketEvents.missedMessages';
 
 type SessionState = ReturnType<typeof useSessionStore.getState>;
 type AgentState = ReturnType<typeof useAgentStore.getState>;
@@ -67,5 +68,6 @@ export function registerAgentTurnLifecycle(deps: Deps): () => void {
     if (payload.sessionId === useSessionStore.getState().activeSessionId) deps.setAwaitingFirstChunk(false);
     deps.setPendingConfirmation(payload.sessionId, null);
   });
-  return () => { offStart(); offDone(); };
+  const offMissed = registerMissedMessageReload();
+  return () => { offStart(); offDone(); offMissed(); };
 }

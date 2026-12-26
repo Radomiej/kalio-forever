@@ -215,6 +215,18 @@ describe('CLIAgentSessionRuntimeService', () => {
     });
   });
 
+  it('W4: does not report the previous result for a turn that was lost in a restart', async () => {
+    const message = { sessionId: 'cli-child-1', content: '', createdAt: 1 };
+    vi.mocked(sessions.listMessages).mockResolvedValue([
+      { ...message, id: 'c1', role: 'assistant', toolCalls: [{ id: 'cli-run-1', name: 'cli_agent', args: {} }] },
+      { ...message, id: 'r1', role: 'tool_result', toolCallId: 'cli-run-1' },
+      { ...message, id: 'u2', role: 'user', content: 'second task' },
+      { ...message, id: 'c2', role: 'assistant', toolCalls: [{ id: 'cli-run-2', name: 'cli_agent', args: {} }] },
+    ]);
+    const status = await new CLIAgentSessionRuntimeService(cliAgent, sessions, allowedPaths, config).getStatus('sess-parent', 'cli-child-1');
+    expect(status).toMatchObject({ status: 'failed', lastPrompt: 'second task', errorCode: 'CLI_AGENT_ERROR' });
+  });
+
   it('ignores persisted CLI child snapshots with invalid typed status', async () => {
     vi.mocked(sessions.loadLatestToolResult).mockResolvedValue({
       id: 'tool-result-1',

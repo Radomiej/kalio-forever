@@ -1,4 +1,3 @@
-import vm from 'node:vm';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import yaml from 'js-yaml';
@@ -7,6 +6,8 @@ import { NativeSystemRegistry } from './native/native-system-registry.service';
 import type { NativeSessionContext } from './native/native-system-registry.service';
 import { AuditService } from '../chat/audit.service';
 import { EntityStore, type Entity } from './entity-store';
+import { guestScripts } from './guest-script-engine';
+import { assertSafeKeys, isUnsafeKey } from './safe-key.util';
 
 // ─── DSL types (systems.yml) ─────────────────────────────────────────────────
 
@@ -72,22 +73,32 @@ interface ParsedSystem {
   effects?: RawEffect[];
 }
 
-// ─── Math helpers exposed inside VM expressions ───────────────────────────────
+// ─── Names and math helpers defined inside the guest engine ──────────────────
 
-const VM_MATH = {
-  floor: Math.floor,
-  ceil: Math.ceil,
-  round: Math.round,
-  abs: Math.abs,
-  min: Math.min,
-  max: Math.max,
-  sqrt: Math.sqrt,
-  pow: Math.pow,
-  /** Returns a random float in [min, max) — mirrors ExpressionParser.random() */
-  random: (min = 0, max = 1) => Math.random() * (max - min) + min,
-  /** Linear interpolation */
-  lerp: (a: number, b: number, t: number) => a + (b - a) * t,
-};
+const EXPRESSION_HELPERS = `{
+  // One object under both names, and defined even outside a query loop.
+  for (const name of ['entity', 'entity_id']) if (!(name in globalThis)) globalThis[name] = undefined;
+  if (entity !== undefined) input.entity = entity;
+  const { floor, ceil, round, abs, min, max, sqrt, pow, random: unit } = Math;
+  Object.assign(globalThis, {
+    floor, ceil, round, abs, min, max, sqrt, pow,
+    /** Random float in [min, max) */
+    random: (low = 0, high = 1) => unit() * (high - low) + low,
+    /** Linear interpolation */
+    lerp: (a, b, t) => a + (b - a) * t,
+  });
+  Math.random = random;
+  Math.lerp = lerp;
+}`;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function replaceContents(target: Record<string, unknown>, source: Record<string, unknown>): void {
+  for (const key of Object.keys(target)) if (!(key in source)) delete target[key];
+  for (const [key, value] of Object.entries(source)) if (!isUnsafeKey(key)) target[key] = value;
+}
 
 const DEFAULT_VM_TIMEOUT_MS = 1000;
 const MAX_VM_TIMEOUT_MS = 30_000;
@@ -138,7 +149,7 @@ interface EffectRunContext {
  * Processes `systems.yml` effect pipelines for RA-Apps.
  *
  * Supported effects:
- * - `assign` — evaluates a JS expression via vm sandbox, writes to output
+ * - `assign` — evaluates a JS expression in the guest engine, writes to output
  * - `{ type: 'set', target, value }` — sets a literal value
  * - `if` — evaluates a condition expression; runs then/else branches
  * - `call_native` — dispatches to NativeSystemRegistry; accumulates pending
@@ -194,7 +205,7 @@ export class EffectsProcessorService {
     for (const system of systems) {
       // Evaluate optional system condition
       if (system.condition) {
-        const condResult = this.evalExpression(system.condition, inputs, output, strictExpressions);
+        const condResult = await this.evalExpression(system.condition, inputs, output, strictExpressions);
         if (!condResult) continue;
       }
 
@@ -229,7 +240,7 @@ export class EffectsProcessorService {
     // assign: { target, expression }
     if ('assign' in effect) {
       const { target, expression } = (effect as AssignEffect).assign;
-      const value = this.evalExpression(expression, input, output, ctx.strictExpressions);
+      const value = await this.evalExpression(expression, input, output, ctx.strictExpressions);
       this.setPath(output, target.replace(/^output\./, ''), value);
       return;
     }
@@ -244,7 +255,7 @@ export class EffectsProcessorService {
     // if: { condition, then, else? }
     if ('if' in effect) {
       const { condition, then: thenBranch, else: elseBranch } = (effect as IfEffect).if;
-      const condResult = this.evalExpression(condition, input, output, ctx.strictExpressions);
+      const condResult = await this.evalExpression(condition, input, output, ctx.strictExpressions);
       const branch = condResult ? thenBranch : (elseBranch ?? []);
       for (const e of branch) {
         await this.processEffect(e, ctx);
@@ -277,7 +288,7 @@ export class EffectsProcessorService {
         }
         for (const [field, rawValue] of Object.entries(fields as Record<string, unknown>)) {
           const value = typeof rawValue === 'string'
-            ? this.evalExpression(rawValue, input, output, ctx.strictExpressions)
+            ? await this.evalExpression(rawValue, input, output, ctx.strictExpressions)
             : rawValue;
           entityStore.setComponentField(id, component, field, value);
         }
@@ -304,10 +315,10 @@ export class EffectsProcessorService {
       const { entity_id: rawEntityId, component, field, value: rawValue } = (effect as SetFieldEffect).set_field;
       // entity_id may reference a query-loop variable (string expression); fallback to raw string if eval yields nothing
       const entity_id = typeof rawEntityId === 'string'
-        ? String(this.evalExpression(rawEntityId, input, output) ?? rawEntityId)
+        ? String((await this.evalExpression(rawEntityId, input, output)) ?? rawEntityId)
         : String(rawEntityId);
       const value = typeof rawValue === 'string'
-        ? this.evalExpression(rawValue, input, output, ctx.strictExpressions)
+        ? await this.evalExpression(rawValue, input, output, ctx.strictExpressions)
         : rawValue;
       try {
         entityStore.setComponentField(entity_id, component, field, value);
@@ -331,7 +342,7 @@ export class EffectsProcessorService {
     const resolvedArgs: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(rawArgs)) {
       resolvedArgs[k] =
-        typeof v === 'string' ? this.evalExpression(v, input, output, ctx.strictExpressions) : v;
+        typeof v === 'string' ? await this.evalExpression(v, input, output, ctx.strictExpressions) : v;
     }
 
     let executeResult: { result: unknown; approval_required: boolean };
@@ -392,37 +403,37 @@ export class EffectsProcessorService {
   // ─── Helpers ──────────────────────────────────────────────────────────────
 
   /**
-   * Evaluate a JS expression in an isolated VM sandbox.
+   * Evaluate a JS expression in the guest engine (docs/spec/raapp-script-sandbox.md).
    *
-   * Context exposes:
+   * The expression sees copies of:
    * - `input`, `output` — standard pipeline data
    * - `entity_id`, `entity` — present when evaluating inside a query loop
    * - Math helpers: `floor`, `ceil`, `round`, `abs`, `min`, `max`, `sqrt`,
    *   `pow`, `random(min?, max?)`, `lerp(a, b, t)`, `Math`
+   * What it changes in place (`output.list.push(1)`) is copied back.
    *
    * Stored app runs stop on a failed expression. Preview callers may inspect partial output.
    */
-  private evalExpression(
+  private async evalExpression(
     expression: string,
     input: Record<string, unknown>,
     output: Record<string, unknown>,
     strict = false,
-  ): unknown {
+  ): Promise<unknown> {
+    const { entity } = input;
+    const scope: Record<string, unknown> = { input, output, entity_id: input['entity_id'], entity };
     try {
-      const ctx = vm.createContext({
-        input,
-        output,
-        // entity context (present when called inside a query-based system)
-        entity_id: (input as Record<string, unknown>)['entity_id'],
-        entity: (input as Record<string, unknown>)['entity'],
-        // math helpers
-        ...VM_MATH,
-        // Merge VM_MATH helpers into Math to avoid shadowing Math.PI, Math.E, etc.
-        Math: { ...Math, ...VM_MATH },
-        __result: undefined,
+      const { value, globals } = await guestScripts.run({
+        helpers: EXPRESSION_HELPERS,
+        code: `(${expression})`,
+        globals: scope,
+        timeoutMs: this.expressionTimeoutMs,
       });
-      vm.runInContext(`__result = (${expression})`, ctx, { timeout: this.expressionTimeoutMs });
-      return ctx['__result'];
+      for (const name of ['input', 'output', 'entity']) {
+        if (globals && isRecord(globals[name]) && isRecord(scope[name])) replaceContents(scope[name], globals[name]);
+      }
+      if (globals && entity !== undefined) input['entity'] = entity; // still the stored entity, not the copy
+      return value;
     } catch (err) {
       if (strict) throw new Error('RA-App system expression failed. Check the app definition and inputs.', { cause: err });
       this.logger.warn(
@@ -442,6 +453,7 @@ export class EffectsProcessorService {
     value: unknown,
   ): void {
     const parts = dotPath.split('.');
+    assertSafeKeys(...parts);
     let current: Record<string, unknown> = obj;
     for (let i = 0; i < parts.length - 1; i++) {
       const part = parts[i];

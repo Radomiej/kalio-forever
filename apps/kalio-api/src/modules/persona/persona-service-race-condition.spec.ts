@@ -26,7 +26,7 @@ describe('PersonaService bootstrap default persona regression', () => {
           provide: DrizzleService,
           useValue: { db: mockDb },
         },
-        { provide: AppSettingsService, useValue: { getAll: vi.fn().mockResolvedValue({}) } },
+        { provide: AppSettingsService, useValue: { getAll: vi.fn().mockResolvedValue({}), get: vi.fn().mockResolvedValue(null), set: vi.fn().mockResolvedValue(undefined) } },
       ],
     }).compile();
 

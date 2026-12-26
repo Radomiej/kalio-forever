@@ -66,6 +66,23 @@ describe('AuditService', () => {
     vi.unstubAllEnvs();
   });
 
+  it('a database error in the background clean-up never becomes an unhandled rejection', async () => {
+    const unhandled = vi.fn();
+    process.on('unhandledRejection', unhandled);
+    const settings = { get: vi.fn().mockRejectedValue(new Error('database is locked')) };
+    const broken = new AuditService(makeDrizzle().drizzle, settings as never);
+    try {
+      broken.onModuleInit();
+      await broken.log({ type: 'escalation', label: 'x' });
+      await new Promise<void>((resolve) => { setTimeout(resolve, 20); });
+      expect(settings.get).toHaveBeenCalled();
+      expect(unhandled).not.toHaveBeenCalled();
+    } finally {
+      broken.onModuleDestroy();
+      process.off('unhandledRejection', unhandled);
+    }
+  });
+
   it('inserts an audit row with the given fields', async () => {
     await service.log({
       sessionId: 'sid',

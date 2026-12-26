@@ -80,7 +80,7 @@ flowchart TD
     Resolve --> Connect["connect active entries only"]
     Connect --> Discover["discover tools"]
     Discover --> Health["health check every 30s"]
-    Health --> Reconnect["restart with backoff on runtime failure"]
+    Health --> Reconnect["reconnect with backoff (2 s to 60 s) until it is back"]
 ```
 
 Important runtime details:
@@ -262,3 +262,6 @@ Payload currently includes:
 - Conflict resolution belongs in the registry layer, not in import discovery.
 - Removing TOML entries from runtime requires editing TOML, not deleting SQLite rows.
 - Prefixed tool names must remain stable enough for persona allow-lists and chat history to stay meaningful.
+
+## Reconnect (as-built)
+A server that was connected and drops, or fails a health check, is retried with a growing delay (2 s, doubling up to 60 s) until it is back. One loop per server does this; it ends when the server is removed, reconfigured, restarted by hand or connected again. Before each try the old connection is closed, so a server that only stopped answering does not run twice. A wanted close is marked as `disconnected` first and starts no reconnect. A server that fails its very first connection is not retried on its own: its configuration is probably wrong, and the panel shows the error.

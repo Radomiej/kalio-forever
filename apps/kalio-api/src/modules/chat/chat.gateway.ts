@@ -46,7 +46,8 @@ import {
 } from './chat.runtime-hitl';
 
 @UseFilters(WsExceptionFilter)
-@WebSocketGateway({ cors: { origin: '*' } })
+// Allowed origins are decided in SocketIoAdapter.
+@WebSocketGateway()
 export class ChatGateway implements OnGatewayConnection, OnGatewayDisconnect, OnModuleDestroy {
   private readonly logger = new Logger(ChatGateway.name);
 

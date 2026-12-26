@@ -704,6 +704,21 @@ describe('ArchitectureAgentFlowAdapter', () => {
     expect(snapshot?.result?.summary).toBe('AgentFlow goal_guard_delivery_loop is blocked because its architecture runtime is no longer live.');
   });
 
+  it('does not report a missing runtime for a run that this read has just brought back after a restart', async () => {
+    const run = { id: 'run-paused', schemaId: 'strategic-decision-council', prompt: 'Decide', executionMode: 'subagent_execution',
+      sourceSessionId: 'parent-1', rootSessionId: 'root', status: 'running', createdAt: 1, updatedAt: 2 } as ArchitectureRun;
+    let live: ArchitectureRun | null = null;
+    const architectureRuntime = {
+      findRun: vi.fn(() => live),
+      findRunDurable: vi.fn(async () => { live = run; return run; }),
+      getEventsDurable: vi.fn().mockResolvedValue([]),
+    };
+    const adapter = new ArchitectureAgentFlowAdapter(architectureRuntime as unknown as ArchitectureRuntimeService);
+    const snapshot = await adapter.getSnapshot('run-paused', { flowId: 'goal_guard_delivery_loop', goal: 'Decide', parentSessionId: 'parent-1' });
+    expect(snapshot?.run.status).not.toBe('blocked');
+    expect(snapshot?.events.some((event) => event.type === 'flow:runtime_missing')).toBe(false);
+  });
+
   it('does not finalize reconstructed runs while linked CLI child evidence is unresolved', async () => {
     const run: ArchitectureRun = {
       id: 'run-final-with-running-cli',
@@ -3211,9 +3226,9 @@ describe('ArchitectureAgentFlowAdapter', () => {
     expect(snapshot?.result?.summary).toBe('Recovered durable result.');
   });
 
-  it('blocks live running snapshots when the architecture runtime stops making progress', async () => {
+  it('W2: a live run that is quiet for a long time stays running, because nothing stopped it', async () => {
     vi.useFakeTimers();
-    vi.setSystemTime(Date.UTC(2026, 0, 1) + 10_000);
+    vi.setSystemTime(Date.UTC(2026, 0, 1) + 60 * 60_000);
     const run: ArchitectureRun = {
       id: 'run-stale-live',
       schemaId: 'goal-master-delivery-loop',
@@ -3254,12 +3269,9 @@ describe('ArchitectureAgentFlowAdapter', () => {
       context: { maxArchitectureIdleMs: 100 },
     });
 
-    expect(snapshot?.run.status).toBe('blocked');
-    expect(snapshot?.events.at(-1)).toMatchObject({
-      type: 'flow:runtime_stalled',
-      status: 'blocked',
-    });
-    expect(snapshot?.result?.nextActions[0]).toContain('runtime watchdog detected stale running state');
+    expect(snapshot?.run.status).toBe('running');
+    expect(snapshot?.result).toBeUndefined();
+    expect(snapshot?.events.map((event) => event.type)).not.toContain('flow:runtime_stalled');
     vi.useRealTimers();
   });
 

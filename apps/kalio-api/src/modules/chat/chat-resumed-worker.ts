@@ -101,9 +101,9 @@ export async function runApprovedToolContinuation(input: NonNullable<ReturnType<
     if (!turnId || !toolCallId) return false;
     if (runId) await input.runJournal?.checkpoint(runId, { phase: 'tool_running', status: 'active' });
     controller.signal.throwIfAborted();
-    const result = await input.toolDispatch.dispatchApproved(toolCallId, toolName, args, approvedToolContext({
+    const result = await input.toolDispatch.dispatchApproved(toolCallId, toolName, args, { ...approvedToolContext({
       sessionId: claimed.sessionId, runId, turnId, runtimeKind, abortSignal: controller.signal, emit,
-    }, cursor), assembled.toolMetas);
+    }, cursor), markWaitingForChild: async () => { lease?.release(); } }, assembled.toolMetas);
     // Once the tool returns, commit both durable records before honoring Stop; never replay its effect.
     await input.sessionManager.saveToolResult(claimed.sessionId, toolCallId, serializeToolResultContent(toolName, result), {
       turnId, promptMessageId: cursor.promptMessageId,
@@ -152,6 +152,7 @@ export async function runApprovedToolContinuation(input: NonNullable<ReturnType<
           controller.signal.throwIfAborted();
           if (runId) await input.runJournal?.checkpoint(runId, { phase: 'tool_running', status: 'active' });
         },
+        onWaitingForChild: async () => { lease?.release(); },
       },
     });
     if (controller.signal.aborted || loopResult.aborted) {

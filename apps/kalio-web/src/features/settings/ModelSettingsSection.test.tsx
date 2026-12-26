@@ -156,6 +156,26 @@ describe('ModelSettingsSection', () => {
     });
   });
 
+  it('C4: saving the temperature keeps the default output limit a default', async () => {
+    const user = userEvent.setup();
+    mockFetch({
+      'GET /api/credentials/settings/generation': { temperature: 0.7, maxTokens: 16384, maxTokensIsDefault: true },
+      'PUT /api/credentials/settings/generation': 204,
+      'GET /api/llm/active/models': { models: [] },
+    });
+    render(<ModelSettingsSection activeRuntimeConfig={ACTIVE_RUNTIME_CONFIG} onRuntimeConfigChange={vi.fn()} />);
+    expect(await screen.findByTestId('gen-max-tokens-default')).toBeInTheDocument();
+    await user.click(screen.getByTestId('gen-save'));
+    const saved = () => (vi.mocked(fetch).mock.calls).filter(([, opts]) => opts?.method === 'PUT').map(([, opts]) => JSON.parse(String(opts?.body)) as unknown);
+    await waitFor(() => expect(saved()).toEqual([{ temperature: 0.7 }]));
+
+    const slider = screen.getByTestId('gen-max-tokens');
+    fireEvent.input(slider, { target: { value: '32768' } });
+    fireEvent.mouseUp(slider, { target: { value: '32768' } });
+    await waitFor(() => expect(saved()).toContainEqual({ maxTokens: 32768 }));
+    expect(screen.queryByTestId('gen-max-tokens-default')).toBeNull();
+  });
+
   it('gen-save calls PUT /api/credentials/settings/generation with current values', async () => {
     mockFetch({
       'GET /api/credentials/settings/generation': { temperature: 0.7, maxTokens: 4096 },

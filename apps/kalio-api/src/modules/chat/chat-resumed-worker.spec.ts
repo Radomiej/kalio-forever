@@ -13,6 +13,8 @@ import { RunJournalService } from './run-journal.service';
 import { ChatGateway } from './chat.gateway';
 import { SessionRuntimeStopService } from './session-runtime-stop.service';
 import { sessionTreeStopAdmission } from '../../database/session-tree-stop-admission';
+import { ApprovalAfterRestartService } from './approval-after-restart.service';
+import { RemoteSupervisionChatAdapter } from './remote-supervision.chat-adapter';
 import { resolveToolConfirmation } from './chat.runtime-hitl';
 import type { EmitFn, StreamContext } from './interfaces/stream-context.interface';
 import type { LLMTurnRuntimeService } from './llm-turn-runtime.service';
@@ -501,5 +503,52 @@ describe('T-27 approving a stale row (isolated SQLite)', () => {
     await confirm(f);
     expect(f.dispatch.dispatchApproved).toHaveBeenCalledTimes(1);
     expect(f.loop.runAgentLoop).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('C5: phone and Telegram decisions after a restart', () => {
+  async function remote() {
+    const f = await fixture();
+    const web = { emitSessionEvent: vi.fn() };
+    const afterRestart = new ApprovalAfterRestartService(f.chat, f.requests, web as never);
+    // No worker waits after a restart, so the live path never knows the request.
+    const live = { resolveConfirmation: vi.fn(async () => 'not_found'), cancelConfirmation: vi.fn(async () => 'not_found') };
+    const phone = new RemoteSupervisionChatAdapter({ list: async () => [{ id: 'session', title: 'Chat', personaId: 'persona' }] } as never,
+      { isActive: () => false } as never, f.requests, live as never, { resolve: vi.fn() } as never, f.pipeline, web as never, undefined, afterRestart);
+    const decide = async (decision: 'approve' | 'deny') => {
+      const approval = (await phone.snapshot()).approvals[0]!;
+      return phone.decide({ approvalId: approval.id, revision: approval.revision, argsSha256: approval.argsSha256, decision, deviceId: 'phone-1' });
+    };
+    return { ...f, web, afterRestart, decide };
+  }
+
+  it('Approve answers the phone at once, while the resumed turn still runs', async () => {
+    const f = await remote();
+    const reply = barrier<typeof f.loopResult>();
+    f.loop.runAgentLoop.mockReturnValue(reply.promise);
+    await expect(f.decide('approve')).resolves.toEqual({ status: 'settled' });
+    expect(f.web.emitSessionEvent).toHaveBeenCalledWith('session', 'tool:confirmation_invalidated', expect.objectContaining({ requestId: 'approval', reason: 'confirmed' }));
+    await vi.waitFor(() => expect(f.dispatch.dispatchApproved).toHaveBeenCalledTimes(1));
+    reply.resolve(f.loopResult);
+    await vi.waitFor(() => expect(f.web.emitSessionEvent).toHaveBeenCalledWith('session', 'agent:done', expect.anything()));
+    expect((await f.requests.getById('approval'))?.status).toBe('approved');
+  });
+
+  it('Deny ends the waiting turn and never runs the tool', async () => {
+    const f = await remote();
+    await expect(f.decide('deny')).resolves.toEqual({ status: 'settled' });
+    expect((await f.requests.getById('approval'))?.status).toBe('cancelled');
+    expect(f.dispatch.dispatchApproved).not.toHaveBeenCalled();
+    await expect(f.afterRestart.decide('approval', 'approve')).resolves.toBe(false);
+  });
+
+  it('leaves host-only and native approvals alone', async () => {
+    const f = await remote();
+    const kind = (json: string) => f.sqlite.prepare("UPDATE hitl_requests SET continuation = json_patch(continuation, ?) WHERE id = 'approval'").run(json);
+    kind('{"hostConfirmationRequirement":{"kind":"human_only"}}');
+    await expect(f.afterRestart.decide('approval', 'approve')).resolves.toBe(false);
+    kind('{"hostConfirmationRequirement":null,"kind":"codex_native_approval"}');
+    await expect(f.afterRestart.decide('approval', 'cancel')).resolves.toBe(false);
+    expect((await f.requests.getById('approval'))?.status).toBe('pending');
   });
 });

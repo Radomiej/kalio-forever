@@ -16,6 +16,8 @@ export interface LLMAgentLoopCallbacks {
   onToolPending?: () => Promise<void>;
   onWaitingForHuman?: () => Promise<void>;
   onToolRunning?: () => Promise<void>;
+  /** The running tool only waits for a sub-agent, which needs an execution slot of its own. */
+  onWaitingForChild?: () => Promise<void>;
   onEscalation?: (message: string) => void;
   onIterationLimitReached?: (state: { iterationCount: number; currentLimit: number }) => Promise<number | null>;
 }

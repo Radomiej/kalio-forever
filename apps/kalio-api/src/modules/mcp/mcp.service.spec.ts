@@ -79,6 +79,12 @@ describe('MCPService — pure logic (no real MCP connections)', () => {
     });
   });
 
+  it('persistStatus() reports a database error instead of rejecting without a caller', async () => {
+    (drizzleSvc as unknown as { db: unknown }).db = { update: () => { throw new Error('database is locked'); } };
+    const persist = (service as unknown as { persistStatus(handle: unknown): Promise<void> }).persistStatus.bind(service);
+    await expect(persist({ store: 'sqlite', id: 'a', serverKey: 'sqlite::a', tools: [], status: 'error' })).resolves.toBeUndefined();
+  });
+
   describe('findAll()', () => {
     it('returns empty array when no servers in DB', async () => {
       const servers = await service.findAll();

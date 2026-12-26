@@ -4,6 +4,8 @@ import type { ArchitectureRegistryService } from './architecture-registry.servic
 import type { ArchitectureRuntimeAuditRecovery } from './architecture-runtime-audit-recovery.service';
 import type { ArchitectureRuntimeAuditWriter } from './architecture-runtime-audit.service';
 import type { ArchitectureRuntimeChatProjectionService } from './architecture-runtime-chat-projection.service';
+import type { ArchitectureRouteDecisionRecorder } from './architecture-route-decision-recorder.service';
+import { hasNoStepInFlight, isLatestRouterPause } from './architecture-route-decision.utils';
 
 /** Reconcile only audit-owned runs. In-process runs retain their runtime lifecycle. */
 export class ArchitectureInterruptedRunRecovery {
@@ -15,6 +17,11 @@ export class ArchitectureInterruptedRunRecovery {
     private readonly auditWriter: ArchitectureRuntimeAuditWriter,
     private readonly chatProjection: ArchitectureRuntimeChatProjectionService,
     private readonly sessionStop?: Pick<SessionRuntimeStopService, 'stopSessionTrees'>,
+    private readonly paused?: {
+      decisions?: Pick<ArchitectureRouteDecisionRecorder, 'findPausedRun'>;
+      /** Hands a run that only waits for a decision back to the runtime, as before the restart. */
+      adopt: (run: ArchitectureRun, events: ArchitectureExecutionEvent[]) => void;
+    },
   ) {}
 
   find(id: string, findLive: () => ArchitectureRun | null): Promise<ArchitectureRun | null> {
@@ -35,6 +42,15 @@ export class ArchitectureInterruptedRunRecovery {
     const schema = this.registry.findOne(run.schemaId);
     if (!schema) throw new Error('Architecture schema unavailable for interrupted run recovery.');
     const events = await this.auditRecovery.reconstructEvents(id);
+    const waiting = run.status === 'running' ? await this.paused?.decisions?.findPausedRun(id) : null;
+    const liveMeanwhile = findLive();
+    if (liveMeanwhile) return liveMeanwhile;
+    if (waiting && isLatestRouterPause(events, waiting.pauseSequence, waiting.routerNodeId)
+      && hasNoStepInFlight(events, waiting.routerNodeId)) {
+      const restored: ArchitectureRun = { ...waiting.run, ...run, context: waiting.run.context, slotOverrides: waiting.run.slotOverrides };
+      this.paused?.adopt(restored, events);
+      return restored;
+    }
     const sessionIds = [...new Set([run.rootSessionId, ...Object.values(run.branchSessionIds ?? {})]
       .filter((sessionId): sessionId is string => !!sessionId))];
     if (sessionIds.length > 0) {

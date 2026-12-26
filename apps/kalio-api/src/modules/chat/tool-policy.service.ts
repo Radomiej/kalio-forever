@@ -55,6 +55,7 @@ export class ToolPolicyService {
     const personaConfig = await this.personaService.getSessionConfig(request.personaId);
     const warnings: string[] = [];
     const denied: ToolPolicyDecision['denied'] = [];
+    if (!personaConfig) warnings.push(`Persona "${request.personaId}" no longer exists, so its tools are not offered.`);
 
     if (request.runtimeKind === 'agent-flow-root' || request.runtimeKind === 'cli-agent') {
       warnings.push(
@@ -103,7 +104,7 @@ export class ToolPolicyService {
       }
       case 'subagent': {
         if (explicitNames !== undefined) {
-          const allowsAllNative = (personaConfig?.allowedTools ?? []).length === 0;
+          const allowsAllNative = personaConfig?.allowedTools?.length === 0;
           const aliasCatalog = [...toolByName.values()];
           const resolvedExplicit = explicitNames
             .map((name) => resolveToolAlias(name, aliasCatalog));
@@ -112,7 +113,7 @@ export class ToolPolicyService {
               .filter((name): name is string => name !== null)
               .filter((name) => {
                 const tool = toolByName.get(name);
-                return allowsAllNative || personaNames.has(name) || isMcpToolMeta(tool);
+                return allowsAllNative || personaNames.has(name) || (personaConfig !== null && isMcpToolMeta(tool));
               }),
           );
           source = 'runtime-explicit';
@@ -271,10 +272,12 @@ export class ToolPolicyService {
   }
 
   private resolvePersonaToolNames(allTools: ToolMeta[], personaConfig: PersonaSessionConfig | null): Set<string> {
+    // An empty tool list means "all tools"; a deleted persona must not be read that way.
+    if (!personaConfig) return new Set();
     const filtered = this.filterToolsByPersona(
       allTools,
-      personaConfig?.allowedTools,
-      personaConfig?.mcpPolicy ?? 'allow_all',
+      personaConfig.allowedTools,
+      personaConfig.mcpPolicy ?? 'allow_all',
     );
     return new Set(filtered.map((tool) => tool.name));
   }

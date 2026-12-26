@@ -4,58 +4,74 @@ import type { RelayCommandHandlers } from '../relay-command-handlers.interface';
 import { escapeMarkdownV2 } from './telegram.utils';
 
 type TelegramTextContext = {
-  chat: { id: number };
+  chat: { id: number; type: string };
   match?: string | RegExpMatchArray;
   message?: { text?: string };
-  channelPost?: { text?: string };
   reply: (text: string, extra?: { parse_mode: 'MarkdownV2' }) => Promise<unknown>;
 };
 
 interface TelegramCommandRegistrationOptions {
   getChatId: () => string | null;
-  persistChatId: (chatId: string) => Promise<void>;
+  /** Links the chat when the one-time code from Settings is right. */
+  linkChat: (chatId: string, code: string) => Promise<boolean>;
   getCommandHandlers: () => RelayCommandHandlers | null;
   logger: Pick<Logger, 'error'>;
 }
 
-export function registerTelegramCommands(bot: Bot, options: TelegramCommandRegistrationOptions): void {
-  bot.command('start', async (ctx) => {
-    if (!options.getChatId()) {
-      await ctx.reply(
-        'Welcome to Kalio\\! Send any message or /register to link this chat and receive notifications\\.',
-        { parse_mode: 'MarkdownV2' },
-      );
-    } else {
-      await ctx.reply('Kalio is connected\\. Use /help to see available commands\\.', {
-        parse_mode: 'MarkdownV2',
-      });
-    }
-  });
+const HOW_TO_LINK = 'This bot is not linked yet. Open Kalio, go to Settings, Telegram, and follow the link shown there, or send /register with the code.';
+const REPLY_INTERVAL_MS = 3_000;
 
-  bot.command('register', async (ctx) => {
+/**
+ * Only the linked chat may use the bot; anybody can find a bot in Telegram. Strangers get no answer once a chat is
+ * linked, and only the linking steps before that. Groups cannot be linked: every member would get the owner's rights.
+ */
+export function registerTelegramCommands(bot: Bot, options: TelegramCommandRegistrationOptions): void {
+  let lastUnlinkedReplyAt = 0;
+
+  const ownerOnly = <T extends TelegramTextContext>(handler: (ctx: T) => Promise<void>) => async (ctx: T): Promise<void> => {
+    const chatId = options.getChatId();
+    if (chatId) {
+      if (chatId === String(ctx.chat.id)) await handler(ctx);
+      return;
+    }
+    if (ctx.chat.type !== 'private' || Date.now() - lastUnlinkedReplyAt < REPLY_INTERVAL_MS) return;
+    lastUnlinkedReplyAt = Date.now();
+    await ctx.reply(HOW_TO_LINK);
+  };
+
+  const link = async (ctx: TelegramTextContext): Promise<void> => {
+    const code = commandArgument(ctx);
+    if (options.getChatId() || !code || ctx.chat.type !== 'private') return connected(ctx);
     try {
-      await options.persistChatId(String(ctx.chat.id));
-      await ctx.reply('Registered\\! Kalio notifications will be sent to this chat\\.', { parse_mode: 'MarkdownV2' });
+      if (await options.linkChat(String(ctx.chat.id), code)) {
+        await ctx.reply('Linked. Kalio notifications will be sent to this chat.');
+      } else if (Date.now() - lastUnlinkedReplyAt >= REPLY_INTERVAL_MS) {
+        lastUnlinkedReplyAt = Date.now();
+        await ctx.reply('This code is not valid. Take the current one from Settings, Telegram in Kalio.');
+      }
     } catch (err) {
       options.logger.error('Failed to register Telegram chat', err instanceof Error ? err : new Error(String(err)));
-      await ctx.reply('Failed to register this chat\\. Try again in a moment\\.', { parse_mode: 'MarkdownV2' });
+      await ctx.reply('Failed to link this chat. Take the new code from Settings, Telegram in Kalio and try again.');
     }
+  };
+  const connected = ownerOnly(async (ctx: TelegramTextContext) => {
+    await ctx.reply('Kalio is connected. Use /help to see available commands.');
   });
 
-  bot.command('help', async (ctx) => {
+  bot.command('start', link);
+  bot.command('register', link);
+
+  bot.command('help', ownerOnly(async (ctx) => {
     await ctx.reply(
-      'Send any message to auto-register this chat\n\n' +
-        '/register - Link this chat to receive notifications\n' +
-        '/status - Show active sessions\n' +
-        '/stop - Stop all running sessions\n' +
-        '/approve <requestId> [reason] - Approve a HITL request\n' +
-        '/cancel <requestId> [reason] - Cancel a HITL request\n' +
-        '/help - Show this message',
-      { parse_mode: 'MarkdownV2' },
+      '/status - Show active sessions\n' +
+      '/stop - Stop all running sessions\n' +
+      '/approve <requestId> [reason] - Approve a HITL request\n' +
+      '/cancel <requestId> [reason] - Cancel a HITL request\n' +
+      '/help - Show this message',
     );
-  });
+  }));
 
-  bot.command('status', async (ctx) => {
+  bot.command('status', ownerOnly(async (ctx) => {
     const commandHandlers = options.getCommandHandlers();
     if (!commandHandlers) {
       await ctx.reply('Status not available yet.');
@@ -68,9 +84,9 @@ export function registerTelegramCommands(bot: Bot, options: TelegramCommandRegis
       options.logger.error('Error handling /status command', err instanceof Error ? err : new Error(String(err)));
       await ctx.reply('Error retrieving status.');
     }
-  });
+  }));
 
-  bot.command('stop', async (ctx) => {
+  bot.command('stop', ownerOnly(async (ctx) => {
     const commandHandlers = options.getCommandHandlers();
     if (!commandHandlers) {
       await ctx.reply('Stop not available yet.');
@@ -78,61 +94,37 @@ export function registerTelegramCommands(bot: Bot, options: TelegramCommandRegis
     }
     try {
       await commandHandlers.stopAll();
-      await ctx.reply('All sessions stopped\\.');
+      await ctx.reply('All sessions stopped.');
     } catch (err) {
       options.logger.error('Error handling /stop command', err instanceof Error ? err : new Error(String(err)));
       await ctx.reply('Error stopping sessions.');
     }
-  });
+  }));
 
-  bot.command('approve', async (ctx) => {
-    await handleApprovalCommand(ctx, 'approve', options);
-  });
+  bot.command('approve', ownerOnly((ctx) => handleApprovalCommand(ctx, 'approve', options)));
+  bot.command('cancel', ownerOnly((ctx) => handleApprovalCommand(ctx, 'cancel', options)));
 
-  bot.command('cancel', async (ctx) => {
-    await handleApprovalCommand(ctx, 'cancel', options);
-  });
-
-  const handleTextContact = async (ctx: TelegramTextContext) => {
-    const incomingChatId = String(ctx.chat.id);
-    const chatId = options.getChatId();
-
-    if (!chatId) {
-      await options.persistChatId(incomingChatId);
-      await ctx.reply('Registered\\! Kalio notifications will be sent to this chat\\.', { parse_mode: 'MarkdownV2' });
-      return;
-    }
-
-    if (chatId === incomingChatId) {
-      const text = textFromContext(ctx);
-      const commandHandlers = options.getCommandHandlers();
-      if (text && commandHandlers?.handleApprovalReply) {
-        try {
-          const response = await commandHandlers.handleApprovalReply(text);
-          if (response) {
-            await ctx.reply(escapeMarkdownV2(response), { parse_mode: 'MarkdownV2' });
-            return;
-          }
-        } catch (err) {
-          options.logger.error(
-            'Error handling Telegram approval reply',
-            err instanceof Error ? err : new Error(String(err)),
-          );
-          await ctx.reply('Error handling approval reply\\.', { parse_mode: 'MarkdownV2' });
+  bot.on('message:text', ownerOnly(async (ctx: TelegramTextContext) => {
+    const text = textFromContext(ctx);
+    const commandHandlers = options.getCommandHandlers();
+    if (text && commandHandlers?.handleApprovalReply) {
+      try {
+        const response = await commandHandlers.handleApprovalReply(text);
+        if (response) {
+          await ctx.reply(escapeMarkdownV2(response), { parse_mode: 'MarkdownV2' });
           return;
         }
+      } catch (err) {
+        options.logger.error(
+          'Error handling Telegram approval reply',
+          err instanceof Error ? err : new Error(String(err)),
+        );
+        await ctx.reply('Error handling approval reply\\.', { parse_mode: 'MarkdownV2' });
+        return;
       }
-      await ctx.reply('Kalio is connected\\. Use /status, /stop or /help\\.', { parse_mode: 'MarkdownV2' });
-      return;
     }
-
-    await ctx.reply('This bot is already linked to another chat\\. Send /register here if you want to move it\\.', {
-      parse_mode: 'MarkdownV2',
-    });
-  };
-
-  bot.on('message:text', handleTextContact);
-  bot.on('channel_post:text', handleTextContact);
+    await ctx.reply('Kalio is connected\\. Use /status, /stop or /help\\.', { parse_mode: 'MarkdownV2' });
+  }));
 }
 
 async function handleApprovalCommand(
@@ -146,15 +138,9 @@ async function handleApprovalCommand(
     return;
   }
 
-  if (options.getChatId() !== String(ctx.chat.id)) {
-    await ctx.reply('This chat is not registered for Kalio approvals\\.', { parse_mode: 'MarkdownV2' });
-    return;
-  }
-
-  const matchText = typeof ctx.match === 'string' ? ctx.match : ctx.match?.[0];
-  const parsed = parseCommandArgs(matchText ?? textFromContext(ctx)?.replace(/^\/(?:approve|cancel)(?:@\S+)?\s*/i, '') ?? '');
+  const parsed = parseCommandArgs(commandArgument(ctx));
   if (!parsed.requestId) {
-    await ctx.reply(`Usage: /${decision} <requestId> [reason]`, { parse_mode: 'MarkdownV2' });
+    await ctx.reply(`Usage: /${decision} <requestId> [reason]`);
     return;
   }
 
@@ -167,6 +153,11 @@ async function handleApprovalCommand(
     options.logger.error(`Error handling /${decision} command`, err instanceof Error ? err : new Error(String(err)));
     await ctx.reply(`Error handling /${decision}\\.`, { parse_mode: 'MarkdownV2' });
   }
+}
+
+function commandArgument(ctx: TelegramTextContext): string {
+  const matchText = typeof ctx.match === 'string' ? ctx.match : ctx.match?.[0];
+  return (matchText ?? textFromContext(ctx)?.replace(/^\/\w+(?:@\S+)?\s*/, '') ?? '').trim();
 }
 
 function parseCommandArgs(input: string): { requestId: string | null; reason?: string } {
@@ -182,6 +173,6 @@ function parseCommandArgs(input: string): { requestId: string | null; reason?: s
   };
 }
 
-function textFromContext(ctx: { message?: { text?: string }; channelPost?: { text?: string } }): string | null {
-  return ctx.message?.text ?? ctx.channelPost?.text ?? null;
+function textFromContext(ctx: { message?: { text?: string } }): string | null {
+  return ctx.message?.text ?? null;
 }

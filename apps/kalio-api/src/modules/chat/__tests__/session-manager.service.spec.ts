@@ -33,8 +33,8 @@ describe('SessionManagerService', () => {
 
   async function buildSessionManager(
     messages: ChatMessage[] = [],
-    hydrator: { hydrate: ReturnType<typeof vi.fn> } = { hydrate: vi.fn().mockResolvedValue([]) },
-  ): Promise<{ service: SessionManagerService; repo: IMessageRepository; hydrator: { hydrate: ReturnType<typeof vi.fn> } }> {
+    hydrator: { hydrateHistory: ReturnType<typeof vi.fn> } = { hydrateHistory: vi.fn().mockResolvedValue([]) },
+  ): Promise<{ service: SessionManagerService; repo: IMessageRepository; hydrator: { hydrateHistory: ReturnType<typeof vi.fn> } }> {
     const nextRepo = makeRepo(messages);
     const moduleRef = await Test.createTestingModule({
       providers: [
@@ -178,7 +178,7 @@ describe('SessionManagerService', () => {
 
     it('hydrates user messages with attachments into multimodal content', async () => {
       const hydrator = {
-        hydrate: vi.fn().mockResolvedValue([
+        hydrateHistory: vi.fn().mockResolvedValue([
           { type: 'image_url', image_url: { url: 'data:image/png;base64,FAKE' } },
         ]),
       };
@@ -194,7 +194,7 @@ describe('SessionManagerService', () => {
       ], hydrator));
 
       const history = await service.loadHistory('sid');
-      expect(hydrator.hydrate).toHaveBeenCalledWith('sid', [
+      expect(hydrator.hydrateHistory).toHaveBeenCalledWith('sid', [
         { path: 'uploads/a.png', mimeType: 'image/png' },
       ]);
       expect(history).toEqual([
@@ -209,13 +209,13 @@ describe('SessionManagerService', () => {
     });
 
     it('keeps user messages without attachments as plain string content (backwards compat)', async () => {
-      const hydrator = { hydrate: vi.fn() };
+      const hydrator = { hydrateHistory: vi.fn() };
       ({ service } = await buildSessionManager([
         { id: 'u1', sessionId: 'sid', role: 'user', content: 'plain', createdAt: 1 },
       ], hydrator));
 
       const history = await service.loadHistory('sid');
-      expect(hydrator.hydrate).not.toHaveBeenCalled();
+      expect(hydrator.hydrateHistory).not.toHaveBeenCalled();
       expect(history[0]).toEqual({ role: 'user', content: 'plain' });
     });
 
@@ -360,7 +360,7 @@ describe('SessionManagerService', () => {
         providers: [
           SessionManagerService,
           { provide: MESSAGE_REPOSITORY, useValue: nextRepo },
-          { provide: ImageHydratorService, useValue: { hydrate: vi.fn().mockResolvedValue([]) } },
+          { provide: ImageHydratorService, useValue: { hydrateHistory: vi.fn().mockResolvedValue([]) } },
           { provide: CredentialsService, useValue: credentialsService },
           { provide: RunJournalService, useValue: runJournal },
         ],

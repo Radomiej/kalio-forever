@@ -106,6 +106,7 @@ export class ArchitectureRuntimeService implements ArchitectureRuntimeStopPort {
     this.graphProjection = graphProjection ?? new ArchitectureRuntimeGraphProjectionService(sessions, registry);
     this.interruptedRecovery = new ArchitectureInterruptedRunRecovery(
       this.auditRecovery, registry, this.auditWriter, this.chatProjection, sessionStop,
+      { decisions: routeDecisions, adopt: (run, events) => { this.runs.set(run.id, run); this.eventsByRunId.set(run.id, events); } },
     );
   }
 

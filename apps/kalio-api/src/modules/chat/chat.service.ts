@@ -67,6 +67,7 @@ export class ChatService {
     sessionId: string,
     message: string | undefined,
     emit: EmitFn,
+    onApproved?: () => void,
   ): Promise<boolean> {
     const version = this.continuationAdmission?.capture();
     if (this.nativeApprovals && await this.nativeApprovals.resolve(requestId, sessionId, 'accept', message)) {
@@ -87,7 +88,9 @@ export class ChatService {
     }
     return this.resumeContinuation(continuation, emit, version, async () => {
       const result = await approveIfLive(true);
-      return result.status === 'approved' ? result.row : null;
+      if (result.status !== 'approved') return null;
+      onApproved?.();
+      return result.row;
     });
   }
 
@@ -103,12 +106,7 @@ export class ChatService {
     if (!this.hitlRequests) return false;
     const pending = await this.hitlRequests.getById(requestId);
     if (!pending || pending.sessionId !== sessionId || pending.status !== 'pending') return false;
-    return this.hitlRequests.resolve(
-      pending.id,
-      pending.revision,
-      'cancelled',
-      message ? { message } : undefined,
-    );
+    return this.hitlRequests.denyWithoutWaiter(pending.id, pending.revision, message);
   }
 
   async hasPendingToolConfirmation(requestId: string, sessionId: string): Promise<boolean> {
@@ -342,6 +340,7 @@ export class ChatService {
             await executionLeaseController?.acquire();
             await checkpointRun('tool_running', { status: 'active' });
           },
+          onWaitingForChild: async () => { executionLeaseController?.release(); },
           onEscalation: (message) => {
             void this.audit.log({
               sessionId,

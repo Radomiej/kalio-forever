@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { Test, type TestingModule } from '@nestjs/testing';
-import vm from 'node:vm';
 import { ConfigService } from '@nestjs/config';
 import { EffectsProcessorService } from './effects-processor.service';
 import { NativeSystemRegistry } from './native/native-system-registry.service';
 import { AuditService } from '../chat/audit.service';
+import { EntityStore } from './entity-store';
+import { guestScripts } from './guest-script-engine';
 import type { NativeSessionContext } from './native/native-system-registry.service';
 
 const makeAuditService = () => ({
@@ -91,9 +92,47 @@ systems:
         .rejects.toThrow('RA-App system expression failed');
     });
 
+    const assign = (target: string, expression: string) => `
+systems:
+  - effects:
+      - assign: { target: ${target}, expression: ${JSON.stringify(expression)} }`;
+
+    it('keeps what an expression changes in place, like before', async () => {
+      const store = new EntityStore();
+      store.createEntity('hero');
+      store.setComponentField('hero', 'stats', 'hp', 10);
+      const { output, entities } = await service.processSystemsYaml(`
+systems:
+  - effects:
+      - { type: set, target: output.log, value: [] }
+      - assign: { target: output.size, expression: "output.log.push('a')" }
+  - query: [stats]
+    effects:
+      - assign: { target: output.hp, expression: "(input.entity.stats.hp -= 3, entity.stats.hp)" }`, {}, ctx, store);
+      expect(output).toEqual({ log: ['a'], size: 1, hp: 7 });
+      expect(entities).toEqual([{ id: 'hero', components: { stats: { hp: 7 } } }]);
+    });
+
+    it('defines entity outside a query loop and keeps the rest of Math', async () => {
+      const { output } = await service.processSystemsYaml(assign('output.v', '[entity === undefined, Math.PI > 3, Math.lerp(0, 10, 0.5), lerp(0, 2, 0.5)]'), {}, ctx);
+      expect(output['v']).toEqual([true, true, 5, 1]);
+    });
+
+    it.each(['output.__proto__.polluted', 'output.constructor.polluted', 'constructor.prototype.polluted'])(
+      'refuses the target %s', async (target) => {
+        await expect(service.processSystemsYaml(assign(target, '1'), {}, ctx)).rejects.toThrow('cannot be used as a target');
+        expect(({} as Record<string, unknown>)['polluted']).toBeUndefined();
+      });
+
+    it('refuses entity components that would reach the server objects', async () => {
+      const store = new EntityStore();
+      await expect(service.processSystemsYaml('systems:\n  - effects:\n      - create_entity: { id: a, components: { __proto__: { polluted: "1" } } }', {}, ctx, store)).rejects.toThrow('cannot be used');
+      expect(({} as Record<string, unknown>)['polluted']).toBeUndefined();
+    });
+
     it('uses VM timeout from config', async () => {
       const timedFixture = await createEffectsProcessorFixture(7);
-      const runSpy = vi.spyOn(vm, 'runInContext');
+      const runSpy = vi.spyOn(guestScripts, 'run');
       const yaml = `
 systems:
   - id: s1
@@ -106,11 +145,7 @@ systems:
       try {
         await timedFixture.service.processSystemsYaml(yaml, {}, ctx);
 
-        expect(runSpy).toHaveBeenCalledWith(
-          '__result = (1 + 1)',
-          expect.any(Object),
-          expect.objectContaining({ timeout: 7 }),
-        );
+        expect(runSpy).toHaveBeenCalledWith(expect.objectContaining({ code: '(1 + 1)', timeoutMs: 7 }));
       } finally {
         runSpy.mockRestore();
       }
@@ -118,7 +153,7 @@ systems:
 
     it('caps oversized VM timeouts from config to a safe maximum', async () => {
       const timedFixture = await createEffectsProcessorFixture(999_999_999);
-      const runSpy = vi.spyOn(vm, 'runInContext');
+      const runSpy = vi.spyOn(guestScripts, 'run');
       const yaml = `
 systems:
   - id: s1
@@ -131,11 +166,7 @@ systems:
       try {
         await timedFixture.service.processSystemsYaml(yaml, {}, ctx);
 
-        expect(runSpy).toHaveBeenCalledWith(
-          '__result = (1 + 1)',
-          expect.any(Object),
-          expect.objectContaining({ timeout: 30_000 }),
-        );
+        expect(runSpy).toHaveBeenCalledWith(expect.objectContaining({ code: '(1 + 1)', timeoutMs: 30_000 }));
       } finally {
         runSpy.mockRestore();
       }

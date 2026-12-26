@@ -23,6 +23,7 @@ import { ExecutionProfileService } from '../agent-runtime/execution-profile.serv
 import { NativeApprovalService } from '../agent-runtime/native-approval.service';
 import { RuntimeExecutionScheduler } from '../agent-runtime/runtime-execution.scheduler';
 import { createRuntimeExecutionLeaseController } from '../agent-runtime/runtime-execution-lease.controller';
+import { createSubagentSlotCallbacks } from './subagent-execution-slot';
 import { buildSubagentProviderOptions } from './subagent-provider-options';
 import { NativeApprovalPolicyService } from './native-approval-policy.service';
 import { prepareSubagentExecution, resolveObservedSubagentScope } from './subagent-execution-scope';
@@ -234,6 +235,7 @@ export class SubagentRuntimeService implements SubagentRuntimePort {
       mode: runtimeKind === 'agent-flow-branch' ? 'idle' : 'active',
       signal: controller.signal, isCurrent: () => this.activeRuns.getStatus(childSessionId)?.turnId === turnId,
       onExpired: error => controller.abort(error) });
+    const slot = createSubagentSlotCallbacks(executionLease, executionBudget.beginManualToolWait, controller.signal);
     onExecutionActivity = createSubagentActivityObserver({ sessionId: childSessionId, turnId, noteActivity: executionBudget.noteActivity,
       ...(runtimeKind === 'agent-flow-branch' ? { beginManualToolWait: executionBudget.beginManualToolWait } : {}) });
     let journalRunId: string | undefined;
@@ -243,7 +245,7 @@ export class SubagentRuntimeService implements SubagentRuntimePort {
       parentSignal?.addEventListener('abort', abortFromParent, { once: true });
       if (parentSignal?.aborted) abortFromParent();
       controller.signal.throwIfAborted();
-      await executionLease?.acquire();
+      await executionLease?.acquire(controller.signal);
       controller.signal.throwIfAborted();
       if (this.activeRuns.getStatus(childSessionId)?.turnId !== turnId) throw new Error('Sub-agent execution owner is stale.');
       executionBudget.start();
@@ -338,8 +340,10 @@ export class SubagentRuntimeService implements SubagentRuntimePort {
           firstMessageId: `subagent-${agentRun.agentRunId}`,
           messageIdPrefix: `subagent-${agentRun.agentRunId}`,
           callbacks: {
+            ...slot.callbacks,
             ...(runtimeKind === 'agent-flow-branch' ? { beginManualToolWait: executionBudget.beginManualToolWait } : {}),
             onBeforeIteration: async (iteration, messageId, currentLimit) => {
+              await slot.acquire();
               trackingEmit?.('agent:budget_progress', {
                 sessionId: childSessionId,
                 turnId,
@@ -370,7 +374,7 @@ export class SubagentRuntimeService implements SubagentRuntimePort {
                 roleSlotId: typeof request.auditContext?.roleSlotId === 'string' ? request.auditContext.roleSlotId : undefined,
                 updatedAt: Date.now(),
               });
-              executionBudget.pauseForIterationApproval();
+              executionBudget.pauseForIterationApproval(); executionLease?.release();
               const approvedLimit = await this.agentBudgetApprovals.requestAdditionalBudget(
                 {
                   sessionId: childSessionId,

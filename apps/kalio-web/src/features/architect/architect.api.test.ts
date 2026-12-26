@@ -1,3 +1,4 @@
+import { AxiosError } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AgentFlowRunSnapshot, AgentFlowRunStatus, SubAgentFlowResult } from '@kalio/types';
 import {
@@ -174,6 +175,23 @@ describe('startArchitectureRun', () => {
     expect(result.run.status).toBe('completed');
     expect(onUpdate).toHaveBeenCalledTimes(2);
     expect(onUpdate.mock.calls.map(([update]) => update.run.status)).toEqual(['running', 'completed']);
+    vi.useRealTimers();
+  });
+
+  it('F3: one dropped request does not turn a running workflow into a failed one', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const run = { id: 'run-1', schemaId: 's', prompt: 'p', executionMode: 'subagent_execution', status: 'running', createdAt: 1, updatedAt: 1 };
+    apiPost.mockResolvedValueOnce({ data: run });
+    let drops = 2;
+    apiGet.mockImplementation((url: string) => {
+      if (url !== '/api/architecture-runs/run-1') return Promise.resolve({ data: url.endsWith('/events') ? [] : { runId: 'run-1' } });
+      return drops-- > 0 ? Promise.reject(new AxiosError('Network Error', 'ERR_NETWORK')) : Promise.resolve({ data: { ...run, status: 'completed' } });
+    });
+    const promise = startArchitectureRun('s', 'p', {}, 'subagent_execution', undefined, undefined, vi.fn());
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect(promise).resolves.toMatchObject({ run: { status: 'completed' } });
+    expect(apiPost).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
   });
 

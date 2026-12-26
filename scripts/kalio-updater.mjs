@@ -16,10 +16,12 @@ import { spawn } from 'node:child_process';
 import { join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  clearUpdateFailure,
   downloadFile,
   findFile,
   isVersionNewer,
   loadRelease,
+  saveUpdateFailure,
   sha256File,
   verifyUpdateSignature,
 } from './kalio-updater-helpers.mjs';
@@ -54,6 +56,7 @@ function parseArgs(argv) {
     force: false,
     home: getHome(),
     noLaunch: false,
+    relaunch: false,
     repository: process.env.KALIO_UPDATE_REPOSITORY ?? DEFAULT_REPOSITORY,
     runtime: '',
     version: 'latest',
@@ -66,6 +69,8 @@ function parseArgs(argv) {
       options.force = true;
     } else if (argument === '--auto') {
       options.auto = true;
+    } else if (argument === '--relaunch') {
+      options.relaunch = true;
     } else if (argument === '--no-launch') {
       options.noLaunch = true;
     } else if (argument === '--allow-downgrade') {
@@ -450,7 +455,28 @@ async function main() {
     printHelp();
     return;
   }
-  await applyUpdate(options);
+  if (options.relaunch) {
+    relaunchDetached();
+    return;
+  }
+  try {
+    await clearUpdateFailure(options.home);
+    await applyUpdate(options);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    await logMessage(options.home, 'Update failed: ' + message);
+    await saveUpdateFailure(options.home, message);
+    throw error;
+  }
+}
+
+/**
+ * Started by the server that this update will stop. Windows stops that server with all its descendants, which would
+ * include the updater, so a second process does the work: its parent, this one, is gone by then.
+ */
+function relaunchDetached() {
+  const args = process.argv.slice(2).filter((argument) => argument !== '--relaunch');
+  spawn(process.execPath, [fileURLToPath(import.meta.url), ...args], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === resolve(fileURLToPath(import.meta.url))) {

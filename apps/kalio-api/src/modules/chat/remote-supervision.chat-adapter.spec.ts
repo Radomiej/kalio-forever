@@ -67,7 +67,7 @@ describe('RemoteSupervisionChatAdapter', () => {
     const active = { isActive: vi.fn().mockReturnValue(false) };
     const journal = { getLatestForSession: vi.fn().mockResolvedValue({ id: 'run-9', status: 'failed', errorMessage: 'provider unreachable', updatedAt: 50 }) };
     const adapter = new RemoteSupervisionChatAdapter(sessions as never, active as never, hitl as never, dispatch as never,
-      native as never, pipeline as never, gateway as never, undefined, journal as never);
+      native as never, pipeline as never, gateway as never, undefined, undefined, journal as never);
     expect((await adapter.session('session-1'))?.messages).toEqual([
       { id: 'run-failure:run-9', sessionId: 'session-1', role: 'system', createdAt: 50, content: 'The last reply failed: provider unreachable' }]);
     journal.getLatestForSession.mockResolvedValueOnce({ id: 'run-10', status: 'completed', updatedAt: 60 });

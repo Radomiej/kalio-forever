@@ -1,4 +1,4 @@
-import { Module, OnModuleInit } from '@nestjs/common';
+import { MiddlewareConsumer, Module, NestModule, OnModuleInit } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
 import { ConfigModule } from '@nestjs/config';
 import { ServeStaticModule } from '@nestjs/serve-static';
@@ -9,6 +9,7 @@ import { envSchema } from './config/env.schema';
 import { EmbeddedUiModule } from './runtime/embedded-ui.module';
 import { KalioConfigModule } from './config/kalio-config.module';
 import { DatabaseModule } from './database/database.module';
+import { applyRequestOriginPolicy } from './common/request-origin.middleware';
 import { DecisionSettingsModule } from './common/decision-settings.module';
 import { UpdatesModule } from './modules/updates/updates.module';
 import { LLMModule } from './modules/llm/llm.module';
@@ -107,8 +108,12 @@ const renderEmbeddedUiIndex = (_req: Request, res: Response) => {
     RemoteRelayModule,
   ],
 })
-export class AppModule implements OnModuleInit {
+export class AppModule implements NestModule, OnModuleInit {
   constructor(private readonly httpAdapterHost?: HttpAdapterHost) {}
+
+  configure(consumer: MiddlewareConsumer) {
+    applyRequestOriginPolicy(consumer);
+  }
 
   onModuleInit() {
     if (!embeddedUiAvailable) {

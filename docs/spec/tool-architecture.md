@@ -189,7 +189,7 @@ Current rules from the code:
 - Sub-agent confirmation requests currently use `timeoutMs = 0`; the runtime is optimized around isolated child writes or explicitly allowlisted safe child tools being auto-approved rather than timing out.
 - Normal manual confirmation timeout is distinct from cancel/abort. Timeout keeps the default behavior as a pause/cancel path unless `unattendedFallback === "representative"` and `representativePersonaId` are configured.
 - Representative fallback runs through the same structured approval evaluator as auto HITL, but returns `source: "representative"` and is invoked only after timeout. Explicit user cancel and turn abort never delegate to the representative.
-- `notificationChannel` currently supports `none` and `telegram`. Telegram prompts are sent through the registered relay chat, and `/approve <requestId>` / `/cancel <requestId>` plus plain `approve <requestId>` / `reject <requestId>` replies resolve the same pending confirmation map as the web socket path.
+- `notificationChannel` currently supports `none` and `telegram`. Telegram prompts are sent through the linked private chat (`telegram-linking.md`), and `/approve <requestId>` / `/cancel <requestId>` plus plain `approve <requestId>` / `reject <requestId>` replies resolve the same pending confirmation map as the web socket path.
 - HITL approval lifecycle events are logged as `external_hitl` audit rows with `eventType` values for requested, confirmed, cancelled, timeout, and representative outcomes. The Truth Board already routes `external_hitl` into the Hooks/HITL lane.
 - When a pending request disappears without a successful local confirm path, the backend now emits `tool:confirmation_invalidated` with a reason such as `timeout`, `cancelled`, `confirmed`, or `not_found`. Frontend approval UI should treat this as the terminal cleanup signal instead of assuming a local click resolved the request.
 
@@ -241,3 +241,6 @@ A denied tool returns `cancelled` with an agent-facing explanation. Manual denia
 Project commands launched by `terminal_spawn` choose their own runtime mode. The backend's `NODE_ENV` is removed from the child environment, while PATH and other inherited variables are preserved.
 
 Managed Devin ACP may discover external MCP tools explicitly listed for its bridge connection. Calling them requires the live Kalio turn dispatcher, which applies the tool policy and HITL. Standalone bridge clients cannot call external MCP tools.
+
+## Search limits (as-built)
+`grep_search` and `vfs_grep_search` run the pattern through `LineSearch` (`tool/tools/line-search.ts`). Some patterns take practically forever on some lines, and JavaScript cannot interrupt them, which froze the whole API. The match now runs in a `node:vm` script with a time limit: 500 ms for a file and about 5 s for a search, with pauses between files for other work. The result names skipped files in `skippedFiles` and says in `note` that the search is incomplete. `node:vm` is used here only for its time limit, not as a security boundary: the script is fixed, and the pattern and the text are passed as strings.

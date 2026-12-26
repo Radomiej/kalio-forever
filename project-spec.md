@@ -236,6 +236,7 @@ classDiagram
 - Manual HITL waits are durable and do not expire by timeout. They end only by approve, deny, explicit user/system stop, workflow cancellation, or durable staleness. A stale `tool_confirmation` row is closed at bootstrap, new user-turn admission, Stop or approve, and approving it never resumes the dead turn (`replay_stale`). Protected goal-launch rows are reported only.
 - Tool confirmation state and its typed continuation cursor must survive backend process restart. Approval uses CAS before dispatch, commits one durable tool result, and resumes the same turn and iteration budget; denial uses CAS and cannot leave an orphaned pending request.
 - Chat and subagent continuations share the typed cursor contract, but a chat journal `runId` must not be fabricated for subagent runtime. Runtime-specific journal behavior is selected from `runtimeKind`.
+- A turn holds one of the shared execution slots only while it works. It gives the slot back while it waits for a person or for another agent; otherwise a few open approvals would block every chat.
 - A resumed child turn is not sufficient proof that its parent workflow resumed. Parent orchestration must persist an explicit wait id and graph continuation cursor; after restart it must continue from the waiting node exactly once rather than recreate the child or restart root nodes.
 - Workflow steps run on the profile the user picked for the chat (inherited through the root) unless the step's persona pins another profile. `local-direct-default` on a persona means "not pinned". A persona may not pin a mock profile. See `docs/spec/workflow-branch-profile-inherit.md`.
 - Workflow child sessions (`agent-flow-branch` / `agent-flow-root`) are read-only for users: no composer, and the FE composer, socket `chat:send`, remote relay prompts and HTTP run launches refuse them as a target or host. User messages go to the host chat; RA-App GUI actions in a child neither send nor queue, and the queued-action flush drops a child's queue with a notice. A chat switch discards queued RA-App actions and shows a one-time notice in the new chat. Tool-started nested flows are unaffected. One predicate, duplicated FE/BE with a sync note: `docs/spec/workflow-child-read-only.md`.
@@ -268,6 +269,8 @@ classDiagram
 - The primary Kalio SQLite schema changes only through ordered Drizzle migrations.
 - Migration or required-schema validation failure is fatal to API startup; bootstrap must never run compatibility `ALTER TABLE` or silently repair primary database state.
 - A stale, interrupted, or manually altered primary database requires an explicit backup-and-reset operation or a separately invoked one-time upgrade tool. Runtime startup must not decide or perform that recovery.
+- Startup copies an existing primary database to `backups/` before it applies pending migrations and refuses to migrate without that copy. It never restores one by itself (`docs/spec/database-backups.md`).
+- Built-in personas and skills share tables with the user's own; startup refreshes only fields the user did not change (`docs/spec/seeded-items.md`).
 
 ## Runtime And SQLite Distribution
 
@@ -480,6 +483,12 @@ Remote session-detail snapshots and approval results are confined to the request
 
 The Remote client presents readable approval arguments and existing tool results, with an edge-to-edge conversation and step list on narrow screens. Forgetting an instance removes the local device pairing after durable device storage confirms the update.
 On reconnect, the relay hydrates devices from a fresh host overview and keeps overview snapshots out of event replay. Each authenticated device has at most one active session watch. Replaced watch replies are discarded, and correlated relay rejections clear the matching pending decision without indicating settlement.
+
+## Who may use the API (2026-12-26)
+- Kalio has no login. REST and Socket.IO accept only requests addressed to this computer or a configured host, and writes and sockets only from Kalio's own page or a configured origin. One rule for both: `docs/spec/request-origin-policy.md`. `CORS_ORIGIN=*` is not honoured.
+- Files served from a workspace always open in an isolated origin.
+- JavaScript written by a model for RA-Apps runs in QuickJS/WebAssembly with JSON copies only, never in `node:vm`: `docs/spec/raapp-script-sandbox.md`.
+- A Telegram bot obeys one private chat, linked with a one-time code shown in Settings: `docs/spec/telegram-linking.md`.
 
 ## macOS source installation
 

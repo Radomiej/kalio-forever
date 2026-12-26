@@ -18,14 +18,21 @@ function withLoopbackAliases(origin: string): string[] {
   return [origin];
 }
 
-export function normalizeCorsOrigins(configuredOrigins: string | undefined): string[] | '*' {
-  const rawOrigins = (configuredOrigins ?? '*')
+/** Any port on this computer. Used only when no origin is configured (plain `node dist/main.js`, tests). */
+const LOOPBACK_ORIGIN = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i;
+
+/**
+ * Origins that may call the API from another address. `*` is not honoured: Kalio has no login, so a wildcard
+ * would let every website the user visits read their data (docs/spec/request-origin-policy.md).
+ */
+export function resolveCorsOrigins(configuredOrigins: string | undefined): (string | RegExp)[] {
+  const rawOrigins = (configuredOrigins ?? '')
     .split(',')
     .map((value) => value.trim())
-    .filter((value) => value.length > 0);
+    .filter((value) => value.length > 0 && value !== '*');
 
-  if (rawOrigins.length === 0 || rawOrigins.includes('*')) {
-    return '*';
+  if (rawOrigins.length === 0) {
+    return [LOOPBACK_ORIGIN];
   }
 
   const normalized = new Set<string>();
@@ -36,4 +43,9 @@ export function normalizeCorsOrigins(configuredOrigins: string | undefined): str
   }
 
   return [...normalized];
+}
+
+/** Shape main.ts expects; never returns `*`. */
+export function normalizeCorsOrigins(configuredOrigins: string | undefined): '*' | (string | RegExp)[] {
+  return resolveCorsOrigins(configuredOrigins);
 }

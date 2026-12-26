@@ -11,7 +11,8 @@ import { AllowedPathsService } from '../../allowed-paths/allowed-paths.service';
 import { DrizzleService } from '../../../database/drizzle.service';
 import { sessions } from '../../../database/schema';
 import { shouldSkipTraversalDirectory } from '../../../common/utils/traversal-exclusions.util';
-import { escapeRegex, globToRegex } from './search.utils';
+import { globToRegex } from './search.utils';
+import { LineSearch, type SearchLimits } from './line-search';
 import { VFSService } from '../../vfs/vfs.service';
 
 function walkDir(dir: string, maxDepth: number, depth = 0): string[] {
@@ -149,7 +150,7 @@ export class GrepSearchTool {
     private readonly vfs: VFSService,
   ) {}
 
-  async execute(request: ToolCallRequest): Promise<{ matches: Array<{ file: string; line: number; text: string }>; total: number }> {
+  async execute(request: ToolCallRequest): Promise<{ matches: Array<{ file: string; line: number; text: string }>; total: number } & SearchLimits> {
     const query = request.args['query'] as string;
     const isRegexp = (request.args['isRegexp'] as boolean) ?? false;
     const includePattern = request.args['includePattern'] as string | undefined;
@@ -160,9 +161,9 @@ export class GrepSearchTool {
       return { matches: [], total: 0 };
     }
 
-    let pattern: RegExp;
+    let search: LineSearch;
     try {
-      pattern = isRegexp ? new RegExp(query, 'i') : new RegExp(escapeRegex(query), 'i');
+      search = new LineSearch(query, isRegexp);
     } catch {
       return { matches: [], total: 0 };
     }
@@ -176,7 +177,7 @@ export class GrepSearchTool {
       const allFiles = walkPath(root, 10);
 
       for (const absPath of allFiles) {
-        if (matches.length >= maxResults) break;
+        if (matches.length >= maxResults || search.outOfTime) break;
         const scope = await this.vfs.resolveFilesystemPath(request.sessionId, absPath);
         if (!scope.sandboxRoot && !(await this.allowedPaths.isAllowed(absPath))) continue;
         const relPath = relative(root, absPath) || absPath.split(/[\\/]/).at(-1) || absPath;
@@ -191,16 +192,12 @@ export class GrepSearchTool {
           continue;
         }
 
-        const lines = content.split('\n');
-        for (let i = 0; i < lines.length && matches.length < maxResults; i++) {
-          if (pattern.test(lines[i])) {
-            matches.push({ file: absPath, line: i + 1, text: lines[i].slice(0, 300) });
-          }
-        }
+        const found = await search.find(absPath, content, maxResults - matches.length);
+        matches.push(...found.map((hit) => ({ file: absPath, ...hit })));
       }
     }
 
-    return { matches, total: matches.length };
+    return { matches, total: matches.length, ...search.limits() };
   }
 }
 

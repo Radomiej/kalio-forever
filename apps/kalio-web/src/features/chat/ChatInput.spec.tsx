@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { ChatInput } from './ChatInput';
 
 vi.mock('../../store/sessionStore', () => ({
@@ -34,6 +34,25 @@ describe('ChatInput', () => {
     expect(mic.parentElement).toBe(screen.getByTestId('chat-voice-send'));
     expect(mic.parentElement).toHaveClass('flex', 'min-w-0', 'max-w-full');
     expect(screen.getByTestId('chat-input')).toHaveClass('basis-full', 'sm:basis-0');
+  });
+
+  it('F5: a refused message comes back, but never over newly typed text', async () => {
+    let refuse!: (sent: boolean) => void;
+    const onSend = vi.fn(() => new Promise<boolean>((resolve) => { refuse = resolve; }));
+    render(<ChatInput onSend={onSend} disabled={false} />);
+    const input = screen.getByTestId('chat-input');
+    const send = (text: string) => { fireEvent.change(input, { target: { value: text } }); fireEvent.click(screen.getByRole('button', { name: 'Send message' })); };
+    send('a long message');
+    expect(input).toHaveValue('');
+    await act(async () => { refuse(false); });
+    expect(input).toHaveValue('a long message');
+    send('second');
+    fireEvent.change(input, { target: { value: 'typed since' } });
+    await act(async () => { refuse(false); });
+    expect(input).toHaveValue('typed since');
+    send('third');
+    await act(async () => { refuse(true); });
+    expect(input).toHaveValue('');
   });
 
   it('matches Send to the 44px recorder target', () => {

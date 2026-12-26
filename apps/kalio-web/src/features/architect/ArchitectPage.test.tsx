@@ -681,6 +681,31 @@ describe('ArchitectPage', () => {
     });
   });
 
+  it('F1: opens the chat of a new Goal Guard run once, and stops asking when you leave', async () => {
+    const waiting = waitingAgentFlowSnapshot('flow-run-1', 'arch-run-1-root');
+    const running = { run: { ...waiting.run, status: 'running' }, events: [] };
+    apiPost.mockResolvedValue({ data: running });
+    const base = apiGet.getMockImplementation()!;
+    let polls = 0;
+    apiGet.mockImplementation((url: string) => {
+      if (url !== '/api/agent-flows/runs/flow-run-1') return base(url);
+      polls += 1;
+      return Promise.resolve({ data: running });
+    });
+    const view = render(<ArchitectPage />);
+    fireEvent.click(await screen.findByTestId('architect-start-goal-guard-flow'));
+    await waitFor(() => expect(useSessionStore.getState().activeSessionId).toBe('arch-run-1-root'));
+    useSessionStore.setState({ activeSessionId: 'my-other-chat' });
+    await waitFor(() => expect(polls).toBeGreaterThanOrEqual(2), { timeout: 4000 });
+    expect(useSessionStore.getState().activeSessionId).toBe('my-other-chat');
+
+    view.unmount();
+    const atLeave = polls;
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    expect(polls).toBeLessThanOrEqual(atLeave + 1);
+    expect(useSessionStore.getState().activeSessionId).toBe('my-other-chat');
+  });
+
   it('starts the dedicated Goal Guard AgentFlow through the AgentFlow API', async () => {
     apiPost.mockImplementation((url: string) => {
       if (url === '/api/agent-flows/runs') {

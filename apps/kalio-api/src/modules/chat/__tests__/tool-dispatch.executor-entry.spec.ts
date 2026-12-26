@@ -52,3 +52,15 @@ describe('actual host executor entry', () => {
     expect(f.execute).not.toHaveBeenCalled();
   });
 });
+
+describe('execution slot while a tool waits for another agent', () => {
+  it.each([['run_subagent', ['running', 'waiting', 'execute']], ['fs_read', ['running', 'execute']]])('%s', async (name, expected) => {
+    const order: string[] = [];
+    const service = new ToolDispatchService([{ meta: { name, description: 'fixture', parameters: {}, requiresConfirmation: false },
+      execute: vi.fn(async () => { order.push('execute'); return {}; }) }], null, null, null);
+    await service.dispatch('call', name, {}, { sessionId: 's', messageId: 'm', abortSignal: new AbortController().signal,
+      state: new TurnState(), emit: vi.fn(), markToolRunning: async () => { order.push('running'); },
+      markWaitingForChild: async () => { order.push('waiting'); } });
+    expect(order).toEqual(expected);
+  });
+});

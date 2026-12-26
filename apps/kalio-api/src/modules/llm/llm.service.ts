@@ -98,7 +98,7 @@ export class LLMService {
     tools: LLMToolDef[],
     options: StreamChatOptions,
   ): Promise<LLMToolCall[]> {
-    return this.runStreamChatWithConfig(config, messages, tools, await this.withGenerationDefaults(options));
+    return this.runStreamChatWithConfig(config, messages, tools, await this.withGenerationDefaults(options, config));
   }
 
   async streamChat(
@@ -111,7 +111,7 @@ export class LLMService {
       active.config,
       messages,
       tools,
-      await this.withGenerationDefaults(options),
+      await this.withGenerationDefaults(options, active.config),
       active.provider,
     );
   }
@@ -131,15 +131,17 @@ export class LLMService {
       config,
       messages,
       tools,
-      await this.withGenerationDefaults({ ...options, modelOverride: undefined }),
+      await this.withGenerationDefaults({ ...options, modelOverride: undefined }, config),
     );
   }
 
-  private async withGenerationDefaults(options: StreamChatOptions): Promise<StreamChatOptions> {
+  private async withGenerationDefaults(options: StreamChatOptions, config: ProviderConfig): Promise<StreamChatOptions> {
     if (options.maxOutputTokens !== undefined) {
       return options;
     }
-    const { maxTokens } = await this.credentialsService.getGenerationSettings();
+    const { maxTokens, maxTokensIsDefault } = await this.credentialsService.getGenerationSettings();
+    // Claude's thinking counts against the limit, so its adapter knows better defaults per model (T-86).
+    if (maxTokensIsDefault && config.provider === 'anthropic') return options;
     return { ...options, maxOutputTokens: maxTokens };
   }
 

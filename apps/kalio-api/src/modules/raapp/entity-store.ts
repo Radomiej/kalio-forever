@@ -1,3 +1,5 @@
+import { assertSafeKeys } from './safe-key.util';
+
 // ─── Entity / Component types ─────────────────────────────────────────────────
 
 export interface ComponentDefinition {
@@ -48,6 +50,7 @@ export class EntityStore {
    */
   setGlobalPath(dotPath: string, value: unknown): void {
     const parts = dotPath.split('.');
+    assertSafeKeys(...parts);
     if (parts.length === 1) {
       this.globals[dotPath] = value;
       return;
@@ -100,6 +103,7 @@ export class EntityStore {
   setComponentField(entityId: string, component: string, field: string, value: unknown): void {
     const entity = this.entities.get(entityId);
     if (!entity) throw new Error(`Entity not found: ${entityId}`);
+    assertSafeKeys(component, field);
     if (!entity.components[component]) entity.components[component] = {};
     entity.components[component][field] = value;
   }

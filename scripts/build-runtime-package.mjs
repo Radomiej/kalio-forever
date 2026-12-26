@@ -33,6 +33,7 @@ const apiDist = join(root, 'apps', 'kalio-api', 'dist');
 const webDist = join(root, 'apps', 'kalio-web', 'dist');
 const bootstrapSource = join(root, 'scripts', 'runtime-server-bootstrap.mjs');
 const cliSource = join(root, 'scripts', 'kalio-cli.mjs');
+const lockOwnerSource = join(root, 'scripts', 'runtime-lock-owner.mjs');
 const updaterSource = join(root, 'scripts', 'kalio-updater.mjs');
 const updaterHelpersSource = join(root, 'scripts', 'kalio-updater-helpers.mjs');
 const launcherSource = join(root, 'scripts', 'kalio-launcher.ps1');
@@ -404,6 +405,7 @@ await writeFile(
   'utf8',
 );
 await cp(cliSource, join(stageRoot, 'bin', 'kalio-cli.mjs'));
+await cp(lockOwnerSource, join(stageRoot, 'bin', 'runtime-lock-owner.mjs'));
 await cp(updaterSource, join(stageRoot, 'bin', 'kalio-updater.mjs'));
 await cp(updaterHelpersSource, join(stageRoot, 'bin', 'kalio-updater-helpers.mjs'));
 if (platform === 'windows') {

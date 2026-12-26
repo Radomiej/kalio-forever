@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { copyFile, mkdtemp, mkdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { copyFile, mkdtemp, mkdir, readFile, rm, symlink, utimes, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -65,6 +65,43 @@ test('runtime refuses a live owner without changing its lock', async t => {
   assert.equal(await runtime.ready, false);
   assert.equal((await runtime.finished).code, 1);
   assert.equal(await readFile(join(home, '.runtime.lock'), 'utf8'), lock);
+});
+
+test('runtime starts when the lock holds its own process id, as after a container restart', async t => {
+  const home = await fixture(t);
+  const wrapper = `import { writeFileSync } from 'node:fs';
+    writeFileSync(process.env.KALIO_HOME + '/.runtime.lock', JSON.stringify({ pid: process.pid }));
+    process.argv.splice(1, process.argv.length, 'kalio-cli.mjs', 'serve');
+    await import(${JSON.stringify(cli.href)});`;
+  const child = spawn(process.execPath, ['--input-type=module', '--eval', wrapper], {
+    env: { ...process.env, KALIO_HOME: home }, stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  let output = '';
+  const ready = new Promise(resolve => {
+    child.stdout.on('data', chunk => { output += chunk; if (output.includes('READY')) resolve(true); });
+    child.stderr.on('data', chunk => { output += chunk; });
+    child.once('close', () => resolve(false));
+  });
+  const closed = once(child, 'close');
+  t.after(async () => { child.stdin.end(); await closed; });
+  assert.equal(await ready, true, output);
+});
+
+test('runtime starts after a reboot gave the old process id to another program', async t => {
+  const home = await fixture(t);
+  const lockPath = join(home, '.runtime.lock');
+  // This test process is the "other program" that is alive under the old id.
+  if (process.platform === 'linux') {
+    await writeFile(lockPath, JSON.stringify({ pid: process.pid, bootId: 'an-earlier-boot' }));
+    const first = launch(home, t);
+    assert.equal(await first.ready, true);
+    assert.equal(typeof JSON.parse(await readFile(lockPath, 'utf8')).bootId, 'string');
+    first.child.stdin.end();
+    await first.finished;
+  }
+  await writeFile(lockPath, JSON.stringify({ pid: process.pid }));
+  await utimes(lockPath, new Date(0), new Date(0));
+  assert.equal(await launch(home, t).ready, true);
 });
 
 test('runtime preserves malformed locks and explains manual recovery', async t => {

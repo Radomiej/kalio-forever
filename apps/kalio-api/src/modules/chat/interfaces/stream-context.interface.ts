@@ -27,6 +27,7 @@ export interface StreamContext {
   readonly markWaitingForHuman?: () => Promise<void>;
   readonly beginManualToolWait?: BeginManualToolWait;
   readonly markToolRunning?: () => Promise<void>;
+  readonly markWaitingForChild?: () => Promise<void>;
   readonly registerToolResultCommit?: (commit: (result: ToolResult) => Promise<void>) => void;
   /** Host-only capabilities. Never copied into ToolCallRequest or serialized. */
   readonly onResolvedToolDispatch?: (receipt: HostResolvedToolDispatch) => Promise<void>;

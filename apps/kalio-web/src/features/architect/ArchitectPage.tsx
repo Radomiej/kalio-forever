@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { followRequest } from '../../services/followRequest';
 import { AlertCircle, Loader2, RefreshCw, Save } from 'lucide-react';
 import {
   deleteArchitectureSchema,
@@ -46,6 +47,11 @@ export function ArchitectPage() {
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
   const [projectionTab, setProjectionTab] = useState<ArchitectProjectionTab>('editor');
   const [run, setRun] = useState<ArchitectRunResult | null>(null);
+  const mountedRef = useRef(false);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => { mountedRef.current = false; };
+  }, []);
   const [loading, setLoading] = useState(true);
   const [running, setRunning] = useState(false);
   const [savingVariant, setSavingVariant] = useState(false);
@@ -161,24 +167,32 @@ export function ArchitectPage() {
     }
   };
 
+  const followRun = async (started: ArchitectRunResult) => {
+    let result = started;
+    setRun(result);
+    setProjectionTab('events');
+    // Opened once: opening it again on every poll takes you away from any chat you picked since.
+    await followRequest(() => refreshConversationSessions(result.run.rootSessionId), () => mountedRef.current);
+    while (mountedRef.current && shouldContinueAgentFlowRun(result)) {
+      await new Promise((resolve) => setTimeout(resolve, RUN_POLL_INTERVAL_MS));
+      if (!mountedRef.current) return;
+      const { agentFlowRunId, run: current } = result;
+      result = await followRequest(() => agentFlowRunId
+        ? getGoalGuardAgentFlowRunResult(agentFlowRunId, runOptions.taskPrompt, runOptions.runContext())
+        : getArchitectureRunResult(current), () => mountedRef.current);
+      setRun(result);
+      await followRequest(() => refreshConversationSessions(), () => mountedRef.current);
+    }
+  };
+
   const startGoalGuardFlow = async () => {
     if (runOptions.executionProfileId) { setError('Goal Guard cannot forward an explicit execution profile yet.'); return; }
     setRunning(true);
     setError(null);
     setProjectionTab('events');
     try {
-      let result = await startGoalGuardAgentFlowRun(runOptions.taskPrompt, runOptions.runContext());
-      setRun(result);
-      setProjectionTab('events');
-      await refreshConversationSessions(result.run.rootSessionId);
-      while (shouldContinueAgentFlowRun(result)) {
-        await new Promise((resolve) => setTimeout(resolve, RUN_POLL_INTERVAL_MS));
-        result = result.agentFlowRunId
-          ? await getGoalGuardAgentFlowRunResult(result.agentFlowRunId, runOptions.taskPrompt, runOptions.runContext())
-          : await getArchitectureRunResult(result.run);
-        setRun(result);
-        await refreshConversationSessions(result.run.rootSessionId);
-      }
+      const result = await startGoalGuardAgentFlowRun(runOptions.taskPrompt, runOptions.runContext());
+      await followRun(result);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to start Goal Guard AgentFlow');
     } finally {
@@ -195,7 +209,7 @@ export function ArchitectPage() {
     setError(null);
     setProjectionTab('events');
     try {
-      let result = selectedSchema.id === 'goal-master-delivery-loop'
+      const result = selectedSchema.id === 'goal-master-delivery-loop'
         ? await startGoalGuardAgentFlowRun(runOptions.taskPrompt, runOptions.runContext())
         : await startArchitectureRun(
           selectedSchema.id,
@@ -206,17 +220,7 @@ export function ArchitectPage() {
           runOptions.runContext(),
           undefined, runOptions.executionProfileId || undefined,
         );
-      setRun(result);
-      setProjectionTab('events');
-      await refreshConversationSessions(result.run.rootSessionId);
-      while (shouldContinueAgentFlowRun(result)) {
-        await new Promise((resolve) => setTimeout(resolve, RUN_POLL_INTERVAL_MS));
-        result = result.agentFlowRunId
-          ? await getGoalGuardAgentFlowRunResult(result.agentFlowRunId, runOptions.taskPrompt, runOptions.runContext())
-          : await getArchitectureRunResult(result.run);
-        setRun(result);
-        await refreshConversationSessions(result.run.rootSessionId);
-      }
+      await followRun(result);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to start architecture run');
     } finally {

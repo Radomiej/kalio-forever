@@ -1,3 +1,4 @@
+import type { Logger } from '@nestjs/common';
 import type { SocketEvents } from '@kalio/types';
 import type { EmitFn } from './interfaces/stream-context.interface';
 import type { RunJournalService } from './run-journal.service';
@@ -135,4 +136,15 @@ export async function claimQueuedDispatchItem(options: {
     turnId: claimed.turnId,
     runId: claimed.id,
   };
+}
+
+/** The claim of a queued message failed (e.g. a database error); the message itself stays in the queue. */
+export function reportUnclaimedQueuedItem(sessionId: string, item: QueuedItem, error: unknown, logger: Pick<Logger, 'error'>): void {
+  logger.error(`Unable to start queued turn ${item.turnId} for session ${sessionId}: ${error instanceof Error ? error.message : String(error)}`);
+  item.emit('chat:error', {
+    sessionId,
+    code: 'RUNTIME_PERSISTENCE_FAILED',
+    message: 'Unable to start the queued message. It stays in the queue.',
+    hadContent: false,
+  });
 }

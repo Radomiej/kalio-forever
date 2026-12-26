@@ -49,9 +49,10 @@ export class AuditService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
-    void this.runRetentionIfDue();
+    const maintain = () => void this.runRetentionIfDue().catch(this.warnRetentionFailure);
+    maintain();
     this.retentionTimer = setInterval(() => {
-      void this.runRetentionIfDue();
+      maintain();
     }, RETENTION_MAINTENANCE_INTERVAL_MS);
     this.retentionTimer.unref?.();
   }
@@ -81,7 +82,7 @@ export class AuditService implements OnModuleInit, OnModuleDestroy {
         `Audit log failed [${entry.type}/${entry.label}]: ${err instanceof Error ? err.message : String(err)}`,
       );
     }
-    void this.scheduleRetention();
+    void this.scheduleRetention().catch(this.warnRetentionFailure);
     return id;
   }
 
@@ -252,6 +253,11 @@ export class AuditService implements OnModuleInit, OnModuleDestroy {
     return this.getRetentionPolicy();
   }
 
+  /** Maintenance runs without a caller: an unhandled rejection here would stop the whole API. */
+  private readonly warnRetentionFailure = (err: unknown): void => {
+    this.logger.warn(`Audit retention failed: ${err instanceof Error ? err.message : String(err)}`);
+  };
+
   private async scheduleRetention(): Promise<void> {
     this.writeCount += 1;
     const policy = await this.getRetentionPolicy();
@@ -261,9 +267,7 @@ export class AuditService implements OnModuleInit, OnModuleDestroy {
     if (this.pruning || (!dueByWrites && !dueByTime)) return;
     this.pruning = true;
     void this.enforceRetention(policy)
-      .catch((err) => {
-        this.logger.warn(`Audit retention failed: ${err instanceof Error ? err.message : String(err)}`);
-      })
+      .catch(this.warnRetentionFailure)
       .finally(() => {
         this.pruning = false;
       });
@@ -277,7 +281,7 @@ export class AuditService implements OnModuleInit, OnModuleDestroy {
     try {
       await this.enforceRetention(policy);
     } catch (err) {
-      this.logger.warn(`Audit retention failed: ${err instanceof Error ? err.message : String(err)}`);
+      this.warnRetentionFailure(err);
     } finally {
       this.pruning = false;
     }

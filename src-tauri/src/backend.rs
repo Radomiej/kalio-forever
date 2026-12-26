@@ -10,6 +10,8 @@ use std::time::{Duration, Instant};
 
 use tauri::{App, AppHandle, Manager};
 
+use crate::runtime_lock;
+
 const BACKEND_PORT: u16 = 4516;
 const TAURI_ORIGIN: &str = "http://tauri.localhost,tauri://localhost";
 const HEALTH_TIMEOUT: Duration = Duration::from_secs(45);
@@ -66,17 +68,14 @@ pub fn start(app: &mut App) -> Result<(), Box<dyn Error>> {
     drop(startup_log);
     let mut startup_log = OpenOptions::new().append(true).open(&log_path)?;
     let lock_path = kalio_home.join(".runtime.lock");
-    let mut lock_file = match OpenOptions::new().write(true).create_new(true).open(&lock_path) {
+    let backend_address = SocketAddr::from(([127, 0, 0, 1], BACKEND_PORT));
+    let lock_file = match runtime_lock::acquire(&lock_path, &node_path, backend_address) {
         Ok(file) => file,
-        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-            return Err(std::io::Error::other(format!(
-                "another Kalio runtime appears to be using {}",
-                lock_path.display()
-            )).into());
+        Err(error) => {
+            writeln!(startup_log, "[kalio] runtime lock not acquired: {error}")?;
+            return Err(error.into());
         }
-        Err(error) => return Err(error.into()),
     };
-    writeln!(lock_file, "{{\"pid\":{},\"profile\":\"desktop\"}}", std::process::id())?;
     writeln!(
         startup_log,
         "[kalio] spawning backend on port {BACKEND_PORT}"

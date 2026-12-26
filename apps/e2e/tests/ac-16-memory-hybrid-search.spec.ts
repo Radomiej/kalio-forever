@@ -7,6 +7,16 @@ async function openMemoryPage(page: Page) {
   await expect(page.getByTestId('memory-page')).toBeVisible({ timeout: 10000 });
 }
 
+/** Personas without entries are folded away, so on a new database the list has to be opened first. */
+async function firstPersonaScope(page: Page) {
+  await expect(page.getByTestId('memory-scope-overview')).toBeVisible();
+  const scope = page.locator('[data-testid^="memory-scope-persona-"]').first();
+  await expect(scope).toBeAttached();
+  if (!(await scope.isVisible())) await page.getByTestId('memory-scope-empty').locator('summary').click();
+  await expect(scope).toBeVisible();
+  return scope;
+}
+
 // AC-16: Memory Hybrid Search — user can ingest and search memory per persona
 test.describe('AC-16: Memory Hybrid Search', () => {
   test('user can navigate to Memory page', async ({ page }) => {
@@ -15,10 +25,9 @@ test.describe('AC-16: Memory Hybrid Search', () => {
 
   test('user can select persona from dropdown', async ({ page }) => {
     await openMemoryPage(page);
-    await expect(page.getByTestId('memory-scope-overview')).toBeVisible();
-    const personaScopes = page.locator('[data-testid^="memory-scope-persona-"]');
-    await expect(personaScopes.first()).toBeVisible();
-    expect(await personaScopes.count()).toBeGreaterThan(0);
+    const scope = await firstPersonaScope(page);
+    await scope.click();
+    await expect(scope).toHaveAttribute('aria-pressed', 'true');
   });
 
   test('user can search memory with hybrid mode', async ({ page }) => {
@@ -50,8 +59,7 @@ test.describe('AC-16: Memory Hybrid Search', () => {
 
   test('user can ingest text to memory', async ({ page }) => {
     await openMemoryPage(page);
-    const personaScope = page.locator('[data-testid^="memory-scope-persona-"]').first();
-    await personaScope.click();
+    await (await firstPersonaScope(page)).click();
     const ingestBtn = page.getByTestId('memory-ingest-btn');
     await expect(ingestBtn).toBeVisible();
     await ingestBtn.click();
@@ -65,10 +73,9 @@ test.describe('AC-16: Memory Hybrid Search', () => {
 
   test('memory page shows stats for selected persona', async ({ page }) => {
     await openMemoryPage(page);
-    const personaScope = page.locator('[data-testid^="memory-scope-persona-"]').first();
-    await personaScope.click();
-    await expect(personaScope).toContainText(/stored memory/i);
-    await expect(personaScope).toContainText(/KB/i);
-    await expect(page.getByTestId('memory-freshness')).toBeVisible();
+    await (await firstPersonaScope(page)).click();
+    const stats = page.getByTestId('memory-freshness').locator('..');
+    await expect(stats).toBeVisible();
+    await expect(stats).toContainText(/KB/i);
   });
 });
