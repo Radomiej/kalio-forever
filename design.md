@@ -163,7 +163,7 @@ Use semantic colours: `base-100/200/300`, `base-content`, `muted` for secondary 
 ### Layout and breakpoints
 - < 640 px: one pane (list or conversation). 640–1023: list + conversation. ≥ 1024 (`lg`): list + conversation + optional inspector.
 - The start screen is one centred column (`max-w-3xl`): headline, composer, settings, quick prompts.
-- Mobile (< 640 px): the icon rail becomes a bottom bar (`h-14`, full width), the root uses `h-dvh` so the bar stays above browser toolbars, and the chat header hides the copy button and model label (each reply already shows its model).
+- Mobile (< 640 px): the icon rail becomes a bottom bar (`h-14`, full width), the root uses `h-dvh` so the bar stays above browser toolbars, every icon has a short text label because touch has no tooltips, the theme switch moves to the Settings header, Settings fills the whole screen, and the chat header hides the copy button and model label (each reply already shows its model).
 - Touch (`index.css`, media `hover: none` and `pointer: coarse`): tooltips are off because a tap leaves them open over the next button, buttons that appear on hover (`group-hover:opacity-100`) are always visible, and `btn-xs`/`btn-sm` are at least 36 px. Custom small controls use `pointer-coarse:min-h-9`. Hover buttons also appear on keyboard focus.
 - Deleting a chat, skill, persona or memory entry always asks first and names what will be deleted.
 - On phones, floating notices sit above the bottom bar (`max-sm:bottom-18`).

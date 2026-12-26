@@ -66,7 +66,7 @@ export function ToolPanel() {
             <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
           </button>
         </div>
-        <label className="input input-bordered input-sm flex h-9 min-h-9 items-center gap-2 bg-base-200/45">
+        <label className="input input-bordered input-sm flex h-9 min-h-9 max-sm:w-full items-center gap-2 bg-base-200/45">
           <Search size={14} className="text-muted" />
           <input
             type="search"
