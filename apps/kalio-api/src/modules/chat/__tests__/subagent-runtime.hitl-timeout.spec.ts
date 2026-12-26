@@ -331,3 +331,36 @@ describe('Architecture remaining execution time with real durable tool waiter', 
     },
   );
 });
+
+describe('execution slots shared by all chats', () => {
+  it('W3: a sub-agent that waits for approval leaves its slot to others and takes one again to go on', async () => {
+    const scheduler = new RuntimeExecutionScheduler({ maxConcurrentExecutions: 1 });
+    const f = fixture({ scheduler, finish: true });
+    try {
+      await f.entered.promise;
+      expect(scheduler.activeCount).toBe(1);
+      f.startTools.open();
+      const sessionId = f.params.sessionId!;
+      await vi.waitFor(() => expect(f.confirmations.getPendingConfirmations(sessionId)).toHaveLength(1));
+      await vi.waitFor(() => expect(scheduler.activeCount).toBe(0));
+
+      // Another chat uses the only slot for longer than the sub-agent's 50 ms limit: queueing is not its working time.
+      const other = await scheduler.acquire({ projectId: 'p', priority: 'foreground', label: 'other chat' });
+      const [request] = f.confirmations.getPendingConfirmations(sessionId);
+      await f.confirmations.resolveConfirmation(request!.requestId, sessionId);
+      await vi.waitFor(() => expect(scheduler.queuedCount).toBe(1));
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      expect(f.write).not.toHaveBeenCalled();
+      expect(f.outcome).toBe('pending');
+
+      other.release();
+      expect((await f.settled).error).toBeUndefined();
+      expect(f.write).toHaveBeenCalledOnce();
+      expect(scheduler.activeCount).toBe(0);
+    } finally {
+      await f.runtime.stopAndDrainSessions(['parent']);
+      await f.settled;
+      f.sqlite.close();
+    }
+  });
+});

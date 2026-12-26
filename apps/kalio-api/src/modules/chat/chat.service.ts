@@ -340,6 +340,7 @@ export class ChatService {
             await executionLeaseController?.acquire();
             await checkpointRun('tool_running', { status: 'active' });
           },
+          onWaitingForChild: async () => { executionLeaseController?.release(); },
           onEscalation: (message) => {
             void this.audit.log({
               sessionId,

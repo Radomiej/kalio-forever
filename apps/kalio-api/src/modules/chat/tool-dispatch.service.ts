@@ -186,6 +186,7 @@ export class ToolDispatchService {
 
     if (ctx.abortSignal.aborted) return this.cancelledResult(callId, toolName, ctx);
     await ctx.markToolRunning?.();
+    if (WAITS_FOR_CHILD_AGENT.has(entry.meta.name)) await ctx.markWaitingForChild?.();
     if (ctx.abortSignal.aborted) return this.cancelledResult(callId, toolName, ctx);
     if (observed) await this.resolvedDispatch(ctx, callId, toolName, canonicalName ?? toolName, args,
       { kind: 'kalio_registry', entryIdentity: entry, executorIdentity: execute!, requiresConfirmation }, approvalProof);
@@ -332,6 +333,9 @@ function acknowledgeExecutorEntry(ctx: StreamContext): void {
     throw new Error('HOST_DISPATCH_ENTRY_ASYNC');
   }
 }
+
+/** These tools only wait for another agent, which takes an execution slot of its own. */
+const WAITS_FOR_CHILD_AGENT = new Set(['run_subagent', 'spawn_subagent', 'message_subagent', 'run_sub_agentflow']);
 
 function isAutoApprovedSubagentTool(toolName: string, ctx: StreamContext): boolean {
   const agentRun = ctx.agentRun;

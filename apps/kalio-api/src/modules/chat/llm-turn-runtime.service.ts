@@ -114,6 +114,7 @@ export class LLMTurnRuntimeService {
         markWaitingForHuman: () => lane.write(async () => { await request.callbacks?.onWaitingForHuman?.(); }),
         beginManualToolWait: request.callbacks?.beginManualToolWait,
         markToolRunning: () => lane.write(async () => { await request.callbacks?.onToolRunning?.(); }),
+        markWaitingForChild: () => lane.write(async () => { await request.callbacks?.onWaitingForChild?.(); }),
         messageId,
         abortSignal: request.abortSignal,
         state,
