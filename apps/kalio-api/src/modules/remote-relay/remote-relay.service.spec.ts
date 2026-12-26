@@ -1,6 +1,8 @@
 import { Logger } from '@nestjs/common';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { hostname } from 'node:os';
+import { MAX_FRAME_BYTES } from './remote-relay-payload';
+import { RemoteRelayController } from './remote-relay.controller';
 import { RemoteRelayService } from './remote-relay.service';
 
 type Listener = (event: { data?: unknown }) => void;
@@ -19,6 +21,12 @@ function createService() {
   const architecture = { getGraph: vi.fn().mockResolvedValue(null) };
   const launch = { options: vi.fn(), create: vi.fn() };
   return { service: new RemoteRelayService(chat as never, architecture as never, launch as never), chat };
+}
+function enableRelay(): void {
+  vi.stubEnv('KALIO_REMOTE_RELAY_ENABLED', 'true');
+  vi.stubEnv('KALIO_REMOTE_RELAY_INSTANCE_ID', 'instance-1');
+  vi.stubEnv('KALIO_REMOTE_RELAY_TOKEN', 'a'.repeat(64));
+  vi.stubEnv('KALIO_REMOTE_RELAY_URL', 'wss://relay.example/v1/agent/instance-1');
 }
 function internal(service: RemoteRelayService): {
   receive(data: unknown): Promise<void>;
@@ -76,6 +84,13 @@ describe('RemoteRelayService protocol lifecycle', () => {
       expect(sockets.length > 0, value).toBe(connects);
       service.onModuleDestroy();
     }
+  });
+
+  it('answers a pairing request with 503 and a reason while the relay is not connected', async () => {
+    const { service } = createService();
+    await expect(new RemoteRelayController(service).createPairing()).rejects.toMatchObject({
+      status: 503, message: expect.stringContaining('not connected to the relay'),
+    });
   });
 
   it('stays disconnected when the feature flag is disabled', () => {
@@ -272,6 +287,72 @@ describe('RemoteRelayService protocol lifecycle', () => {
     releaseNew({ sessions: [], approvals: [] });
     await newRefresh;
     expect(newSocket.sent.map((frame) => (JSON.parse(frame) as { type: string }).type)).toEqual(['snapshot']);
+  });
+
+  it('backs off instead of retrying twice a second when the relay refuses the token', async () => {
+    vi.useFakeTimers();
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    const warn = vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    enableRelay();
+    const sockets: FakeWebSocket[] = [];
+    vi.stubGlobal('WebSocket', class extends FakeWebSocket { constructor() { super(); sockets.push(this); } });
+    const { service } = createService();
+    service.onModuleInit();
+    for (const delay of [500, 1_000, 2_000, 4_000]) {
+      const count = sockets.length;
+      sockets.at(-1)!.emit('open');
+      sockets.at(-1)!.emit('close');
+      await vi.advanceTimersByTimeAsync(delay - 1);
+      expect(sockets).toHaveLength(count);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(sockets).toHaveLength(count + 1);
+    }
+    expect(warn.mock.calls.flat().join(' ')).toContain('KALIO_RELAY_AGENTS_JSON');
+    service.onModuleDestroy();
+    vi.restoreAllMocks();
+  });
+
+  it.each([[true, 2], [false, 1]])('reconnects after silence only when the relay used to answer pings (%s)', async (answers, connections) => {
+    vi.useFakeTimers();
+    enableRelay();
+    const sockets: FakeWebSocket[] = [];
+    vi.stubGlobal('WebSocket', class extends FakeWebSocket { constructor() { super(); sockets.push(this); } });
+    const { service } = createService();
+    service.onModuleInit();
+    sockets[0]!.emit('open');
+    const frame = (type: string) => JSON.stringify({ v: 1, type, instanceId: 'instance-1' });
+    await internal(service).receive(frame('auth.accepted'));
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(sockets[0]!.sent.some((sent) => sent.includes('"ping"'))).toBe(true);
+    if (answers) await internal(service).receive(frame('pong'));
+    await vi.advanceTimersByTimeAsync(64_000);
+    expect(sockets).toHaveLength(connections);
+    service.onModuleDestroy();
+  });
+
+  it('REGRESSION: a chat larger than one relay frame is shortened instead of dropping the connection', async () => {
+    const { service, chat } = createService();
+    const { socket, watch } = watchConnection(service);
+    const messages = Array.from({ length: 200 }, (_, index) => ({
+      id: `m${index}`, sessionId: 's', role: 'tool_result', content: `${index} ${'🙂'.repeat(20_000)}`, createdAt: index,
+    }));
+    chat.session.mockResolvedValue({ session: { id: 's', title: 'Long', updatedAt: 1, active: false }, messages, architectureRunIds: [] });
+    await watch('s');
+    const sent = socket.sent.at(-1)!;
+    expect(Buffer.byteLength(sent)).toBeLessThan(MAX_FRAME_BYTES / 2);
+    expect(sent).not.toMatch(/\\ud[89a-f]/i);
+    const payload = (JSON.parse(sent) as { payload: { messages: Array<{ id: string; content: string }>; omittedMessages: number } }).payload;
+    expect(payload.messages.at(-1)!.id).toBe('m199');
+    expect(payload.messages.at(-1)!.content).toContain('[Shortened for Remote');
+    expect(payload.omittedMessages).toBe(200 - payload.messages.length);
+  });
+
+  it('never sends a frame above the relay limit', async () => {
+    const { service, chat } = createService();
+    const { state, socket } = watchConnection(service);
+    chat.snapshot.mockResolvedValue({ sessions: [{ id: 's', title: 'x'.repeat(MAX_FRAME_BYTES) }], approvals: [] });
+    await state.refreshProjection(true);
+    expect(socket.sent).toEqual([]);
   });
 
   it('survives a failed connect while the relay is down and schedules a reconnect', async () => {

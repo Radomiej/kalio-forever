@@ -7,10 +7,16 @@ export type RelayEvent =
   | { kind: 'session-error'; instanceId: string; sessionId: string; message: string }
   | { kind: 'hydrating'; instanceId: string }
   | { kind: 'offline'; instanceId: string }
+  | { kind: 'revoked'; instanceId: string }
   | { kind: 'result'; instanceId: string; requestId: string; approvalId: string; status: string; reason?: string }
   | { kind: 'error'; instanceId: string; message: string };
 export type PairReply = { v: 1; instanceId: string; deviceId: string; token: string };
 type PendingCommand = { kind: 'options' | 'create' | 'message'; resolve: (value: never) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> };
+const RECONNECT_MS = 1_500;
+const RECONNECT_MAX_MS = 30_000;
+const PING_MS = 20_000;
+/** The relay answers every ping, so silence longer than this means a dead connection. */
+const SILENCE_MS = 45_000;
 type Outstanding = { approvalId: string; decision: 'approve'|'deny'; revision: string };
 export class RelayClient {
   private socket: WebSocket | null = null;
@@ -27,6 +33,10 @@ export class RelayClient {
   private watchRequestId: string | null = null;
   private commands = new Map<string, PendingCommand>();
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+  private retries = 0;
+  private revoked = false;
+  private lastFrameAt = 0;
+  private heartbeat: ReturnType<typeof setInterval> | null = null;
   constructor(private baseUrl: string, private pair: PairReply) {}
   get instanceId(): string { return this.pair.instanceId; }
   get deviceId(): string { return this.pair.deviceId; }
@@ -34,14 +44,15 @@ export class RelayClient {
   credentials(): { relayUrl: string; pair: PairReply } { return { relayUrl: this.baseUrl, pair: { ...this.pair } }; }
   subscribe(listener: (event: RelayEvent) => void): () => void { this.listeners.add(listener); return () => this.listeners.delete(listener); }
   connect(): void {
-    if (this.closed) return;
+    if (this.closed || this.revoked) return;
     if (this.reconnectTimer) { clearTimeout(this.reconnectTimer); this.reconnectTimer = null; }
     const generation = ++this.generation;
     this.socket?.close();
     this.authenticated = false; this.fresh = false; this.hostOffline = false; this.lastSequence = -1; this.snapshotAt = 0;
     this.watchRequestId = null;
     this.outstanding.clear();
-    this.failCommands('Połączenie z Relay zostało przerwane.');
+    this.failCommands('The connection to the relay was lost.');
+    this.stopHeartbeat();
     const url = new URL('/v1/device', this.baseUrl);
     url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
     const socket = new WebSocket(url); this.socket = socket;
@@ -54,12 +65,41 @@ export class RelayClient {
       this.authenticated = false;
       this.watchRequestId = null;
       this.outstanding.clear();
-      this.failCommands('Połączenie z Relay zostało przerwane.');
+      this.stopHeartbeat();
+      this.failCommands('The connection to the relay was lost.');
+      if (this.revoked) return;
       this.emit({ kind: 'offline', instanceId: this.instanceId });
-      if (!this.closed) this.reconnectTimer = setTimeout(() => this.connect(), 1500);
+      if (!this.closed) this.reconnectTimer = setTimeout(() => this.connect(), Math.min(RECONNECT_MAX_MS, RECONNECT_MS * 2 ** this.retries++));
     };
-    socket.onerror = () => { if (generation === this.generation) this.emit({ kind: 'error', instanceId: this.instanceId, message: 'Relay connection failed.' }); };
+    // A failed connection also closes the socket; onclose reports it as offline and retries.
   }
+  /** Call when the app returns to the foreground: timers were frozen and the socket may be dead. */
+  wake(): void {
+    if (this.closed || this.revoked) return;
+    if (this.socket?.readyState === WebSocket.OPEN && Date.now() - this.lastFrameAt < PING_MS) return;
+    this.retries = 0;
+    this.reconnectNow();
+  }
+  /** True also while the Kalio host is offline: only the relay must answer. */
+  relayConnected(): boolean { return this.socket?.readyState === WebSocket.OPEN && this.authenticated; }
+  /** Asks the relay to delete this device's access. False when the relay is not connected: the access then stays valid. */
+  unpair(): boolean {
+    if (!this.relayConnected()) return false;
+    this.send({ type: 'device.unpair' });
+    return true;
+  }
+  private reconnectNow(): void {
+    this.emit({ kind: 'hydrating', instanceId: this.instanceId });
+    this.connect();
+  }
+  private startHeartbeat(): void {
+    this.stopHeartbeat();
+    this.heartbeat = setInterval(() => {
+      if (Date.now() - this.lastFrameAt >= SILENCE_MS) this.reconnectNow();
+      else this.send({ type: 'ping' });
+    }, PING_MS);
+  }
+  private stopHeartbeat(): void { if (this.heartbeat) clearInterval(this.heartbeat); this.heartbeat = null; }
   watch(sessionId: string): void {
     const previousSession = this.selectedSession;
     this.selectedSession = sessionId || null;
@@ -74,7 +114,7 @@ export class RelayClient {
     this.send({ type: 'session.watch', requestId, sessionId });
   }
   decide(approval: Approval, decision: 'approve' | 'deny', optionId?: string): string {
-    if (!this.canDecide()) throw new Error('Relay snapshot is stale or offline.');
+    if (!this.canDecide()) throw new Error('Kalio is offline or its state is out of date.');
     const requestId = this.id();
     this.outstanding.set(requestId, { approvalId: approval.id, decision, revision: approval.revision });
     this.send({ type: 'approval.decide', requestId, approvalId: approval.id, revision: approval.revision, argsSha256: approval.argsSha256, decision, ...(optionId ? { optionId } : {}) });
@@ -90,7 +130,7 @@ export class RelayClient {
     if (!this.canCommand()) return Promise.reject(new Error(describeRejection('instance_offline')));
     const requestId = this.id();
     return new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(() => { this.commands.delete(requestId); reject(new Error('Kalio nie odpowiedziało na czas.')); }, timeoutMs);
+      const timer = setTimeout(() => { this.commands.delete(requestId); reject(new Error('Kalio did not answer in time.')); }, timeoutMs);
       this.commands.set(requestId, { kind, resolve: resolve as (value: never) => void, reject, timer });
       this.send({ type, requestId, ...body });
     });
@@ -106,15 +146,21 @@ export class RelayClient {
     if (value instanceof Error) pending.reject(value); else pending.resolve(value as never);
   }
   canDecide(): boolean { return Boolean(this.socket?.readyState === WebSocket.OPEN && this.authenticated && this.fresh && Date.now() - this.snapshotAt < 15000); }
-  disconnect(): void { this.closed = true; if (this.reconnectTimer) clearTimeout(this.reconnectTimer); this.reconnectTimer = null; this.generation++; this.socket?.close(); this.pair.token = ''; this.watchRequestId = null; this.outstanding.clear(); this.failCommands('Rozłączono.'); }
+  disconnect(): void { this.closed = true; if (this.reconnectTimer) clearTimeout(this.reconnectTimer); this.reconnectTimer = null; this.stopHeartbeat(); this.generation++; this.socket?.close(); this.pair.token = ''; this.watchRequestId = null; this.outstanding.clear(); this.failCommands('Disconnected.'); }
   private id(): string { return crypto.randomUUID(); }
   private send(data: Record<string, unknown>): void { if (this.socket?.readyState === WebSocket.OPEN) this.socket.send(JSON.stringify({ v: 1, instanceId: this.pair.instanceId, ...data })); }
   private emit(event: RelayEvent): void { this.listeners.forEach(listener => listener(event)); }
   private receive(raw: unknown): void {
-    let data: unknown; try { data = JSON.parse(String(raw)); } catch { this.emit({ kind: 'error', instanceId: this.instanceId, message: 'Relay sent invalid JSON.' }); return; }
+    let data: unknown; try { data = JSON.parse(String(raw)); } catch { this.emit({ kind: 'error', instanceId: this.instanceId, message: 'The relay sent an unreadable message.' }); return; }
     if (!isRecord(data) || data.v !== 1 || data.instanceId !== this.pair.instanceId || typeof data.type !== 'string') return;
+    this.lastFrameAt = Date.now();
     const envelope = data as unknown as Envelope;
-    if (envelope.type === 'auth.accepted') { this.authenticated = true; return; }
+    if (envelope.type === 'auth.accepted') { this.authenticated = true; this.retries = 0; this.startHeartbeat(); return; }
+    if (envelope.type === 'auth.rejected' && !this.authenticated) {
+      this.revoked = true;
+      this.emit({ kind: 'revoked', instanceId: this.instanceId });
+      return;
+    }
     if (!this.authenticated) return;
     if (envelope.type === 'snapshot' && typeof envelope.sequence === 'number') {
       if (this.hostOffline || envelope.sequence <= this.lastSequence) return;
@@ -129,7 +175,7 @@ export class RelayClient {
       const payload = envelope.payload;
       if (isRecord(payload) && typeof payload.error === 'string') {
         if (payload.error === 'relay_busy' || payload.error === 'watch_limit') this.watchRequestId = null;
-        this.emit({ kind: 'session-error', instanceId: this.instanceId, sessionId, message: 'Nie udało się wczytać sesji: ' + payload.error });
+        this.emit({ kind: 'session-error', instanceId: this.instanceId, sessionId, message: describeRejection(payload.error) });
         return;
       }
       const value = parseSession(payload);
@@ -146,7 +192,7 @@ export class RelayClient {
       this.emit({ kind: 'result', instanceId: this.instanceId, requestId: envelope.requestId, approvalId: expected.approvalId, status: 'rejected', reason: data.reason });
     } else if (envelope.type === 'session.createOptions') {
       const options = parseCreateOptions(envelope.payload);
-      this.settle(envelope.requestId, 'options', options ?? new Error('Kalio zwróciło nieprawidłowe opcje czatu.'));
+      this.settle(envelope.requestId, 'options', options ?? new Error('Kalio sent unreadable chat options.'));
     } else if (envelope.type === 'session.created' && isRecord(envelope.payload) && typeof envelope.payload.sessionId === 'string') {
       this.settle(envelope.requestId, 'create', envelope.payload.sessionId);
     } else if (envelope.type === 'session.message.accepted') {
@@ -155,7 +201,7 @@ export class RelayClient {
       const pending = typeof envelope.requestId === 'string' ? this.commands.get(envelope.requestId) : undefined;
       if (pending) this.settle(envelope.requestId, pending.kind, new Error(describeRejection(envelope.payload.reason)));
     } else if (envelope.type === 'instance.online') {
-      this.failCommands('Kalio zostało ponownie połączone. Spróbuj jeszcze raz.');
+      this.failCommands('Kalio reconnected. Try again.');
       this.hostOffline = false;
       this.lastSequence = -1;
       this.fresh = false;
@@ -173,14 +219,14 @@ export class RelayClient {
 }
 export function relayOrigin(relayUrl: string): string {
   const parsed = new URL(relayUrl);
-  if (parsed.username || parsed.password || (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname)))) throw new Error('Podaj adres HTTPS Relay.');
+  if (parsed.username || parsed.password || (parsed.protocol !== 'https:' && !(parsed.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname)))) throw new Error('Enter an HTTPS relay address.');
   return parsed.origin;
 }
 export async function pairRelay(relayUrl: string, code: string): Promise<RelayClient> {
   const origin = relayOrigin(relayUrl);
   const response = await fetch(new URL('/v1/pair', origin), { method: 'POST', redirect: 'error', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }) });
-  if (!response.ok) throw new Error('Parowanie nie powiodło się. Sprawdź jednorazowy kod i adres Relay.');
+  if (!response.ok) throw new Error('Pairing failed. The code may be used or older than 2 minutes: create a new one and check the relay address.');
   const result: unknown = await response.json();
-  if (!isRecord(result) || result.v !== 1 || typeof result.instanceId !== 'string' || typeof result.deviceId !== 'string' || typeof result.token !== 'string') throw new Error('Relay zwrócił nieprawidłową odpowiedź parowania.');
+  if (!isRecord(result) || result.v !== 1 || typeof result.instanceId !== 'string' || typeof result.deviceId !== 'string' || typeof result.token !== 'string') throw new Error('The relay sent an unreadable pairing response.');
   return new RelayClient(origin, { v: 1, instanceId: result.instanceId, deviceId: result.deviceId, token: result.token });
 }

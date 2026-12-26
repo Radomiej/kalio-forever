@@ -42,7 +42,7 @@ describe('RelayClient session commands', () => {
     const { relay, socket } = online();
     const created = relay.createSession({ mode: 'chat', prompt: 'hi' });
     socket.receive({ v: 1, type: 'session.rejected', instanceId: 'one', requestId: lastFrame(socket).requestId, payload: { command: 'session.create', reason: 'rate_limited' } });
-    await expect(created).rejects.toThrow('Zbyt wiele prób');
+    await expect(created).rejects.toThrow('Too many attempts');
   });
   it('requests options and validates the payload shape', async () => {
     const { relay, socket } = online();
@@ -52,7 +52,7 @@ describe('RelayClient session commands', () => {
     await expect(options).resolves.toMatchObject({ defaults: { personaId: 'default', executionProfileId: null } });
     const bad = relay.requestCreateOptions();
     socket.receive({ v: 1, type: 'session.createOptions', instanceId: 'one', requestId: lastFrame(socket).requestId, payload: { personas: 'x' } });
-    await expect(bad).rejects.toThrow('nieprawidłowe opcje');
+    await expect(bad).rejects.toThrow('unreadable chat options');
   });
   it('sends follow-up messages and resolves on acceptance', async () => {
     const { relay, socket } = online();
@@ -65,21 +65,21 @@ describe('RelayClient session commands', () => {
     const { relay, socket } = online();
     const pending = relay.createSession({ mode: 'chat', prompt: 'hi' });
     socket.receive({ v: 1, type: 'instance.offline', instanceId: 'one' });
-    await expect(pending).rejects.toThrow('Kalio jest niedostępne');
+    await expect(pending).rejects.toThrow('Kalio is offline');
     expect(relay.canCommand()).toBe(false);
     const sentBefore = socket.sent.length;
-    await expect(relay.createSession({ mode: 'chat', prompt: 'hi' })).rejects.toThrow('Kalio jest niedostępne');
+    await expect(relay.createSession({ mode: 'chat', prompt: 'hi' })).rejects.toThrow('Kalio is offline');
     expect(socket.sent.length).toBe(sentBefore);
   });
   it('fails on socket close and times out silent commands', async () => {
     const { relay, socket } = online();
     vi.useFakeTimers();
     const slow = relay.createSession({ mode: 'chat', prompt: 'hi' });
-    const assertion = expect(slow).rejects.toThrow('nie odpowiedziało');
+    const assertion = expect(slow).rejects.toThrow('did not answer');
     await vi.advanceTimersByTimeAsync(60_001);
     await assertion;
     const dropped = relay.createSession({ mode: 'chat', prompt: 'hi' });
-    const droppedAssertion = expect(dropped).rejects.toThrow('przerwane');
+    const droppedAssertion = expect(dropped).rejects.toThrow('connection to the relay was lost');
     socket.close();
     await droppedAssertion;
     relay.disconnect();
@@ -93,7 +93,7 @@ describe('create option parsing', () => {
     expect(parseCreateOptions(null)).toBeNull();
   });
   it('maps known rejection reasons to Polish copy and keeps unknown ones visible', () => {
-    expect(describeRejection('prompt_too_long')).toContain('za długa');
+    expect(describeRejection('prompt_too_long')).toContain('too long');
     expect(describeRejection('weird')).toContain('weird');
   });
 });

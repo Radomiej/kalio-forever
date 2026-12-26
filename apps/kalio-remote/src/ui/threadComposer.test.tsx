@@ -32,12 +32,12 @@ describe('follow-up send flow', () => {
     expect(sendMessage).toHaveBeenCalledWith('s1', 'dalej');
   });
   it('returns the rejection reason so the UI can keep the text and show it', async () => {
-    const sendMessage = vi.fn().mockRejectedValue(new Error('Za dużo wiadomości. Spróbuj za chwilę.'));
-    await expect(submitFollowUp({ sendMessage }, 's1', 'x')).resolves.toEqual({ ok: false, error: 'Za dużo wiadomości. Spróbuj za chwilę.' });
+    const sendMessage = vi.fn().mockRejectedValue(new Error('Too many messages. Try again soon.'));
+    await expect(submitFollowUp({ sendMessage }, 's1', 'x')).resolves.toEqual({ ok: false, error: 'Too many messages. Try again soon.' });
   });
-  it('falls back to a Polish message for non-Error failures', async () => {
+  it('falls back to a readable message for non-Error failures', async () => {
     const sendMessage = vi.fn().mockRejectedValue('boom');
-    await expect(submitFollowUp({ sendMessage }, 's1', 'x')).resolves.toEqual({ ok: false, error: 'Nie udało się wysłać wiadomości.' });
+    await expect(submitFollowUp({ sendMessage }, 's1', 'x')).resolves.toEqual({ ok: false, error: 'The message could not be sent.' });
   });
 });
 
@@ -48,24 +48,24 @@ describe('thread composer view', () => {
     expect(html).not.toContain('disabled');
   });
   it('is disabled with a hint while offline', () => {
-    const html = view({ text: 'hej', online: false, hint: 'Wysyłanie wiadomości wymaga połączenia z Kalio.' });
+    const html = view({ text: 'hej', online: false, hint: 'Kalio must be online to send a message.' });
     expect(html.match(/disabled=""/g)).toHaveLength(2);
-    expect(html).toContain('Wysyłanie wiadomości wymaga połączenia z Kalio.');
+    expect(html).toContain('Kalio must be online to send a message.');
   });
   it('is disabled while sending and shows progress', () => {
     const html = view({ text: 'hej', sending: true });
     expect(html.match(/disabled=""/g)).toHaveLength(2);
-    expect(html).toContain('Wysyłanie…');
+    expect(html).toContain('Sending…');
   });
   it('shows an inline rejection and keeps the draft text', () => {
-    const html = view({ text: 'moja wiadomość', error: 'Kalio odrzuciło wiadomość.' });
+    const html = view({ text: 'my message', error: 'Kalio rejected the message.' });
     expect(html).toContain('role="alert"');
-    expect(html).toContain('Kalio odrzuciło wiadomość.');
-    expect(html).toContain('moja wiadomość');
+    expect(html).toContain('Kalio rejected the message.');
+    expect(html).toContain('my message');
   });
   it('warns when the message is over the byte limit and blocks send', () => {
     const html = view({ text: 'a'.repeat(MAX_PROMPT_BYTES + 1) });
-    expect(html).toContain('Wiadomość jest za długa');
+    expect(html).toContain('The message is too long');
     expect(html).toContain('data-testid="thread-composer-send"');
     expect(html.match(/disabled=""/g)).toHaveLength(1);
   });

@@ -90,15 +90,24 @@ async fn agent_loop(mut socket: WebSocket, app: App, id: String) {
     )
     .await;
     if authenticated {
+        eprintln!("host connected instance={id}");
+        let mut ticker = app.0.liveness.ticker();
+        let mut last_seen = Instant::now();
         loop {
             tokio::select! {
                 biased;
                 _=cancel_rx.changed()=>{let _=send_socket(&mut socket,Message::Close(None)).await;break},
                 out=rx.recv()=> match out {Some(out)=>if !send_socket(&mut socket,Message::Text(out.into())).await{break},None=>break},
-                incoming=socket.recv()=> match incoming {
+                incoming=socket.recv()=> {
+                    last_seen=Instant::now();
+                    match incoming {
                     Some(Ok(Message::Text(text))) if text.len()<=MAX_FRAME => {
                         let Ok(e)=serde_json::from_str::<Envelope>(&text) else {continue};
                         if e.v!=1 || e.instance_id!=id {continue}
+                        if e.kind=="ping" {
+                            if !send_socket(&mut socket,Message::Text(json!({"v":1,"type":"pong","instanceId":id}).to_string().into())).await {break}
+                            continue
+                        }
                         if !matches!(e.kind.as_str(),"snapshot"|"session.snapshot"|"approval.result"|"pair.create"|"session.created"|"session.message.accepted"|"session.rejected"|"session.createOptions") {continue}
                         if e.kind=="pair.create" {
                             let all=app.0.instances.read().await;
@@ -131,6 +140,11 @@ async fn agent_loop(mut socket: WebSocket, app: App, id: String) {
                     Some(Ok(Message::Close(_)))|None=>break,
                     Some(Err(_))=>break,
                     _=>{}
+                    }
+                },
+                _=ticker.tick()=>{
+                    if last_seen.elapsed()>=app.0.liveness.timeout {break}
+                    if !send_socket(&mut socket,Message::Ping(Default::default())).await {break}
                 }
             }
         }
@@ -140,6 +154,7 @@ async fn agent_loop(mut socket: WebSocket, app: App, id: String) {
         .get_mut(&id)
         .filter(|i| i.agent_generation == generation)
     {
+        eprintln!("host disconnected instance={id}");
         i.agent = None;
         i.agent_cancel = None;
         i.offline = true;

@@ -84,6 +84,7 @@ fn app(data: &str, config: &str) -> anyhow::Result<App> {
         db: Mutex::new(db),
         instances: RwLock::new(HashMap::new()),
         pairs: Mutex::new(HashMap::new()),
+        liveness: Liveness::default(),
     })))
 }
 pub(crate) async fn send_socket(socket: &mut WebSocket, message: Message) -> bool {
@@ -117,6 +118,7 @@ pub(crate) async fn pair(State(app): State<App>, Json(req): Json<PairRequest>) -
     {
         return error(StatusCode::INTERNAL_SERVER_ERROR);
     }
+    eprintln!("device paired instance={}", pair.instance);
     Json(PairResponse {
         v: 1,
         instance_id: pair.instance,
@@ -144,10 +146,36 @@ pub async fn run() -> anyhow::Result<()> {
         .route("/v1/device", get(crate::device::device_ws))
         .layer(cors)
         .layer(RequestBodyLimitLayer::new(MAX_FRAME))
-        .with_state(app);
+        .with_state(app.clone());
     let addr: SocketAddr = env::var("KALIO_RELAY_BIND")
         .unwrap_or_else(|_| "127.0.0.1:8787".into())
         .parse()?;
-    axum::serve(tokio::net::TcpListener::bind(addr).await?, router).await?;
+    let listener = tokio::net::TcpListener::bind(addr).await?;
+    eprintln!(
+        "kalio-relay {} listening on {} instances={}",
+        env!("CARGO_PKG_VERSION"),
+        listener.local_addr()?,
+        app.0.agents.len()
+    );
+    axum::serve(listener, router)
+        .with_graceful_shutdown(shutdown_signal())
+        .await?;
+    eprintln!("kalio-relay stopped");
     Ok(())
+}
+/// As a container's PID 1 the process gets no default SIGTERM action, so it must listen for it.
+async fn shutdown_signal() {
+    #[cfg(unix)]
+    let terminate = async {
+        tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+            .expect("SIGTERM handler")
+            .recv()
+            .await;
+    };
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+    tokio::select! {
+        _ = tokio::signal::ctrl_c() => {},
+        _ = terminate => {},
+    }
 }
