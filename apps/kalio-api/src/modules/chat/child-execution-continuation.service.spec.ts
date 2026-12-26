@@ -107,11 +107,48 @@ describe('ChildExecutionContinuationService', () => {
     );
     const continueParent = vi.spyOn(service, 'continueParent').mockResolvedValue(true);
 
-    await service.onApplicationBootstrap();
+    service.onApplicationBootstrap();
+    await service.waitForReplay();
 
     expect(sessions.listChildren).toHaveBeenCalledWith('parent-1');
     expect(runs.getLatestCompletedForSession).toHaveBeenCalledWith('child-1');
     expect(continueParent).toHaveBeenCalledWith(childRun);
+  });
+
+  it('opens Kalio before the replayed model reply ends, and one broken run does not stop the others', async () => {
+    const parentRun = (id: string) => ({
+      id: `run-${id}`, sessionId: id, turnId: `turn-${id}`, status: 'interrupted_needs_retry', safeResume: true, revision: 1,
+    } as ChatRunSnapshot);
+    const childOf = (id: string) => ({ id: `child-${id}`, kind: 'subagent', parentSessionId: id, parentTurnId: `turn-${id}`, parentToolCallId: 'call' } as ChatSession);
+    const service = new ChildExecutionContinuationService(
+      {
+        subscribeCompleted: vi.fn().mockReturnValue(vi.fn()),
+        listSafeRecoverableRuns: vi.fn().mockResolvedValue([parentRun('broken'), parentRun('slow')]),
+        getLatestCompletedForSession: vi.fn(async (id: string) => ({ id, sessionId: id, outcome: { finalText: 'done' } }) as ChatRunSnapshot),
+      } as unknown as RunJournalService,
+      { listChildren: vi.fn(async (id: string) => [childOf(id)]) } as unknown as SessionsService,
+      {} as SessionManagerService, {} as ContextAssemblyService, {} as LLMTurnRuntimeService, {} as CredentialsService,
+    );
+    let finishReply: (value: boolean) => void = () => undefined;
+    const continueParent = vi.spyOn(service, 'continueParent').mockImplementation((run) => run.sessionId === 'child-broken'
+      ? Promise.reject(new Error('Execution profile is disabled'))
+      : new Promise<boolean>((resolve) => { finishReply = resolve; }));
+
+    // Nest awaits this hook before the API starts to listen.
+    await Promise.resolve(service.onApplicationBootstrap());
+    await vi.waitFor(() => expect(continueParent).toHaveBeenCalledTimes(2));
+
+    finishReply(true);
+    await expect(service.waitForReplay()).resolves.toBeUndefined();
+  });
+
+  it('a failing run lookup does not fail the start', async () => {
+    const service = new ChildExecutionContinuationService(
+      { subscribeCompleted: vi.fn().mockReturnValue(vi.fn()), listSafeRecoverableRuns: vi.fn().mockRejectedValue(new Error('database is locked')) } as unknown as RunJournalService,
+      {} as SessionsService, {} as SessionManagerService, {} as ContextAssemblyService, {} as LLMTurnRuntimeService, {} as CredentialsService,
+    );
+    service.onApplicationBootstrap();
+    await expect(service.waitForReplay()).resolves.toBeUndefined();
   });
 
   it('resumes after restart when the parent tool result was already committed', async () => {
