@@ -331,12 +331,15 @@ export class MCPService implements OnModuleInit, OnModuleDestroy {
     this.gatewayRef?.emitToAll('mcp:server:status', buildMcpServerStatusPayload(handle));
   }
 
+  /** Never rejects: called without a caller, and the live status is in memory anyway. */
   private async persistStatus(handle: ServerHandle): Promise<void> {
     if (handle.store !== 'sqlite') return;
-    await this.drizzle.db
-      .update(mcpServers)
-      .set({ status: handle.status, toolCount: handle.tools.length, lastError: handle.lastError ?? null })
-      .where(eq(mcpServers.id, handle.id));
+    try {
+      await this.drizzle.db.update(mcpServers)
+        .set({ status: handle.status, toolCount: handle.tools.length, lastError: handle.lastError ?? null }).where(eq(mcpServers.id, handle.id));
+    } catch (err) {
+      this.logger.error(`[MCP] Could not save the status of ${handle.serverKey}: ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
 
   private async loadManagedHandles(): Promise<ServerHandle[]> {
