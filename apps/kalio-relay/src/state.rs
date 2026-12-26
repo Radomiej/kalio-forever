@@ -3,9 +3,12 @@ use rusqlite::Connection;
 use std::{
     collections::HashMap,
     sync::{Arc, Mutex},
-    time::Instant,
+    time::{Duration, Instant},
 };
-use tokio::sync::{mpsc, watch, RwLock, Semaphore};
+use tokio::{
+    sync::{mpsc, watch, RwLock, Semaphore},
+    time::{interval_at, Interval, MissedTickBehavior},
+};
 
 #[derive(Clone)]
 pub(crate) struct App(pub(crate) Arc<Inner>);
@@ -16,6 +19,27 @@ pub(crate) struct Inner {
     pub(crate) db: Mutex<Connection>,
     pub(crate) instances: RwLock<HashMap<String, Instance>>,
     pub(crate) pairs: Mutex<HashMap<String, Pair>>,
+    pub(crate) liveness: Liveness,
+}
+/// WebSocket ping policy: a peer that stays silent for `timeout` is treated as gone.
+pub(crate) struct Liveness {
+    pub(crate) ping: Duration,
+    pub(crate) timeout: Duration,
+}
+impl Default for Liveness {
+    fn default() -> Self {
+        Self {
+            ping: Duration::from_secs(20),
+            timeout: Duration::from_secs(60),
+        }
+    }
+}
+impl Liveness {
+    pub(crate) fn ticker(&self) -> Interval {
+        let mut ticker = interval_at(tokio::time::Instant::now() + self.ping, self.ping);
+        ticker.set_missed_tick_behavior(MissedTickBehavior::Delay);
+        ticker
+    }
 }
 #[derive(Default)]
 pub(crate) struct Instance {

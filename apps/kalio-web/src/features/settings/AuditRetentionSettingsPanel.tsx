@@ -163,7 +163,7 @@ export function AuditRetentionSettingsPanel() {
 
   if (loading) {
     return (
-      <div className="flex items-center gap-2 p-6 text-base-content/50" data-testid="audit-retention-settings-panel">
+      <div className="flex items-center gap-2 p-6 text-muted" data-testid="audit-retention-settings-panel">
         <Loader2 size={16} className="animate-spin" />
         <span className="text-sm">Loading...</span>
       </div>
@@ -174,7 +174,7 @@ export function AuditRetentionSettingsPanel() {
     <div className="max-w-2xl space-y-5 p-4" data-testid="audit-retention-settings-panel">
       <div>
         <h2 className="mb-0.5 text-sm font-semibold text-base-content/80">Audit Retention</h2>
-        <p className="text-xs text-base-content/50">
+        <p className="text-xs text-muted">
           Control incremental cold copies, hot timeline cleanup, and cold storage deletion.
         </p>
       </div>
@@ -214,13 +214,13 @@ export function AuditRetentionSettingsPanel() {
               }}
               className="input input-bordered input-sm w-full font-mono"
             />
-            <span className="mt-1 block text-2xs leading-4 text-base-content/45">{field.hint}</span>
+            <span className="mt-1 block text-2xs leading-4 text-muted">{field.hint}</span>
           </label>
         ))}
       </div>
 
       {status && (
-        <div className="grid gap-2 rounded-lg border border-base-300/50 bg-base-100/40 p-3 text-2xs text-base-content/55 sm:grid-cols-2">
+        <div className="grid gap-2 rounded-lg border border-base-300/50 bg-base-100/40 p-3 text-2xs text-muted sm:grid-cols-2">
           <span>Hot rows: <span className="font-mono">{status.hotRows.toLocaleString('en-US')}</span></span>
           <span>Cold rows: <span className="font-mono">{status.archivedRows.toLocaleString('en-US')}</span></span>
           <span>Cold storage: <span className="font-mono">{status.coldStorageMode}</span></span>

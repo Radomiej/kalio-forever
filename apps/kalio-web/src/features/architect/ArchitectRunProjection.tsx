@@ -52,8 +52,8 @@ export function ArchitectRunProjection({
           ))}
         </div>
         {(run || running) && (
-          <div className="flex items-center gap-2 text-xs text-base-content/55">
-            {isActivelyRunning && <Loader2 size={13} className="animate-spin text-sky-300" />}
+          <div className="flex items-center gap-2 text-xs text-muted">
+            {isActivelyRunning && <Loader2 size={13} className="animate-spin text-info" />}
             {run ? <span className="font-mono">{run.run.id}</span> : <span>Run in progress</span>}
             {run && <span className="badge badge-ghost badge-sm">{run.run.executionMode}</span>}
             <span className="badge badge-ghost badge-sm">{isActivelyRunning ? 'running' : displayStatus}</span>
@@ -73,11 +73,11 @@ export function ArchitectRunProjection({
       {!collapsed && (
       <div className="flex-1 overflow-y-auto p-3 text-sm">
         {activeTab === 'editor' && (
-          <div className="flex h-full items-center gap-4 text-xs text-base-content/60">
+          <div className="flex h-full items-center gap-4 text-xs text-muted">
             <span className="font-semibold text-base-content">{schema?.name ?? 'No schema'}</span>
             <span>{schema?.nodes.length ?? 0} nodes</span>
             <span>{schema?.edges.length ?? 0} transitions</span>
-            {running && <span className="text-sky-200">Architecture run is executing...</span>}
+            {running && <span className="text-info">Architecture run is executing...</span>}
             <span>{run ? `${run.run.id} ${run.run.status} via ${run.run.executionMode}` : 'No run started yet'}</span>
           </div>
         )}
@@ -85,7 +85,7 @@ export function ArchitectRunProjection({
         {activeTab === 'events' && (
           <div className="space-y-2">
             {run?.agentFlowSummary && (
-              <div className="rounded-lg border border-info/30 bg-info/10 p-2 text-xs font-medium text-info-content">
+              <div className="rounded-lg border border-info/30 bg-info/10 p-2 text-xs font-medium text-info">
                 {run.agentFlowSummary}
               </div>
             )}
@@ -94,11 +94,11 @@ export function ArchitectRunProjection({
                 <div className="text-xs font-semibold text-base-content">
                   {event.message}
                 </div>
-                <div className="mt-1 text-2xs text-base-content/65">
+                <div className="mt-1 text-2xs text-muted">
                   #{event.sequence} {event.type} {event.nodeId ?? ''}
                 </div>
                 {formatEventSessionMeta(event.data) && (
-                  <div className="mt-1 font-mono text-2xs text-base-content/60">
+                  <div className="mt-1 font-mono text-2xs text-muted">
                     {formatEventSessionMeta(event.data)}
                   </div>
                 )}
@@ -106,12 +106,12 @@ export function ArchitectRunProjection({
               </div>
             ))}
             {running && !run?.events?.length && (
-              <div className="flex items-center gap-2 rounded-lg border border-sky-500/25 bg-sky-500/10 p-2 text-xs text-sky-100">
+              <div className="flex items-center gap-2 rounded-lg border border-sky-500/25 bg-sky-500/10 p-2 text-xs text-info">
                 <Loader2 size={14} className="animate-spin" />
                 <span>Run started. Waiting for branch events and final artifact...</span>
               </div>
             )}
-            {!run?.events?.length && <p className="text-xs text-base-content/60">No timeline events yet.</p>}
+            {!run?.events?.length && <p className="text-xs text-muted">No timeline events yet.</p>}
           </div>
         )}
 
@@ -127,14 +127,14 @@ export function ArchitectRunProjection({
                 className="rounded-lg border border-base-300 bg-base-200/60 p-2"
                 data-testid="architect-chat-message"
               >
-                <div className="text-2xs font-bold uppercase tracking-wide text-sky-300">
+                <div className="text-2xs font-bold uppercase tracking-wide text-info">
                   {message.speaker}
                 </div>
                 <p className="mt-1 text-xs leading-relaxed text-base-content/70">{message.content}</p>
                 <RouteHop route={message.route} />
               </div>
             ))}
-            {!run?.chat.messages.length && <p className="text-xs text-base-content/60">No chat projection yet.</p>}
+            {!run?.chat.messages.length && <p className="text-xs text-muted">No chat projection yet.</p>}
           </div>
         )}
       </div>
@@ -171,7 +171,7 @@ function ResumeQualityGateForm({
 
   return (
     <div className="absolute right-3 top-10 z-20 w-80 rounded-lg border border-base-300 bg-base-100 p-3 shadow-xl">
-      <div className="mb-2 text-2xs font-semibold uppercase tracking-wide text-base-content/60">External QA Gate</div>
+      <div className="mb-2 text-2xs font-semibold uppercase tracking-wide text-muted">External QA Gate</div>
       <label className="form-control">
         <span className="label-text text-2xs">Summary</span>
         <textarea
@@ -243,7 +243,7 @@ function GraphStatus({ run, schema }: Pick<ArchitectRunProjectionProps, 'run' | 
   const edges = run?.graph.edges ?? schema?.edges ?? [];
 
   if (nodes.length === 0) {
-    return <p className="text-xs text-base-content/60">No graph projection yet.</p>;
+    return <p className="text-xs text-muted">No graph projection yet.</p>;
   }
 
   return (
@@ -254,7 +254,7 @@ function GraphStatus({ run, schema }: Pick<ArchitectRunProjectionProps, 'run' | 
             key={node.id}
             className={`rounded-lg border p-3 ${
               node.status === 'running'
-                ? 'border-sky-400/50 bg-sky-500/10 shadow-[0_0_24px_-14px_rgba(56,189,248,0.9)]'
+                ? 'border-info/50 bg-sky-500/10 shadow-[0_0_24px_-14px_rgba(56,189,248,0.9)]'
                 : node.status === 'failed' || node.status === 'cancelled'
                   ? 'border-error/40 bg-error/10'
                 : 'border-base-300 bg-base-200/60'
@@ -263,16 +263,16 @@ function GraphStatus({ run, schema }: Pick<ArchitectRunProjectionProps, 'run' | 
           >
             <div className="flex items-start gap-2">
               {node.status === 'completed'
-                ? <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-400" />
+                ? <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-success" />
                 : node.status === 'running'
-                  ? <Loader2 size={15} className="mt-0.5 shrink-0 animate-spin text-sky-300" />
+                  ? <Loader2 size={15} className="mt-0.5 shrink-0 animate-spin text-info" />
                   : node.status === 'failed' || node.status === 'cancelled'
                     ? <XCircle size={15} className="mt-0.5 shrink-0 text-error" />
-                  : <Circle size={15} className="mt-0.5 shrink-0 text-base-content/35" />}
+                  : <Circle size={15} className="mt-0.5 shrink-0 text-muted" />}
               <div className="min-w-0">
                 <div className="truncate text-xs font-semibold text-base-content">{node.label}</div>
                 <SessionResponseBadges sessionId={'sessionId' in node ? node.sessionId : undefined} latestOnly />
-                <div className="mt-0.5 flex items-center gap-1 text-2xs uppercase tracking-wide text-base-content/60">
+                <div className="mt-0.5 flex items-center gap-1 text-2xs uppercase tracking-wide text-muted">
                   <span>{node.status}</span>
                   <span>/</span>
                   <span>{node.kind}</span>
@@ -294,20 +294,20 @@ function GraphStatus({ run, schema }: Pick<ArchitectRunProjectionProps, 'run' | 
       </div>
 
       <div className="rounded-lg border border-base-300 bg-base-200/60 p-3">
-        <div className="mb-2 text-2xs font-bold uppercase tracking-wide text-base-content/65">Transitions</div>
+        <div className="mb-2 text-2xs font-bold uppercase tracking-wide text-muted">Transitions</div>
         <div className="space-y-1.5">
           {edges.map((edge) => (
-            <div key={edge.id} className="flex items-center gap-2 text-2xs text-base-content/60">
+            <div key={edge.id} className="flex items-center gap-2 text-2xs text-muted">
               <span className="min-w-0 truncate font-mono">{edge.fromNodeId}</span>
-              <ArrowRight size={12} className="shrink-0 text-sky-400" />
+              <ArrowRight size={12} className="shrink-0 text-info" />
               <span className="min-w-0 truncate font-mono">{edge.toNodeId}</span>
             </div>
           ))}
-          {edges.length === 0 && <p className="text-xs text-base-content/60">No transitions configured.</p>}
+          {edges.length === 0 && <p className="text-xs text-muted">No transitions configured.</p>}
         </div>
         {(run?.graph.routeHops?.length ?? 0) > 0 && (
           <div className="mt-3 border-t border-base-300/70 pt-3">
-            <div className="mb-2 text-2xs font-bold uppercase tracking-wide text-base-content/65">Executed route</div>
+            <div className="mb-2 text-2xs font-bold uppercase tracking-wide text-muted">Executed route</div>
             <div className="space-y-1.5" data-testid="architect-executed-route">
               {run?.graph.routeHops?.map((hop, index) => (
                 <RouteLine key={`${hop.eventId}:${hop.toNodeId}:${index}`} source={hop.source} fromNodeId={hop.fromNodeId} toNodeId={hop.toNodeId} />
@@ -323,7 +323,7 @@ function GraphStatus({ run, schema }: Pick<ArchitectRunProjectionProps, 'run' | 
 function RouteHop({ route }: { route?: ArchitectureRouteDecision }) {
   if (!route) return null;
   return (
-    <div className="mt-2 inline-flex max-w-full items-center gap-1 rounded-md border border-sky-500/25 bg-sky-500/10 px-2 py-1 text-2xs text-sky-100">
+    <div className="mt-2 inline-flex max-w-full items-center gap-1 rounded-md border border-sky-500/25 bg-sky-500/10 px-2 py-1 text-2xs text-info">
       <span className="shrink-0 font-semibold uppercase tracking-wide">{route.source}</span>
       <span className="min-w-0 truncate font-mono">{formatRoute(route)}</span>
     </div>
@@ -332,7 +332,7 @@ function RouteHop({ route }: { route?: ArchitectureRouteDecision }) {
 
 function RouteLine({ source, fromNodeId, toNodeId }: { source: ArchitectureRouteDecision['source']; fromNodeId: string; toNodeId: string }) {
   return (
-    <div className="flex min-w-0 items-center gap-2 text-2xs text-base-content/65">
+    <div className="flex min-w-0 items-center gap-2 text-2xs text-muted">
       <span className="badge badge-ghost badge-xs shrink-0">{source}</span>
       <span className="min-w-0 truncate font-mono">{fromNodeId} -&gt; {toNodeId}</span>
     </div>

@@ -63,7 +63,7 @@ export function DevinCliIntegrationCard({
   const statusClass = loading
     ? 'text-warning'
     : !probeChecked
-      ? 'text-base-content/50'
+      ? 'text-muted'
       : online
         ? 'text-success'
         : 'text-error';
@@ -71,10 +71,10 @@ export function DevinCliIntegrationCard({
   return (
     <article className="overflow-hidden rounded-xl border border-base-300" data-testid="devin-cli-integration-card">
       <div className="flex items-center gap-3 bg-base-200/40 px-4 py-3">
-        <ServerCog size={17} className="shrink-0 text-base-content/55" />
+        <ServerCog size={17} className="shrink-0 text-muted" />
         <div className="min-w-0 flex-1">
           <div className="text-sm font-semibold">Devin CLI (host)</div>
-          <div className="mt-0.5 text-2xs text-base-content/45">
+          <div className="mt-0.5 text-2xs text-muted">
             {status ? `${status.hostCount} ${status.hostCount === 1 ? 'model host' : 'model hosts'} · ${status.executable}` : 'Local executable and ACP status'}
           </div>
         </div>
@@ -84,7 +84,7 @@ export function DevinCliIntegrationCard({
         </span>
       </div>
       <div className="flex flex-col gap-3 px-4 py-3">
-        <div className="flex flex-wrap items-center gap-2 text-xs text-base-content/60">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
           <span className={`rounded-md px-2 py-1 ${online ? 'bg-success/10 text-success' : 'bg-base-200/70'}`}>
             {!probeChecked ? 'Login not checked' : status?.authenticated ? 'Logged in' : 'Login unavailable'}
           </span>
@@ -117,7 +117,7 @@ export function DevinCliIntegrationCard({
             Token: {settings?.mcpBridge.configuredBy === 'settings' ? 'Settings' : settings?.mcpBridge.configuredBy === 'environment' ? 'environment fallback' : 'not configured'}
           </span>
         </div>
-        <p className="text-xs text-base-content/50">
+        <p className="text-xs text-muted">
           CLI readiness does not mean an agent is running. Model hosts start on the first message. Host-local Devin uses ACP. Kalio tools are forwarded through the local MCP bridge and remain scoped to the current session. Native provider tools stay blocked until enabled below and still pass through Kalio approval. Token actions and switches reset active Devin hosts.
         </p>
         <div className="rounded-lg border border-base-300 bg-base-200/20 p-3">
@@ -159,7 +159,7 @@ export function DevinCliIntegrationCard({
               Use environment fallback
             </button>
           </div>
-          <p className="mt-2 text-2xs text-base-content/45">
+          <p className="mt-2 text-2xs text-muted">
             The token is stored locally and never returned by the status endpoint. Clearing the override reveals the environment value, if configured.
           </p>
         </div>
@@ -181,14 +181,14 @@ export function DevinCliIntegrationCard({
           </div>
         )}
         <details>
-          <summary className="flex cursor-pointer list-none items-center gap-1 rounded-md px-1.5 py-1 text-2xs text-base-content/50 hover:bg-base-200/70 hover:text-base-content/80">
+          <summary className="flex cursor-pointer list-none items-center gap-1 rounded-md px-1.5 py-1 text-2xs text-muted hover:bg-base-200/70 hover:text-base-content/80">
             Details <ChevronDown size={12} />
           </summary>
-          <div className="mt-2 rounded-lg border border-base-300/70 bg-base-200/25 p-3 text-2xs text-base-content/60">
+          <div className="mt-2 rounded-lg border border-base-300/70 bg-base-200/25 p-3 text-2xs text-muted">
             <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
-              <div><dt className="text-base-content/40">Version</dt><dd>{!probeChecked ? 'Not checked' : status.version ?? 'Unknown'}</dd></div>
-              <div><dt className="text-base-content/40">Executable</dt><dd className="break-all font-mono">{status?.executable ?? 'Unknown'}</dd></div>
-              <div><dt className="text-base-content/40">Active hosts</dt><dd>{status?.hosts.map((host) => `${host.model}: ${host.status}`).join(', ') || 'None'}</dd></div>
+              <div><dt className="text-muted">Version</dt><dd>{!probeChecked ? 'Not checked' : status.version ?? 'Unknown'}</dd></div>
+              <div><dt className="text-muted">Executable</dt><dd className="break-all font-mono">{status?.executable ?? 'Unknown'}</dd></div>
+              <div><dt className="text-muted">Active hosts</dt><dd>{status?.hosts.map((host) => `${host.model}: ${host.status}`).join(', ') || 'None'}</dd></div>
             </dl>
           </div>
         </details>
@@ -219,12 +219,12 @@ export function DevinCliIntegrationCard({
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 id="devin-model-catalog-title" className="text-lg font-semibold">Devin models</h2>
-                <p className="mt-1 text-xs text-base-content/60">{modelCount} models discovered from the connected Devin CLI.</p>
+                <p className="mt-1 text-xs text-muted">{modelCount} models discovered from the connected Devin CLI.</p>
               </div>
               <button type="button" className="btn btn-sm btn-outline" onClick={closeModelDialog}>Close</button>
             </div>
             <label className="form-control mt-4 gap-1">
-              <span className="text-xs text-base-content/65">Search models</span>
+              <span className="text-xs text-muted">Search models</span>
               <input
                 autoFocus
                 type="search"
@@ -237,7 +237,7 @@ export function DevinCliIntegrationCard({
             <ul className="mt-3 max-h-80 overflow-auto rounded-lg border border-base-300" aria-label="Discovered Devin models">
               {filteredModels.length > 0 ? filteredModels.map((model) => (
                 <li key={model} className="border-b border-base-300/70 px-3 py-2 font-mono text-xs last:border-b-0">{model}</li>
-              )) : <li className="px-3 py-4 text-sm text-base-content/55">No models match this search.</li>}
+              )) : <li className="px-3 py-4 text-sm text-muted">No models match this search.</li>}
             </ul>
           </section>
         </div>

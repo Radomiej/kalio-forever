@@ -99,7 +99,7 @@ export function ExecutionGraphOverview({
 
   return (
     <div
-      className="absolute bottom-3 right-3 z-30 rounded-lg border border-sky-300/20 bg-[#07111f]/88 p-2 shadow-[0_14px_34px_rgba(2,12,27,0.35)] backdrop-blur"
+      className="absolute bottom-3 right-3 z-30 rounded-lg border border-info/20 bg-[#07111f]/88 p-2 shadow-[0_14px_34px_rgba(2,12,27,0.35)] backdrop-blur"
       data-testid="execution-graph-overview"
     >
       <svg

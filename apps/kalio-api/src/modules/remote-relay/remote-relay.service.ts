@@ -9,6 +9,10 @@ import {
   CREATE_LIMIT_PER_MINUTE, DeviceRateLimiter, MAX_CONCURRENT_CREATES, MESSAGE_LIMIT_PER_MINUTE,
   OPTIONS_LIMIT_PER_MINUTE, isDeviceId, parseCreate, parseMessage,
 } from './remote-relay-commands';
+import { fitSession, MAX_FRAME_BYTES, type RemoteSessionPayload } from './remote-relay-payload';
+
+const PING_INTERVAL_MS = 20_000;
+const RELAY_SILENCE_MS = 60_000;
 
 interface Envelope { v: 1; type: string; instanceId: string; requestId?: string; sequence?: number; payload?: Record<string, unknown> }
 interface SessionWatch {
@@ -37,6 +41,8 @@ export class RemoteRelayService implements OnModuleInit, OnModuleDestroy, Remote
   private refreshInFlight: { generation: number; promise: Promise<void> } | undefined;
   private lastSnapshotHash = '';
   private lastSnapshotSentAt = 0;
+  private lastPingAt = 0;
+  private lastPongAt = 0;
   private readonly enabled = ['true', '1'].includes(process.env['KALIO_REMOTE_RELAY_ENABLED']?.trim().toLowerCase() ?? '');
   private readonly limiter = new DeviceRateLimiter();
   private activeCreates = 0;
@@ -116,7 +122,6 @@ export class RemoteRelayService implements OnModuleInit, OnModuleDestroy, Remote
       this.socket = socket;
       socket.addEventListener('open', () => {
         if (!this.isCurrentConnection(socket, generation)) return;
-        this.retry = 0;
         this.authenticated = false;
         this.send('agent.authenticate', { token: this.token });
       });
@@ -127,7 +132,9 @@ export class RemoteRelayService implements OnModuleInit, OnModuleDestroy, Remote
         });
       });
       socket.addEventListener('close', () => {
-        if (this.isCurrentConnection(socket, generation)) this.disconnected(socket, generation);
+        if (!this.isCurrentConnection(socket, generation)) return;
+        if (!this.authenticated) this.logger.warn('Remote relay closed the connection before accepting the token: check KALIO_REMOTE_RELAY_INSTANCE_ID, KALIO_REMOTE_RELAY_TOKEN and the relay KALIO_RELAY_AGENTS_JSON');
+        this.disconnected(socket, generation);
       });
       socket.addEventListener('error', () => {
         if (!this.isCurrentConnection(socket, generation)) return;
@@ -153,14 +160,19 @@ export class RemoteRelayService implements OnModuleInit, OnModuleDestroy, Remote
       if (this.authenticated) return;
       this.authenticated = true;
       this.retry = 0;
+      this.lastPingAt = Date.now();
       this.logger.log('Remote relay connected and authenticated');
       if (this.refreshTimer) clearInterval(this.refreshTimer);
-      this.refreshTimer = setInterval(() => { void this.refreshProjection(false).catch(() => this.logger.warn('Remote projection refresh failed')); }, 2_000);
+      this.refreshTimer = setInterval(() => { this.checkRelay(); void this.refreshProjection(false).catch(() => this.logger.warn('Remote projection refresh failed')); }, 2_000);
       this.refreshTimer.unref?.();
       await this.refreshProjection(true);
       return;
     }
     if (!this.authenticated) return;
+    if (message.type === 'pong') {
+      this.lastPongAt = Date.now();
+      return;
+    }
     if (message.type === 'pair.created' && message.requestId) {
       const pending = this.pendingPairing.get(message.requestId);
       const payload = message.payload;
@@ -287,9 +299,10 @@ export class RemoteRelayService implements OnModuleInit, OnModuleDestroy, Remote
       && this.watchedSessions.get(watch.deviceId) === watch;
     if (!current() || watch.refreshing) return;
     watch.refreshing = true;
-    let payload: RemoteSupervisionSessionSnapshot | { session: null; error: string };
+    let payload: RemoteSessionPayload | { session: null; error: string };
     try {
-      payload = await this.session(watch.sessionId) ?? { session: null, error: 'session_not_found' };
+      const session = await this.session(watch.sessionId);
+      payload = session ? fitSession(session) : { session: null, error: 'session_not_found' };
     } catch {
       if (!current()) return;
       this.logger.warn('Remote watched session projection failed');
@@ -304,6 +317,19 @@ export class RemoteRelayService implements OnModuleInit, OnModuleDestroy, Remote
       this.send('session.snapshot', { ...payload, requestId: watch.requestId, deviceId: watch.deviceId });
     }
   }
+  /** A sleeping laptop or changed network can leave a dead socket open for minutes. Older relays never answer, so only a stopped answer counts. */
+  private checkRelay(): void {
+    const now = Date.now();
+    if (this.lastPongAt > 0 && now - this.lastPongAt >= RELAY_SILENCE_MS) {
+      const socket = this.socket;
+      this.disconnected();
+      socket?.close();
+      return;
+    }
+    if (now - this.lastPingAt < PING_INTERVAL_MS) return;
+    this.lastPingAt = now;
+    this.send('ping');
+  }
   private isCurrentConnection(socket: WebSocket, generation: number): boolean {
     return this.socket === socket && this.connectionGeneration === generation;
   }
@@ -314,7 +340,12 @@ export class RemoteRelayService implements OnModuleInit, OnModuleDestroy, Remote
     if (cleanPayload) delete cleanPayload['requestId'];
     const envelope: Envelope = { v: 1, type, instanceId: this.instanceId, sequence: ++this.sequence,
       ...(requestId ? { requestId } : {}), ...(cleanPayload ? { payload: cleanPayload } : {}) };
-    this.socket.send(JSON.stringify(envelope));
+    const frame = JSON.stringify(envelope);
+    if (Buffer.byteLength(frame, 'utf8') > MAX_FRAME_BYTES) {
+      this.logger.warn(`Remote ${type} frame is too large for the relay and was not sent`);
+      return false;
+    }
+    this.socket.send(frame);
     return true;
   }
   private disconnected(socket?: WebSocket, generation?: number): void {
@@ -327,6 +358,7 @@ export class RemoteRelayService implements OnModuleInit, OnModuleDestroy, Remote
     this.refreshInFlight = undefined;
     this.lastSnapshotHash = '';
     this.lastSnapshotSentAt = 0;
+    this.lastPongAt = 0;
     this.socket = null;
     for (const [id, pending] of this.pendingPairing) {
       clearTimeout(pending.timeout);

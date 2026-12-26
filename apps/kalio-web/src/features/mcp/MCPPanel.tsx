@@ -72,7 +72,7 @@ function ServerRow({ server, onRestart }: ServerRowProps) {
           {open ? <ChevronDown size={11} className="shrink-0" /> : <ChevronRight size={11} className="shrink-0" />}
           <span className="font-medium truncate">{server.name}</span>
           {server.toolCount != null && server.toolCount > 0 && (
-            <span className="text-base-content/40 shrink-0 flex items-center gap-0.5">
+            <span className="text-muted shrink-0 flex items-center gap-0.5">
               <Wrench size={9} /> {server.toolCount}
             </span>
           )}
@@ -90,7 +90,7 @@ function ServerRow({ server, onRestart }: ServerRowProps) {
 
       {/* Connection info / error */}
       {(server.url ?? server.command) && (
-        <div className="px-2 py-0.5 text-base-content/30 font-mono text-2xs bg-base-100/50 truncate">
+        <div className="px-2 py-0.5 text-muted font-mono text-2xs bg-base-100/50 truncate">
           {server.url ?? server.command}
         </div>
       )}
@@ -104,19 +104,19 @@ function ServerRow({ server, onRestart }: ServerRowProps) {
       {/* Expandable tool list */}
       {open && (
         <div className="px-2 py-2 border-t border-base-300 space-y-1 bg-base-100">
-          {loadingTools && <p className="text-base-content/40 text-2xs">Loading tools…</p>}
+          {loadingTools && <p className="text-muted text-2xs">Loading tools…</p>}
           {!loadingTools && tools.length === 0 && (
-            <p className="text-base-content/40 text-2xs">No tools exposed.</p>
+            <p className="text-muted text-2xs">No tools exposed.</p>
           )}
           {tools.map((t) => {
             const displayName = cleanToolName(t.name, server.serverKey);
             return (
               <div key={t.name} className="flex items-start gap-1.5">
-                <Wrench size={9} className="mt-0.5 text-base-content/30 shrink-0" />
+                <Wrench size={9} className="mt-0.5 text-muted shrink-0" />
                 <div className="min-w-0">
                   <span className="font-mono text-2xs text-primary">{displayName}</span>
                   {t.description && (
-                    <p className="text-base-content/40 text-2xs leading-tight">{t.description}</p>
+                    <p className="text-muted text-2xs leading-tight">{t.description}</p>
                   )}
                 </div>
               </div>
@@ -167,7 +167,7 @@ export function MCPPanel({ onOpenSettings }: MCPPanelProps) {
     <div data-testid="mcp-panel" className="flex flex-col h-full overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between px-3 py-2 border-b border-base-300 shrink-0">
-        <span className="text-xs text-base-content/50">
+        <span className="text-xs text-muted">
           {servers.length} server{servers.length !== 1 ? 's' : ''}
           {totalTools > 0 && ` · ${totalTools} tools`}
         </span>
@@ -194,13 +194,13 @@ export function MCPPanel({ onOpenSettings }: MCPPanelProps) {
       {/* Server list */}
       <div className="flex-1 overflow-y-auto p-2 space-y-2">
         {loading && servers.length === 0 && (
-          <div className="flex items-center justify-center h-16 text-base-content/30 text-xs">
+          <div className="flex items-center justify-center h-16 text-muted text-xs">
             Loading…
           </div>
         )}
         {!loading && servers.length === 0 && (
           <div className="flex flex-col items-center justify-center h-24 gap-2 text-center px-4">
-            <p className="text-xs text-base-content/40">No MCP servers configured.</p>
+            <p className="text-xs text-muted">No MCP servers configured.</p>
             <button
               className="btn btn-outline btn-xs gap-1"
               onClick={onOpenSettings}

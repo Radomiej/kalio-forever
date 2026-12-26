@@ -113,10 +113,10 @@ export function GraphNodePreviewThumbnail({ node }: { node: ExecutionGraphNode }
   }
 
   return (
-    <div data-testid={`graph-node-preview-${node.id}`} className="mt-2 rounded border border-sky-200/15 bg-sky-400/10 px-2 py-1.5">
-      <div className="flex items-center justify-between gap-2 text-2xs font-semibold uppercase tracking-[0.12em] text-sky-100/70">
+    <div data-testid={`graph-node-preview-${node.id}`} className="mt-2 rounded border border-info/15 bg-info/10 px-2 py-1.5">
+      <div className="flex items-center justify-between gap-2 text-2xs font-semibold uppercase tracking-[0.12em] text-info">
         <span>Preview</span>
-        <span className="rounded bg-sky-300/15 px-1.5 py-0.5">{preview.block.type}</span>
+        <span className="rounded bg-info/15 px-1.5 py-0.5">{preview.block.type}</span>
       </div>
       <p className="mt-1 text-2xs leading-3 text-white/72 line-clamp-2 break-words">{preview.summary}</p>
     </div>

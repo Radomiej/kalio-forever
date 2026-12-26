@@ -56,7 +56,7 @@ export function HomeHitlToolCard({ confirmation, session, args, note, onNoteChan
       {agentLabel && <p className="mt-1 break-words text-xs text-base-content/80">{agentLabel}</p>}
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         <span className="min-w-0 break-all font-mono text-xs font-bold text-base-content">{confirmation.toolName}</span>
-        <span className="rounded bg-warning/10 px-1.5 py-0.5 text-2xs text-warning/80">{timeout}</span>
+        <span className="rounded bg-warning/10 px-1.5 py-0.5 text-2xs text-warning">{timeout}</span>
       </div>
       {summary && <pre className="mt-2 max-h-24 overflow-auto whitespace-pre-wrap break-words rounded bg-base-200/70 px-2 py-1 font-mono text-xs text-base-content/80"
         data-testid={`home-hitl-summary-${confirmation.requestId}`}>{summary}</pre>}

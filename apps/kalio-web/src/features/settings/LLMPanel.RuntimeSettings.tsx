@@ -68,7 +68,7 @@ export function LLMRuntimeSettingsSection({
 
       <div className="border-t border-base-300 pt-4">
         <h3 className="text-sm font-semibold mb-1">Context Window</h3>
-        <p className="text-xs text-base-content/60 mb-3">
+        <p className="text-xs text-muted mb-3">
           Oldest messages are trimmed automatically when history exceeds this limit.
           Stored in the backend.
         </p>
@@ -104,7 +104,7 @@ export function LLMRuntimeSettingsSection({
 
       <div className="border-t border-base-300 pt-4">
         <h3 className="text-sm font-semibold mb-1">Agent Loop Limit</h3>
-        <p className="text-xs text-base-content/60 mb-3">
+        <p className="text-xs text-muted mb-3">
           Max tool-attempt loop iterations per turn before automatic stop.
           Increase for complex test scenarios (for example 30).
         </p>
@@ -138,7 +138,7 @@ export function LLMRuntimeSettingsSection({
                 ? 'text-success'
                 : maxToolAttemptsSaveStatus === 'saving'
                   ? 'text-warning'
-                  : 'text-base-content/50'
+                  : 'text-muted'
           }`}
           data-testid="max-tool-attempts-save-status"
           role="status"

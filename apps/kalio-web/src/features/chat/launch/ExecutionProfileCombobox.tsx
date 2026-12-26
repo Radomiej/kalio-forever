@@ -203,7 +203,7 @@ export function ExecutionProfileCombobox({ profiles, value, onChange, disabled =
             >
               <span className="min-w-0">
                 <span className="block break-words font-medium [overflow-wrap:anywhere]">{option.label}</span>
-                {option.unavailable && <span className="mt-0.5 block text-xs text-base-content/60">{option.unavailable}</span>}
+                {option.unavailable && <span className="mt-0.5 block text-xs text-muted">{option.unavailable}</span>}
               </span>
               <span className="flex shrink-0 flex-col items-end gap-1">
                 {option.apiCredentialId && <span className="badge badge-sm badge-ghost" data-testid="api-provider-badge">API provider</span>}
@@ -211,7 +211,7 @@ export function ExecutionProfileCombobox({ profiles, value, onChange, disabled =
               </span>
             </button>
           )) : (
-            <div className="px-3 py-3 text-sm text-base-content/55" role="status">
+            <div className="px-3 py-3 text-sm text-muted" role="status">
               {profiles.length === 0 ? 'No connected providers or agent runtimes are available.' : 'No provider or model matches this search.'}
             </div>
           )}
@@ -219,7 +219,7 @@ export function ExecutionProfileCombobox({ profiles, value, onChange, disabled =
         </div>
       )}
       {codex.error && <p role="alert" className="mt-1 text-xs text-error">{codex.error}</p>}
-      {resolvingModel && <p role="status" className="mt-1 text-xs text-base-content/55">Selecting model…</p>}
+      {resolvingModel && <p role="status" className="mt-1 text-xs text-muted">Selecting model…</p>}
       {modelError && <p role="alert" className="mt-1 text-xs text-error">{modelError}</p>}
     </div>
   );

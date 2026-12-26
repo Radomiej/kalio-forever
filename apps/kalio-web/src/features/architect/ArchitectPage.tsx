@@ -19,6 +19,7 @@ import { resumeAgentFlowWithQualityGate, shouldContinueAgentFlowRun } from './Ar
 import { ArchitectGraphCanvas } from './ArchitectGraphCanvas';
 import { ArchitectInspector } from './ArchitectInspector';
 import { ArchitectRegistryPanel } from './ArchitectRegistryPanel';
+import { isPhoneScreen } from './phoneScreen';
 import { ArchitectRunConfig } from './ArchitectRunConfig';
 import { ArchitectRunProjection } from './ArchitectRunProjection';
 import { ArchitectVariantDialog } from './ArchitectVariantDialog';
@@ -54,8 +55,8 @@ export function ArchitectPage() {
   const [variantDescription, setVariantDescription] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
-  const [registryCollapsed, setRegistryCollapsed] = useState(false);
-  const [inspectorCollapsed, setInspectorCollapsed] = useState(false);
+  const [registryCollapsed, setRegistryCollapsed] = useState(isPhoneScreen);
+  const [inspectorCollapsed, setInspectorCollapsed] = useState(isPhoneScreen);
   const runOptions = useArchitectRunOptions();
   const [llmConfig, setLlmConfig] = useState<LLMConfigWithSource | null>(null);
   const [activeCredentialId, setActiveCredentialId] = useState<string | null>(null);
@@ -132,6 +133,7 @@ export function ArchitectPage() {
     setGraphDraft(EMPTY_GRAPH_DRAFT);
     setRun(null);
     setProjectionTab('editor');
+    if (isPhoneScreen()) setRegistryCollapsed(true);
   };
 
   const startRun = async () => {
@@ -338,7 +340,7 @@ export function ArchitectPage() {
 
   if (loading) {
     return (
-      <div className="flex h-full items-center justify-center text-base-content/50" data-testid="architect-page">
+      <div className="flex h-full items-center justify-center text-muted" data-testid="architect-page">
         <Loader2 size={24} className="animate-spin" />
       </div>
     );
@@ -346,10 +348,10 @@ export function ArchitectPage() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-base-100" data-testid="architect-page">
-      <header className="flex min-h-12 shrink-0 items-center gap-3 border-b border-base-300 bg-base-100/95 px-4">
-        <div className="min-w-0 shrink-0">
+      <header className="flex min-h-12 shrink-0 items-center gap-3 border-b border-base-300 bg-base-100/95 px-4 max-sm:flex-wrap max-sm:gap-y-0 max-sm:py-1">
+        <div className="min-w-0 shrink-0 max-sm:w-full">
           <h1 className="truncate text-sm font-semibold text-base-content">Architect</h1>
-          <p className="truncate text-2xs text-base-content/65">
+          <p className="truncate text-2xs text-muted">
             {selectedSchema ? `Architecture Graph: ${selectedSchema.name}` : 'Architecture Graph editor'}
           </p>
         </div>
@@ -394,23 +396,23 @@ export function ArchitectPage() {
             <span className="truncate">{error}</span>
           </div>
         )}
-        <button type="button" className="btn btn-ghost btn-sm gap-2" onClick={() => void load()}>
+        <button type="button" className="btn btn-ghost btn-sm gap-2" onClick={() => void load()} aria-label="Refresh">
           <RefreshCw size={14} />
-          Refresh
+          <span className="max-sm:hidden">Refresh</span>
         </button>
         <button
           type="button"
           className="btn btn-ghost btn-sm gap-2"
-          onClick={openVariantDialog}
+          onClick={openVariantDialog} aria-label="Save variant"
           disabled={!selectedSchema || !hasVariantChanges || savingVariant}
           data-testid="architect-save-variant"
         >
           <Save size={14} />
-          Save variant
+          <span className="max-sm:hidden">Save variant</span>
         </button>
       </header>
 
-      <div className="flex min-h-0 flex-1 overflow-hidden bg-[#080b12]">
+      <div className="relative flex min-h-0 flex-1 overflow-hidden bg-[#080b12]">
         <ArchitectRegistryPanel
           schemas={schemas}
           selectedSchemaId={selectedSchemaId}

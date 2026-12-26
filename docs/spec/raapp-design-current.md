@@ -185,6 +185,8 @@ Aktualne endpointy kontrolera:
 `HtmlIframeRenderer` robi cos wiecej niz zwykle osadzenie `srcDoc`.
 Wstrzykuje mostek do resize i nasluchuje wiadomosci z iframe.
 
+Sandbox iframe: `allow-scripts allow-modals allow-forms`. Bez `allow-forms` przegladarka po cichu odrzuca submit formularza (np. przycisk "Add" nic nie robi). `allow-same-origin` jest zabronione: wygenerowany kod nie moze miec dostepu do Kalio.
+
 ```mermaid
 sequenceDiagram
     participant App as HTML RA-App iframe

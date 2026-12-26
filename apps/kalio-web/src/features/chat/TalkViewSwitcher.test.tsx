@@ -4,8 +4,8 @@ import { TalkViewSwitcher } from './TalkViewSwitcher';
 
 describe('TalkViewSwitcher selected contrast', () => {
   it.each([
-    { value: 'conversation' as const, label: 'Chat', other: 'Graf', next: 'graph', compact: false },
-    { value: 'graph' as const, label: 'Graf', other: 'Chat', next: 'conversation', compact: true },
+    { value: 'conversation' as const, label: 'Chat', other: 'Graph', next: 'graph', compact: false },
+    { value: 'graph' as const, label: 'Graph', other: 'Chat', next: 'conversation', compact: true },
   ])('keeps $label selected and readable (compact=$compact)', ({ value, label, other, next, compact }) => {
     const onChange = vi.fn();
     render(<TalkViewSwitcher value={value} compact={compact} onChange={onChange} />);

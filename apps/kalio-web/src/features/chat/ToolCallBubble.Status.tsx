@@ -46,24 +46,24 @@ export function toolCallStatusDetails(value: ToolCallStatus): string | undefined
 }
 
 export function ToolCallStatusIcon({ status }: ToolCallStatus) {
-  if (status === 'running') return <Loader2 size={12} className="text-sky-400 animate-spin shrink-0" />;
+  if (status === 'running') return <Loader2 size={12} className="text-info animate-spin shrink-0" />;
   if (status === 'success') return <CheckCircle2 size={12} className="text-success shrink-0" />;
   if (status === 'unavailable' || status === 'expired') return <AlertTriangle size={12} className="text-warning shrink-0" />;
-  return <XCircle size={12} className={status === 'cancelled' ? 'text-base-content/40 shrink-0' : 'text-error shrink-0'} />;
+  return <XCircle size={12} className={status === 'cancelled' ? 'text-muted shrink-0' : 'text-error shrink-0'} />;
 }
 
 export function ToolCallStatusBadge({ status }: ToolCallStatus) {
   if (status === 'success' || status === 'running' || status === 'awaiting_confirmation') return null;
   const label = status === 'error' ? 'failed' : status === 'expired' ? 'confirmation expired' : status === 'unavailable' ? 'result unavailable' : status;
   const color = status === 'unavailable' || status === 'expired'
-    ? 'text-warning/80 bg-warning/10'
-    : status === 'cancelled' ? 'text-base-content/55 bg-base-200/70' : 'text-error/80 bg-error/10';
+    ? 'text-warning bg-warning/10'
+    : status === 'cancelled' ? 'text-muted bg-base-200/70' : 'text-error bg-error/10';
   return <span className={`text-2xs font-mono rounded px-1 ${color}`}>{label}</span>;
 }
 
 export function ToolCallStatusDetails({ value }: { value: ToolCallStatus }) {
   const details = toolCallStatusDetails(value);
   if (!details) return null;
-  const color = value.status === 'cancelled' ? 'text-base-content/50' : value.status === 'expired' ? 'text-warning/80' : 'text-error';
+  const color = value.status === 'cancelled' ? 'text-muted' : value.status === 'expired' ? 'text-warning' : 'text-error';
   return <div className={`text-xs ${color}`}>{details}</div>;
 }

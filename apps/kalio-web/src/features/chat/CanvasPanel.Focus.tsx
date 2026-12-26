@@ -45,11 +45,11 @@ export function CanvasFocusSection({
   return (
     <section data-testid="canvas-focus-section">
       <div className="mb-2 flex items-center gap-2">
-        <MessageSquareText size={12} className="text-sky-400" />
-        <p className="text-2xs uppercase tracking-wide text-base-content/40">Focused branch</p>
+        <MessageSquareText size={12} className="text-info" />
+        <p className="text-2xs uppercase tracking-wide text-muted">Focused branch</p>
         <button
           type="button"
-          className="ml-auto text-base-content/35 hover:text-base-content/70"
+          className="ml-auto text-muted hover:text-base-content/85"
           aria-label="Clear canvas focus"
           onClick={onClear}
           data-testid="canvas-focus-clear"
@@ -61,8 +61,8 @@ export function CanvasFocusSection({
       <div className="rounded-xl border border-sky-500/20 bg-sky-500/5 px-3 py-2.5 text-xs space-y-2">
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
-            <p className="truncate font-medium text-sky-300">{sessionTitle(sessions, focus)}</p>
-            <p className="font-mono text-2xs text-base-content/40">{focus.sessionId}</p>
+            <p className="truncate font-medium text-info">{sessionTitle(sessions, focus)}</p>
+            <p className="font-mono text-2xs text-muted">{focus.sessionId}</p>
           </div>
           {hasSession && (
             <button
@@ -81,13 +81,13 @@ export function CanvasFocusSection({
           <div className="space-y-1" data-testid="canvas-focus-transcript">
             {visibleMessages.map((message) => (
               <div key={message.id} className="rounded bg-base-200/65 px-2 py-1">
-                <span className="text-base-content/35 mr-1">{message.role === 'user' ? 'User:' : 'Agent:'}</span>
+                <span className="text-muted mr-1">{message.role === 'user' ? 'User:' : 'Agent:'}</span>
                 <span className="text-base-content/70 whitespace-pre-wrap break-words">{message.content}</span>
               </div>
             ))}
           </div>
         ) : (
-          <p className="rounded bg-base-200/65 px-2 py-1 text-base-content/45" data-testid="canvas-focus-empty">
+          <p className="rounded bg-base-200/65 px-2 py-1 text-muted" data-testid="canvas-focus-empty">
             Waiting for branch transcript.
           </p>
         )}

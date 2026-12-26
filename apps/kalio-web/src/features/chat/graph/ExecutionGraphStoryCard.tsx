@@ -8,14 +8,14 @@ import { isRenderOverwrittenLater, resolveStoryKeyOutput, storyRenderPath } from
 
 
 const STATE_CLASS: Record<StoryCardState, string> = {
-  queued: 'border-base-content/25 bg-base-200/30 text-base-content/60',
-  running: 'border-sky-400/70 bg-sky-500/10 shadow-[0_0_0_3px_rgba(56,189,248,0.18)] animate-pulse',
-  waiting: 'border-amber-400/80 bg-amber-500/10 shadow-[0_0_0_3px_rgba(251,191,36,0.2)]',
+  queued: 'border-base-content/25 bg-base-200/30 text-muted',
+  running: 'border-info/70 bg-sky-500/10 shadow-[0_0_0_3px_rgba(56,189,248,0.18)] animate-pulse',
+  waiting: 'border-warning/80 bg-amber-500/10 shadow-[0_0_0_3px_rgba(251,191,36,0.2)]',
   done: 'border-emerald-500/35 bg-base-100',
   failed: 'border-rose-500/70 bg-rose-500/10',
   stopped: 'border-base-content/40 bg-base-200/50',
   interrupted: 'border-amber-600/60 border-dashed bg-base-200/40',
-  skipped: 'border-dashed border-base-content/20 bg-transparent text-base-content/40',
+  skipped: 'border-dashed border-base-content/20 bg-transparent text-muted',
 };
 
 const STATE_BADGE: Record<StoryCardState, string> = {
@@ -49,21 +49,21 @@ export function formatStoryDuration(ms: number | undefined): string | null {
 
 function KeyOutput({ visit }: { visit: StoryVisit }) {
   const output = resolveStoryKeyOutput(visit);
-  if (output.kind === 'failure') return <p className="line-clamp-2 text-rose-200">{output.message}</p>;
+  if (output.kind === 'failure') return <p className="line-clamp-2 text-error">{output.message}</p>;
   if (output.kind === 'verdict') {
     const tone = output.verdict.state === 'accepted' ? 'badge-success' : output.verdict.state === 'sent_back' ? 'badge-error' : 'badge-ghost';
     return (
       <div className="space-y-0.5">
         <div className="flex flex-wrap items-center gap-1">
           <span className={`badge badge-sm ${tone}`} data-testid="story-verdict-badge">{describeVerdict(output.verdict, false)}</span>
-          {output.verdict.blockingCount > 0 && <span className="text-rose-300">{output.verdict.blockingCount} blocking</span>}
-          {output.verdict.state === 'not_parsed' && <span className="text-base-content/50">verdict not parsed</span>}
+          {output.verdict.blockingCount > 0 && <span className="text-error">{output.verdict.blockingCount} blocking</span>}
+          {output.verdict.state === 'not_parsed' && <span className="text-muted">verdict not parsed</span>}
         </div>
         {output.firstFix && (
           <p className="line-clamp-2 text-base-content/75">
             {output.firstFix.part ? <span className="font-medium">{output.firstFix.part}: </span> : null}
             {output.firstFix.text}
-            {output.moreFixes > 0 && <span className="text-base-content/45"> +{output.moreFixes} more</span>}
+            {output.moreFixes > 0 && <span className="text-muted"> +{output.moreFixes} more</span>}
           </p>
         )}
       </div>
@@ -83,11 +83,11 @@ function Thumbnail({ visit, rootSessionId, fileUpdatedAt }: { visit: StoryVisit;
   return (
     <div className="relative h-20 w-full overflow-hidden rounded-md border border-base-300 bg-base-300/40">
       {overwritten ? (
-        <div className="flex h-full items-center justify-center text-2xs text-amber-200" data-testid="story-render-overwritten">
+        <div className="flex h-full items-center justify-center text-2xs text-warning" data-testid="story-render-overwritten">
           {visit.renderName}: overwritten later
         </div>
       ) : failed ? (
-        <div className="flex h-full items-center justify-center gap-1 text-2xs text-base-content/50">
+        <div className="flex h-full items-center justify-center gap-1 text-2xs text-muted">
           <ImageOff size={12} /> {visit.renderName} not available
         </div>
       ) : (
@@ -159,17 +159,17 @@ export function ExecutionGraphStoryCard({
       )}
       <div className="flex items-center gap-1.5 pr-16">
         <span className="truncate font-semibold">{laneLabel}</span>
-        {!visit.placeholder && <span className="text-base-content/45">#{visit.ordinal}</span>}
+        {!visit.placeholder && <span className="text-muted">#{visit.ordinal}</span>}
       </div>
       <div className="flex flex-wrap items-center gap-1">
         <span className={`badge badge-sm ${STATE_BADGE[visit.state]}`} data-testid="story-card-state">{STATE_LABEL[visit.state]}</span>
-        {duration && <span className="text-base-content/50">{duration}</span>}
+        {duration && <span className="text-muted">{duration}</span>}
         {visit.contractRetries > 0 && <span className="badge badge-sm badge-outline badge-warning">retry ×{visit.contractRetries}</span>}
       </div>
       <Thumbnail visit={visit} rootSessionId={rootSessionId} fileUpdatedAt={fileUpdatedAt} />
       <div className="min-h-0 flex-1 overflow-hidden"><KeyOutput visit={visit} /></div>
       {carry && (
-        <p className="truncate text-sky-200/80" title={carry.fixes.map((fix) => fix.text).join('\n')}>
+        <p className="truncate text-info" title={carry.fixes.map((fix) => fix.text).join('\n')}>
           addressing {carry.fixes.length} fix{carry.fixes.length === 1 ? '' : 'es'} from {carry.fromLabel} r{carry.fromRound}
         </p>
       )}
@@ -181,7 +181,7 @@ export function ExecutionGraphStoryCard({
       {visit.tools.length > 0 && (
         <div className="flex flex-wrap gap-1" data-testid="story-card-tools">
           {visit.tools.map((tool) => (
-            <span key={tool.name} className={`rounded border px-1 text-2xs ${tool.failed > 0 ? 'border-rose-500/60 text-rose-200' : 'border-base-300 text-base-content/70'}`}>
+            <span key={tool.name} className={`rounded border px-1 text-2xs ${tool.failed > 0 ? 'border-rose-500/60 text-error' : 'border-base-300 text-base-content/70'}`}>
               {tool.name} ×{tool.count}{tool.failed > 0 ? ` (${tool.failed} failed)` : ''}{tool.running > 0 ? ' …' : ''}
             </span>
           ))}

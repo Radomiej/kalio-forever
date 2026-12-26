@@ -63,7 +63,7 @@ export function SettingsRangeField({
   return (
     <div className={className}>
       <div className="mb-2 flex items-center justify-between gap-3">
-        <span className="text-xs text-base-content/60">{label}</span>
+        <span className="text-xs text-muted">{label}</span>
         <span className="badge badge-neutral font-mono text-xs" data-testid={valueTestId ?? `${testId}-value`}>
           {valueLabel}
         </span>
@@ -87,7 +87,7 @@ export function SettingsRangeField({
       />
 
       {marks.length > 0 ? (
-        <div className="relative mt-2 h-5 select-none text-2xs text-base-content/45" aria-hidden="true">
+        <div className="relative mt-2 h-5 select-none text-2xs text-muted" aria-hidden="true">
           {marks.map((mark, index) => (
             <span
               key={`${mark.value}-${mark.label}`}

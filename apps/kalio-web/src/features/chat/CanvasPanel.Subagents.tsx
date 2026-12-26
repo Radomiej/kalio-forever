@@ -241,10 +241,10 @@ export function SubagentConversationCard({
       data-session-id={preview.sessionId}
     >
       <div className="flex items-start gap-2">
-        <BrainCircuit size={12} className="text-sky-400 mt-0.5 shrink-0" />
+        <BrainCircuit size={12} className="text-info mt-0.5 shrink-0" />
         <div className="min-w-0 flex-1">
-          <p className="text-sky-300 truncate">{preview.label}</p>
-          <p className="text-base-content/50 truncate">{preview.title}</p>
+          <p className="text-info truncate">{preview.label}</p>
+          <p className="text-muted truncate">{preview.title}</p>
           <SessionResponseBadges sessionId={preview.sessionId} latestOnly />
         </div>
         <span
@@ -276,14 +276,14 @@ export function SubagentConversationCard({
 
       {visibleMessages.length > 0 && (
         <div>
-          <p className="text-2xs uppercase tracking-wide text-base-content/40 mb-1 flex items-center gap-1">
+          <p className="text-2xs uppercase tracking-wide text-muted mb-1 flex items-center gap-1">
             <MessageSquareText size={10} />
             Chat
           </p>
           <div className="space-y-1">
             {visibleMessages.map((message) => (
               <div key={message.id} className="rounded bg-base-200/60 px-2 py-1">
-                <span className="text-base-content/35 mr-1">Agent:</span>
+                <span className="text-muted mr-1">Agent:</span>
                 <span className="text-base-content/70 whitespace-pre-wrap break-words">{compactPreviewText(message.content)}</span>
               </div>
             ))}
@@ -299,13 +299,13 @@ export function SubagentConversationCard({
 
       {preview.copiedFiles.length > 0 && (
         <div>
-          <p className="text-2xs uppercase tracking-wide text-base-content/40 mb-1 flex items-center gap-1">
+          <p className="text-2xs uppercase tracking-wide text-muted mb-1 flex items-center gap-1">
             <FolderTree size={10} />
             VFS outputs
           </p>
           <div className="space-y-1">
             {preview.copiedFiles.map((file) => (
-              <div key={file.toPath} className="rounded bg-base-200/60 px-2 py-1 font-mono text-2xs text-base-content/55 break-all">
+              <div key={file.toPath} className="rounded bg-base-200/60 px-2 py-1 font-mono text-2xs text-muted break-all">
                 {file.toPath}
               </div>
             ))}

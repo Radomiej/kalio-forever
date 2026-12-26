@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { AlertTriangle, ChevronDown } from 'lucide-react';
+import { ToolIcon } from '../../components/ui/ToolIcon';
 import type { ToolActivity } from '../../store/agentStore';
 import { useAgentStore } from '../../store/agentStore';
 import { selectPendingConfirmationByToolCallId } from '../../store/agentRuntimeSelectors';
@@ -14,7 +15,7 @@ function KalioToolOrigin() {
   return (
     <span
       data-testid="tool-execution-origin"
-      className="rounded bg-sky-400/10 px-1 text-2xs font-mono text-sky-300"
+      className="rounded bg-info/10 px-1 text-2xs font-mono text-info"
       title="Handled by Kalio's tool dispatcher, not the provider's native tool runtime."
     >
       Kalio
@@ -32,10 +33,10 @@ export function formatArgValue(value: unknown): string {
 export function FullToolArguments({ args }: { args: Record<string, unknown> }) {
   return (
     <div role="region" aria-label="Full tool arguments" tabIndex={0} data-testid="args-expanded"
-      className="min-w-0 max-h-40 overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere] font-mono bg-base-200/60 rounded px-2 py-1 text-xs text-base-content/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-400">
+      className="min-w-0 max-h-40 overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere] font-mono bg-base-200/60 rounded px-2 py-1 text-xs text-base-content/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-info">
       {Object.entries(args).map(([key, value]) => (
         <div key={key}>
-          <span className="text-base-content/50">{key}:</span>{' '}
+          <span className="text-muted">{key}:</span>{' '}
           {typeof value === 'string' ? value : JSON.stringify(value ?? null, null, 2)}
         </div>
       ))}
@@ -72,12 +73,13 @@ export function Chip({
     >
       <div data-testid="tool-call-chip" className="flex items-center gap-1.5 flex-wrap">
         {icon}
-        <span className="font-mono text-xs text-sky-400">{toolName}</span>
+        <ToolIcon toolName={toolName} />
+        <span className="font-mono text-xs text-info">{toolName}</span>
         <KalioToolOrigin />
         {targetLabel && (
           <span
             data-testid="tool-call-target"
-            className="min-w-0 max-w-[16rem] truncate font-mono text-2xs text-base-content/60"
+            className="min-w-0 max-w-[16rem] truncate font-mono text-2xs text-muted"
             title={targetLabel}
           >
             {targetLabel}
@@ -85,11 +87,11 @@ export function Chip({
         )}
         {badge}
         {elapsed != null && (
-          <span className="text-2xs font-mono text-base-content/30">{formatMs(elapsed)}</span>
+          <span className="text-2xs font-mono text-muted">{formatMs(elapsed)}</span>
         )}
         {expandable && (
           <button
-            className="ml-auto text-base-content/30 hover:text-base-content/60 transition-colors"
+            className="ml-auto text-muted hover:text-base-content/85 transition-colors"
             onClick={onToggle}
             aria-label="Toggle details"
           >
@@ -144,25 +146,25 @@ export function ConfirmationInlineBubble({ activity }: { activity: ToolActivity 
   return (
     <div
       data-testid="tool-call-bubble"
-      className="border-l-[3px] border-l-amber-400/70 pl-3 py-1.5 my-1"
+      className="border-l-[3px] border-l-warning/70 pl-3 py-1.5 my-1"
     >
       <div data-testid="tool-call-chip" className="flex items-center gap-1.5 flex-wrap">
         <AlertTriangle size={12} className="text-warning animate-pulse shrink-0" data-testid="awaiting-confirmation-icon" />
-        <span className="font-mono text-xs text-amber-400">{activity.toolName}</span>
+        <span className="font-mono text-xs text-warning">{activity.toolName}</span>
         <KalioToolOrigin />
         {targetLabel && (
           <span
             data-testid="tool-call-target"
-            className="min-w-0 max-w-[16rem] truncate font-mono text-2xs text-base-content/60"
+            className="min-w-0 max-w-[16rem] truncate font-mono text-2xs text-muted"
             title={targetLabel}
           >
             {targetLabel}
           </span>
         )}
-        <span className="text-2xs font-mono text-warning/70 bg-warning/10 rounded px-1">awaiting confirmation</span>
+        <span className="text-2xs font-mono text-warning bg-warning/10 rounded px-1">awaiting confirmation</span>
         {argPreview && (
           <button
-            className="ml-auto text-base-content/30 hover:text-base-content/60 transition-colors"
+            className="ml-auto text-muted hover:text-base-content/85 transition-colors"
             onClick={() => setArgsOpen((v) => !v)}
             aria-label="Toggle args"
             data-testid="confirmation-args-toggle"
@@ -173,21 +175,21 @@ export function ConfirmationInlineBubble({ activity }: { activity: ToolActivity 
       </div>
 
       {argPreview && !argsOpen && (
-        <div className="mt-1 font-mono text-2xs text-base-content/30 truncate" data-testid="args-preview">
+        <div className="mt-1 font-mono text-2xs text-muted truncate" data-testid="args-preview">
           {argPreview}
         </div>
       )}
 
       {matchingToolProgress && (
-        <div data-testid="tool-arg-progress-indicator" className="mt-1 font-mono text-2xs text-base-content/45">
+        <div data-testid="tool-arg-progress-indicator" className="mt-1 font-mono text-2xs text-muted">
           {matchingToolProgress.totalChars > 0 ? (
             <>
-              Writing <span className="text-base-content/65">{activity.toolName}</span>…{' '}
+              Writing <span className="text-muted">{activity.toolName}</span>…{' '}
               {matchingToolProgress.totalChars.toLocaleString()} chars · {matchingToolProgress.charsPerSec.toLocaleString()}/s
             </>
           ) : (
             <>
-              Preparing <span className="text-base-content/65">{activity.toolName}</span>…
+              Preparing <span className="text-muted">{activity.toolName}</span>…
             </>
           )}
         </div>

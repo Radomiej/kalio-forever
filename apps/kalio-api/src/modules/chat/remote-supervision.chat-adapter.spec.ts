@@ -51,6 +51,30 @@ describe('RemoteSupervisionChatAdapter', () => {
     expect(result.approvals[0]?.revision).toMatch(/^[a-f0-9]{64}$/);
     expect(result.approvals[0]?.argsSha256).toMatch(/^[a-f0-9]{64}$/);
   });
+  it('shortens oversized arguments and leaves their decision to the desktop', async () => {
+    const { adapter, row, dispatch } = harness();
+    row.payload = { toolName: 'fs_write', args: { path: 'a.txt', content: 'x'.repeat(40_000) } };
+    const approval = (await adapter.snapshot()).approvals[0]!;
+    expect(approval).toMatchObject({ decisionAvailable: false, availabilityReason: 'desktop_only', args: { path: 'a.txt' } });
+    expect(JSON.stringify(approval.args).length).toBeLessThan(2_000);
+    await expect(adapter.decide({ approvalId: approval.id, revision: approval.revision, argsSha256: approval.argsSha256, decision: 'approve', deviceId: 'device-1' }))
+      .resolves.toEqual({ status: 'stale' });
+    expect(dispatch.resolveConfirmation).not.toHaveBeenCalled();
+  });
+  it('tells the phone why the last reply is missing, but not while a turn runs or after a good one', async () => {
+    const { row, hitl, dispatch, sessions, native, pipeline, gateway } = harness();
+    expect(row.sessionId).toBe('session-1');
+    const active = { isActive: vi.fn().mockReturnValue(false) };
+    const journal = { getLatestForSession: vi.fn().mockResolvedValue({ id: 'run-9', status: 'failed', errorMessage: 'provider unreachable', updatedAt: 50 }) };
+    const adapter = new RemoteSupervisionChatAdapter(sessions as never, active as never, hitl as never, dispatch as never,
+      native as never, pipeline as never, gateway as never, undefined, journal as never);
+    expect((await adapter.session('session-1'))?.messages).toEqual([
+      { id: 'run-failure:run-9', sessionId: 'session-1', role: 'system', createdAt: 50, content: 'The last reply failed: provider unreachable' }]);
+    journal.getLatestForSession.mockResolvedValueOnce({ id: 'run-10', status: 'completed', updatedAt: 60 });
+    expect((await adapter.session('session-1'))?.messages).toEqual([]);
+    active.isActive.mockReturnValue(true);
+    expect((await adapter.session('session-1'))?.messages).toEqual([]);
+  });
   it('rejects stale fingerprints without settlement', async () => {
     const { adapter, dispatch } = harness();
     await expect(adapter.decide({ approvalId: 'approval-1', revision: 'stale', argsSha256: 'stale', decision: 'approve', deviceId: 'device-1' }))

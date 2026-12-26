@@ -55,7 +55,7 @@ export function ResultCard({
             <span className="badge badge-sm badge-primary">
               {(result.score * 100).toFixed(0)}%
             </span>
-            <span className="text-xs text-base-content/40 font-mono">
+            <span className="text-xs text-muted font-mono">
               {new Date(result.createdAt).toLocaleDateString()}
             </span>
           </div>

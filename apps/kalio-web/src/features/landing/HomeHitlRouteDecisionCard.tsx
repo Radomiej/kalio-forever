@@ -23,9 +23,9 @@ export function HomeHitlRouteDecisionCard({ decision, session, submitting, onAns
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <GitBranch size={12} className="text-amber-300" aria-hidden="true" />
-            <span className="font-mono text-xs font-bold text-amber-300">Route decision</span>
-            <span className="max-w-[14rem] truncate font-mono text-2xs text-base-content/45" title={decision.routerLabel}>
+            <GitBranch size={12} className="text-warning" aria-hidden="true" />
+            <span className="font-mono text-xs font-bold text-warning">Route decision</span>
+            <span className="max-w-[14rem] truncate font-mono text-2xs text-muted" title={decision.routerLabel}>
               {decision.routerLabel}
             </span>
           </div>

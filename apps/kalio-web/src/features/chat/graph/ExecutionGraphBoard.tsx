@@ -443,7 +443,7 @@ export function ExecutionGraphBoard({
 
             {draggingConnector ? (
               <div
-                className="pointer-events-none absolute left-4 top-4 z-20 rounded-md border border-sky-300/25 bg-[#07111f]/92 px-3 py-2 text-xs text-sky-100 shadow-[0_12px_28px_rgba(2,12,27,0.24)]"
+                className="pointer-events-none absolute left-4 top-4 z-20 rounded-md border border-info/25 bg-[#07111f]/92 px-3 py-2 text-xs text-info shadow-[0_12px_28px_rgba(2,12,27,0.24)]"
                 data-testid="graph-connector-drag-hint"
               >
                 {draggingConnector.targetNodeId

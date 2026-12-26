@@ -1,10 +1,64 @@
+import { StrictMode } from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ArchitectGraphCanvas } from './ArchitectGraphCanvas';
+import { readArchitectView, saveArchitectView } from './architectViewMemory';
 import type { ArchitectSchema } from './architect.types';
 import type { ArchitectureGraphProjection } from '@kalio/types';
 
 describe('ArchitectGraphCanvas', () => {
+  beforeEach(() => sessionStorage.clear());
+
+  it('keeps each schema\'s zoom when switching presets and back', () => {
+    const other: ArchitectSchema = { ...baseSchema, id: 'schema-2', name: 'Other' };
+    const props = {
+      selectedNodeId: null, selectedSlotId: null, onSelectNode: vi.fn(), onSelectSlot: vi.fn(), onMoveNode: vi.fn(),
+      onAddNode: vi.fn(), onToggleEdge: vi.fn(), onAutoLayout: vi.fn(), routeHops: [], runtimeMode: false,
+    };
+    const { rerender } = render(<ArchitectGraphCanvas schema={baseSchema} {...props} />);
+    const fitted = screen.getByTestId('architect-zoom-label').textContent;
+    fireEvent.click(screen.getByLabelText('Zoom in'));
+    fireEvent.click(screen.getByLabelText('Zoom in'));
+    const zoomed = screen.getByTestId('architect-zoom-label').textContent;
+    expect(zoomed).not.toBe(fitted);
+
+    rerender(<ArchitectGraphCanvas schema={other} {...props} />);
+    expect(screen.getByTestId('architect-zoom-label')).toHaveTextContent(fitted ?? '');
+
+    rerender(<ArchitectGraphCanvas schema={baseSchema} {...props} />);
+    expect(screen.getByTestId('architect-zoom-label')).toHaveTextContent(zoomed ?? '');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fit whole graph' }));
+    expect(screen.getByTestId('architect-zoom-label')).toHaveTextContent(fitted ?? '');
+  });
+
+  it('keeps dark-theme colours on its dark canvas in every theme', () => {
+    renderCanvas();
+    expect(screen.getByTestId('architect-graph-canvas')).toHaveClass('kalio-dark-surface');
+  });
+
+  it('saves the camera while mounted, so a refresh keeps it', () => {
+    renderCanvas();
+    fireEvent.click(screen.getByLabelText('Zoom in'));
+    const label = screen.getByTestId('architect-zoom-label').textContent;
+    // A browser refresh does not unmount React, so nothing may depend on effect cleanup.
+    expect(`${Math.round((readArchitectView(baseSchema.id)?.zoom ?? 0) * 100)}%`).toBe(label);
+  });
+
+  it('restores a saved camera under StrictMode effect replay', () => {
+    saveArchitectView(baseSchema.id, { pan: { x: 5, y: 7 }, zoom: 0.5 });
+    render(
+      <StrictMode>
+        <ArchitectGraphCanvas
+          schema={baseSchema} selectedNodeId={null} selectedSlotId={null} onSelectNode={vi.fn()} onSelectSlot={vi.fn()}
+          onMoveNode={vi.fn()} onAddNode={vi.fn()} onToggleEdge={vi.fn()} onAutoLayout={vi.fn()} routeHops={[]} runtimeMode={false}
+        />
+      </StrictMode>,
+    );
+    expect(screen.getByTestId('architect-zoom-label')).toHaveTextContent('50%');
+    expect(readArchitectView(baseSchema.id)).toEqual({ pan: { x: 5, y: 7 }, zoom: 0.5 });
+  });
+
   it('renders curved directional edges from schema edges', () => {
     renderCanvas();
 
@@ -34,7 +88,7 @@ describe('ArchitectGraphCanvas', () => {
       toNodeId: 'end',
     }]);
 
-    expect(screen.getByTestId('architect-edge-start-end')).toHaveClass('stroke-emerald-300/90');
+    expect(screen.getByTestId('architect-edge-start-end')).toHaveClass('stroke-success/90');
     expect(screen.getByTestId('architect-edge-start-end')).toHaveClass('animate-pulse');
   });
 
@@ -59,7 +113,7 @@ describe('ArchitectGraphCanvas', () => {
     expect(screen.getByTestId('architect-edge-parallel-agent')).toHaveClass('stroke-violet-300/70');
     expect(screen.getByTestId('architect-edge-router-done')).toHaveAttribute('data-edge-kind', 'routing');
     expect(screen.getByTestId('architect-edge-router-done')).toHaveAttribute('stroke-dasharray', '7 5');
-    expect(screen.getByTestId('architect-edge-router-done')).toHaveClass('stroke-amber-300/75');
+    expect(screen.getByTestId('architect-edge-router-done')).toHaveClass('stroke-warning/75');
     expect(screen.getByTestId('architect-edge-agent-done')).toHaveAttribute('data-edge-kind', 'forced');
     expect(screen.getByTestId('architect-edge-agent-done')).not.toHaveAttribute('stroke-dasharray');
   });
@@ -84,7 +138,7 @@ describe('ArchitectGraphCanvas', () => {
     expect(screen.getByTestId('architect-edge-fanout-target-a')).toHaveClass('stroke-violet-300/70');
     expect(screen.getByTestId('architect-edge-rank-target-b')).toHaveAttribute('data-edge-kind', 'routing');
     expect(screen.getByTestId('architect-edge-rank-target-b')).toHaveAttribute('stroke-dasharray', '7 5');
-    expect(screen.getByTestId('architect-edge-rank-target-b')).toHaveClass('stroke-amber-300/75');
+    expect(screen.getByTestId('architect-edge-rank-target-b')).toHaveClass('stroke-warning/75');
   });
 
   it('keeps node and slot selection working after transform support', () => {
@@ -102,9 +156,9 @@ describe('ArchitectGraphCanvas', () => {
   it('uses kind-specific node accents', () => {
     renderCanvas();
 
-    expect(screen.getByTestId('architect-node-drag-start')).toHaveClass('text-sky-100');
-    expect(screen.getByTestId('architect-node-drag-end')).toHaveClass('text-amber-100');
-    expect(screen.getByTestId('architect-node-kind-end')).toHaveClass('text-amber-200');
+    expect(screen.getByTestId('architect-node-drag-start')).toHaveClass('text-info');
+    expect(screen.getByTestId('architect-node-drag-end')).toHaveClass('text-warning');
+    expect(screen.getByTestId('architect-node-kind-end')).toHaveClass('text-warning');
   });
 
   it('zooms the canvas with wheel and controls within the clamp', () => {

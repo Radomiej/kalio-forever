@@ -40,9 +40,9 @@ export function ProjectSessionGroups({ groups, onNewChat, children }: ProjectSes
               data-testid={`project-group-${group.project.id}`}
             >
               <ChevronDown size={13} className={`shrink-0 transition-transform ${expanded ? '' : '-rotate-90'}`} />
-              <Folder size={14} className="shrink-0 text-base-content/50" />
+              <Folder size={14} className="shrink-0 text-muted" />
               <span className="min-w-0 flex-1 truncate text-xs font-semibold">{group.project.name}</span>
-              <span className="text-2xs text-base-content/60">{group.entries.length}</span>
+              <span className="text-2xs text-muted">{group.entries.length}</span>
               {onNewChat && <span aria-hidden="true" className="w-6 shrink-0" />}
             </button>
             {onNewChat && (

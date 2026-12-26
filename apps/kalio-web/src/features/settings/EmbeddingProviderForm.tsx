@@ -89,7 +89,7 @@ export function EmbeddingProviderForm({
       <h3 className="text-sm font-semibold">Add Embedding Provider</h3>
 
       <div className="flex flex-col gap-1">
-        <span className="text-xs text-base-content/60">Provider</span>
+        <span className="text-xs text-muted">Provider</span>
         <div className="flex gap-1 flex-wrap">
           {ALL_PROVIDERS.map((p) => (
             <button
@@ -105,7 +105,7 @@ export function EmbeddingProviderForm({
       </div>
 
       <label className="form-control gap-1">
-        <span className="text-xs text-base-content/60">Name</span>
+        <span className="text-xs text-muted">Name</span>
         <input
           className="input input-bordered input-sm"
           value={form.name}
@@ -116,7 +116,7 @@ export function EmbeddingProviderForm({
       </label>
 
       <label className="form-control gap-1">
-        <span className="text-xs text-base-content/60">API Key</span>
+        <span className="text-xs text-muted">API Key</span>
         <input
           className="input input-bordered input-sm font-mono"
           type="password"
@@ -128,7 +128,7 @@ export function EmbeddingProviderForm({
       </label>
 
       <label className="form-control gap-1">
-        <span className="text-xs text-base-content/60">Base URL</span>
+        <span className="text-xs text-muted">Base URL</span>
         <input
           className="input input-bordered input-sm font-mono"
           value={form.baseUrl}
@@ -139,7 +139,7 @@ export function EmbeddingProviderForm({
 
       <div className="flex gap-3">
         <label className="form-control gap-1 flex-1">
-          <span className="text-xs text-base-content/60">Embedding model</span>
+          <span className="text-xs text-muted">Embedding model</span>
           <input
             className="input input-bordered input-sm font-mono"
             value={form.model}
@@ -148,7 +148,7 @@ export function EmbeddingProviderForm({
           />
         </label>
         <label className="form-control gap-1 w-28">
-          <span className="text-xs text-base-content/60">Dimensions</span>
+          <span className="text-xs text-muted">Dimensions</span>
           <input
             className="input input-bordered input-sm font-mono"
             type="number"
@@ -170,7 +170,7 @@ export function EmbeddingProviderForm({
       <div className="flex gap-2 items-center justify-between">
         <button
           type="button"
-          className={`btn btn-ghost btn-xs gap-1 ${addTestState === 'ok' ? 'text-success' : addTestState === 'error' ? 'text-error' : 'text-base-content/60'}`}
+          className={`btn btn-ghost btn-xs gap-1 ${addTestState === 'ok' ? 'text-success' : addTestState === 'error' ? 'text-error' : 'text-muted'}`}
           onClick={onTest}
           disabled={addTestState === 'testing'}
           data-testid="add-form-test-btn"

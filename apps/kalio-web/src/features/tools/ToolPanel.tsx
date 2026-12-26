@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { RefreshCw, Search, Shield, ShieldOff, Wrench, X } from 'lucide-react';
+import { ToolIcon } from '../../components/ui/ToolIcon';
 import { apiClient } from '../../services/apiClient';
 import type { ToolMeta } from '@kalio/types';
 import { groupToolsByPrefix } from './tool.utils';
@@ -55,7 +56,7 @@ export function ToolPanel() {
       <div className="shrink-0 border-b border-base-300 px-3 py-2.5">
         <div className="mx-auto w-full max-w-4xl space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-xs text-base-content/60">{tools.length} tool{tools.length !== 1 ? 's' : ''}</span>
+          <span className="text-xs text-muted">{tools.length} tool{tools.length !== 1 ? 's' : ''}</span>
           <button
             className="btn btn-ghost btn-xs"
             onClick={() => void load()}
@@ -66,7 +67,7 @@ export function ToolPanel() {
           </button>
         </div>
         <label className="input input-bordered input-sm flex h-9 min-h-9 items-center gap-2 bg-base-200/45">
-          <Search size={14} className="text-base-content/45" />
+          <Search size={14} className="text-muted" />
           <input
             type="search"
             aria-label="Search tools"
@@ -87,28 +88,28 @@ export function ToolPanel() {
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-4xl">
         {loading && tools.length === 0 && (
-          <div className="flex items-center justify-center h-24 text-base-content/40 text-xs">Loading…</div>
+          <div className="flex items-center justify-center h-24 text-muted text-xs">Loading…</div>
         )}
         {error && (
-          <div className="p-3 text-xs text-error/80">{error}</div>
+          <div className="p-3 text-xs text-error">{error}</div>
         )}
         {!loading && tools.length === 0 && !error && (
-          <div className="flex flex-col items-center justify-center h-32 gap-2 text-base-content/30">
+          <div className="flex flex-col items-center justify-center h-32 gap-2 text-muted">
             <Wrench size={24} />
             <span className="text-xs">No tools registered</span>
           </div>
         )}
         {!loading && tools.length > 0 && filteredTools.length === 0 && (
-          <div className="flex h-28 flex-col items-center justify-center gap-2 text-sm text-base-content/45">
+          <div className="flex h-28 flex-col items-center justify-center gap-2 text-sm text-muted">
             <Search size={22} />
             <span>No tools match “{query}”</span>
           </div>
         )}
         {grouped.map(({ label, tools: groupTools }) => (
           <div key={label}>
-            <div className="flex items-center justify-between border-b border-base-300/40 bg-base-200/45 px-3 py-1.5 text-2xs font-semibold uppercase tracking-wider text-base-content/55">
+            <div className="flex items-center justify-between border-b border-base-300/40 bg-base-200/45 px-3 py-1.5 text-2xs font-semibold uppercase tracking-wider text-muted">
               <span>{label}</span>
-              <span className="font-mono text-2xs text-base-content/40">{groupTools.length}</span>
+              <span className="font-mono text-2xs text-muted">{groupTools.length}</span>
             </div>
             {groupTools.map((tool) => (
               <ToolRow key={tool.name} tool={tool} onToggleConfirmation={handleToggleConfirmation} />
@@ -140,19 +141,19 @@ function ToolRow({ tool, onToggleConfirmation }: { tool: ToolMeta; onToggleConfi
           onClick={() => setExpanded((v) => !v)}
         >
           <div className="flex items-start gap-2">
-            <Wrench size={12} className="mt-1 shrink-0 text-base-content/40" />
+            <ToolIcon toolName={tool.name} size={14} className="mt-0.5 shrink-0 text-muted" />
             <div className="flex-1 min-w-0">
               <div className="flex flex-wrap items-center gap-1">
                 <span className="font-mono text-xs text-primary">{tool.name}</span>
                 {tool.serverKey && (
-                  <span className="badge badge-xs badge-ghost font-mono text-base-content/50" title={`MCP serverKey: ${tool.serverKey}`}>
+                  <span className="badge badge-xs badge-ghost font-mono text-muted" title={`MCP serverKey: ${tool.serverKey}`}>
                     {tool.serverKey}
                   </span>
                 )}
               </div>
               {expanded && (
                 <>
-                  <p className="text-xs text-base-content/60 mt-0.5 whitespace-normal">{tool.description}</p>
+                  <p className="text-xs text-muted mt-0.5 whitespace-normal">{tool.description}</p>
                   {required.length > 0 && (
                     <div className="flex flex-wrap gap-1 mt-1">
                       {required.map((p) => (
@@ -170,7 +171,7 @@ function ToolRow({ tool, onToggleConfirmation }: { tool: ToolMeta; onToggleConfi
           className={`mr-2 mt-2 inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-2xs font-medium transition-colors ${
             tool.requiresConfirmation
               ? 'bg-warning/10 text-warning hover:bg-warning/15'
-              : 'bg-base-200/65 text-base-content/55 hover:bg-base-300 hover:text-base-content/75'
+              : 'bg-base-200/65 text-muted hover:bg-base-300 hover:text-base-content/85'
           }`}
           title={tool.requiresConfirmation ? 'Requires confirmation (click to disable)' : 'Auto-execute (click to require confirmation)'}
           onClick={(e) => { e.stopPropagation(); void onToggleConfirmation(tool.name, tool.requiresConfirmation); }}

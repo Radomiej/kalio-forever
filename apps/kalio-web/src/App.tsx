@@ -214,7 +214,7 @@ export function App() {
   const sidebarExpand = talkSidebarCollapsed ? (
     <button
       type="button"
-      className="btn btn-ghost btn-xs h-11 min-h-0 w-11 shrink-0 rounded-md p-0 text-base-content/60 hover:text-base-content"
+      className="btn btn-ghost btn-xs h-11 min-h-0 w-11 shrink-0 rounded-md p-0 text-muted hover:text-base-content"
       onClick={() => setTalkSidebarCollapsed(false)}
       aria-label="Show conversations"
       title="Show conversations"
@@ -263,8 +263,8 @@ export function App() {
                     type="button"
                     className={`btn btn-ghost btn-xs h-7 min-h-0 w-8 rounded-md p-0 ${
                       talkTab === t.id
-                        ? 'bg-sky-500/15 text-sky-300'
-                        : 'text-base-content/45 hover:text-base-content/80'
+                        ? 'bg-sky-500/15 text-info'
+                        : 'text-muted hover:text-base-content/80'
                     }`}
                     onClick={() => setTalkTab(t.id)}
                     aria-label={t.label}
@@ -283,12 +283,12 @@ export function App() {
                     </span>
                   </button>
                 ))}
-                <span className="ml-1 truncate text-2xs uppercase tracking-wide text-base-content/65">
+                <span className="ml-1 truncate text-2xs uppercase tracking-wide text-muted">
                   {talkTab === 'conversations' ? 'Chats' : 'Runs'}
                 </span>
                 <button
                   type="button"
-                  className="btn btn-ghost btn-xs ml-auto h-7 min-h-0 w-7 rounded-md p-0 text-base-content/45 hover:text-base-content/80"
+                  className="btn btn-ghost btn-xs ml-auto h-7 min-h-0 w-7 rounded-md p-0 text-muted hover:text-base-content/80"
                   onClick={() => setTalkSidebarCollapsed(true)}
                   aria-label="Hide conversations"
                   title="Hide conversations"
@@ -346,8 +346,8 @@ export function App() {
                   data-testid={`tools-tab-${t.id}`}
                   className={`flex-1 py-3 text-sm font-medium ${
                     toolsTab === t.id
-                      ? 'text-sky-400 border-b-2 border-sky-500 bg-sky-500/10'
-                      : 'text-base-content/50 hover:bg-base-200'
+                      ? 'text-info border-b-2 border-sky-500 bg-sky-500/10'
+                      : 'text-muted hover:bg-base-200'
                   }`}
                   onClick={() => setToolsTab(t.id)}
                 >
@@ -387,8 +387,8 @@ export function App() {
                   data-testid={`mind-tab-${t.id}`}
                   className={`flex-1 py-3 text-sm font-medium ${
                     mindTab === t.id
-                      ? 'text-sky-400 border-b-2 border-sky-500 bg-sky-500/10'
-                      : 'text-base-content/50 hover:bg-base-200'
+                      ? 'text-info border-b-2 border-sky-500 bg-sky-500/10'
+                      : 'text-muted hover:bg-base-200'
                   }`}
                   onClick={() => setMindTab(t.id)}
                 >

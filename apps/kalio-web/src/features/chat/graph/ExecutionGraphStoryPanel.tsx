@@ -20,7 +20,7 @@ export function ExecutionGraphStoryPanel({ visit, laneLabel, sessionId, onClose,
         <h3 className="flex-1 truncate text-sm font-semibold">{laneLabel} · round {visit.round}{visit.placeholder ? '' : ` · visit ${visit.ordinal}`}</h3>
         <button type="button" className="btn btn-ghost btn-xs" aria-label="Close details" onClick={onClose}><X size={14} /></button>
       </div>
-      <p className="text-base-content/60">
+      <p className="text-muted">
         {visit.state}
         {formatStoryDuration(visit.durationMs) ? ` · ${formatStoryDuration(visit.durationMs)}` : ''}
         {visit.placeholder ? '' : ` · events ${visit.startSequence}–${visit.endSequence ?? visit.lastSequence}`}
@@ -30,12 +30,12 @@ export function ExecutionGraphStoryPanel({ visit, laneLabel, sessionId, onClose,
           <ExternalLink size={12} /> Open session
         </button>
       )}
-      {visit.failureMessage && <p className="whitespace-pre-wrap text-rose-200">{visit.failureMessage}</p>}
+      {visit.failureMessage && <p className="whitespace-pre-wrap text-error">{visit.failureMessage}</p>}
       {verdict && (
         <section className="space-y-1.5">
           <h4 className="font-semibold">Verdict: {verdict.state === 'not_parsed' ? 'verdict not parsed' : verdict.state === 'accepted' ? 'accepted' : 'sent back'}</h4>
           {verdict.summary && <p>{verdict.summary}</p>}
-          {verdict.decision && <p className="text-base-content/60">Decision: {verdict.decision}</p>}
+          {verdict.decision && <p className="text-muted">Decision: {verdict.decision}</p>}
           {verdict.scores.length > 0 && (
             <ul className="flex flex-wrap gap-1">
               {verdict.scores.map((score) => <li key={score.label} className="badge badge-sm badge-ghost">{score.label} {formatStoryScore(score)}</li>)}
@@ -45,11 +45,11 @@ export function ExecutionGraphStoryPanel({ visit, laneLabel, sessionId, onClose,
             <ol className="list-decimal space-y-1.5 pl-4" data-testid="story-panel-fixes">
               {verdict.fixes.map((fix, index) => (
                 <li key={`${index}:${fix.text}`}>
-                  <span className={fix.severity === 'blocking' ? 'text-rose-300' : 'text-base-content/60'}>{fix.severity ?? 'fix'}</span>
+                  <span className={fix.severity === 'blocking' ? 'text-error' : 'text-muted'}>{fix.severity ?? 'fix'}</span>
                   {fix.part ? <span className="font-medium"> · {fix.part}</span> : null}
-                  {fix.view ? <span className="text-base-content/50"> ({fix.view})</span> : null}
-                  {fix.observed && <p className="text-base-content/60">Observed: {fix.observed}</p>}
-                  {fix.expected && <p className="text-base-content/60">Expected: {fix.expected}</p>}
+                  {fix.view ? <span className="text-muted"> ({fix.view})</span> : null}
+                  {fix.observed && <p className="text-muted">Observed: {fix.observed}</p>}
+                  {fix.expected && <p className="text-muted">Expected: {fix.expected}</p>}
                   <p>Change: {fix.text}</p>
                 </li>
               ))}
@@ -75,7 +75,7 @@ export function ExecutionGraphStoryPanel({ visit, laneLabel, sessionId, onClose,
           </ul>
         </section>
       )}
-      {visit.turnIds.length > 0 && <p className="text-base-content/50">Turns: {visit.turnIds.join(', ')}</p>}
+      {visit.turnIds.length > 0 && <p className="text-muted">Turns: {visit.turnIds.join(', ')}</p>}
       {visit.renderName && <p>Render: {visit.renderName}</p>}
       {(visit.finalArtifact ?? visit.outputText) && (
         <section>

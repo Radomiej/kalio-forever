@@ -73,7 +73,7 @@ export function TelegramSettings() {
     <div className="flex flex-col gap-6 p-4">
       <div>
         <h2 className="text-base font-semibold mb-1">Telegram Notifications</h2>
-        <p className="text-sm text-base-content/60">
+        <p className="text-sm text-muted">
           Connect a Telegram bot to receive escalation alerts and control agent sessions remotely.
           Only your bot token is needed - after connecting, send any message or /register in Telegram
           to link the chat.
@@ -148,7 +148,7 @@ export function TelegramSettings() {
               onChange={(e) => setBotToken(e.target.value)}
             />
             <div className="label">
-              <span className="label-text-alt text-xs text-base-content/50">
+              <span className="label-text-alt text-xs text-muted">
                 Create a bot via{' '}
                 <a href="https://t.me/BotFather" target="_blank" rel="noreferrer" className="link">
                   @BotFather
@@ -173,7 +173,7 @@ export function TelegramSettings() {
       )}
 
       {status.connected && (
-        <div className="text-sm text-base-content/60 space-y-1">
+        <div className="text-sm text-muted space-y-1">
           <p className="font-medium text-base-content/80">Available commands in Telegram:</p>
           <ul className="list-disc list-inside space-y-0.5">
             <li><code>/register</code> - link this chat to receive notifications</li>

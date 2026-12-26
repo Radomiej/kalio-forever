@@ -2,7 +2,7 @@ export function AuditFact({ label, testId, value }: { label: string; testId?: st
   return (
     <p className="min-w-0" data-testid={testId}>
       <span className="font-semibold text-base-content">{label}</span>
-      <span className="text-base-content/55"> = </span>
+      <span className="text-muted"> = </span>
       <span>{value}</span>
     </p>
   );
@@ -24,7 +24,7 @@ export function NumberField({
   value: number;
 }) {
   return (
-    <label className="flex shrink-0 items-center gap-1 rounded-md border border-base-300 bg-base-100/70 px-2 py-1 text-2xs font-bold uppercase tracking-wide text-base-content/65">
+    <label className="flex shrink-0 items-center gap-1 rounded-md border border-base-300 bg-base-100/70 px-2 py-1 text-2xs font-bold uppercase tracking-wide text-muted">
       {label}
       <input
         className="h-6 w-12 rounded border border-base-300 bg-base-100 px-1.5 text-xs font-semibold text-base-content outline-none"
@@ -81,7 +81,7 @@ export function RunMetric({ label, tone = 'ok', value }: { label: string; tone?:
           : 'border-base-300 bg-base-100/60'
     }`}>
       <div className="text-2xs font-semibold text-base-content">{value}</div>
-      <div className="text-2xs uppercase tracking-wide text-base-content/60">{label}</div>
+      <div className="text-2xs uppercase tracking-wide text-muted">{label}</div>
     </div>
   );
 }

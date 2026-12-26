@@ -103,7 +103,7 @@ export function MCPImportJsonTab({ onSubmit, onCancel }: Props) {
     <div className="flex flex-col gap-3">
       {/* JSON textarea */}
       <label className="form-control gap-1">
-        <span className="text-xs text-base-content/60">Paste VS Code or Claude Desktop MCP JSON</span>
+        <span className="text-xs text-muted">Paste VS Code or Claude Desktop MCP JSON</span>
         <textarea
           className="textarea textarea-bordered textarea-sm font-mono text-xs leading-relaxed"
           rows={7}
@@ -171,7 +171,7 @@ export function MCPImportJsonTab({ onSubmit, onCancel }: Props) {
                 />
                 <div className="flex-1 min-w-0">
                   <span className="text-sm truncate block">{entry.dto.name}</span>
-                  <span className="text-xs text-base-content/50 font-mono">{entry.dto.transport}</span>
+                  <span className="text-xs text-muted font-mono">{entry.dto.transport}</span>
                 </div>
                 {submitErrors[entry.serverKey] && (
                   <span className="text-xs text-error shrink-0">{submitErrors[entry.serverKey]}</span>

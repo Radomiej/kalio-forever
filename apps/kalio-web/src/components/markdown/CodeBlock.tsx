@@ -76,7 +76,7 @@ export function CodeBlock({ language = 'text', value }: CodeBlockProps) {
         >
           {copied
             ? <><Check size={13} className="text-success" /><span className="text-success">Copied</span></>
-            : <><Copy size={13} className="text-base-content/60" /><span className="text-base-content/60">Copy</span></>
+            : <><Copy size={13} className="text-muted" /><span className="text-muted">Copy</span></>
           }
         </button>
       </div>

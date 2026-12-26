@@ -17,6 +17,9 @@ use tokio_tungstenite::{connect_async, tungstenite::Message as ClientMessage};
 use tower_http::cors::{AllowOrigin, CorsLayer};
 
 async fn test_server() -> (String, tokio::task::JoinHandle<()>, App) {
+    test_server_with(Liveness::default()).await
+}
+async fn test_server_with(liveness: Liveness) -> (String, tokio::task::JoinHandle<()>, App) {
     let db = Connection::open_in_memory().unwrap();
     db.execute_batch("CREATE TABLE devices(instance TEXT NOT NULL, device TEXT NOT NULL, token_hash BLOB NOT NULL, PRIMARY KEY(instance,device));").unwrap();
     let app = App(Arc::new(Inner {
@@ -26,6 +29,7 @@ async fn test_server() -> (String, tokio::task::JoinHandle<()>, App) {
         db: Mutex::new(db),
         instances: RwLock::new(HashMap::new()),
         pairs: Mutex::new(HashMap::new()),
+        liveness,
     }));
     let router = Router::new()
         .route("/healthz", get(health))
@@ -599,5 +603,119 @@ async fn device_session_create_is_validated_rate_limited_and_correlated() {
         text_json(&mut phone).await["payload"]["reason"],
         "instance_offline"
     );
+    server.abort();
+}
+
+fn add_device(app: &App, device: &str, token: &str) {
+    app.0
+        .db
+        .lock()
+        .unwrap()
+        .execute(
+            "INSERT INTO devices(instance,device,token_hash) VALUES(?1,?2,?3)",
+            params!["desk", device, hash(token).as_slice()],
+        )
+        .unwrap();
+}
+fn quick_liveness() -> Liveness {
+    Liveness {
+        ping: Duration::from_millis(40),
+        timeout: Duration::from_millis(400),
+    }
+}
+#[tokio::test]
+async fn silent_host_is_reported_offline_while_a_responsive_one_stays_online() {
+    let (base, server, app) = test_server_with(quick_liveness()).await;
+    add_device(&app, "phone", "device-secret");
+    let mut host = auth_agent(&base).await;
+    let mut phone = auth_device(&base, "device-secret").await;
+    // Reading answers pings, so both peers outlive several timeouts.
+    let phone_quiet = async {
+        while let Some(Ok(frame)) = phone.next().await {
+            assert!(!frame.is_text(), "unexpected frame {frame:?}");
+        }
+    };
+    let host_quiet = async { while let Some(Ok(_)) = host.next().await {} };
+    let _ = tokio::time::timeout(Duration::from_millis(1200), async {
+        tokio::join!(phone_quiet, host_quiet)
+    })
+    .await;
+    assert!(!app.0.instances.read().await["desk"].offline);
+    // The host stops reading, like a suspended laptop: its TCP connection stays open.
+    let offline = tokio::time::timeout(Duration::from_secs(2), async {
+        loop {
+            let frame = phone.next().await.unwrap().unwrap();
+            if frame.is_text() {
+                return frame.into_text().unwrap().to_string();
+            }
+        }
+    })
+    .await
+    .unwrap();
+    assert!(offline.contains("instance.offline"));
+    server.abort();
+}
+#[tokio::test]
+async fn silent_device_is_dropped_and_releases_its_watch() {
+    let (base, server, app) = test_server_with(quick_liveness()).await;
+    add_device(&app, "phone", "device-secret");
+    let mut host = auth_agent(&base).await;
+    let mut phone = auth_device(&base, "device-secret").await;
+    phone.send(ClientMessage::Text(json!({"v":1,"type":"session.watch","instanceId":"desk","requestId":"w","sessionId":"s"}).to_string().into())).await.unwrap();
+    let released = tokio::time::timeout(Duration::from_secs(2), async {
+        loop {
+            let frame = host.next().await.unwrap().unwrap();
+            if frame.is_text() && frame.into_text().unwrap().contains("session.unwatch") {
+                return;
+            }
+        }
+    })
+    .await;
+    assert!(released.is_ok());
+    assert!(app.0.instances.read().await["desk"].devices.is_empty());
+    server.abort();
+}
+#[tokio::test]
+async fn host_ping_is_answered() {
+    let (base, server, _) = test_server().await;
+    let mut host = auth_agent(&base).await;
+    host.send(ClientMessage::Text(
+        json!({"v":1,"type":"ping","instanceId":"desk"})
+            .to_string()
+            .into(),
+    ))
+    .await
+    .unwrap();
+    assert_eq!(text_json(&mut host).await["type"], "pong");
+    server.abort();
+}
+#[tokio::test]
+async fn unpairing_removes_only_the_calling_device_and_its_token_is_then_rejected() {
+    let (base, server, app) = test_server().await;
+    add_device(&app, "phone", "device-secret");
+    add_device(&app, "tablet", "tablet-secret");
+    let mut phone = auth_device(&base, "device-secret").await;
+    assert_eq!(text_json(&mut phone).await["type"], "instance.offline");
+    phone
+        .send(ClientMessage::Text(
+            json!({"v":1,"type":"device.unpair","instanceId":"desk","deviceId":"tablet"})
+                .to_string()
+                .into(),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(text_json(&mut phone).await["type"], "device.unpaired");
+
+    let (mut again, _) = connect_async(format!("{base}/v1/device")).await.unwrap();
+    again
+        .send(ClientMessage::Text(
+            json!({"v":1,"type":"auth","instanceId":"desk","token":"device-secret"})
+                .to_string()
+                .into(),
+        ))
+        .await
+        .unwrap();
+    assert_eq!(text_json(&mut again).await["type"], "auth.rejected");
+    auth_device(&base, "tablet-secret").await;
     server.abort();
 }

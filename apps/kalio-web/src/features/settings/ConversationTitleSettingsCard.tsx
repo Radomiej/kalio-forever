@@ -19,7 +19,7 @@ export function ConversationTitleSettingsCard({
       <div className="flex items-center justify-between gap-4">
         <div>
           <label htmlFor={toggleId} className="cursor-pointer text-sm font-medium">Automatic chat titles</label>
-          <div id={`${toggleId}-description`} className="text-xs text-base-content/55">
+          <div id={`${toggleId}-description`} className="text-xs text-muted">
             Refresh the title after more assistant replies.
           </div>
         </div>

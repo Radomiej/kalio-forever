@@ -48,12 +48,12 @@ export function ToolImageInputSetting() {
             checked={mode === 'auto'} disabled={saving}
             onChange={(event) => void load(event.target.checked ? 'auto' : 'off')} />
         </label>
-        <p id={descriptionId} className="mt-1 text-xs text-base-content/60">
+        <p id={descriptionId} className="mt-1 text-xs text-muted">
           Sends up to 2 images from the current turn's image tools (for example image_view) to direct LLM providers.
           If a provider refuses images, Kalio retries once without them. Turn off for models without vision.
         </p>
       </>}
-      {!mode && !error && <p className="text-xs text-base-content/60" role="status">Loading image input setting…</p>}
+      {!mode && !error && <p className="text-xs text-muted" role="status">Loading image input setting…</p>}
       {error && <div className="text-xs text-error" role="alert">
         {error} <button type="button" className="btn btn-xs btn-ghost" disabled={saving} onClick={() => void load()}>Reload setting</button>
       </div>}

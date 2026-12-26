@@ -369,10 +369,10 @@ export function laneStatus(laneId: TruthLaneId, count: number): { label: string;
   if (laneId === 'errors') {
     return count > 0
       ? { label: 'attention', className: 'bg-error/15 text-error border-error/30' }
-      : { label: 'clear', className: 'bg-emerald-400/10 text-emerald-300 border-emerald-400/25' };
+      : { label: 'clear', className: 'bg-success/10 text-success border-success/25' };
   }
   if (count === 0) {
-    return { label: 'quiet', className: 'bg-base-300/45 text-base-content/65 border-base-300' };
+    return { label: 'quiet', className: 'bg-base-300/45 text-muted border-base-300' };
   }
-  return { label: 'active', className: 'bg-sky-400/10 text-sky-300 border-sky-400/25' };
+  return { label: 'active', className: 'bg-info/10 text-info border-info/25' };
 }

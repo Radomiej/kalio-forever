@@ -38,6 +38,7 @@ import { SessionBudgetApprovalBanner } from './SessionBudgetApprovalBanner';
 import { useChatProjectSelection } from './useChatProjectSelection';
 import { useConversationRuntimeLabel } from './useConversationRuntimeLabel';
 import { findArchitectureRunInMessages } from './architectureChatSummary';
+import { workflowFileSessionIds } from '../vfs/workflowFileSessions';
 
 export { computeAnsweredCallIds } from './chatUtils';
 export { buildArchitectureRunContext, buildGoalGuardRunContext } from './launch/launchContext';
@@ -346,6 +347,7 @@ export function ChatInterface({ talkView = 'conversation', onTalkViewChange = ()
             error: contextPreview.error,
           }}
           vfsRefreshSignal={vfsRefreshSignal}
+          workflowSessionIds={workflowFileSessionIds(sessions, activeSessionId)}
           talkView={talkView}
           onTalkViewChange={onTalkViewChange}
           sidebarExpand={sidebarExpand}

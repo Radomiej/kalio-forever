@@ -76,7 +76,7 @@ export function ContextStats({ tokenCount, onCompactNow, onClose, systemPrompt, 
       <div className="flex items-center justify-between mb-2">
         <div>
           <span className="font-semibold text-sm">Context Usage</span>
-          <p className="mt-0.5 text-2xs text-base-content/45" data-testid="context-stats-source">
+          <p className="mt-0.5 text-2xs text-muted" data-testid="context-stats-source">
             Preflight estimate · exact provider usage is logged after completion
           </p>
         </div>
@@ -141,7 +141,7 @@ export function ContextStats({ tokenCount, onCompactNow, onClose, systemPrompt, 
                 <span>{cat.label}</span>
               </div>
               <span className="font-mono text-base-content/70">
-                {tokens.toLocaleString()} <span className="text-base-content/40">({pct}%)</span>
+                {tokens.toLocaleString()} <span className="text-muted">({pct}%)</span>
               </span>
             </div>
           );
@@ -154,12 +154,12 @@ export function ContextStats({ tokenCount, onCompactNow, onClose, systemPrompt, 
           <span>Cacheable</span>
           <span className="font-mono text-base-content/70">
             {cacheable.toLocaleString()} tokens
-            <span className="text-base-content/40">
+            <span className="text-muted">
               {' '}({total > 0 ? Math.round((cacheable / total) * 100) : 0}%)
             </span>
           </span>
         </div>
-        <p className="text-base-content/40 mt-0.5 leading-tight">
+        <p className="text-muted mt-0.5 leading-tight">
           system + tools + skills (unchanged between turns)
         </p>
       </div>
@@ -168,14 +168,14 @@ export function ContextStats({ tokenCount, onCompactNow, onClose, systemPrompt, 
       {systemPrompt && (
         <div className="border-t border-base-300 pt-2 mt-2" data-testid="context-stats-system-prompt">
           <button
-            className="flex items-center gap-1.5 w-full text-left text-base-content/60 hover:text-base-content/80 transition-colors"
+            className="flex items-center gap-1.5 w-full text-left text-muted hover:text-base-content/80 transition-colors"
             onClick={() => setPromptOpen((v) => !v)}
           >
             <span>📜 System Prompt</span>
             <ChevronDown size={11} className={`ml-auto transition-transform duration-150 ${promptOpen ? 'rotate-180' : ''}`} />
           </button>
           {promptOpen && (
-            <div className="mt-1.5 bg-base-300/60 rounded px-2 py-1.5 text-2xs font-mono text-base-content/60 whitespace-pre-wrap max-h-48 overflow-y-auto">
+            <div className="mt-1.5 bg-base-300/60 rounded px-2 py-1.5 text-2xs font-mono text-muted whitespace-pre-wrap max-h-48 overflow-y-auto">
               {systemPrompt}
             </div>
           )}
@@ -186,7 +186,7 @@ export function ContextStats({ tokenCount, onCompactNow, onClose, systemPrompt, 
       {activeToolNames && activeToolNames.length > 0 && (
         <div className="border-t border-base-300 pt-2 mt-2" data-testid="context-stats-tools">
           <button
-            className="flex items-center gap-1.5 w-full text-left text-base-content/60 hover:text-base-content/80 transition-colors"
+            className="flex items-center gap-1.5 w-full text-left text-muted hover:text-base-content/80 transition-colors"
             onClick={() => setToolsOpen((v) => !v)}
           >
             <span>🔧 Tools ({activeToolNames.length})</span>
@@ -195,7 +195,7 @@ export function ContextStats({ tokenCount, onCompactNow, onClose, systemPrompt, 
           {toolsOpen && (
             <div className="mt-1.5 flex flex-wrap gap-1">
               {activeToolNames.map((name) => (
-                <span key={name} className="font-mono text-2xs bg-base-300/60 rounded px-1.5 py-0.5 text-sky-400/80">{name}</span>
+                <span key={name} className="font-mono text-2xs bg-base-300/60 rounded px-1.5 py-0.5 text-info">{name}</span>
               ))}
             </div>
           )}
@@ -206,11 +206,11 @@ export function ContextStats({ tokenCount, onCompactNow, onClose, systemPrompt, 
         <div className="border-t border-base-300 pt-2 mt-2">
           <button
             type="button"
-            className="flex items-center gap-1.5 w-full text-left text-base-content/60 hover:text-base-content/80 transition-colors"
+            className="flex items-center gap-1.5 w-full text-left text-muted hover:text-base-content/80 transition-colors"
             onClick={() => setRawOpen((value) => !value)}
           >
             <span>LLM payload preview</span>
-            <span role="status" aria-live="off" className="inline-flex h-3 w-3 shrink-0 items-center text-base-content/60">
+            <span role="status" aria-live="off" className="inline-flex h-3 w-3 shrink-0 items-center text-muted">
               {contextPreviewStatus?.loading && (
                 <>
                   <LoaderCircle size={12} aria-hidden="true" className="motion-safe:animate-spin" />
@@ -226,7 +226,7 @@ export function ContextStats({ tokenCount, onCompactNow, onClose, systemPrompt, 
               aria-busy={contextPreviewStatus?.loading ?? false}
               className="mt-1.5 max-h-72 overflow-y-auto rounded bg-base-300/60 px-2 py-1.5 text-2xs text-base-content/70"
             >
-              <div data-testid="context-preview-status" className="min-h-4 text-base-content/60">
+              <div data-testid="context-preview-status" className="min-h-4 text-muted">
                 {contextPreviewStatus?.stale && <p>Stale preview</p>}
                 {contextPreviewStatus?.error && <p className="text-error">{contextPreviewStatus.error}</p>}
               </div>
@@ -234,25 +234,25 @@ export function ContextStats({ tokenCount, onCompactNow, onClose, systemPrompt, 
                 <div className="space-y-2">
                   <section>
                     <div className="mb-1 font-semibold text-base-content/80">Effective system prompt</div>
-                    <pre className="whitespace-pre-wrap break-words font-mono text-base-content/65">{contextPreview.effectiveSystemPrompt}</pre>
+                    <pre className="whitespace-pre-wrap break-words font-mono text-muted">{contextPreview.effectiveSystemPrompt}</pre>
                   </section>
                   <section>
                     <div className="mb-1 font-semibold text-base-content/80">Messages sent to model</div>
                     <div className="space-y-1">
                       {contextPreview.messages.map((message, index) => (
                         <div key={`${message.role}-${index}`} className="rounded bg-base-200/70 px-1.5 py-1">
-                          <div className="mb-0.5 flex items-center justify-between gap-2 font-mono text-base-content/50">
+                          <div className="mb-0.5 flex items-center justify-between gap-2 font-mono text-muted">
                             <span>{index + 1}. {message.role} / {message.source}</span>
                             <span>{message.estimatedTokens} tokens</span>
                           </div>
                           {message.reasoningContent && (
-                            <pre className="mb-1 whitespace-pre-wrap break-words font-mono text-warning/80">{message.reasoningContent}</pre>
+                            <pre className="mb-1 whitespace-pre-wrap break-words font-mono text-warning">{message.reasoningContent}</pre>
                           )}
                           {message.toolCallId && (
-                            <pre className="mb-1 whitespace-pre-wrap break-words font-mono text-info/80">{message.toolCallId}</pre>
+                            <pre className="mb-1 whitespace-pre-wrap break-words font-mono text-info">{message.toolCallId}</pre>
                           )}
                           {message.toolCalls && message.toolCalls.length > 0 && (
-                            <pre className="mb-1 whitespace-pre-wrap break-words font-mono text-info/80">{valueToPreviewText(message.toolCalls)}</pre>
+                            <pre className="mb-1 whitespace-pre-wrap break-words font-mono text-info">{valueToPreviewText(message.toolCalls)}</pre>
                           )}
                           <pre className="whitespace-pre-wrap break-words font-mono">{contentToPreviewText(message.content)}</pre>
                         </div>
@@ -265,7 +265,7 @@ export function ContextStats({ tokenCount, onCompactNow, onClose, systemPrompt, 
                       {contextPreview.tools.map((tool) => (
                         <span key={tool.name} className="rounded bg-base-200 px-1.5 py-0.5 font-mono">{tool.name}</span>
                       ))}
-                      {contextPreview.tools.length === 0 && <span className="text-base-content/45">none</span>}
+                      {contextPreview.tools.length === 0 && <span className="text-muted">none</span>}
                     </div>
                   </section>
                   <section>

@@ -34,7 +34,7 @@ export function LLMInUseStatus({
       ) : null}
       {effective ? (
         <p className="flex items-center gap-2 text-sm" data-testid="provider-in-use-line">
-          <CheckCircle2 size={14} className="shrink-0 text-sky-400" />
+          <CheckCircle2 size={14} className="shrink-0 text-info" />
           <span>
             In use now: <span className="font-medium">{providerLabel}</span>
             {effective.model ? <> · <span className="font-mono">{effective.model}</span></> : null}
@@ -53,7 +53,7 @@ export function LLMInUseStatus({
         </div>
       ) : null}
       {showWindowsLocalHint ? (
-        <p className="text-xs text-base-content/50" data-testid="provider-health-local-hint">
+        <p className="text-xs text-muted" data-testid="provider-health-local-hint">
           Windows local provider hint: keep the local server running and use the Windows-reachable localhost URL.
         </p>
       ) : null}

@@ -43,12 +43,12 @@ function formatLoopLabel(
 
 function hydrationToneClass(status: ExecutionGraphHydrationStatus | null): string {
   if (status?.tone === 'success') {
-    return 'border-emerald-500/25 bg-emerald-500/10 text-emerald-200';
+    return 'border-emerald-500/25 bg-emerald-500/10 text-success';
   }
   if (status?.tone === 'warning') {
-    return 'border-amber-500/25 bg-amber-500/10 text-amber-200';
+    return 'border-amber-500/25 bg-amber-500/10 text-warning';
   }
-  return 'border-base-300 text-base-content/45';
+  return 'border-base-300 text-muted';
 }
 
 export function ExecutionGraphHeader({
@@ -137,7 +137,7 @@ export function ExecutionGraphHeader({
           >
             <ZoomOut size={14} />
           </button>
-          <span className="rounded-md border border-sky-500/20 bg-sky-500/10 px-2 py-1 text-2xs uppercase tracking-[0.12em] text-sky-300">
+          <span className="rounded-md border border-sky-500/20 bg-sky-500/10 px-2 py-1 text-2xs uppercase tracking-[0.12em] text-info">
             {Math.round(zoom * 100)}%
           </span>
           <button
@@ -183,7 +183,7 @@ export function ExecutionGraphHeader({
                 </button>
 
                 <section className="space-y-1.5">
-                  <p className="text-2xs font-semibold uppercase tracking-[0.12em] text-base-content/35">Card density</p>
+                  <p className="text-2xs font-semibold uppercase tracking-[0.12em] text-muted">Card density</p>
                   <div className="inline-flex rounded-md border border-base-300 bg-base-200/40 p-0.5" aria-label="Graph card density">
                     {[
                       { id: 'compact' as const, label: 'Compact' },
@@ -196,7 +196,7 @@ export function ExecutionGraphHeader({
                         className={`min-h-6 rounded px-2 text-2xs font-semibold uppercase tracking-[0.1em] transition-colors ${
                           cardDensity === option.id
                             ? 'bg-cyan-500/20 text-cyan-200'
-                            : 'text-base-content/45 hover:text-base-content/80'
+                            : 'text-muted hover:text-base-content/80'
                         }`}
                         onClick={() => handleCardDensityChange(option.id)}
                       >
@@ -208,7 +208,7 @@ export function ExecutionGraphHeader({
 
                 {showFocusToggle && (
                   <section className="space-y-1.5">
-                    <p className="text-2xs font-semibold uppercase tracking-[0.12em] text-base-content/35">Run scope</p>
+                    <p className="text-2xs font-semibold uppercase tracking-[0.12em] text-muted">Run scope</p>
                     <div className="inline-flex rounded-md border border-base-300 bg-base-200/40 p-0.5" aria-label="Graph run scope">
                       {[
                         { id: 'latest-architecture' as const, label: 'Latest run' },
@@ -220,8 +220,8 @@ export function ExecutionGraphHeader({
                           data-testid={`graph-focus-${option.id}`}
                           className={`min-h-6 rounded px-2 text-2xs font-semibold uppercase tracking-[0.1em] transition-colors ${
                             focusMode === option.id
-                              ? 'bg-sky-500/20 text-sky-200'
-                              : 'text-base-content/45 hover:text-base-content/80'
+                              ? 'bg-sky-500/20 text-info'
+                              : 'text-muted hover:text-base-content/80'
                           }`}
                           onClick={() => handleFocusModeChange(option.id)}
                         >
@@ -240,11 +240,11 @@ export function ExecutionGraphHeader({
                     onClick={() => setHelpOpen((value) => !value)}
                   >
                     <span className="shrink-0">Input help</span>
-                    <span className="truncate text-2xs uppercase tracking-[0.12em] text-base-content/40">{statusSummary}</span>
+                    <span className="truncate text-2xs uppercase tracking-[0.12em] text-muted">{statusSummary}</span>
                   </button>
                   {helpOpen && (
                     <div className="space-y-2" data-testid="graph-help-disclosure">
-                      <div className="grid gap-1.5 text-2xs text-base-content/65" data-testid="graph-gesture-hints">
+                      <div className="grid gap-1.5 text-2xs text-muted" data-testid="graph-gesture-hints">
                         <span className="rounded-md border border-base-300 px-2 py-1">
                           Drag empty canvas, middle-drag, or hold Space over nodes to pan.
                         </span>
@@ -255,17 +255,17 @@ export function ExecutionGraphHeader({
                           Wheel zoom keeps the cursor point anchored.
                         </span>
                       </div>
-                      <div className="grid gap-1.5 text-2xs text-base-content/55">
-                        <span className={`rounded-md border px-2 py-1 uppercase tracking-[0.12em] ${collapseTools ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-200' : 'border-base-300 text-base-content/45'}`}>
+                      <div className="grid gap-1.5 text-2xs text-muted">
+                        <span className={`rounded-md border px-2 py-1 uppercase tracking-[0.12em] ${collapseTools ? 'border-emerald-500/20 bg-emerald-500/10 text-success' : 'border-base-300 text-muted'}`}>
                           {collapseTools ? 'tools grouped' : 'tools expanded'}
                         </span>
-                        <span className="rounded-md border border-base-300 px-2 py-1 uppercase tracking-[0.12em] text-base-content/45">
+                        <span className="rounded-md border border-base-300 px-2 py-1 uppercase tracking-[0.12em] text-muted">
                           pan / wheel
                         </span>
-                        <span className="rounded-md border border-base-300 px-2 py-1 uppercase tracking-[0.12em] text-base-content/45">
+                        <span className="rounded-md border border-base-300 px-2 py-1 uppercase tracking-[0.12em] text-muted">
                           {runningLoops.length} agent{runningLoops.length === 1 ? '' : 's'} live
                         </span>
-                        <span className="rounded-md border border-base-300 px-2 py-1 uppercase tracking-[0.12em] text-base-content/45">
+                        <span className="rounded-md border border-base-300 px-2 py-1 uppercase tracking-[0.12em] text-muted">
                           {runningToolActivities.length} tool{runningToolActivities.length === 1 ? '' : 's'} active
                         </span>
                         {hydrationStatus && (
@@ -291,7 +291,7 @@ export function ExecutionGraphHeader({
           {runningLoops.map((loop) => (
             <div
               key={`${loop.sessionId}-${loop.turnId}`}
-              className="inline-flex items-center gap-1.5 rounded-md border border-sky-500/20 bg-sky-500/10 px-2 py-1 text-xs text-sky-300"
+              className="inline-flex items-center gap-1.5 rounded-md border border-sky-500/20 bg-sky-500/10 px-2 py-1 text-xs text-info"
             >
               <Zap size={12} className="shrink-0" />
               <span>{formatLoopLabel(loop, sessionTitleById)}</span>
@@ -300,7 +300,7 @@ export function ExecutionGraphHeader({
           {runningToolActivities.slice(0, 4).map((activity) => (
             <div
               key={activity.callId}
-              className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/20 bg-amber-500/10 px-2 py-1 text-xs text-amber-200"
+              className="inline-flex items-center gap-1.5 rounded-md border border-amber-500/20 bg-amber-500/10 px-2 py-1 text-xs text-warning"
             >
               <Wrench size={12} className="shrink-0" />
               <span>{activity.toolName}</span>

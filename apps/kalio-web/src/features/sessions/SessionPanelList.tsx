@@ -75,7 +75,7 @@ export function SessionPanelList({
       {groups
         ? groups.map((group) => (
           <section key={group.id} aria-label={group.label} data-testid={`session-activity-group-${group.id}`}>
-            <h3 className="px-3 pb-1 pt-3 text-2xs font-semibold uppercase tracking-wide text-base-content/60">
+            <h3 className="px-3 pb-1 pt-3 text-2xs font-semibold uppercase tracking-wide text-muted">
               {group.label} <span className="font-normal">· {group.items.length}</span>
             </h3>
             {group.items.map(renderOne)}
@@ -163,10 +163,10 @@ function renderEntry({
         data-testid="session-tree-root"
         data-session-id={root.id}
       >
-        <p className="break-words text-2xs font-semibold uppercase tracking-[0.12em] text-base-content/60">
+        <p className="break-words text-2xs font-semibold uppercase tracking-[0.12em] text-muted">
           {rootTitle}
         </p>
-        <p className="mt-0.5 text-2xs text-base-content/60">{entry.childCount} child run{entry.childCount === 1 ? '' : 's'}</p>
+        <p className="mt-0.5 text-2xs text-muted">{entry.childCount} child run{entry.childCount === 1 ? '' : 's'}</p>
       </div>
     );
   }

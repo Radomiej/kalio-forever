@@ -85,18 +85,18 @@ export function PersonaCombobox({
         data-testid={testId}
       >
         <span className="truncate">{selected?.label ?? 'Select persona'}</span>
-        <ChevronDown size={14} className={`shrink-0 text-base-content/55 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <ChevronDown size={14} className={`shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
 
       {open && (
         <div className="absolute z-30 mt-1 w-full overflow-hidden rounded-xl border border-base-300 bg-base-100 shadow-xl">
           <label className="flex items-center gap-2 border-b border-base-300/70 px-3 py-2">
-            <Search size={14} className="shrink-0 text-base-content/45" />
+            <Search size={14} className="shrink-0 text-muted" />
             <input
               ref={searchRef}
               type="search"
               aria-label="Search personas"
-              className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-base-content/40"
+              className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted"
               placeholder="Search personas"
               value={query}
               onChange={(event) => setQuery(event.target.value)}
@@ -142,7 +142,7 @@ export function PersonaCombobox({
               </button>
             ))}
             {filteredOptions.length === 0 && (
-              <p className="px-3 py-5 text-center text-sm text-base-content/50">No personas match this search.</p>
+              <p className="px-3 py-5 text-center text-sm text-muted">No personas match this search.</p>
             )}
           </div>
         </div>

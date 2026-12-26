@@ -62,7 +62,7 @@ export function FriendlyId({ id, context, resolvedTitle, className = '' }: Frien
           copied!
         </span>
       ) : (
-        <span className="flex items-center gap-1 font-mono text-2xs text-base-content/30 hover:text-base-content/60 transition-colors">
+        <span className="flex items-center gap-1 font-mono text-2xs text-muted hover:text-base-content/85 transition-colors">
           {context && (
             <span className="text-2xs uppercase tracking-wide text-base-content/20 font-sans font-semibold">
               {context}

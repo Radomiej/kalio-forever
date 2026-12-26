@@ -114,20 +114,20 @@ export function PersonaRuntimeSelector({
               onChange={(event) => onDirectModelChange(event.target.value)}
             />
           )}
-          <p className="text-xs text-base-content/45">
+          <p className="text-xs text-muted">
             {selectedCredential
               ? `${providerLabel(selectedCredential.provider)} is selected. Model discovery is scoped to this connection.`
               : 'This is the persona recommendation. The user can choose another provider and model when starting a chat.'}
           </p>
         </>
       ) : runtimeKind === 'devin-api' ? (
-        <p className="text-xs text-base-content/55 md:col-span-2" data-testid="persona-devin-runtime-summary">
+        <p className="text-xs text-muted md:col-span-2" data-testid="persona-devin-runtime-summary">
           Devin Cloud manages the agent mode remotely. Model and reasoning controls are not exposed by this integration.
         </p>
       ) : runtimeKind === 'devin-cli-acp' ? (
         <>
           <DevinCliModelSelector profiles={profiles} model={model} onChange={onNativeModelChange} />
-          <p className="text-xs text-base-content/45" data-testid="persona-devin-cli-runtime-summary">
+          <p className="text-xs text-muted" data-testid="persona-devin-cli-runtime-summary">
             Devin runs on this host through ACP. Kalio tools stay separate; host-native actions remain behind Devin permission requests.
           </p>
         </>
@@ -165,7 +165,7 @@ export function PersonaRuntimeSelector({
               ? <option value="">default</option>
               : reasoningOptions.map((effort) => <option key={effort} value={effort}>{effort || 'default'}</option>)}
           </select>
-          <p className="text-xs text-base-content/45">
+          <p className="text-xs text-muted">
             Recommended model and reasoning use an enabled {RUNTIME_KIND_LABELS[runtimeKind]} execution profile. The user can override the provider/model in a new chat.
           </p>
         </>

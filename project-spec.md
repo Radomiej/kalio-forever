@@ -137,6 +137,7 @@ flowchart TD
 ## Structured Output And Handoff
 
 - Router, judge, and finalizer control flow must prefer provider-native structured output/schema.
+- A sub-agent's result text is its written text, else the structured `answer`/`response`/`message`, else the streamed text. Streamed text includes thinking, so it must never hide a structured answer.
 - If a model must return a decision, use structured output. Do not parse `message.includes`, prose JSON blocks, or status words from assistant text.
 - Router/parent nodes pass downstream context as typed handoff packets derived from `ArchitectureRouterOutput`: target, action, confidence, accepted inputs, rejected inputs, conflicts, risks, and response.
 - Role prompts bound accumulated graph summaries and handoff packets. When the projection exceeds its budget, it prioritizes recent contributions per source and event type and includes durable event references. The workflow trace retains the complete evidence.
@@ -475,7 +476,7 @@ Reusing an architecture branch within the same run and role preserves its existi
 
 The Android companion is a projection of paired Kalio instances with a narrowly authorized existing-request approval channel and, since 2026-12-12, a bounded chat-creation channel (new chat in chat or workflow mode, follow-up message; 8 KiB prompt, per-device rate limits, ids validated against the host's current options, normal pipeline and HITL). Desktop/backend durable snapshots and settlement remain authoritative; a relay receipt is not approval success. Device capabilities are instance-scoped, public transport is TLS, stale/offline/replayed decisions fail closed, and native approval families keep their own authorities. No conversation editing, direct tool execution, bulk/always-allow policies or generic remote shell is exposed. See [remote supervision MVP](docs/spec/remote-supervision-mvp.md) and [local speech candidates](docs/spec/local-tts-options.md) for scope and verification limits.
 
-Remote session-detail snapshots and approval results are confined to the requesting paired device and excluded from relay replay history.
+Remote session-detail snapshots and approval results are confined to the requesting paired device and excluded from relay replay history. The host keeps every relay frame under 1 MiB: long chats are shortened for Remote and approvals with oversized arguments are decided only in Kalio.
 
 The Remote client presents readable approval arguments and existing tool results, with an edge-to-edge conversation and step list on narrow screens. Forgetting an instance removes the local device pairing after durable device storage confirms the update.
 On reconnect, the relay hydrates devices from a fresh host overview and keeps overview snapshots out of event replay. Each authenticated device has at most one active session watch. Replaced watch replies are discarded, and correlated relay rejections clear the matching pending decision without indicating settlement.

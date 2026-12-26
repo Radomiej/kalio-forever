@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, Check, MessageSquare, X } from 'lucide-react';
+import { AlertTriangle, CircleCheck, Check, MessageSquare, X } from 'lucide-react';
 import type { AgentBudgetApprovalRequest, ChatSession, ToolConfirmationRequest } from '@kalio/types';
 import { useAgentStore } from '../../store/agentStore';
 import { useSessionStore } from '../../store/sessionStore';
@@ -108,10 +108,12 @@ export function HomeHitlInbox({
   return (
     <section className="mb-5" data-testid="home-hitl-inbox">
       <div className="mb-3 flex items-center gap-2">
-        <AlertTriangle size={16} className={pendingActionCount > 0 ? 'text-warning animate-pulse' : 'text-base-content/35'} />
+        {pendingActionCount > 0
+          ? <AlertTriangle size={16} className="text-warning animate-pulse" />
+          : <CircleCheck size={16} className="text-success" />}
         <div>
           <h2 className="text-sm font-bold text-base-content/80">Ongoing actions</h2>
-          <p className="text-xs text-base-content/45">
+          <p className="text-xs text-muted">
             {pendingActionCount > 0
               ? `${pendingActionCount} pending action${pendingActionCount === 1 ? '' : 's'} from active agents.`
               : 'Nothing to do.'}
@@ -120,9 +122,9 @@ export function HomeHitlInbox({
       </div>
 
       <HomeStaleApprovalNotices />
-      {routeDecisions?.notice && <p role="status" className="mb-2 px-1 text-xs text-base-content/60">{routeDecisions.notice}</p>}
+      {routeDecisions?.notice && <p role="status" className="mb-2 px-1 text-xs text-muted">{routeDecisions.notice}</p>}
       {pendingActionCount === 0 ? (
-        <div className="px-1 py-2 text-sm text-base-content/50" data-testid="home-hitl-empty">
+        <div className="px-1 py-2 text-sm text-muted" data-testid="home-hitl-empty">
           Nothing to do. Waiting for agents that need your approval.
         </div>
       ) : (
@@ -149,18 +151,18 @@ export function HomeHitlInbox({
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-mono text-xs font-bold text-amber-300">Agent budget approval</span>
-                    <span className="rounded bg-warning/10 px-1.5 py-0.5 font-mono text-2xs text-warning/80">
+                    <span className="font-mono text-xs font-bold text-warning">Agent budget approval</span>
+                    <span className="rounded bg-warning/10 px-1.5 py-0.5 font-mono text-2xs text-warning">
                       no timeout
                     </span>
                   </div>
                   <p className="mt-1 text-xs font-semibold text-base-content/80">
                     {sessionTitle(session, approval.sessionId)}
                   </p>
-                  <p className="text-2xs text-base-content/45">
+                  <p className="text-2xs text-muted">
                     Tool loop reached {approval.usedIterations}/{approval.currentLimit}. Add +10 to continue.
                   </p>
-                  <p className="mt-1 font-mono text-2xs text-base-content/45">
+                  <p className="mt-1 font-mono text-2xs text-muted">
                     +10 to {nextLimit}
                   </p>
                 </div>
@@ -209,18 +211,18 @@ export function HomeHitlInbox({
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="font-mono text-xs font-bold text-amber-300">RA-App approval</span>
-                    <span className="max-w-[14rem] truncate font-mono text-2xs text-base-content/45" title={approval.system}>
+                    <span className="font-mono text-xs font-bold text-warning">RA-App approval</span>
+                    <span className="max-w-[14rem] truncate font-mono text-2xs text-muted" title={approval.system}>
                       {approval.system}
                     </span>
-                    <span className="rounded bg-warning/10 px-1.5 py-0.5 font-mono text-2xs text-warning/80">
+                    <span className="rounded bg-warning/10 px-1.5 py-0.5 font-mono text-2xs text-warning">
                       no timeout
                     </span>
                   </div>
                   <p className="mt-1 text-xs font-semibold text-base-content/80">
                     {sessionTitle(session, approval.sessionId)}
                   </p>
-                  <p className="text-2xs text-base-content/45">{approval.displayLabel}</p>
+                  <p className="text-2xs text-muted">{approval.displayLabel}</p>
                 </div>
                 <button
                   type="button"

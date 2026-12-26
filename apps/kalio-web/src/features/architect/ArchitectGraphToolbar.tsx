@@ -50,7 +50,7 @@ export function ArchitectGraphToolbar({
 
   return (
     <div
-      className="absolute left-3 top-3 flex items-center gap-0.5 rounded-md border border-base-300 bg-base-100/90 p-1 shadow-lg backdrop-blur"
+      className="absolute left-3 top-3 flex items-center gap-0.5 max-sm:left-1 max-sm:gap-0 rounded-md border border-base-300 bg-base-100/90 p-1 shadow-lg backdrop-blur"
       data-architect-control="true"
       onPointerDown={(event) => event.stopPropagation()}
     >
@@ -74,11 +74,11 @@ export function ArchitectGraphToolbar({
       >
         <Merge size={16} />
       </button>
-      <div className="mx-1 h-6 w-px bg-base-300" />
+      <div className="mx-1 h-6 w-px bg-base-300 max-sm:hidden" />
       <button type="button" className="btn btn-ghost btn-xs btn-square h-11 min-h-11 w-11" onClick={onZoomOut} aria-label="Zoom out" title="Zoom out">
         <Minus size={16} />
       </button>
-      <div className="min-w-10 text-center text-xs text-base-content/55" data-testid="architect-zoom-label">
+      <div className="min-w-10 max-sm:hidden text-center text-xs text-muted" data-testid="architect-zoom-label">
         {Math.round(zoom * 100)}%
       </div>
       <button type="button" className="btn btn-ghost btn-xs btn-square h-11 min-h-11 w-11" onClick={onZoomIn} aria-label="Zoom in" title="Zoom in">
@@ -104,7 +104,7 @@ export function ArchitectGraphToolbar({
             data-testid="architect-graph-controls-menu"
           >
             <section className="space-y-1.5">
-              <p className="text-2xs font-bold uppercase tracking-[0.12em] text-base-content/45">Add node</p>
+              <p className="text-2xs font-bold uppercase tracking-[0.12em] text-muted">Add node</p>
               <div className="grid grid-cols-2 gap-1">
                 {PALETTE.map((item) => {
                   const Icon = item.icon;
@@ -155,7 +155,7 @@ export function ArchitectGraphToolbar({
             </section>
 
             <section className="mt-3 space-y-1.5">
-              <p className="flex items-center gap-1 text-2xs font-bold uppercase tracking-[0.12em] text-base-content/45">
+              <p className="flex items-center gap-1 text-2xs font-bold uppercase tracking-[0.12em] text-muted">
                 <HelpCircle size={11} />
                 Gestures
               </p>

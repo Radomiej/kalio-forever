@@ -112,6 +112,18 @@ function workflowEnvelopeTurnHasTerminalProjection(
   });
 }
 
+// Turns rebuilt from history are always `done`, and a running workflow's history is reloaded every 1.5 s,
+// so the run's own status decides whether the workflow can still be stopped.
+function workflowEnvelopeTurnHasActiveRun(
+  turn: AgentTurn,
+  messageById: Map<string, ChatMessage>,
+): boolean {
+  return turn.items.some((item) => {
+    const status = item.kind === 'tool' ? undefined : messageById.get(item.messageId)?.architectureRun?.status;
+    return status === 'queued' || status === 'running';
+  });
+}
+
 function findActiveOrLatestIncompleteTurn(
   agentTurns: AgentTurn[],
   activeTurnId: string | null,
@@ -161,7 +173,7 @@ function hasActiveWorkflowEnvelopeTurn(
 
   return agentTurns.some((turn) => (
     turn.turnKind === 'workflow-envelope'
-    && !turn.done
+    && (!turn.done || workflowEnvelopeTurnHasActiveRun(turn, messageById))
     && (!turn.promptMessageId || !terminalPromptIds.has(turn.promptMessageId))
     && !workflowEnvelopeTurnHasTerminalProjection(turn, messageById)
   ));

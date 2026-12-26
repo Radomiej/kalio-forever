@@ -202,7 +202,7 @@ export function ImageSettingsPanel() {
 
   if (loading) {
     return (
-      <div className="flex items-center gap-2 p-6 text-base-content/40">
+      <div className="flex items-center gap-2 p-6 text-muted">
         <Loader2 size={16} className="animate-spin" />
         <span className="text-sm">Loading…</span>
       </div>
@@ -213,10 +213,10 @@ export function ImageSettingsPanel() {
     <div className="p-4 space-y-6 max-w-xl">
       <div>
         <h2 className="text-sm font-semibold text-base-content/80 mb-0.5">Image Generation</h2>
-        <p className="text-xs text-base-content/40">
+        <p className="text-xs text-muted">
           Configure the provider used by <code className="font-mono">image_generate</code> and <code className="font-mono">image_edit</code> tools.
           {config?.source === 'default' && form.provider !== 'chatgpt' && (
-            <span className="ml-1 text-warning/80">No key saved yet — tools will fail until configured.</span>
+            <span className="ml-1 text-warning">No key saved yet — tools will fail until configured.</span>
           )}
         </p>
       </div>
@@ -230,11 +230,11 @@ export function ImageSettingsPanel() {
 
       {/* Provider Card */}
       <div className="bg-base-200/50 rounded-lg border border-base-300/40 p-4 space-y-4">
-        <h3 className="text-xs font-semibold text-base-content/60 uppercase tracking-wide">Provider</h3>
+        <h3 className="text-xs font-semibold text-muted uppercase tracking-wide">Provider</h3>
 
         {/* Provider selector */}
         <div className="space-y-1">
-          <label htmlFor="image-provider" className="text-xs text-base-content/50">Provider</label>
+          <label htmlFor="image-provider" className="text-xs text-muted">Provider</label>
           <select
             id="image-provider"
             className="select select-sm select-bordered w-full"
@@ -252,8 +252,8 @@ export function ImageSettingsPanel() {
 
         {/* API key */}
         <div className="space-y-1">
-          <label className="text-xs text-base-content/50">
-            API Key {config?.source === 'db' && <span className="text-success/70">(saved)</span>}
+          <label className="text-xs text-muted">
+            API Key {config?.source === 'db' && <span className="text-success">(saved)</span>}
           </label>
           <input
             type="password"
@@ -267,7 +267,7 @@ export function ImageSettingsPanel() {
 
         {/* Base URL */}
         <div className="space-y-1">
-          <label className="text-xs text-base-content/50">Base URL</label>
+          <label className="text-xs text-muted">Base URL</label>
           <input
             type="text"
             className="input input-sm input-bordered w-full font-mono"
@@ -279,7 +279,7 @@ export function ImageSettingsPanel() {
 
         {/* Model */}
         <div className="space-y-1">
-          <label className="text-xs text-base-content/50">Default Model</label>
+          <label className="text-xs text-muted">Default Model</label>
           <input
             type="text"
             className="input input-sm input-bordered w-full font-mono"
@@ -310,7 +310,7 @@ export function ImageSettingsPanel() {
       {/* Compression Card */}
       <div className="bg-base-200/50 rounded-lg border border-base-300/40 p-4 space-y-4">
         <div className="flex items-center justify-between">
-          <h3 className="text-xs font-semibold text-base-content/60 uppercase tracking-wide">Reference Image Compression</h3>
+          <h3 className="text-xs font-semibold text-muted uppercase tracking-wide">Reference Image Compression</h3>
           <input
             type="checkbox"
             className="checkbox checkbox-sm"
@@ -318,7 +318,7 @@ export function ImageSettingsPanel() {
             onChange={(e) => setForm((f) => ({ ...f, compressionEnabled: e.target.checked }))}
           />
         </div>
-        <p className="text-2xs text-base-content/30">
+        <p className="text-2xs text-muted">
           Applied to reference images passed to <code className="font-mono">image_edit</code> to reduce token usage.
         </p>
 
@@ -344,7 +344,7 @@ export function ImageSettingsPanel() {
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <label className="text-xs text-base-content/50">Max dimension (px)</label>
+                <label className="text-xs text-muted">Max dimension (px)</label>
                 <input
                   type="number"
                   className="input input-sm input-bordered w-full"
@@ -355,7 +355,7 @@ export function ImageSettingsPanel() {
                 />
               </div>
               <div className="space-y-1">
-                <label className="text-xs text-base-content/50">Max size (KB)</label>
+                <label className="text-xs text-muted">Max size (KB)</label>
                 <input
                   type="number"
                   className="input input-sm input-bordered w-full"
@@ -368,7 +368,7 @@ export function ImageSettingsPanel() {
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs text-base-content/50">Detail level</label>
+              <label className="text-xs text-muted">Detail level</label>
               <div className="flex gap-2">
                 {DETAIL_LEVELS.map((d) => (
                   <label key={d} className="flex items-center gap-1.5 cursor-pointer">
@@ -405,7 +405,7 @@ export function ImageSettingsPanel() {
           {saving ? 'Saving…' : saved ? 'Saved!' : 'Save'}
         </button>
         {saved && (
-          <span className="text-xs text-success/70 flex items-center gap-1">
+          <span className="text-xs text-success flex items-center gap-1">
             <Check size={11} /> Config saved
           </span>
         )}

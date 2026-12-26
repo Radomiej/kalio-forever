@@ -120,7 +120,7 @@ export function ProjectContextCard({ status, onApplied }: { status: EmbeddingSta
     <section aria-label="Project context" className="rounded-lg border border-base-300 p-4 space-y-3">
       <h3 className="text-sm font-semibold">Project Context</h3>
       <p className="text-sm text-base-content/70">Let agents find relevant files in your project. Uses the selected embedding model above.</p>
-      <p className="text-xs text-base-content/60">Search refreshes changed files automatically. Nothing is scanned in the background. Changing the model creates a separate index; your previous index is kept.</p>
+      <p className="text-xs text-muted">Search refreshes changed files automatically. Nothing is scanned in the background. Changing the model creates a separate index; your previous index is kept.</p>
       <fieldset disabled={Boolean(busy) || !saved} className="space-y-3">
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" className="checkbox checkbox-sm" checked={draft.enabled} onChange={event => setDraft({ ...draft, enabled: event.target.checked })} />
@@ -155,7 +155,7 @@ export function ProjectContextCard({ status, onApplied }: { status: EmbeddingSta
           </label>
           <button type="submit" className="btn btn-sm" disabled={!canSearch || !query.trim()}>Search</button>
         </form>
-        <p className="text-xs text-base-content/60">Code and text are searchable by content. For images, recordings, videos and PDFs, only file details are indexed — not their contents.</p>
+        <p className="text-xs text-muted">Code and text are searchable by content. For images, recordings, videos and PDFs, only file details are indexed — not their contents.</p>
       </fieldset>
       {busy && <p role="status" className="text-xs">{busy === 'load' ? 'Loading project context…' : 'Working…'}</p>}
       {error && <p role="alert" className="text-xs text-error break-words">{error}</p>}

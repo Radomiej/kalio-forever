@@ -12,9 +12,9 @@ export function HITLHardRules({ config, onChange }: {
   });
   return (
     <section aria-label="HITL hard rules" className="space-y-3 rounded-lg border border-base-300/50 bg-base-200/30 p-4">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-base-content/60">Hard rules</h3>
-      <p className="text-xs text-base-content/60">Scope rules by operation type and exact name, optionally executable or argument text. Use * to match any name in that scope. Deny takes precedence over Ask user and all approval modes. Destructive operations still require user confirmation.</p>
-      {rules.length === 0 && <p className="text-xs text-base-content/60">No hard rules configured.</p>}
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">Hard rules</h3>
+      <p className="text-xs text-muted">Scope rules by operation type and exact name, optionally executable or argument text. Use * to match any name in that scope. Deny takes precedence over Ask user and all approval modes. Destructive operations still require user confirmation.</p>
+      {rules.length === 0 && <p className="text-xs text-muted">No hard rules configured.</p>}
       {rules.map((rule, index) => (
         <fieldset key={rule.id} className="space-y-2 min-w-0 rounded-lg border border-base-300/50 p-3">
           <legend className="px-1 text-xs font-medium">Rule {index + 1}</legend>
