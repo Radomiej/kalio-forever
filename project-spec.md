@@ -480,6 +480,11 @@ Remote session-detail snapshots and approval results are confined to the request
 The Remote client presents readable approval arguments and existing tool results, with an edge-to-edge conversation and step list on narrow screens. Forgetting an instance removes the local device pairing after durable device storage confirms the update.
 On reconnect, the relay hydrates devices from a fresh host overview and keeps overview snapshots out of event replay. Each authenticated device has at most one active session watch. Replaced watch replies are discarded, and correlated relay rejections clear the matching pending decision without indicating settlement.
 
+## Who may use the API (2026-12-26)
+- Kalio has no login. REST and Socket.IO accept only requests addressed to this computer or a configured host, and writes and sockets only from Kalio's own page or a configured origin. One rule for both: `docs/spec/request-origin-policy.md`. `CORS_ORIGIN=*` is not honoured.
+- Files served from a workspace always open in an isolated origin.
+- A Telegram bot obeys one private chat, linked with a one-time code shown in Settings: `docs/spec/telegram-linking.md`.
+
 ## macOS source installation
 
 The macOS source installer builds the existing Node.js runtime and exposes

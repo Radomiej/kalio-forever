@@ -1,5 +1,5 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, BadRequestException, Post } from '@nestjs/common';
-import { TelegramRelayService } from './telegram-relay.service';
+import { TelegramRelayService, type TelegramRelayStatus } from './telegram-relay.service';
 
 interface ConnectBody {
   botToken: string;
@@ -10,7 +10,7 @@ export class TelegramController {
   constructor(private readonly telegram: TelegramRelayService) {}
 
   @Get('status')
-  getStatus(): { connected: boolean; botUsername?: string; chatIdRegistered: boolean } {
+  getStatus(): TelegramRelayStatus {
     return this.telegram.getStatus();
   }
 
