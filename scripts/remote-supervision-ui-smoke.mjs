@@ -179,8 +179,8 @@ try{
   const beforeReopen=watchId;
   await paired.getByRole('navigation',{name:'Remote views'}).getByRole('button',{name:'Chats',exact:true}).click();
   await paired.getByRole('button',{name:/Fixture session/}).click();
-  await paired.getByRole('heading',{name:/Loading chat/}).waitFor();
-  while(watchId===beforeReopen)await new Promise(done=>setTimeout(done,20));
+  await detailError.waitFor(); // the fixture answers every new watch with an error first
+  assert.notEqual(watchId,beforeReopen);
   frame('session.snapshot',{requestId:watchId,payload:{session:summary,graph:{available:false,reason:'no_architecture_run'},
     messages:[{id:'last-known',role:'assistant',content:'Readable while offline',createdAt:1}]}});
   await paired.getByText('Readable while offline',{exact:true}).waitFor();
