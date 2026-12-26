@@ -1,4 +1,5 @@
 import { apiClient } from '../../services/apiClient';
+import { followRequest } from '../../services/followRequest';
 import type {
   AgentFlowTraceItem,
   ArchitectureRun,
@@ -156,7 +157,8 @@ async function pollAgentFlowSnapshotFrom(
     if (!shouldContinue()) {
       return snapshot;
     }
-    snapshot = await getAgentFlowRunSnapshot(snapshot.run.id);
+    const runId = snapshot.run.id;
+    snapshot = await followRequest(() => getAgentFlowRunSnapshot(runId), shouldContinue);
     await onUpdate?.(snapshot);
   }
 
@@ -184,13 +186,15 @@ async function pollArchitectureRunResult(
   initialRun: ArchitectureRun,
   onUpdate?: (result: ArchitectRunResult) => void,
 ): Promise<ArchitectRunResult> {
-  let result = await getArchitectureRunResult(initialRun);
+  let result = await followRequest(() => getArchitectureRunResult(initialRun));
   onUpdate?.(result);
 
   while (result.run.status === 'queued' || result.run.status === 'running') {
     await new Promise((resolve) => setTimeout(resolve, 2000));
-    const { data: run } = await apiClient.get<ArchitectureRun>(`/api/architecture-runs/${result.run.id}`);
-    result = await getArchitectureRunResult(run);
+    result = await followRequest(async () => {
+      const { data: run } = await apiClient.get<ArchitectureRun>(`/api/architecture-runs/${initialRun.id}`);
+      return getArchitectureRunResult(run);
+    });
     onUpdate?.(result);
   }
 

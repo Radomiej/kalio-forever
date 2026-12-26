@@ -133,3 +133,9 @@ flowchart LR
 - If the user only needs it while a tool or model is still running, it belongs in `agentStore`.
 - If the view is derived from backend truth, keep the canonical data in BE and project it into FE models.
 - Do not treat navigation flow as the same thing as domain state; that is why this document exists separately from `UI-Flow.md`.
+
+## Missed and refused messages (as-built)
+- **No answer is not a result.** While the app follows a running workflow, dropped requests and gateway errors (502, 503, 504) are repeated by `services/followRequest.ts` until the backend answers or the view is closed. Only the run itself can say that it failed.
+- **Architect** opens the chat of a new run once. Polling refreshes the chat list but does not open that chat again, and it ends when you leave the page.
+- **Missed text.** The socket sends text pieces and no user messages. A tab that did not see a turn from its start (F5, lost connection), or that does not know the turn's prompt (sent from the phone or another tab), reloads the open chat: `useChatSocketEvents.missedMessages.ts`. For an answer, the longer of the shown and the saved text wins.
+- **Refused messages.** `QUEUE_FULL` concerns only the new message: the running turn, its approval card and its tools stay as they are, and the banner says "Message not sent". When the app refuses a message before sending it, the text comes back to the composer, unless you typed something else or opened another chat.
