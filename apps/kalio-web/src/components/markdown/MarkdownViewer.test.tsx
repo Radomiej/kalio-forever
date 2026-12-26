@@ -106,6 +106,7 @@ line two
     const { container } = render(<MarkdownViewer content={`Before\n\n${html}\n\nAfter`} />);
     expect(container.querySelector(selector)).toBeNull();
     expect(container).toHaveTextContent(/Before.*After/);
+    expect(container).not.toHaveTextContent(/display:none|window\.x/);
   });
 
   it('keeps harmless HTML, task lists, pictures and working footnotes', () => {

@@ -106,7 +106,7 @@ export function TelegramSettings() {
             <p className="text-sm text-base-content/60">To use another chat, disconnect the bot and connect it again.</p>
           )}
           {!status.chatIdRegistered && (
-            <div className="alert alert-warning text-sm py-2">
+            <div className="rounded border border-warning/40 bg-base-200 px-3 py-2 text-sm">
               {status.linkCode ? (
                 <div className="flex flex-col gap-2">
                   <a

@@ -12,6 +12,8 @@ export const markdownSchema: Schema = {
   tagNames: [...(tagNames ?? []), 'mark', 'small', 'u'],
   // Footnote ids are already prefixed, and a second prefix would break their links. Other ids are dropped.
   clobber: clobber?.filter((name) => name === 'name'),
+  // Removed together with their text; for other tags only the tag goes.
+  strip: ['script', 'style'],
   attributes: {
     ...attributes,
     details: [...(attributes?.['details'] ?? []), ['className', 'think-block']],
