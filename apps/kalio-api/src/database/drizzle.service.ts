@@ -4,6 +4,7 @@ import { createDrizzleDatabase, createSqliteDatabase, migrateDrizzleDatabase, ty
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { readMigrationFiles, type MigrationMeta } from 'drizzle-orm/migrator';
+import { backUpBeforeMigration, removeOldBackups, type MigrationState } from './pre-migration-backup';
 import * as schema from './schema';
 
 const REQUIRED_MIGRATED_COLUMNS = [
@@ -156,6 +157,13 @@ function readJournalRows(sqlite: SqliteClient): MigrationJournalRow[] {
   ).all() as MigrationJournalRow[];
 }
 
+/** Drizzle applies every migration that is newer than the last journal row. */
+function readMigrationState(sqlite: SqliteClient, migrationsFolder: string): MigrationState {
+  const rows = readJournalRows(sqlite);
+  const latest = Math.max(0, ...rows.map((row) => migrationTimestamp(row.created_at)));
+  return { applied: rows.length, pending: readMigrationJournal(migrationsFolder).entries.some((entry) => entry.when > latest) };
+}
+
 function migrationTimestamp(value: number | string): number {
   const timestamp = typeof value === 'number' ? value : Number(value);
   if (!Number.isFinite(timestamp)) {
@@ -300,8 +308,11 @@ export class DrizzleService implements OnModuleInit, OnModuleDestroy {
 
     const migrationsFolder = resolve(__dirname, 'migrations');
     try {
+      const backup = backUpBeforeMigration(this.sqlite, dbPath, readMigrationState(this.sqlite, migrationsFolder));
+      if (backup) this.logger.log(`Database copied before the update: ${backup}`);
       reconcileLegacyPrimarySchema(this.sqlite, migrationsFolder);
       migrateDrizzleDatabase(this.db, database.driver, migrationsFolder);
+      if (backup) removeOldBackups(dbPath);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       this.logger.error(`Database migration failed for ${dbPath}: ${message}`);

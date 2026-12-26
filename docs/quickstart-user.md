@@ -97,6 +97,13 @@ bash /tmp/kalio-install.sh --runtime node
 
 For Bun, replace `--runtime node` with `--runtime bun`. Re-run the same command to upgrade; the installer preserves the app-local data directory.
 
+## Going back after an update
+
+Before an update changes the database, Kalio copies it to `backups` in the data folder
+(on Windows `%LocalAppData%\Kalio\data\backups`) and keeps the newest three copies. To return to an older version, stop
+Kalio, move `kalio.db`, `kalio.db-wal` and `kalio.db-shm` away, copy the newest `kalio-schema-<number>.db` to `kalio.db`
+and start the older version. Memory files and workspaces are not part of the copy.
+
 ## Uninstall
 
 Keep your database and workspaces:
