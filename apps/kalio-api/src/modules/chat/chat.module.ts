@@ -19,6 +19,7 @@ import { ContextController } from './context.controller';
 import { LLMTurnRuntimeService } from './llm-turn-runtime.service';
 import { ChatService } from './chat.service';
 import { ChatGateway } from './chat.gateway';
+import { ApprovalAfterRestartService } from './approval-after-restart.service';
 import { SessionPipelineService } from './session-pipeline.service';
 import { SessionProfileAdmissionService } from './session-profile-admission.service';
 import { SessionsService } from './sessions.service';
@@ -149,6 +150,7 @@ import {
     SubagentRuntimeService,
     SubagentResultReplayService,
     ChildExecutionContinuationService,
+    ApprovalAfterRestartService,
     StaleApprovalReconciler,
 
     // CHUNK_HANDLERS: ordered array injected into StreamProcessorService
@@ -203,6 +205,7 @@ export class ChatModule implements OnModuleInit {
     private readonly toolDispatch: ToolDispatchService,
     private readonly hitlNotifications: HitlNotificationService,
     private readonly runtimeStop: SessionRuntimeStopService,
+    private readonly afterRestart: ApprovalAfterRestartService,
   ) {}
 
   onModuleInit(): void {
@@ -243,6 +246,9 @@ export class ChatModule implements OnModuleInit {
     }
     if (status === 'session_mismatch') {
       return `HITL request ${requestId} belongs to another session.`;
+    }
+    if (await this.afterRestart.decide(requestId, decision, message)) {
+      return `${decision === 'approve' ? 'Approved' : 'Cancelled'} HITL request ${requestId}.`;
     }
     return `HITL request ${requestId} is no longer pending.`;
   }

@@ -67,6 +67,7 @@ export class ChatService {
     sessionId: string,
     message: string | undefined,
     emit: EmitFn,
+    onApproved?: () => void,
   ): Promise<boolean> {
     const version = this.continuationAdmission?.capture();
     if (this.nativeApprovals && await this.nativeApprovals.resolve(requestId, sessionId, 'accept', message)) {
@@ -87,7 +88,9 @@ export class ChatService {
     }
     return this.resumeContinuation(continuation, emit, version, async () => {
       const result = await approveIfLive(true);
-      return result.status === 'approved' ? result.row : null;
+      if (result.status !== 'approved') return null;
+      onApproved?.();
+      return result.row;
     });
   }
 

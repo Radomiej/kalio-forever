@@ -8,6 +8,7 @@ What Kalio does with work that was open when the API stopped (crash, update, pow
 | Parent turn that waited for a sub-agent which had finished | It continues in the background after Kalio opens | `child-execution-continuation.service.ts` |
 | Tool calls without a result | The model gets an "interrupted" result for each, so the chat goes on | `unanswered-tool-calls.util.ts` |
 | Tool approval, then Deny | The denial, the tool result and the end of the turn are saved together | `hitl-request.service.ts` `denyWithoutWaiter` |
+| Tool approval, then a decision from the phone or Telegram | Same as Approve and Deny in the web app | `approval-after-restart.service.ts` |
 | Queued messages | They stay in the run journal and are drained when the chat reconnects | `session-pipeline.service.ts` |
 | Workflow that waits for a routing decision | It keeps waiting, and the answer continues it | `architecture-interrupted-run-recovery.ts` |
 | Workflow with a step still working | It is failed as `ARCHITECTURE_RUN_INTERRUPTED` | `architecture-interrupted-run-recovery.ts` |
@@ -33,3 +34,8 @@ Model providers refuse a history in which a tool call has no result, so one inte
 - `SessionManagerService.loadHistory` completes the model's view: every open call gets a result with `status: interrupted`, next to its call. It says that no result was recorded and that the current state must be checked before the call is repeated. Nothing is stored, so chats that broke earlier work again too.
 - This covers a tool that was running, sibling calls of an approved call, and a parent's call that is still running while a workflow branch reads the parent's history.
 - Deny after a restart has no waiting worker. `denyWithoutWaiter` writes the denial, the cancelled tool result and the interrupted run (`APPROVAL_DENIED`) in one transaction. The run stays open while another approval of the same turn is pending. As after Stop, an interrupted turn is left out of the model's history.
+
+## Phone and Telegram decisions (C5)
+After a restart no worker waits for an open approval, so the live path answers `not_found`. Kalio Remote and the Telegram bot then use `ApprovalAfterRestartService`, which takes the same path as the web app.
+- Approve is answered once the approval is stored; the resumed turn goes on in the background, and its events go to the web clients that watch the chat.
+- Host-only and native approvals are refused here, as before.

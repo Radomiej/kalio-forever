@@ -14,6 +14,7 @@ import { NativeApprovalService } from '../agent-runtime/native-approval.service'
 import { SessionPipelineService } from './session-pipeline.service';
 import type { EmitFn } from './interfaces/stream-context.interface';
 import { ChatGateway } from './chat.gateway';
+import { ApprovalAfterRestartService } from './approval-after-restart.service';
 import { isWorkflowChildRuntimeContext } from '../../common/utils/workflow-child-session.util';
 
 /** chat:error codes the pipeline emits when it refuses a prompt at admission (see SessionPipelineService.submit). */
@@ -87,6 +88,7 @@ export class RemoteSupervisionChatAdapter implements ChatRemoteSupervisionPort {
     private readonly pipeline: SessionPipelineService,
     @Optional() private readonly gateway?: ChatGateway,
     @Optional() private readonly routeDecisions?: RouteDecisionAnswerRegistry,
+    @Optional() private readonly afterRestart?: ApprovalAfterRestartService,
   ) {}
 
   /**
@@ -180,7 +182,9 @@ export class RemoteSupervisionChatAdapter implements ChatRemoteSupervisionPort {
     const status = input.decision === 'approve'
       ? await this.dispatch.resolveConfirmation(row.id, row.sessionId, remoteReason)
       : await this.dispatch.cancelConfirmation(row.id, row.sessionId, remoteReason);
-    return status === 'resolved' || status === 'rejected' ? { status: 'settled' } : { status: 'stale' };
+    const settled = status === 'resolved' || status === 'rejected' || (status === 'not_found'
+      && await this.afterRestart?.decide(row.id, input.decision === 'approve' ? 'approve' : 'cancel', remoteReason));
+    return { status: settled ? 'settled' : 'stale' };
   }
 
   private approval(row: Awaited<ReturnType<HitlRequestService['getById']>> extends infer R ? Exclude<R, null> : never): RemoteSupervisionApproval[] {
