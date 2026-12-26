@@ -1,4 +1,5 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import { ThemeToggle } from '../../theme/ThemeToggle';
 import { X } from 'lucide-react';
 import { SETTINGS_BLOCKS } from './registry';
 import { useSettingsStore } from './settingsStore';
@@ -26,6 +27,8 @@ function tabStops(container: HTMLElement): HTMLElement[] {
 
 export function SettingsModal({ onClose, initialTab }: SettingsModalProps) {
   const [tabId, setTabId] = useState(initialTab ?? SETTINGS_BLOCKS[0]?.id ?? 'llm');
+  // The phone bar has no room for the theme switch, so it is in this header there.
+  const [isPhone] = useState(() => window.matchMedia?.('(max-width: 639px)').matches ?? false);
   const contentRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
@@ -100,15 +103,16 @@ export function SettingsModal({ onClose, initialTab }: SettingsModalProps) {
   return (
     <div
       ref={modalRef}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-base-300/80 p-3 backdrop-blur-sm sm:p-6"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-base-300/80 backdrop-blur-sm sm:p-6"
       role="dialog" aria-modal="true" aria-label="Settings"
       data-testid="settings-modal"
     >
-      <div className="flex h-[min(920px,calc(100vh-1.5rem))] w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-sky-500/20 bg-base-100 shadow-2xl sm:h-[min(920px,calc(100vh-3rem))]">
+      <div className="flex h-dvh w-full max-w-6xl flex-col overflow-hidden border-sky-500/20 bg-base-100 shadow-2xl sm:rounded-2xl sm:border sm:h-[min(920px,calc(100vh-3rem))]">
 
         {/* Header */}
-        <div className="flex shrink-0 items-center justify-between border-b border-base-300 bg-base-200/50 px-5 py-4 sm:px-6">
-          <h2 data-testid="settings-title" className="text-xl font-bold">Settings</h2>
+        <div className="flex shrink-0 items-center justify-between border-b border-base-300 bg-base-200/50 gap-1 px-4 py-2 sm:px-6 sm:py-4">
+          <h2 data-testid="settings-title" className="flex-1 text-xl font-bold">Settings</h2>
+          {isPhone && <ThemeToggle />}
           <button
             ref={closeButtonRef}
             className="btn btn-ghost btn-circle btn-sm"

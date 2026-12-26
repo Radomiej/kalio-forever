@@ -198,7 +198,7 @@ export function HITLSettingsPanel() {
   }
 
   return (
-    <div className="p-4 space-y-5 max-w-xl" data-testid="hitl-settings-panel">
+    <div className="p-4 max-sm:p-0 space-y-5 max-w-xl" data-testid="hitl-settings-panel">
       <div>
         <h2 className="text-sm font-semibold text-base-content/80 mb-0.5">HITL Approvals</h2>
         <p className="text-xs text-muted">

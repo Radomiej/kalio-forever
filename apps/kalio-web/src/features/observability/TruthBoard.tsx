@@ -64,22 +64,22 @@ export function TruthBoard({ entries }: { entries: AuditLogEntry[] }) {
       </div>
       <div className="grid grid-cols-3 divide-x divide-base-300/55 overflow-hidden rounded-lg bg-base-200/30 ring-1 ring-inset ring-base-300/45 md:grid-cols-6">
       {counts.map((lane) => (
-        <div key={lane.id} data-testid={`truth-lane-${lane.id}`} className="min-h-[86px] min-w-0 px-3 py-2.5 text-left">
-          <div className="flex items-center justify-between gap-2">
-            <div className="truncate text-2xs uppercase tracking-[0.12em] text-muted">{lane.label}</div>
+        <div key={lane.id} data-testid={`truth-lane-${lane.id}`} className="min-h-[86px] min-w-0 px-3 py-2.5 text-left max-sm:min-h-0 max-sm:px-2 max-sm:py-2">
+          <div className="flex items-center justify-between gap-2 max-sm:flex-col max-sm:items-start max-sm:gap-1">
+            <div className="max-w-full truncate text-2xs uppercase tracking-[0.12em] text-muted max-sm:tracking-normal">{lane.label}</div>
             <span className={`rounded-full border px-1.5 py-0.5 text-2xs uppercase tracking-[0.08em] ${laneStatus(lane.id, lane.count).className}`}>
               {laneStatus(lane.id, lane.count).label}
             </span>
           </div>
           <div className="mt-1 text-lg font-mono font-semibold text-base-content">{lane.count}</div>
-          <div className="mt-0.5 line-clamp-3 break-words text-2xs leading-4 text-muted" title={lane.summary}>{lane.summary}</div>
-          <div className="mt-1 text-2xs leading-4 text-muted" title={lane.laneEntries.at(-1)?.label}>
+          <div className="mt-0.5 line-clamp-3 max-sm:hidden break-words text-2xs leading-4 text-muted" title={lane.summary}>{lane.summary}</div>
+          <div className="mt-1 text-2xs leading-4 text-muted max-sm:hidden" title={lane.laneEntries.at(-1)?.label}>
             {formatLaneLatestLabel(lane.laneEntries.at(-1))}
           </div>
         </div>
       ))}
       </div>
-      <div className="min-w-0 rounded-md bg-base-200/35 px-3 py-2 text-xs text-muted">
+      <div className="min-w-0 rounded-md bg-base-200/35 px-3 py-2 text-xs text-muted max-sm:hidden">
         Latest: {latest ? formatLatestEntry(latest) : 'none'}
       </div>
     </div>

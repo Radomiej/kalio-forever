@@ -87,6 +87,16 @@ describe('SettingsModal', () => {
     expect(screen.getByTestId('settings-panel-scroll')).toHaveClass('overflow-y-auto');
   });
 
+  it('has the theme switch on phones, where the bottom bar has no room for it', () => {
+    const { unmount } = render(<SettingsModal onClose={() => undefined} />);
+    expect(screen.queryByTestId('nav-theme-toggle')).not.toBeInTheDocument();
+    unmount();
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('max-width: 639px'), addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    render(<SettingsModal onClose={() => undefined} />);
+    expect(screen.getByTestId('nav-theme-toggle')).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
   it('moves focus into the modal when it opens', () => {
     render(<SettingsModal onClose={() => undefined} />);
 

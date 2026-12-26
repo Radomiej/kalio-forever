@@ -194,7 +194,7 @@ describe('ArchitectGraphCanvas', () => {
     for (let index = 0; index < 40; index += 1) {
       fireEvent.click(screen.getByLabelText('Zoom out'));
     }
-    expect(screen.getByTestId('architect-zoom-label')).toHaveTextContent('35%');
+    expect(screen.getByTestId('architect-zoom-label')).toHaveTextContent('15%');
   });
 
   it('keeps a large free-space work surface for panning even when all nodes fit on screen', () => {

@@ -86,6 +86,7 @@ export function ArchitectRunConfig({
   const budget = schema ? estimateArchitectureBudget(schema, maxSteps, maxNodeVisits, maxSubagentIterations) : null;
   const [showRunAudit, setShowRunAudit] = useState(false);
   const [showRunModal, setShowRunModal] = useState(false);
+  const [showFullWarning, setShowFullWarning] = useState(false);
   const [runMode, setRunMode] = useState<'standard' | 'goalGuard'>('standard');
   const [profileBlocked, setProfileBlocked] = useState(false);
   const useVfsSandbox = !projectPath.trim() && !autoApproveProjectWrites && !autoApproveTerminal;
@@ -103,14 +104,21 @@ export function ArchitectRunConfig({
   };
 
   return (
-    <section className={embedded ? 'relative min-w-0 flex-1 bg-base-100/95' : 'relative shrink-0 border-b border-base-300 bg-base-100/95'} data-testid="architect-run-config">
+    <section className={embedded ? 'relative flex min-w-0 flex-1 items-center justify-end gap-2 bg-base-100/95 max-sm:order-last max-sm:w-full max-sm:flex-none max-sm:flex-col max-sm:items-stretch' : 'relative shrink-0 border-b border-base-300 bg-base-100/95'} data-testid="architect-run-config">
       {credentialWarning && (
-        <div className="flex min-h-8 items-center gap-2 border-b border-warning/20 bg-warning/10 px-3 py-1.5 text-2xs text-warning" data-testid="architect-provider-warning">
-          <span className="badge badge-warning badge-xs uppercase">provider</span>
-          <span className="min-w-0 truncate">{credentialWarning}</span>
-        </div>
+        <button
+          type="button"
+          className="flex min-h-9 min-w-0 cursor-pointer items-center gap-2 rounded-md border border-warning/20 bg-warning/10 px-3 py-1.5 text-left text-2xs text-warning"
+          onClick={() => setShowFullWarning((value) => !value)}
+          aria-expanded={showFullWarning}
+          title={credentialWarning}
+          data-testid="architect-provider-warning"
+        >
+          <span className="badge badge-warning badge-xs shrink-0 uppercase">provider</span>
+          <span className={showFullWarning ? 'min-w-0' : 'min-w-0 truncate'}>{credentialWarning}</span>
+        </button>
       )}
-      <div className={embedded ? 'flex min-h-9 min-w-0 items-center justify-end gap-2 px-1 py-1' : 'flex min-h-11 flex-wrap items-center justify-end gap-1.5 px-3 py-1.5'}>
+      <div className={embedded ? 'flex min-h-9 shrink-0 items-center justify-end gap-2 py-1 max-sm:*:flex-1' : 'flex min-h-11 flex-wrap items-center justify-end gap-1.5 px-3 py-1.5'}>
 
         <button
           type="button"
@@ -147,7 +155,7 @@ export function ArchitectRunConfig({
       </div>
       {showRunAudit && (
         <div
-          className="absolute right-0 top-[calc(100%+0.25rem)] z-50 grid w-[min(56rem,calc(100vw-6rem))] gap-2 rounded-lg border border-base-300/80 bg-base-100/98 px-3 py-2 text-xs text-base-content/75 shadow-2xl backdrop-blur lg:grid-cols-[auto_1fr]"
+          className="absolute right-0 top-[calc(100%+0.25rem)] z-50 grid w-[min(56rem,calc(100vw-6rem))] max-sm:w-full gap-2 rounded-lg border border-base-300/80 bg-base-100/98 px-3 py-2 text-xs text-base-content/75 shadow-2xl backdrop-blur lg:grid-cols-[auto_1fr]"
           data-testid="architect-run-audit-panel"
         >
           <div className="flex flex-wrap items-center gap-1 text-center">

@@ -63,7 +63,7 @@ export function CodeBlock({ language = 'text', value }: CodeBlockProps) {
   };
 
   return (
-    <div className="not-prose my-3 overflow-hidden rounded-lg border border-base-300 bg-base-200">
+    <div className="kalio-dark-surface not-prose my-3 overflow-hidden rounded-lg border border-base-300 bg-base-200">
       <div className="flex items-center justify-between bg-base-300/80 px-3 py-1.5 border-b border-base-300">
         <div className="flex items-center gap-1.5">
           <LangIcon lang={language} />
@@ -71,7 +71,7 @@ export function CodeBlock({ language = 'text', value }: CodeBlockProps) {
         </div>
         <button
           onClick={handleCopy}
-          className="flex items-center gap-1 px-2 py-1 text-xs rounded-md transition-colors hover:bg-base-100/50"
+          className="flex items-center gap-1 px-2 py-1 pointer-coarse:min-h-9 text-xs rounded-md transition-colors hover:bg-base-100/50"
           title={copied ? 'Copied!' : 'Copy to clipboard'}
         >
           {copied

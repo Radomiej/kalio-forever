@@ -116,7 +116,7 @@ export function HomeHitlInbox({
           <p className="text-xs text-muted">
             {pendingActionCount > 0
               ? `${pendingActionCount} pending action${pendingActionCount === 1 ? '' : 's'} from active agents.`
-              : 'Nothing to do.'}
+              : 'Nothing is waiting for you.'}
           </p>
         </div>
       </div>
@@ -125,7 +125,7 @@ export function HomeHitlInbox({
       {routeDecisions?.notice && <p role="status" className="mb-2 px-1 text-xs text-muted">{routeDecisions.notice}</p>}
       {pendingActionCount === 0 ? (
         <div className="px-1 py-2 text-sm text-muted" data-testid="home-hitl-empty">
-          Nothing to do. Waiting for agents that need your approval.
+          When an agent needs your approval or an answer, it appears here.
         </div>
       ) : (
       <div className="grid min-w-0 grid-cols-1 gap-2">

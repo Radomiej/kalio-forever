@@ -69,8 +69,18 @@ for (const width of [320, 390, 1440]) {
         await expect(opener).toBeAttached();
         await expect(close).toBeFocused();
         await expect(dialog.getByTestId('add-provider-btn')).toBeVisible();
+        // On phones the theme switch comes before Close, so it is the first stop of the focus loop.
+        const themeSwitch = dialog.getByTestId('nav-theme-toggle');
+        if (width < 640) {
+          await page.keyboard.press('Shift+Tab');
+          await expect(themeSwitch).toBeFocused();
+        }
         await page.keyboard.press('Shift+Tab');
         await expect(dialog.getByTestId('add-provider-btn')).toBeFocused();
+        if (width < 640) {
+          await page.keyboard.press('Tab');
+          await expect(themeSwitch).toBeFocused();
+        }
         await page.keyboard.press('Tab');
         await expect(close).toBeFocused();
         await expectNoHorizontalOverflow(page);

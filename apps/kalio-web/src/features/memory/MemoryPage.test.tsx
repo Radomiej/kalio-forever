@@ -101,13 +101,13 @@ describe('MemoryPage', () => {
     render(<MemoryPage />);
 
     await screen.findByTestId(`memory-scope-persona-${PERSONA.id}`);
-    await waitFor(() => expect(screen.getByTestId('memory-freshness')).toHaveTextContent('load @'));
+    await waitFor(() => expect(screen.getByTestId('memory-freshness')).toHaveAttribute('title', 'After load'));
 
     fireEvent.click(screen.getByTestId(`memory-scope-persona-${PERSONA.id}`));
-    await waitFor(() => expect(screen.getByTestId('memory-freshness')).toHaveTextContent('browse @'));
+    await waitFor(() => expect(screen.getByTestId('memory-freshness')).toHaveAttribute('title', 'After browse'));
 
     fireEvent.click(screen.getByTestId('memory-browse-btn'));
-    await waitFor(() => expect(screen.getByTestId('memory-freshness')).toHaveTextContent('browse @'));
+    await waitFor(() => expect(screen.getByTestId('memory-freshness')).toHaveAttribute('title', 'After browse'));
 
     fireEvent.change(screen.getByTestId('memory-search-input'), {
       target: { value: 'fox' },
@@ -115,19 +115,19 @@ describe('MemoryPage', () => {
     fireEvent.click(screen.getByTestId('memory-search-btn'));
 
     expect(await screen.findByText('Quick brown fox')).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByTestId('memory-freshness')).toHaveTextContent('search @'));
+    await waitFor(() => expect(screen.getByTestId('memory-freshness')).toHaveAttribute('title', 'After search'));
 
     fireEvent.click(screen.getByTestId('memory-ingest-btn'));
     fireEvent.change(screen.getByTestId('memory-ingest-textarea'), {
       target: { value: 'New memory note' },
     });
     fireEvent.click(screen.getByTestId('memory-ingest-submit'));
-    await waitFor(() => expect(screen.getByTestId('memory-freshness')).toHaveTextContent('ingest @'));
+    await waitFor(() => expect(screen.getByTestId('memory-freshness')).toHaveAttribute('title', 'After ingest'));
 
     const deleteButton = screen.getByTitle('Delete');
     fireEvent.click(deleteButton);
     await waitFor(() => {
-      expect(screen.getByTestId('memory-freshness')).toHaveTextContent('delete @');
+      expect(screen.getByTestId('memory-freshness')).toHaveAttribute('title', 'After delete');
       expect(screen.queryByText('Quick brown fox')).not.toBeInTheDocument();
     });
 

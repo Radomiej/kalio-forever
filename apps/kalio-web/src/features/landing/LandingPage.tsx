@@ -221,7 +221,7 @@ export function LandingPage({ onNavigateToChat, onOpenSessionInChat }: LandingPa
         {/* Empty state */}
         {!loading && tiles.length === 0 && (
           <div className="col-span-full text-center py-12 text-muted text-sm">
-            No RAApps available. Upload a ZIP or load core apps from Settings.
+            No RA-Apps yet. Add one in Tools, on the RAApp tab.
           </div>
         )}
       </div>

@@ -3356,7 +3356,13 @@ describe('REGRESSION: pendingConfirmations cleaned up on session delete', () => 
     await waitFor(() => expect(mockSetSessions).toHaveBeenCalled());
 
     // Click delete on the first session (s2, sorted newest-first by updatedAt)
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    mockSetActiveSession.mockClear();
     const deleteButtons = screen.getAllByTitle('Delete');
+    fireEvent.click(deleteButtons[0]!);
+    expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/^Delete the chat ".+"\?/));
+    expect(mockApiDelete).not.toHaveBeenCalled();
+    expect(mockSetActiveSession).not.toHaveBeenCalledWith('s2');
     fireEvent.click(deleteButtons[0]!);
 
     // Wait for the async delete + cleanup chain to finish
@@ -3375,6 +3381,7 @@ describe('REGRESSION: pendingConfirmations cleaned up on session delete', () => 
     render(<SessionPanel />);
     await waitFor(() => expect(mockSetSessions).toHaveBeenCalled());
 
+    vi.spyOn(window, 'confirm').mockReturnValueOnce(true);
     const deleteButtons = screen.getAllByTitle('Delete');
     fireEvent.click(deleteButtons[0]!);
     await waitFor(() => expect(mockSetPendingBudgetApproval).toHaveBeenCalledWith('s2', null));

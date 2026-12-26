@@ -8,7 +8,7 @@ export function KalioUpdateNotice(): React.ReactElement | null {
   const updating = phase === 'updating';
   return (
     <div
-      className="fixed bottom-4 right-4 z-50 w-[min(26rem,calc(100vw-2rem))] rounded-lg border border-success/40 bg-base-200/95 p-3 text-sm shadow-xl backdrop-blur"
+      className="fixed bottom-4 right-4 z-50 max-sm:bottom-18 w-[min(26rem,calc(100vw-2rem))] rounded-lg border border-success/40 bg-base-200/95 p-3 text-sm shadow-xl backdrop-blur"
       data-testid="kalio-update-notice"
       role="status"
       aria-live="polite"

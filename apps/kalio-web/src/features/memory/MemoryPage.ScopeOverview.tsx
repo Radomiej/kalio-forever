@@ -42,7 +42,7 @@ function EmptyScopeChip({ stat, selected, onClick, testId }: {
   return (
     <button
       type="button"
-      className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition ${
+      className={`inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs transition pointer-coarse:min-h-9 ${
         selected ? 'border-primary/60 bg-primary/12 text-base-content' : 'border-base-300 text-base-content/70 hover:border-primary/50'
       }`}
       onClick={onClick}

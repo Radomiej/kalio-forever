@@ -34,9 +34,14 @@ export function SkillListPanel({ selectedId, onSelect }: Props) {
     onSelect(skill.id);
   };
 
-  const handleDelete = async (id: string, e: React.MouseEvent) => {
+  const handleDelete = async (id: string, name: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    await fetch(`/api/skills/${id}`, { method: 'DELETE' });
+    if (!window.confirm(`Delete the skill "${name}"? This cannot be undone.`)) return;
+    const response = await fetch(`/api/skills/${id}`, { method: 'DELETE' });
+    if (!response.ok) {
+      console.error('[SkillListPanel] delete failed', response.status);
+      return;
+    }
     setSkills((prev) => prev.filter((s) => s.id !== id));
     if (selectedId === id) onSelect(null);
   };
@@ -65,8 +70,9 @@ export function SkillListPanel({ selectedId, onSelect }: Props) {
             <span className="flex-1 truncate">{skill.name}</span>
             <span className="badge badge-xs opacity-60 shrink-0">{skill.source}</span>
             <span
-              onClick={(e) => handleDelete(skill.id, e)}
+              onClick={(e) => handleDelete(skill.id, skill.name, e)}
               role="button"
+              aria-label={`Delete skill ${skill.name}`}
               data-testid="skill-delete-btn"
               className="opacity-0 group-hover:opacity-100 transition-opacity text-error hover:text-error cursor-pointer"
             >

@@ -36,7 +36,7 @@ export function ArchitectRunProjection({
   const isWaitingAgentFlow = run?.agentFlowStatus === 'waiting_on_orchestrator';
 
   return (
-    <section className={`flex shrink-0 flex-col bg-transparent ${collapsed ? 'h-10' : expandedHeight}`}>
+    <section className={`flex shrink-0 flex-col bg-transparent ${collapsed ? 'h-10 pointer-coarse:h-13' : expandedHeight}`}>
       <div className={`flex items-center justify-between px-3 py-2 ${collapsed ? '' : 'border-b border-base-300/80'}`}>
         <div className="join">
           {PROJECTION_TABS.map((tab) => (

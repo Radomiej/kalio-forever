@@ -124,3 +124,25 @@ details.vision-block > :not(summary) {
     transform: translateY(0) scale(1);
   }
 }
+
+/* Touch screens have no pointer to hover with. Labels opened by a tap stay and cover the next button, buttons that
+   appear on hover never appear but still react to a tap, and small buttons are hard to hit. */
+@media (hover: none) {
+  .tooltip::before,
+  .tooltip::after {
+    display: none !important;
+  }
+  [class~="group-hover:opacity-100"] {
+    opacity: 1;
+  }
+}
+@media (pointer: coarse) {
+  :is(.btn-xs, .btn-sm) {
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+  }
+}
+/* The same buttons for people who use the keyboard. */
+[class~="group-hover:opacity-100"]:is(:focus-visible, :has(:focus-visible)) {
+  opacity: 1;
+}

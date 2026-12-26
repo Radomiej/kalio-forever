@@ -48,7 +48,7 @@ export function ProjectSessionGroups({ groups, onNewChat, children }: ProjectSes
             {onNewChat && (
               <button
                 type="button"
-                className="btn btn-ghost btn-xs absolute right-1.5 top-1.5 h-6 min-h-0 w-6 p-0 opacity-0 transition-opacity group-hover/project:opacity-100 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary max-lg:opacity-100"
+                className="btn btn-ghost btn-xs absolute right-1.5 top-1.5 pointer-coarse:right-0 pointer-coarse:top-0 h-6 min-h-0 w-6 p-0 opacity-0 transition-opacity group-hover/project:opacity-100 focus-visible:opacity-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary max-lg:opacity-100"
                 aria-label={`New chat in ${group.project.name}`}
                 title={`New chat in ${group.project.name}`}
                 onClick={() => onNewChat(group.project)}

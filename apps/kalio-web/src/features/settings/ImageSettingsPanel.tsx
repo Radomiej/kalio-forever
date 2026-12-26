@@ -210,7 +210,7 @@ export function ImageSettingsPanel() {
   }
 
   return (
-    <div className="p-4 space-y-6 max-w-xl">
+    <div className="p-4 max-sm:p-0 space-y-6 max-w-xl">
       <div>
         <h2 className="text-sm font-semibold text-base-content/80 mb-0.5">Image Generation</h2>
         <p className="text-xs text-muted">

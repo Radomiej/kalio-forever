@@ -65,7 +65,7 @@ describe('Home approval preservation with the real runtime store', () => {
     render(<HomeHitlInbox onOpenSession={vi.fn()} />);
     act(() => useAgentStore.getState().removePendingConfirmation('child-session', 'request-child'));
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
-    expect(screen.getByText('Nothing to do.')).toBeVisible();
+    expect(screen.getByText('Nothing is waiting for you.')).toBeVisible();
   });
 
   it('preserves existing optimistic rejection', async () => {

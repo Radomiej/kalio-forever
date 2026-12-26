@@ -362,7 +362,10 @@ export function SessionPanelSessionItem({
             )}
             <button
               className="btn btn-ghost btn-xs p-0 w-7 h-7 shrink-0 opacity-0 group-hover:opacity-100 text-muted hover:text-error"
-              onClick={(event) => void onDeleteSession(event, session.id)}
+              onClick={(event) => {
+                event.stopPropagation();
+                if (window.confirm(`Delete the chat "${displayTitle}"? This cannot be undone.`)) void onDeleteSession(event, session.id);
+              }}
               title="Delete"
               aria-label={`Delete session ${displayTitle}`}
             >
