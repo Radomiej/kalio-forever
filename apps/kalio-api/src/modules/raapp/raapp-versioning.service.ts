@@ -30,6 +30,7 @@ import type { RAAppGroup, RAAppVersionInfo, RAAppMetaSummary } from '@kalio/type
 import type { RAAppMeta } from './raapp.service';
 import { archiveDirectoryToZip } from './zip-archive.util';
 import { createWorkflowError } from '../../common/utils/workflow-error.util';
+import { RA_APPS_DIRECTORY, openRuntimeDataDirectory } from '../../common/runtime-data-directory';
 
 export const RAAPP_RELEASE_NOT_FOUND_CODE = 'RAAPP_RELEASE_NOT_FOUND';
 const RAAPP_SLUG_PATTERN = /^[a-z0-9-]+$/;
@@ -107,7 +108,7 @@ export class RAAppVersioningService implements OnModuleInit {
   private tmpDir: string;
 
   constructor(private readonly config: ConfigService) {
-    const base = this.config.get<string>('RA_APPS_PATH', './data/ra-apps');
+    const base = openRuntimeDataDirectory(this.config, RA_APPS_DIRECTORY);
     this.userDir = path.resolve(base, 'user');
     this.tmpDir = path.resolve(base, 'tmp');
   }

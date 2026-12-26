@@ -75,6 +75,7 @@ process.env.KALIO_HOST = process.env.KALIO_HOST ?? '127.0.0.1';
 process.env.KALIO_INSTALL_PROFILE = 'runtime';
 process.env.KALIO_SERVE_UI = 'true';
 process.env.KALIO_WEB_ROOT = process.env.KALIO_WEB_ROOT ?? join(runtimeRoot, 'web');
+process.env.KALIO_DATA_ROOT = dataRoot;
 process.env.KALIO_HOME = process.env.KALIO_HOME ?? resolve(runtimeRoot, '..', '..', '..');
 process.env.KALIO_RUNTIME_VERSION ??= 'development';
 process.env.KALIO_SQLITE_DRIVER ??= 'auto';

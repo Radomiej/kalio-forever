@@ -20,6 +20,7 @@ import {
 import { LAB_PRESET_SCHEMAS } from './architecture-seed-schemas.lab-presets';
 import { GAME_DEVELOPMENT_2 } from './architecture-seed-schemas.game-development';
 import { cloneArchitectureContextPolicy, isArchitectureContextPolicy } from './architecture-context-policy';
+import { openRuntimeDataDirectory } from '../../common/runtime-data-directory';
 import { hasValidAutoRoutingTopology, isAutoRoutingConfig } from './architecture-runtime-schema.utils';
 
 const SCHEMA_ALIASES: Record<string, string> = {
@@ -47,8 +48,8 @@ export class ArchitectureRegistryService implements OnModuleInit {
   private readonly variantWriteQueues = new Map<string, Promise<void>>();
 
   constructor(@Optional() private readonly config?: ConfigService) {
-    this.registryDir = path.resolve(
-      this.config?.get<string>('ARCHITECTURE_REGISTRY_PATH', './data/architecture-registry') ?? './data/architecture-registry',
+    this.registryDir = path.join(
+      openRuntimeDataDirectory(this.config, { envKey: 'ARCHITECTURE_REGISTRY_PATH', name: 'architecture-registry', userFolder: 'schemas' }),
       'schemas',
     );
   }
