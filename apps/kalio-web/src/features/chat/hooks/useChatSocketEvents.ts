@@ -145,11 +145,11 @@ export function useChatSocketEvents({
         return;
       }
 
-      if (payload.code === 'INTERRUPTED') {
-        console.debug('[EventBus] chat:error', payload);
-      } else {
-        console.error('[EventBus] chat:error', payload);
+      if (payload.code === 'QUEUE_FULL') { // Only the new message was refused; the running turn and its approval card go on.
+        if (payload.sessionId === useSessionStore.getState().activeSessionId) setError(`Message not sent. ${payload.message}`);
+        return;
       }
+      console[payload.code === 'INTERRUPTED' ? 'debug' : 'error']('[EventBus] chat:error', payload);
       if (payload.sessionId === useSessionStore.getState().activeSessionId) {
         setAwaitingFirstChunk(false);
       }

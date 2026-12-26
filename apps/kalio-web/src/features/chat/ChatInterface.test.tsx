@@ -2353,21 +2353,18 @@ describe('chat:error two-path dispatch', () => {
     consoleErrorSpy.mockRestore();
   });
 
-  it('chat:error QUEUE_FULL with no active turn calls setStreaming(false) only (floating banner path)', async () => {
-    // activeTurnId remains null
+  it.each([null, 'turn-abc'])('L2: a refused extra message leaves the running turn and its approval card alone (known turn: %s)', async (turnId) => {
+    mockActiveTurnId = turnId;
+    agentStoreState.toolActivities = [{ callId: 'call-awaiting', toolName: 'vfs_write', args: {}, sessionId: 'session-1',
+      status: 'awaiting_confirmation', startedAt: 1000 }];
     await renderChatInterface();
+    [setStreaming, setPendingConfirmation, updateToolActivity].forEach((mock) => mock.mockClear());
 
-    await emitEvent('chat:error', {
-        sessionId: 'session-1',
-        code: 'QUEUE_FULL',
-        message: 'Queue is full',
-        hadContent: false,
-      });
+    await emitEvent('chat:error', { sessionId: 'session-1', code: 'QUEUE_FULL', message: 'Queue is full (max 10)', hadContent: false });
 
-    // Neither turn action should be called — floating banner handles it
-    expect(markAgentTurnError).not.toHaveBeenCalled();
-    expect(removeLastAgentTurn).not.toHaveBeenCalled();
-    expect(setStreaming).toHaveBeenCalledWith(false, undefined, 'session-1');
+    [markAgentTurnError, removeLastAgentTurn, setStreaming, setPendingConfirmation, updateToolActivity]
+      .forEach((mock) => expect(mock).not.toHaveBeenCalled());
+    expect(await screen.findByText(/Message not sent\. Queue is full/)).toBeInTheDocument();
   });
 
   it('REGRESSION: chat:error clears pending confirmation and settles active tool activities for the errored session', async () => {

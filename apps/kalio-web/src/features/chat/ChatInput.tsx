@@ -38,6 +38,8 @@ export function ChatInput({
   const [sendingImages, setSendingImages] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { activeSessionId, sessions } = useSessionStore();
+  const sessionIdRef = useRef(activeSessionId);
+  useEffect(() => { sessionIdRef.current = activeSessionId; }, [activeSessionId]);
   const activeSession = sessions.find((s) => s.id === activeSessionId) ?? null;
   const blockReason = imageInputBlockReason ?? (selectedArchitectureId !== 'single-chat'
     ? 'Image attachments are unavailable in this workflow.'
@@ -69,7 +71,12 @@ export function ChatInput({
       }
       onArchitectureRun(trimmed, activeArchitecture.id);
     } else {
-      onSend(trimmed, activeSession?.personaId ?? 'default', { interrupt });
+      void Promise.resolve(onSend(trimmed, activeSession?.personaId ?? 'default', { interrupt })).then((sent) => {
+        // A refused message comes back, unless the user went on typing or to another chat.
+        if (sent === false && sessionIdRef.current === activeSessionId) {
+          setValue((current) => current || trimmed);
+        }
+      });
     }
     clearText();
   };
