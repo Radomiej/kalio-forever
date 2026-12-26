@@ -47,26 +47,26 @@ export function edgeKind(sourceNode: ArchitectNode): EdgeKind {
 
 export function edgeClass(kind: EdgeKind, executed: boolean): string {
   if (executed) {
-    return 'stroke-emerald-300/90 animate-pulse';
+    return 'stroke-success/90 animate-pulse';
   }
   if (kind === 'parallel') {
     return 'stroke-violet-300/70';
   }
   if (kind === 'routing') {
-    return 'stroke-amber-300/75';
+    return 'stroke-warning/75';
   }
   return 'stroke-sky-500/55';
 }
 
 export function edgeHaloClass(kind: EdgeKind, executed: boolean): string {
   if (executed) {
-    return 'stroke-emerald-400/20';
+    return 'stroke-success/20';
   }
   if (kind === 'parallel') {
     return 'stroke-violet-400/16';
   }
   if (kind === 'routing') {
-    return 'stroke-amber-400/18';
+    return 'stroke-warning/18';
   }
   return 'stroke-sky-500/15';
 }

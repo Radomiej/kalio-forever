@@ -128,7 +128,7 @@ export function WebSearchPanel() {
     <div className="flex flex-col gap-5" data-testid="web-search-panel">
       <div>
         <h2 className="text-base font-semibold mb-1">Web Search</h2>
-        <p className="text-xs text-base-content/60">
+        <p className="text-xs text-muted">
           Configure the <code className="font-mono">web_search</code> tool. Works without a key: by default it uses
           Perplexity when a key is set, else the local mcp-web-search service if running, else DuckDuckGo.
         </p>
@@ -143,7 +143,7 @@ export function WebSearchPanel() {
       )}
 
       {loading ? (
-        <div className="flex items-center gap-2 text-xs text-base-content/50 py-4">
+        <div className="flex items-center gap-2 text-xs text-muted py-4">
           <Loader2 size={14} className="animate-spin" /> Loading…
         </div>
       ) : (
@@ -153,14 +153,14 @@ export function WebSearchPanel() {
             <div className={`border rounded-lg p-4 flex flex-col gap-1 ${config.configured ? 'border-sky-500/30 bg-sky-500/5' : 'border-base-300 bg-base-200/50'}`}>
               <div className="flex items-center gap-2 text-sm font-medium">
                 {config.configured ? (
-                  <Check size={14} className="text-sky-400 shrink-0" />
+                  <Check size={14} className="text-info shrink-0" />
                 ) : (
                   <AlertCircle size={14} className="text-warning shrink-0" />
                 )}
                 <span>{config.configured ? 'Configured' : 'Not configured'}</span>
                 {config.configured && (
                   <button
-                    className={`btn btn-ghost btn-xs ml-auto gap-1 ${testState === 'ok' ? 'text-success' : testState === 'error' ? 'text-error' : 'text-base-content/60'}`}
+                    className={`btn btn-ghost btn-xs ml-auto gap-1 ${testState === 'ok' ? 'text-success' : testState === 'error' ? 'text-error' : 'text-muted'}`}
                     onClick={() => void handleTest()}
                     disabled={testState === 'testing'}
                   >
@@ -170,7 +170,7 @@ export function WebSearchPanel() {
                 )}
               </div>
               {config.configured && (
-                <div className="text-xs text-base-content/60 ml-5 flex flex-col gap-0.5">
+                <div className="text-xs text-muted ml-5 flex flex-col gap-0.5">
                   <span>
                     Active provider:{' '}
                     <span className="font-mono">{PROVIDER_INFO[config.effectiveProvider]?.label ?? config.effectiveProvider}</span>
@@ -182,7 +182,7 @@ export function WebSearchPanel() {
                 </div>
               )}
               {!config.configured && (
-                <p className="text-xs text-base-content/50 ml-5">
+                <p className="text-xs text-muted ml-5">
                   The <code className="font-mono">web_search</code> tool is available but will return an error until configured.
                 </p>
               )}
@@ -204,7 +204,7 @@ export function WebSearchPanel() {
               <h3 className="text-sm font-semibold">Configure Web Search</h3>
 
               <div className="flex flex-col gap-1">
-                <span className="text-xs text-base-content/60">Provider</span>
+                <span className="text-xs text-muted">Provider</span>
                 <div className="flex gap-2">
                   {(Object.keys(PROVIDER_INFO) as SearchProvider[]).map((p) => (
                     <button
@@ -221,7 +221,7 @@ export function WebSearchPanel() {
 
               {providerInfo.kind === 'key' && (
                 <>
-                  <div className="flex items-center gap-1 text-xs text-base-content/50">
+                  <div className="flex items-center gap-1 text-xs text-muted">
                     <a
                       href={providerInfo.docsUrl}
                       target="_blank"
@@ -233,7 +233,7 @@ export function WebSearchPanel() {
                   </div>
 
                   <label className="form-control gap-1">
-                    <span className="text-xs text-base-content/60">API Key</span>
+                    <span className="text-xs text-muted">API Key</span>
                     <input
                       className="input input-bordered input-sm font-mono"
                       type="password"
@@ -247,7 +247,7 @@ export function WebSearchPanel() {
               {providerInfo.kind === 'url' && (
                 <>
                 <label className="form-control gap-1">
-                  <span className="text-xs text-base-content/60">Base URL</span>
+                  <span className="text-xs text-muted">Base URL</span>
                   <input
                     className="input input-bordered input-sm font-mono"
                     type="text"
@@ -256,7 +256,7 @@ export function WebSearchPanel() {
                     onChange={(e) => setBaseUrl(e.target.value)}
                   />
                 </label>
-                <span className="text-xs text-base-content/50">
+                <span className="text-xs text-muted">
                   Loopback only (127.0.0.1, localhost, ::1). Start it with{' '}
                   <code className="font-mono">npm run start:http</code> in mcp-web-search.
                 </span>
@@ -278,7 +278,7 @@ export function WebSearchPanel() {
             </form>
           ) : (
             <button
-              className="btn btn-ghost btn-sm gap-2 self-start text-sky-400 hover:text-sky-300"
+              className="btn btn-ghost btn-sm gap-2 self-start text-info hover:text-info"
               onClick={() => setShowForm(true)}
               data-testid="configure-search-btn"
             >
@@ -286,7 +286,7 @@ export function WebSearchPanel() {
             </button>
           )}
 
-          <div className="text-xs text-base-content/40 border-t border-base-300 pt-3">
+          <div className="text-xs text-muted border-t border-base-300 pt-3">
             Tip: You can also set <code className="font-mono">PERPLEXITY_API_KEY</code> in{' '}
             <code className="font-mono">.env</code>. Settings configured here take precedence.
           </div>

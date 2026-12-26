@@ -133,6 +133,29 @@ it.each(['codex-app-server', 'devin-cli-acp'] as const)(
   await waitFor(() => expect(screen.queryByRole('button', { name: 'Remove clipboard.png' })).not.toBeInTheDocument());
 });
 
+it('says why Run is disabled and keeps a suggestion as a draft until a provider is chosen', () => {
+  const onRunPrompt = vi.fn();
+  const onDraftChange = vi.fn();
+  const screenFor = (selectedExecutionProfileId: string) => <NewChatScreen architectures={[]} heading="New Chat" subtitle="Test" isBusy={false}
+    personas={[]} projectPath="" selectedPersonaId="default" selectedArchitectureId="single-chat" testIdPrefix="welcome"
+    executionProfiles={[{ id: 'claude', name: 'Claude', kind: 'direct-llm', model: 'fixture',
+      approvalMode: 'codex_guard', enabled: true, capabilitiesVersion: '1', createdAt: 1, updatedAt: 1 }]}
+    selectedExecutionProfileId={selectedExecutionProfileId} onArchitectureChange={vi.fn()} onDraftChange={onDraftChange}
+    onPersonaChange={vi.fn()} onProjectPathChange={vi.fn()} onRunPrompt={onRunPrompt} />;
+  const view = render(screenFor(''));
+  expect(screen.queryByTestId('welcome-provider-required')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Create a todo list' }));
+  expect(screen.getByLabelText('Prompt')).toHaveValue('Create a todo list');
+  expect(onDraftChange).toHaveBeenCalledWith('Create a todo list');
+  expect(screen.getByTestId('welcome-provider-required')).toHaveTextContent('Choose a provider and model');
+  expect(onRunPrompt).not.toHaveBeenCalled();
+
+  view.rerender(screenFor('claude'));
+  expect(screen.queryByTestId('welcome-provider-required')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Create a todo list' }));
+  expect(onRunPrompt).toHaveBeenCalledWith('Create a todo list', 'claude');
+});
+
 describe('workflow picker ordered by use', () => {
   it('lists the most used workflows first and shows the use count', () => {
     useSessionStore.setState({ sessions: ['b', 'b', 'c'].map((schemaId, index) => ({

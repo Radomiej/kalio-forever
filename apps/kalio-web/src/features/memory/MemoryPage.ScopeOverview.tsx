@@ -28,7 +28,7 @@ function ScopeCard({ stat, icon, selected, onClick, testId }: {
         </span>
         <span className="badge badge-sm badge-ghost">{stat.count}</span>
       </span>
-      <span className="mt-3 flex items-center gap-3 text-xs text-base-content/55">
+      <span className="mt-3 flex items-center gap-3 text-xs text-muted">
         <span>Stored memory</span>
         <span>{formatKb(stat.size)}</span>
       </span>
@@ -79,7 +79,7 @@ export function MemoryScopeOverview({ summary, selectedScopeId, onSelect }: {
       </div>
       {empty.length > 0 && (
         <details className="group" open={empty.some((stat) => stat.id === selectedScopeId) || undefined} data-testid="memory-scope-empty">
-          <summary className="cursor-pointer text-xs font-medium text-base-content/60 hover:text-base-content">
+          <summary className="cursor-pointer text-xs font-medium text-muted hover:text-base-content">
             No memory yet · {empty.length} personas <span className="text-primary group-open:hidden">Show</span>
           </summary>
           <div className="mt-2 flex flex-wrap gap-1.5">

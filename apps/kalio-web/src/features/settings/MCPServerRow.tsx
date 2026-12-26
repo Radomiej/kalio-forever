@@ -49,7 +49,7 @@ export function MCPServerRow({ server, onRestart, onRemove }: Props) {
         <span className={`badge badge-xs font-mono ${statusClass}`}>{server.status}</span>
         <span className="font-medium text-sm flex-1 truncate">{server.name}</span>
         <span
-          className={`badge badge-xs ${server.store === 'toml' ? 'border-sky-500/30 bg-sky-500/10 text-sky-300' : 'badge-ghost'}`}
+          className={`badge badge-xs ${server.store === 'toml' ? 'border-sky-500/30 bg-sky-500/10 text-info' : 'badge-ghost'}`}
           data-testid={`mcp-store-${server.testIdSuffix}`}
         >
           {storeLabel}
@@ -71,9 +71,9 @@ export function MCPServerRow({ server, onRestart, onRemove }: Props) {
         <span className="badge badge-xs badge-outline capitalize" title={`Origin: ${server.originSource}`}>
           {originLabel}
         </span>
-        <span className="text-xs text-base-content/40 font-mono">{server.transport}</span>
+        <span className="text-xs text-muted font-mono">{server.transport}</span>
         {(server.toolCount ?? 0) > 0 && (
-          <span className="flex items-center gap-1 text-xs text-base-content/50">
+          <span className="flex items-center gap-1 text-xs text-muted">
             <Wrench size={11} /> {server.toolCount}
           </span>
         )}
@@ -105,7 +105,7 @@ export function MCPServerRow({ server, onRestart, onRemove }: Props) {
           </div>
         ) : (
           <button
-            className="btn btn-ghost btn-xs text-error/70 hover:text-error"
+            className="btn btn-ghost btn-xs text-error hover:text-error"
             onClick={() => setConfirmRemove(true)}
             disabled={removing || !canRemove}
             title={canRemove ? 'Remove' : 'This row is managed by TOML; remove it from .kalio/config.toml instead.'}
@@ -117,7 +117,7 @@ export function MCPServerRow({ server, onRestart, onRemove }: Props) {
       </div>
 
       {server.lastError && server.status === 'error' && (
-        <div className="flex items-center gap-1 text-xs text-error/80 pl-1">
+        <div className="flex items-center gap-1 text-xs text-error pl-1">
           <AlertCircle size={11} />
           <span className="truncate">{server.lastError}</span>
         </div>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useRef, type ReactNode } from 'react';
-import { ChevronDown, Plus } from 'lucide-react';
+import { ChevronDown, Plus, Archive, MessageSquare } from 'lucide-react';
+import { EmptyState } from '../../components/ui/EmptyState';
 import { useSessionStore } from '../../store/sessionStore';
 import { useAgentStore } from '../../store/agentStore';
 import { apiClient } from '../../services/apiClient';
@@ -602,7 +603,7 @@ export function SessionPanel({ onSelect }: { onSelect?: () => void } = {}) {
     <div data-testid="session-panel" className="flex flex-col h-full overflow-hidden">
       {/* Header */}
       <div className="flex items-center gap-2 px-3 py-2 border-b border-base-300 shrink-0">
-        <span className="rounded-md border border-sky-500/20 bg-sky-500/10 px-2 py-1 text-2xs font-medium text-sky-300">
+        <span className="rounded-md border border-sky-500/20 bg-sky-500/10 px-2 py-1 text-2xs font-medium text-info">
           {visibleSessions.length} chat{visibleSessions.length !== 1 ? 's' : ''}
         </span>
          <div className="ml-auto flex items-center gap-1">
@@ -623,7 +624,7 @@ export function SessionPanel({ onSelect }: { onSelect?: () => void } = {}) {
       <div className="relative border-b border-base-300 px-3 pb-1 pt-5 shrink-0" data-testid="session-origin-filter">
         <button
           type="button"
-          className="flex h-8 w-[210px] max-w-full items-center justify-between rounded-md border border-base-300 bg-base-200/70 px-2 text-2xs font-semibold text-base-content/75 transition-colors hover:text-base-content focus:border-sky-400 focus:outline-none"
+          className="flex h-8 w-[210px] max-w-full items-center justify-between rounded-md border border-base-300 bg-base-200/70 px-2 text-2xs font-semibold text-base-content/75 transition-colors hover:text-base-content focus:border-info focus:outline-none"
           onClick={() => setFilterMenuOpen((value) => !value)}
           aria-expanded={filterMenuOpen}
           aria-haspopup="menu"
@@ -644,8 +645,8 @@ export function SessionPanel({ onSelect }: { onSelect?: () => void } = {}) {
                 type="button"
                 className={`block h-8 w-full rounded px-2 text-left text-2xs font-semibold transition-colors ${
                   originFilter === filter.id
-                    ? 'bg-sky-500/15 text-sky-300'
-                    : 'text-base-content/60 hover:bg-base-200 hover:text-base-content'
+                    ? 'bg-sky-500/15 text-info'
+                    : 'text-muted hover:bg-base-200 hover:text-base-content'
                 }`}
                 onClick={() => {
                   setOriginFilter(filter.id);
@@ -666,11 +667,9 @@ export function SessionPanel({ onSelect }: { onSelect?: () => void } = {}) {
             {(entries) => renderSessionList(entries)}
           </ProjectSessionGroups>
         </div>
-      ) : renderSessionList(sessionListEntries, (
-        <div className="text-xs text-base-content/40 text-center py-6">
-          {originFilter === 'archived' ? 'No archived agent runs' : 'No conversations yet'}
-        </div>
-      ))}
+      ) : renderSessionList(sessionListEntries, originFilter === 'archived'
+        ? <EmptyState icon={Archive} title="No archived agent runs" />
+        : <EmptyState icon={MessageSquare} title="No conversations yet" />)}
     </div>
   );
 }

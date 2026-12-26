@@ -36,7 +36,7 @@ export function CodeIntelligenceQuickTrust({ projectId }: CodeIntelligenceQuickT
   }, [projectId]);
 
   if (loading) {
-    return <p className="mt-2 flex items-center gap-1.5 text-xs text-base-content/55" role="status"><Loader2 size={12} className="animate-spin" /> Checking VS Code Bridge for this project…</p>;
+    return <p className="mt-2 flex items-center gap-1.5 text-xs text-muted" role="status"><Loader2 size={12} className="animate-spin" /> Checking VS Code Bridge for this project…</p>;
   }
 
   if (error) {

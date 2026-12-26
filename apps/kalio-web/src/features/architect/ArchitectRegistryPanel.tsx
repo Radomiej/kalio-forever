@@ -56,22 +56,22 @@ export function ArchitectRegistryPanel({
           onClick={() => onCollapsedChange?.(false)}
           data-testid="architect-registry-expand"
         >
-          <Workflow size={14} className="text-sky-400" />
+          <Workflow size={14} className="text-info" />
         </button>
       </aside>
     );
   }
 
   return (
-    <aside className="flex h-full w-[260px] shrink-0 flex-col border-r border-base-300/80 bg-base-100/95" data-testid="architect-registry-panel">
+    <aside className="flex h-full w-[260px] shrink-0 flex-col max-sm:absolute max-sm:inset-y-0 max-sm:left-0 max-sm:z-30 max-sm:bg-base-100 border-r border-base-300/80 bg-base-100/95" data-testid="architect-registry-panel">
       <div className="border-b border-base-300/80 px-3 py-2.5">
         <div className="flex items-center justify-between gap-2 text-xs font-semibold uppercase tracking-wide text-base-content/70">
           <span className="flex items-center gap-2">
-            <Workflow size={14} className="text-sky-400" />
+            <Workflow size={14} className="text-info" />
             Presets
           </span>
           <div className="flex items-center gap-1.5">
-            <span className="text-2xs normal-case tracking-normal text-base-content/65" data-testid="architect-registry-count">
+            <span className="text-2xs normal-case tracking-normal text-muted" data-testid="architect-registry-count">
               {filteredSchemas.length}/{schemas.length}
             </span>
             {onCollapsedChange && (
@@ -89,7 +89,7 @@ export function ArchitectRegistryPanel({
           </div>
         </div>
         <label className="input input-bordered input-sm mt-2 flex h-8 min-h-8 items-center gap-2 bg-base-200/60">
-          <Search size={14} className="text-base-content/60" />
+          <Search size={14} className="text-muted" />
           <input
             value={query}
             onChange={(event) => onQueryChange(event.target.value)}
@@ -108,7 +108,7 @@ export function ArchitectRegistryPanel({
               key={schema.id}
               className={`group flex w-full items-center gap-1 px-3 py-1.5 transition-colors ${
                 selectedSchemaId === schema.id
-                  ? 'bg-sky-500/10 text-sky-200'
+                  ? 'bg-sky-500/10 text-info'
                   : 'text-base-content/70 hover:bg-base-200/70 hover:text-base-content'
               }`}
             >
@@ -123,7 +123,7 @@ export function ArchitectRegistryPanel({
                   <span className="flex shrink-0 items-center gap-1">
                     {schema.description && (
                       <span
-                        className="tooltip tooltip-left inline-flex h-6 w-6 items-center justify-center rounded-md text-base-content/45 hover:bg-base-200 hover:text-sky-200"
+                        className="tooltip tooltip-left inline-flex h-6 w-6 items-center justify-center rounded-md text-muted hover:bg-base-200 hover:text-info"
                         data-tip={schema.description}
                         aria-label={`Preset description: ${schema.description}`}
                         data-testid={`architect-schema-description-${schema.id}`}
@@ -138,7 +138,7 @@ export function ArchitectRegistryPanel({
               {isVariantSchema(schema.id) && (
                 <button
                   type="button"
-                  className="btn btn-ghost btn-xs mt-0.5 h-6 min-h-6 w-6 p-0 text-base-content/60 hover:text-error"
+                  className="btn btn-ghost btn-xs mt-0.5 h-6 min-h-6 w-6 p-0 text-muted hover:text-error"
                   onClick={() => onDeleteSchema(schema.id)}
                   disabled={deletingSchemaId === schema.id}
                   aria-label={`Delete schema ${schema.name}`}
@@ -152,7 +152,7 @@ export function ArchitectRegistryPanel({
         })}
 
         {filteredSchemas.length === 0 && (
-          <p className="px-4 py-6 text-center text-xs text-base-content/60">
+          <p className="px-4 py-6 text-center text-xs text-muted">
             No schemas match this filter.
           </p>
         )}

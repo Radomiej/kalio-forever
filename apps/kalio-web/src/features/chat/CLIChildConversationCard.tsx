@@ -14,7 +14,7 @@ function statusTone(status: CLIChildProjectionStatus): string {
   if (status === 'stopped') return 'border-warning/30 bg-warning/10 text-warning';
   if (status === 'completed') return 'border-success/25 bg-success/10 text-success';
   if (status === 'running') return 'border-info/30 bg-info/10 text-info';
-  return 'border-base-300/60 bg-base-200/40 text-base-content/60';
+  return 'border-base-300/60 bg-base-200/40 text-muted';
 }
 
 export function CLIChildConversationCard({
@@ -122,7 +122,7 @@ export function CLIChildConversationCard({
         <TerminalSquare size={12} className="text-cyan-400 mt-0.5 shrink-0" />
         <div className="min-w-0 flex-1">
           <p className="text-cyan-300 truncate">{projection.agentId}</p>
-          <p className="text-base-content/50 truncate">{childTitle}</p>
+          <p className="text-muted truncate">{childTitle}</p>
         </div>
         <span
           data-testid={`cli-child-status-${projection.childSessionId}`}

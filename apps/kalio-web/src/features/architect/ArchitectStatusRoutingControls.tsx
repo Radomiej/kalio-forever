@@ -48,9 +48,9 @@ export function ArchitectStatusRoutingControls({ nodeId, nodes, value, onChange 
           <option value="completed">Completed</option>
           <option value="failed">Failed</option>
         </select>
-        <p id={infoId} hidden={!infoOpen} className="text-xs text-base-content/65">Branches on step execution status. QA verdicts are evaluated separately. Stop ends the run.</p>
+        <p id={infoId} hidden={!infoOpen} className="text-xs text-muted">Branches on step execution status. QA verdicts are evaluated separately. Stop ends the run.</p>
       </div>
-      <p className="text-xs text-base-content/65">Connect a Yes route and an Else route.</p>
+      <p className="text-xs text-muted">Connect a Yes route and an Else route.</p>
     </section>
   );
 }

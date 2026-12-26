@@ -16,19 +16,19 @@ export function VFSExplorer() {
   }, [activeSessionId]);
 
   if (!activeSessionId) {
-    return <div data-testid="vfs-explorer" className="p-3 text-xs text-base-content/50">No active session</div>;
+    return <div data-testid="vfs-explorer" className="p-3 text-xs text-muted">No active session</div>;
   }
 
   return (
     <div data-testid="vfs-explorer" className="flex flex-col gap-1 p-2">
-      <div className="text-xs font-semibold text-base-content/60">Files</div>
+      <div className="text-xs font-semibold text-muted">Files</div>
       {files.length === 0 && (
-        <div data-testid="vfs-empty" className="text-xs text-base-content/40">No files yet</div>
+        <div data-testid="vfs-empty" className="text-xs text-muted">No files yet</div>
       )}
       {files.map((f) => (
         <div key={f.path} data-testid="vfs-file" className="rounded px-2 py-1 text-xs hover:bg-base-300">
           {f.path}
-          <span className="ml-auto text-base-content/40"> {(f.sizeBytes / 1024).toFixed(1)}kb</span>
+          <span className="ml-auto text-muted"> {(f.sizeBytes / 1024).toFixed(1)}kb</span>
         </div>
       ))}
     </div>

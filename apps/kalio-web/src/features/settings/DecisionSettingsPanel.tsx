@@ -72,7 +72,7 @@ export function DecisionSettingsPanel({ transport = DEFAULT_TRANSPORT, modelTran
   return (
     <section aria-label="Decision Settings" className="p-4 space-y-4 max-w-xl" data-testid="decision-settings-panel">
       <div><h2 className="text-sm font-semibold">Decision Settings</h2>
-        <p className="mt-1 text-xs text-base-content/60">Configure tool approvals and goal routing separately.</p></div>
+        <p className="mt-1 text-xs text-muted">Configure tool approvals and goal routing separately.</p></div>
       <label className="form-control gap-1"><span>Decision purpose</span>
         <select aria-label="Decision purpose" className="select select-bordered w-full" value={purpose} disabled={saving} onChange={(event) => {
           if (saving) return;
@@ -93,7 +93,7 @@ export function DecisionSettingsPanel({ transport = DEFAULT_TRANSPORT, modelTran
           : <label className="form-control gap-1"><span>Decision model</span>
           <input aria-label="Decision model" className="input input-bordered w-full" maxLength={200} value={config.model} onChange={(event) => change({ model: event.target.value })} /></label>
         }
-        <p className="text-xs text-base-content/60">{config.provider === 'ollama' ? 'Choose the model, then save. Approval rules stay in HITL Approvals.' : 'Jev 1.13 is the default. Models must support typed probability and choice decisions.'}</p>
+        <p className="text-xs text-muted">{config.provider === 'ollama' ? 'Choose the model, then save. Approval rules stay in HITL Approvals.' : 'Jev 1.13 is the default. Models must support typed probability and choice decisions.'}</p>
         {config.provider === 'ollama'
           ? <details><summary className="w-fit cursor-pointer rounded py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">Connection settings</summary>
             <div className="mt-2">{connectionField}</div></details>
@@ -104,9 +104,9 @@ export function DecisionSettingsPanel({ transport = DEFAULT_TRANSPORT, modelTran
             {unavailableCredential && <option value={config.credentialId ?? ''}>Unavailable credential — choose another</option>}
             {compatible.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select></label>
-        <p className="text-xs text-base-content/60">Add provider credentials in LLM Settings. Keys are resolved by the backend. Select a credential for a custom endpoint only if you trust that server.</p></>}
+        <p className="text-xs text-muted">Add provider credentials in LLM Settings. Keys are resolved by the backend. Select a credential for a custom endpoint only if you trust that server.</p></>}
         {loaded && config.provider !== 'custom' && config.provider !== 'ollama' && compatible.length === 0 && <p role="status" className="text-sm text-warning">No compatible credential. Add one before enabling automatic decisions.</p>}
-        <p className="text-xs text-base-content/60">{config.provider === 'ollama'
+        <p className="text-xs text-muted">{config.provider === 'ollama'
           ? 'Local approvals currently support read-only operations. Saving here does not enable automatic approvals.'
           : 'Approval policy and deny rules remain in HITL Approvals; goal routing confidence and fallback remain on each Architect node. Saving here does not enable automatic approvals.'}</p>
         {loaded && validation && <p role="alert" className="text-sm text-error">{validation}</p>}

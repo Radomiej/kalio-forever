@@ -23,7 +23,7 @@ export function ProviderCheckList({ checks, testIdPrefix }: { checks: ProviderAg
         return (
           <li
             key={key}
-            className={`flex items-start gap-1.5 ${status === 'failed' ? 'text-error' : status === 'ok' ? 'text-success' : 'text-base-content/50'}`}
+            className={`flex items-start gap-1.5 ${status === 'failed' ? 'text-error' : status === 'ok' ? 'text-success' : 'text-muted'}`}
             data-testid={`${testIdPrefix}-${key}`}
             data-status={status}
           >

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plus, Trash2, Sparkles } from 'lucide-react';
+import { EmptyState } from '../../components/ui/EmptyState';
 import type { Skill } from '@kalio/types';
 
 interface Props {
@@ -43,16 +44,16 @@ export function SkillListPanel({ selectedId, onSelect }: Props) {
   return (
     <div className="flex flex-col h-full">
       <div className="px-3 py-2 border-b border-base-300 flex items-center gap-2">
-        <Sparkles size={14} className="text-base-content/50" />
+        <Sparkles size={14} className="text-muted" />
         <span className="text-sm font-semibold flex-1">Skills</span>
         <button className="btn btn-xs btn-ghost" onClick={handleCreate} title="New skill" data-testid="new-skill-btn">
           <Plus size={14} />
         </button>
       </div>
       <div className="flex-1 overflow-y-auto">
-        {loading && <p className="text-xs text-base-content/40 p-3">Loading…</p>}
+        {loading && <p className="text-xs text-muted p-3">Loading…</p>}
         {!loading && skills.length === 0 && (
-          <p className="text-xs text-base-content/40 p-3">No skills yet. Click + to create.</p>
+          <EmptyState icon={Sparkles} title="No skills yet" hint="Click + to create one." />
         )}
         {skills.map((skill) => (
           <button

@@ -86,7 +86,7 @@ export function RaAppHITLOverlay({ pendingApprovals, sessionId, onSettled }: RaA
             <span className="text-base-content/70">{approval.displayLabel}</span>
             {Object.keys(approval.args).length > 0 && (
               <details className="mt-1">
-                <summary className="cursor-pointer text-base-content/50">args</summary>
+                <summary className="cursor-pointer text-muted">args</summary>
                 <pre className="mt-1 overflow-auto text-2xs">
                   {JSON.stringify(approval.args, null, 2)}
                 </pre>

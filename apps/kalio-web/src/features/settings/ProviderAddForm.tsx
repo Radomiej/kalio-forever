@@ -66,7 +66,7 @@ export function ProviderAddForm({
       <h4 className="text-sm font-semibold">Add Provider</h4>
 
       <label className="form-control gap-1">
-        <span className="text-xs text-base-content/60">Name <span className="text-base-content/40">(optional - defaults to provider)</span></span>
+        <span className="text-xs text-muted">Name <span className="text-muted">(optional - defaults to provider)</span></span>
         <input
           className="input input-bordered input-sm"
           placeholder="e.g. My OpenAI Key"
@@ -89,8 +89,8 @@ export function ProviderAddForm({
       </div>
 
       <label className="form-control gap-1">
-        <span className="text-xs text-base-content/60">
-          API Key {allowsKeylessAuth ? <span className="text-base-content/40">(optional for local providers)</span> : null}
+        <span className="text-xs text-muted">
+          API Key {allowsKeylessAuth ? <span className="text-muted">(optional for local providers)</span> : null}
         </span>
         <input
           ref={apiKeyRef}
@@ -105,7 +105,7 @@ export function ProviderAddForm({
       </label>
 
       <label className="form-control gap-1">
-        <span className="text-xs text-base-content/60">Base URL</span>
+        <span className="text-xs text-muted">Base URL</span>
         <input
           className="input input-bordered input-sm font-mono"
           value={form.baseUrl}
@@ -114,7 +114,7 @@ export function ProviderAddForm({
       </label>
 
       <label className="form-control gap-1">
-        <span className="text-xs text-base-content/60">Model</span>
+        <span className="text-xs text-muted">Model</span>
         <input
           className="input input-bordered input-sm font-mono"
           value={form.model}
@@ -133,7 +133,7 @@ export function ProviderAddForm({
       <div className="flex gap-2 items-center justify-between">
         <button
           type="button"
-          className={`btn btn-ghost btn-xs gap-1 ${testState === 'ok' ? 'text-success' : testState === 'error' ? 'text-error' : 'text-base-content/60'}`}
+          className={`btn btn-ghost btn-xs gap-1 ${testState === 'ok' ? 'text-success' : testState === 'error' ? 'text-error' : 'text-muted'}`}
           onClick={onTest}
           disabled={(!allowsKeylessAuth && !normalizedApiKey) || testState === 'testing'}
           data-testid="add-provider-test"

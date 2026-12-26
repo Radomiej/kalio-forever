@@ -247,8 +247,8 @@ export function PersonaEditorPanel(props: Props) {
   if (mode === 'edit' && !persona) {
     return (
       <section className="flex min-h-80 flex-col items-center justify-center rounded-lg border border-dashed border-base-300 bg-base-200/40 p-8 text-center">
-        <p className="text-sm font-medium text-base-content/65">No persona selected</p>
-        <p className="mt-1 max-w-md text-xs text-base-content/40">
+        <p className="text-sm font-medium text-muted">No persona selected</p>
+        <p className="mt-1 max-w-md text-xs text-muted">
           Choose a persona from the list or create a new one.
         </p>
       </section>
@@ -373,8 +373,8 @@ export function PersonaEditorPanel(props: Props) {
         <div className="rounded-lg border border-base-300 bg-base-100/70 p-4">
           <div className="flex items-center justify-between gap-4">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-base-content/45">Tool loop override</p>
-              <p className="mt-1 text-xs text-base-content/45">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted">Tool loop override</p>
+              <p className="mt-1 text-xs text-muted">
                 Leave empty to use the system default. Persona override applies to direct chats and workflow slots without node override.
               </p>
             </div>
@@ -397,8 +397,8 @@ export function PersonaEditorPanel(props: Props) {
         <div className="rounded-lg border border-base-300 bg-base-100/70 p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wider text-base-content/45">Avatar</p>
-              <p className="mt-1 text-xs text-base-content/45">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted">Avatar</p>
+              <p className="mt-1 text-xs text-muted">
                 {avatar.avatarVariant} · {avatar.avatarPaletteKey} · #{avatar.avatarIndex}
               </p>
             </div>
@@ -415,8 +415,8 @@ export function PersonaEditorPanel(props: Props) {
 
         <div className="rounded-lg border border-base-300 bg-base-100/70 p-4">
           <div className="mb-3 flex items-center gap-2">
-            <Wrench size={14} className="text-base-content/45" />
-            <p className="text-xs font-semibold uppercase tracking-wider text-base-content/45">Tools and MCP policy</p>
+            <Wrench size={14} className="text-muted" />
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted">Tools and MCP policy</p>
           </div>
           <PersonaToolPicker
             selected={allowedTools}

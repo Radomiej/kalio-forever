@@ -101,7 +101,7 @@ export function stageSegment(
   resolveLabel?: (step: TraceStep) => string,
 ): { label: string; tone: string } {
   if (stage.kind === 'parallel') {
-    return { label: `Sub-agents ${stage.steps.length}`, tone: 'text-sky-200 bg-sky-400/10 border-sky-400/20' };
+    return { label: `Sub-agents ${stage.steps.length}`, tone: 'text-info bg-info/10 border-info/20' };
   }
   return { label: routeSegmentLabel(stage.step, resolveLabel?.(stage.step)), tone: routeSegmentTone(stage.step) };
 }
@@ -286,9 +286,9 @@ function routeSegmentLabel(step: TraceStep, labelOverride?: string): string {
 }
 
 function routeSegmentTone(step: TraceStep): string {
-  if (step.speaker === 'participant') return 'text-sky-200 bg-sky-400/10 border-sky-400/20';
-  if (step.speaker === 'router') return 'text-amber-200 bg-amber-400/10 border-amber-400/20';
-  if (step.speaker === 'finalizer') return 'text-emerald-200 bg-emerald-400/10 border-emerald-400/20';
+  if (step.speaker === 'participant') return 'text-info bg-info/10 border-info/20';
+  if (step.speaker === 'router') return 'text-warning bg-warning/10 border-warning/20';
+  if (step.speaker === 'finalizer') return 'text-success bg-success/10 border-success/20';
   return 'text-base-content bg-base-100/50 border-base-content/20';
 }
 

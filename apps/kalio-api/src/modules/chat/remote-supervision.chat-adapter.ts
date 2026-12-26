@@ -14,6 +14,7 @@ import { NativeApprovalService } from '../agent-runtime/native-approval.service'
 import { SessionPipelineService } from './session-pipeline.service';
 import type { EmitFn } from './interfaces/stream-context.interface';
 import { ChatGateway } from './chat.gateway';
+import { RunJournalService } from './run-journal.service';
 import { isWorkflowChildRuntimeContext } from '../../common/utils/workflow-child-session.util';
 
 /** chat:error codes the pipeline emits when it refuses a prompt at admission (see SessionPipelineService.submit). */
@@ -33,6 +34,14 @@ function sanitized(value: unknown): unknown {
   return Object.fromEntries(Object.entries(value).map(([key, entry]) => [
     key, /(api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret|credential)/i.test(key) ? '[redacted]' : sanitized(entry),
   ]));
+}
+/** A decision needs the full arguments on screen; larger ones are shown shortened and decided in Kalio. */
+const MAX_REMOTE_ARGS_BYTES = 32_768;
+function shortened(args: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(args).slice(0, 20).map(([key, value]) => {
+    const text = typeof value === 'string' ? value : JSON.stringify(value) ?? '';
+    return [key.slice(0, 100), text.length > 1_000 ? `${text.slice(0, 1_000).replace(/[\uD800-\uDBFF]$/, '')}…` : value];
+  }));
 }
 function sha256(value: unknown): string {
   return createHash('sha256').update(stable(value), 'utf8').digest('hex');
@@ -87,6 +96,7 @@ export class RemoteSupervisionChatAdapter implements ChatRemoteSupervisionPort {
     private readonly pipeline: SessionPipelineService,
     @Optional() private readonly gateway?: ChatGateway,
     @Optional() private readonly routeDecisions?: RouteDecisionAnswerRegistry,
+    @Optional() private readonly journal?: RunJournalService,
   ) {}
 
   /**
@@ -143,11 +153,21 @@ export class RemoteSupervisionChatAdapter implements ChatRemoteSupervisionPort {
       createdAt: message.createdAt,
       ...(message.turnId ? { turnId: message.turnId } : {}),
     }));
+    const failure = this.active.isActive(sessionId) ? null : await this.failure(sessionId);
     return {
       session: summary(session, this.active),
-      messages: safeMessages,
+      messages: failure ? [...safeMessages, failure] : safeMessages,
       architectureRunIds: architectureRunIds(session.runtimeContext),
     };
+  }
+
+  /** A failed turn stores no message, so without this line the phone would show a question and then silence. */
+  private async failure(sessionId: string): Promise<ChatRemoteSupervisionSession['messages'][number] | null> {
+    const run = await this.journal?.getLatestForSession(sessionId);
+    if (!run || (run.status !== 'failed' && run.status !== 'interrupted_needs_retry')) return null;
+    const reason = run.errorMessage?.trim().slice(0, 500);
+    return { id: `run-failure:${run.id}`, sessionId, role: 'system', createdAt: run.updatedAt,
+      content: `${run.status === 'failed' ? 'The last reply failed' : 'The last reply was interrupted'}${reason ? `: ${reason}` : '.'}` };
   }
 
   async decide(input: RemoteSupervisionDecision): Promise<RemoteSupervisionDecisionResult> {
@@ -188,15 +208,17 @@ export class RemoteSupervisionChatAdapter implements ChatRemoteSupervisionPort {
     const payload = isRecord(row.payload) ? row.payload : {};
     if (row.kind === 'route_decision') return [routeDecisionApproval(row, payload, requestRevision(row))];
     const args = isRecord(payload['args']) ? payload['args'] : {};
+    const visibleArgs = sanitized(args) as Record<string, unknown>;
+    const tooLarge = Buffer.byteLength(JSON.stringify(visibleArgs), 'utf8') > MAX_REMOTE_ARGS_BYTES;
     const toolName = typeof payload['toolName'] === 'string' ? payload['toolName'] : row.kind;
     const hostOnly = isRecord(row.continuation) && Object.hasOwn(row.continuation, 'hostConfirmationRequirement');
     const nativeMarker = payload['nativeApproval'] === true || (isRecord(row.continuation)
       && row.continuation['kind'] === 'codex_native_approval');
     const nativeCodex = row.kind === 'tool_confirmation' && payload['nativeApproval'] === true
       && isRecord(row.continuation) && row.continuation['kind'] === 'codex_native_approval';
-    const decisionAvailable = (row.kind === 'tool_confirmation' && !hostOnly && !nativeMarker) || nativeCodex;
+    const decisionAvailable = !tooLarge && ((row.kind === 'tool_confirmation' && !hostOnly && !nativeMarker) || nativeCodex);
     return [{
-      id: row.id, sessionId: row.sessionId, toolName, args: sanitized(args) as Record<string, unknown>, requestedAt: row.createdAt.getTime(),
+      id: row.id, sessionId: row.sessionId, toolName, args: tooLarge ? shortened(visibleArgs) : visibleArgs, requestedAt: row.createdAt.getTime(),
       revision: requestRevision(row), argsSha256: sha256(args), kind: nativeCodex ? 'native_approval' : row.kind,
       decisionAvailable, ...(decisionAvailable ? {} : { availabilityReason: 'desktop_only' as const }),
     }];

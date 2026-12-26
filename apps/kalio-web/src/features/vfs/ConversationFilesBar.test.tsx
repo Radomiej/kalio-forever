@@ -104,6 +104,28 @@ describe('ConversationFilesBar', () => {
     );
   });
 
+  it('lists files written by a workflow, runs an HTML file in the sandbox and can show its code', async () => {
+    apiGet.mockImplementation((url: string) => Promise.resolve({
+      data: url.includes('/read')
+        ? { sessionId: 'run-root', filePath: 'todo.html', content: '<h1>Todo</h1>' }
+        : { sessionId: url, files: url.includes('run-root') ? [{ sessionId: 'run-root', path: 'todo.html', sizeBytes: 1, mimeType: 'text/html', updatedAt: 1 }] : [] },
+    }));
+
+    render(<ConversationFilesBar sessionId="session-1" workflowSessionIds={['run-root']} />);
+    fireEvent.click(await screen.findByTestId('conv-file-todo.html'));
+
+    const page = await screen.findByTestId('raapp-iframe');
+    expect(page.getAttribute('srcdoc')).toContain('<h1>Todo</h1>');
+    expect(page.getAttribute('sandbox')).not.toContain('allow-same-origin');
+    expect(apiGet).toHaveBeenCalledWith('/api/sessions/run-root/vfs/read', { params: { path: 'todo.html' } });
+
+    fireEvent.click(screen.getByTestId('conversation-files-view-toggle'));
+    expect(screen.getByTestId('conversation-files-preview')).toHaveTextContent('<h1>Todo</h1>');
+
+    fireEvent.click(screen.getByTestId('conversation-files-zip'));
+    expect(window.open).toHaveBeenCalledWith('http://api.example.com/api/sessions/run-root/vfs/zip', '_blank');
+  });
+
   it('logs list failures and shows an offline retry state instead of an empty file list', async () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     apiGet.mockRejectedValue(new Error('list failed'));

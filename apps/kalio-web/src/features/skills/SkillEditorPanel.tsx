@@ -43,7 +43,7 @@ export function SkillEditorPanel({ skillId }: Props) {
 
   if (!skillId) {
     return (
-      <div className="flex items-center justify-center h-full text-base-content/40 text-sm">
+      <div className="flex items-center justify-center h-full text-muted text-sm">
         <div className="text-center">
           <Sparkles size={32} className="mx-auto mb-2 opacity-30" />
           <p>Select a skill to edit</p>
@@ -52,7 +52,7 @@ export function SkillEditorPanel({ skillId }: Props) {
     );
   }
 
-  if (!skill) return <div className="p-4 text-sm text-base-content/40">Loading…</div>;
+  if (!skill) return <div className="p-4 text-sm text-muted">Loading…</div>;
 
   return (
     <div data-testid="skill-editor" className="flex flex-col h-full p-4 gap-4 max-w-2xl">
@@ -92,7 +92,7 @@ export function SkillEditorPanel({ skillId }: Props) {
       <div className="form-control gap-1 flex-1">
         <label className="label py-0">
           <span className="label-text text-xs">System Prompt Injection</span>
-          <span className="label-text-alt text-xs text-base-content/40">Injected into system prompt when skill is active</span>
+          <span className="label-text-alt text-xs text-muted">Injected into system prompt when skill is active</span>
         </label>
         <textarea
           className="textarea textarea-bordered flex-1 font-mono text-xs resize-none min-h-40"
@@ -102,7 +102,7 @@ export function SkillEditorPanel({ skillId }: Props) {
         />
       </div>
 
-      <div className="text-xs text-base-content/40">
+      <div className="text-xs text-muted">
         Source: <span className="badge badge-xs">{skill.source}</span>
         {' · '}Created: {new Date(skill.createdAt).toLocaleDateString()}
       </div>

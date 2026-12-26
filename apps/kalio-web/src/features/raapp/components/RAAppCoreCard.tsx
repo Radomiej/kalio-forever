@@ -24,7 +24,7 @@ export function RAAppCoreCard({ app, onRun }: RAAppCoreCardProps) {
           <span className="badge badge-xs badge-ghost text-2xs">{app.source}</span>
         </div>
         {app.description && (
-          <p className="text-xs text-base-content/50 line-clamp-2 mt-0.5">{app.description}</p>
+          <p className="text-xs text-muted line-clamp-2 mt-0.5">{app.description}</p>
         )}
         {app.tags.length > 0 && (
           <div className="flex flex-wrap gap-1 mt-1">

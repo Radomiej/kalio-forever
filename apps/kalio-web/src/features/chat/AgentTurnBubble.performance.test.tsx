@@ -50,3 +50,26 @@ describe('completed session with 256 tool results', () => {
     expect(repeatedRenders).toBe(0);
   });
 });
+
+describe('burst of runtime events', () => {
+  it('REGRESSION: settles after every update instead of scheduling one more from an effect', async () => {
+    const sessionId = 'session-burst';
+    useSessionStore.setState({ sessions: [], messages: [], sessionMessages: {}, streamingChunks: {}, thinkingChunks: {} });
+    const turn: AgentTurn = { id: 'turn-burst', sessionId, done: true, items: [] };
+    render(<AgentTurnBubble turn={turn} toolActivities={[]} renderedMessages={[]} />);
+
+    // Outside act() React renders each store write by itself, as it does for a replay of socket events.
+    const env = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    const previous = env.IS_REACT_ACT_ENVIRONMENT;
+    env.IS_REACT_ACT_ENVIRONMENT = false;
+    try {
+      for (let index = 0; index < 120; index += 1) {
+        useAgentStore.setState({ callIdToName: { burst: `tool-${index}` } });
+        await Promise.resolve();
+      }
+    } finally {
+      env.IS_REACT_ACT_ENVIRONMENT = previous;
+    }
+    expect(useAgentStore.getState().callIdToName).toEqual({ burst: 'tool-119' });
+  });
+});

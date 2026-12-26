@@ -59,7 +59,7 @@ test('existing real Devin conversation exposes its execution graph after reload'
   await page.getByTestId('nav-talk').click();
   await selectSession(page, 'W4fggLSunrJB41C24MV7C', 'New Chat');
   console.log((await page.locator('body').ariaSnapshot()).slice(0, 4500));
-  await page.getByRole('button', { name: 'Graf', exact: true }).click();
+  await page.getByRole('button', { name: 'Graph', exact: true }).click();
   await expect(page.getByTestId('execution-graph-view')).toBeVisible();
   console.log((await page.getByTestId('execution-graph-view').ariaSnapshot()).slice(-5500));
   await page.screenshot({ path: resolve(__dirname, '../../../apps/e2e/outputs/qa-run-88/assets/real-execution-graph.png') });

@@ -121,8 +121,14 @@ Current behavior:
 - `ConversationPanel` renders the session list and lets the user switch sessions; with the `All` and `User` filters, top-level chats are grouped into `Active` (running, pending or waiting for approval, including descendants), `Today`, `This week` and `Earlier`
 - `ChatInterface` owns the live transcript surface
 - `CanvasPanel` (the Inspector) is shown only in conversation view on larger screens; it starts open on screens at least 1280 px wide, its toggle is available whenever a session is open, and its header shows run status (Idle / Running / Queued / Waiting for you), tool budget used/limit and sub-agent, CLI agent and AgentFlow counts
+- A workflow host chat counts as running while its run is `queued` or `running`, not only while tokens arrive: Stop stays visible and the Inspector says Running between steps and after F5 (`liveTurnState.ts`).
+- The Inspector `Tools` section lists the tool calls of the latest turn. After F5 the finished calls are rebuilt from the stored messages (`historyToolActivities.ts`); workflow steps are listed under the run instead.
 - `ExecutionGraphView` is the graph projection for the current session
 - on phones (< 640 px) the main navigation is a bottom bar and the chat header shows only the title row plus view, files and token controls
+- the new-chat screen never blocks silently: with a prompt but no provider/model chosen it says "Choose a provider and model to run this." (on phones with a "Show settings" link), and a suggestion chip then fills the prompt instead of running
+- workflow steps that have not started say "Not started yet."; only a finished step may use completion wording
+- the chat's `Files` panel lists the chat's own files plus files written by workflows started from it (they live in the hidden workflow root session); a workflow step shows its shared workflow files
+- an HTML file in `Files` opens as a running page in the same sandbox as RA-Apps, with "Show code" to switch to the source; on phones the file list sits above the preview
 - child sessions are opened by session id, not by a separate protocol
 - moving away from Talk closes the canvas but keeps Talk mounted
 - the `Active` tab surfaces live agent runs and pending confirmations
@@ -206,6 +212,7 @@ Current behavior:
 - the page loads schemas, personas, runtime config, and active credential state
 - users can select a schema, edit node positions and overrides, and save a variant
 - the canvas toolbar has a `Fit whole graph` button next to zoom; fit sizes the graph to the visible canvas (zoom range 35–160%), so the largest presets show in full
+- each preset keeps its own pan and zoom for the browser tab, including across F5; switching to a preset not opened yet fits it
 - runs open a projection surface with explicit `Editor`, `Timeline`, `Execution Graph`, and `Chat` tabs
 - when the run reaches `waiting_on_orchestrator`, the projection shows the QA gate resume form and requires external evidence before resuming
 - the page can reopen the linked Talk session or graph projection

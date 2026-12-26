@@ -8,14 +8,14 @@ export function KalioUpdateNotice(): React.ReactElement | null {
   const updating = phase === 'updating';
   return (
     <div
-      className="fixed bottom-4 right-4 z-50 w-[min(26rem,calc(100vw-2rem))] rounded-lg border border-emerald-400/40 bg-base-200/95 p-3 text-sm shadow-xl backdrop-blur"
+      className="fixed bottom-4 right-4 z-50 w-[min(26rem,calc(100vw-2rem))] rounded-lg border border-success/40 bg-base-200/95 p-3 text-sm shadow-xl backdrop-blur"
       data-testid="kalio-update-notice"
       role="status"
       aria-live="polite"
       aria-busy={updating}
     >
       <div className="flex items-start gap-3">
-        <ArrowUpCircle className="mt-0.5 shrink-0 text-emerald-300" size={18} aria-hidden="true" />
+        <ArrowUpCircle className="mt-0.5 shrink-0 text-success" size={18} aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <p className="font-semibold">Kalio {status.latestVersion} is available</p>
           <p className="mt-1 text-xs text-base-content/70">You are on {status.currentVersion}.</p>
@@ -25,13 +25,13 @@ export function KalioUpdateNotice(): React.ReactElement | null {
             </p>
           )}
           {updating && (
-            <p className="mt-2 flex items-center gap-2 text-xs text-emerald-300">
+            <p className="mt-2 flex items-center gap-2 text-xs text-success">
               <Loader2 size={12} className="animate-spin" aria-hidden="true" /> Updating and restarting… this page reloads when ready.
             </p>
           )}
           {message && <p className="mt-2 text-xs text-error" role="alert">{message}</p>}
           {!status.canAutoUpdate && (
-            <p className="mt-2 text-xs text-base-content/60">
+            <p className="mt-2 text-xs text-muted">
               This install cannot update itself (source checkout). Pull the new release and rebuild, or install the packaged runtime.
             </p>
           )}

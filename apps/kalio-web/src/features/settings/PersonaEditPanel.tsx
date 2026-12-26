@@ -211,7 +211,7 @@ export function PersonaEditPanel({
           All Personas
         </button>
         {isSystem && (
-          <span className="badge badge-sm badge-ghost gap-1 text-base-content/50">
+          <span className="badge badge-sm badge-ghost gap-1 text-muted">
             <Lock size={10} /> System
           </span>
         )}
@@ -317,7 +317,7 @@ export function PersonaEditPanel({
       <div className="form-control gap-2">
         <div className="flex items-center justify-between">
           <label className="label-text font-semibold">Tool Access</label>
-          <label className="flex items-center gap-2 cursor-pointer text-xs text-base-content/60">
+          <label className="flex items-center gap-2 cursor-pointer text-xs text-muted">
             <input
               type="checkbox"
               className="checkbox checkbox-xs checkbox-primary"
@@ -339,7 +339,7 @@ export function PersonaEditPanel({
             />
           ))}
         </div>
-        <p className="text-xs text-base-content/40">
+        <p className="text-xs text-muted">
           {allTools
             ? `All ${tools.length} tools available`
             : `${form.allowedTools.length} / ${tools.length} tools enabled`}

@@ -12,6 +12,7 @@ import { ArchitectGraphEdges } from './ArchitectGraphEdges';
 import { ArchitectGraphNodeLayer } from './ArchitectGraphNodeLayer';
 import { inputPin, outputPin } from './ArchitectGraphGeometry';
 import { DEFAULT_PAN, DEFAULT_ZOOM, EMPTY_EDGES, EMPTY_NODES, FREE_SPACE_HEIGHT, FREE_SPACE_WIDTH, architectCanvasStyle, connectionPath, edgeKind, fitArchitectGraphViewport, nextArchitectZoom } from './ArchitectGraphCanvas.model';
+import { readArchitectView, saveArchitectView } from './architectViewMemory';
 
 interface ArchitectGraphCanvasProps {
   schema: ArchitectSchema | null;
@@ -168,15 +169,31 @@ export function ArchitectGraphCanvas({
     resetConnector();
   }, [resetConnector, resetDrag, resetPan]);
 
+  // Which schema the current camera belongs to. Null until the first restore or fit has rendered.
+  const [cameraSchemaId, setCameraSchemaId] = useState<string | null>(null);
+
   useEffect(() => {
     if (!schema) {
       return;
     }
-    fitViewport(schema.nodes);
+    const saved = readArchitectView(schema.id);
+    if (saved) {
+      setCamera(saved);
+    } else {
+      fitViewport(schema.nodes);
+    }
+    setCameraSchemaId(schema.id);
     resetInteraction();
     setEditMode('select');
     setConnectSourceId(null);
-  }, [fitViewport, resetInteraction, schema?.id]);
+  }, [fitViewport, resetInteraction, schema?.id, setCamera]);
+
+  // Save while mounted: a browser refresh does not run effect cleanups.
+  useEffect(() => {
+    if (cameraSchemaId && cameraSchemaId === schema?.id) {
+      saveArchitectView(cameraSchemaId, { pan, zoom });
+    }
+  }, [cameraSchemaId, pan, schema?.id, zoom]);
 
   useEffect(() => {
     if (resetViewportToken === 0 || !schema) {
@@ -358,7 +375,7 @@ export function ArchitectGraphCanvas({
   return (
     <section
       ref={canvasRef}
-      className="relative h-full flex-1 overflow-hidden bg-[#080b12]"
+      className="kalio-dark-surface relative h-full flex-1 overflow-hidden bg-[#080b12]"
       data-testid="architect-graph-canvas"
       data-space-panning={spacePanning ? 'true' : 'false'}
       onPointerDown={panController.handlers.onPointerDown}
@@ -390,7 +407,7 @@ export function ArchitectGraphCanvas({
             <path
               d={connectionPreviewPath}
               fill="none"
-              className="stroke-sky-200/85"
+              className="stroke-info/85"
               strokeDasharray="6 6"
               strokeLinecap="round"
               strokeWidth={2.4}

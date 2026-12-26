@@ -13,7 +13,7 @@ export function ArchitectGraphEdges({ edges, markerId }: { edges: ArchitectGraph
     <GraphSvgLayer>
       <defs>
         <marker id={markerId} markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto">
-          <path d="M 0 0 L 8 4 L 0 8 z" className="fill-sky-400/70" />
+          <path d="M 0 0 L 8 4 L 0 8 z" className="fill-info/70" />
         </marker>
       </defs>
       {edges.map((edge) => (

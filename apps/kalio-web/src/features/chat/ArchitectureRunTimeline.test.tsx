@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ArchitectureChatRunSummary, ArchitectureGraphProjection, ChatSession } from '@kalio/types';
 import { ArchitectureRunTimeline } from './ArchitectureRunTimeline';
-import { statusForStep } from './ArchitectureRunTimeline.stages';
+import { statusForStep, type TraceStep } from './ArchitectureRunTimeline.stages';
 
 type ArchitectureRunWithGraph = ArchitectureChatRunSummary & {
   graphNodes?: ArchitectureGraphProjection['nodes'];
@@ -315,6 +315,34 @@ describe('ArchitectureRunTimeline', () => {
     expect(agentCard).toHaveAttribute('data-status', 'cancelled');
     expect(agentCard).toHaveTextContent('Branch was cancelled before producing its role-specific response.');
     expect(agentCard).not.toHaveTextContent('Branch completed its role-specific response.');
+  });
+
+  it.each([
+    ['pending', undefined, 'Not started yet.'],
+    ['running', undefined, 'Branch is producing its role-specific response.'],
+    ['running', 'Retrying a transient provider failure.', 'Retrying a transient provider failure.'],
+  ] as const)('does not say a %s step completed (own summary: %s)', (plannedStatus, ownSummary, expected) => {
+    const run: ArchitectureRunWithGraph = {
+      runId: 'run-live-copy',
+      schemaId: 'Coding Review',
+      status: 'running',
+      routeHops: [],
+      trace: [{
+        speaker: 'participant',
+        nodeId: 'reviewer',
+        content: '',
+        actionSummary: ownSummary ?? 'Branch completed its role-specific response.',
+        plannedStatus,
+        hasRuntimeEvidence: plannedStatus === 'running',
+      } as TraceStep],
+    };
+
+    render(<ArchitectureRunTimeline run={run} onOpenCanvas={vi.fn()} onOpenBranch={vi.fn()} />);
+
+    const agentCard = screen.getByTestId('architecture-route-agent');
+    expect(agentCard).toHaveAttribute('data-status', plannedStatus);
+    expect(agentCard).toHaveTextContent(expected);
+    expect(agentCard).not.toHaveTextContent('completed its role-specific response');
   });
 
   it('does not reuse completed finalizer copy for cancelled finalizer steps', () => {

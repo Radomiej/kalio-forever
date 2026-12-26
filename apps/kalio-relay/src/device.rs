@@ -12,7 +12,7 @@ use axum::{
     http::{header::ORIGIN, HeaderMap, StatusCode},
     response::Response,
 };
-use rusqlite::params;
+use rusqlite::{params, OptionalExtension};
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
 use tokio::sync::{mpsc, watch, OwnedSemaphorePermit};
@@ -56,9 +56,21 @@ async fn device_auth(mut socket: WebSocket, app: App, _permit: OwnedSemaphorePer
             params![auth.instance_id, h.as_slice()],
             |r| r.get::<_, String>(0),
         )
-        .ok()
+        .optional()
     };
-    let Some(device_id) = device_id else { return };
+    let device_id = match device_id {
+        Ok(Some(device_id)) => device_id,
+        // Tell the phone its pairing is gone, so it stops reconnecting with a dead token.
+        Ok(None) => {
+            let frame = json!({"v":1,"type":"auth.rejected","instanceId":auth.instance_id});
+            let _ = send_socket(&mut socket, Message::Text(frame.to_string().into())).await;
+            return;
+        }
+        Err(failure) => {
+            eprintln!("device lookup failed: {failure}");
+            return;
+        }
+    };
     if !send_socket(
         &mut socket,
         Message::Text(
@@ -103,6 +115,8 @@ async fn device_loop(mut socket: WebSocket, app: App, id: String, device: String
     };
     let mut watch_generation = 0;
     if ready {
+        let mut ticker = app.0.liveness.ticker();
+        let mut last_seen = Instant::now();
         loop {
             tokio::select! {
                 biased;
@@ -130,12 +144,19 @@ async fn device_loop(mut socket: WebSocket, app: App, id: String, device: String
                     };
                     if !send_socket(&mut socket,Message::Text(frame.into())).await {break}
                 },
-                incoming=socket.recv()=> match incoming {
+                incoming=socket.recv()=> {
+                    last_seen=Instant::now();
+                    match incoming {
                     Some(Ok(Message::Text(text))) if text.len()<=MAX_FRAME=>{
                         let Ok(v)=serde_json::from_str::<Value>(&text) else {continue};
                         let typ=v.get("type").and_then(Value::as_str).unwrap_or("");
                         if v.get("v")!=Some(&json!(1)) || v.get("instanceId").and_then(Value::as_str)!=Some(&id) {continue}
                         if typ=="ping" {let _=socket.send(Message::Text(json!({"v":1,"type":"pong","instanceId":id}).to_string().into())).await;continue}
+                        if typ=="device.unpair" {
+                            if !unpair(&app,&id,&device) {continue}
+                            let _=send_socket(&mut socket,Message::Text(json!({"v":1,"type":"device.unpaired","instanceId":id}).to_string().into())).await;
+                            break
+                        }
                         let mut all=app.0.instances.write().await;
                         let Some(i)=all.get_mut(&id).filter(|i| i.device_generation.get(&device)==Some(&generation) && i.devices.contains_key(&device)) else {break};
                         if typ=="session.unwatch" {
@@ -158,6 +179,11 @@ async fn device_loop(mut socket: WebSocket, app: App, id: String, device: String
                     Some(Ok(Message::Close(_)))|None=>break,
                     Some(Err(_))=>break,
                     _=>{}
+                    }
+                },
+                _=ticker.tick()=>{
+                    if last_seen.elapsed()>=app.0.liveness.timeout {break}
+                    if !send_socket(&mut socket,Message::Ping(Default::default())).await {break}
                 }
             }
         }
@@ -167,6 +193,24 @@ async fn device_loop(mut socket: WebSocket, app: App, id: String, device: String
             i.clear_watch(&id, &device);
             i.devices.remove(&device);
             i.device_cancel.remove(&device);
+        }
+    }
+}
+
+/// Deletes only the authenticated device's own registration.
+fn unpair(app: &App, instance: &str, device: &str) -> bool {
+    let db = app.0.db.lock().unwrap();
+    match db.execute(
+        "DELETE FROM devices WHERE instance=?1 AND device=?2",
+        params![instance, device],
+    ) {
+        Ok(_) => {
+            eprintln!("device unpaired instance={instance}");
+            true
+        }
+        Err(failure) => {
+            eprintln!("device unpair failed instance={instance}: {failure}");
+            false
         }
     }
 }

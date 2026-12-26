@@ -146,7 +146,7 @@ export function SettingsModal({ onClose, initialTab }: SettingsModalProps) {
                 type="button"
                 className={`btn btn-sm h-10 min-h-10 justify-start gap-3 whitespace-normal px-3 py-2 text-left font-medium shadow-none transition-colors ${
                   tabId === block.id
-                    ? 'border-none bg-sky-500/10 text-sky-400 ring-1 ring-inset ring-sky-500/30 hover:bg-sky-500/15'
+                    ? 'border-none bg-sky-500/10 text-info ring-1 ring-inset ring-sky-500/30 hover:bg-sky-500/15'
                     : 'border-none bg-transparent text-base-content/70 hover:bg-base-300 hover:text-base-content'
                   }`}
                 onClick={() => setTabId(block.id)}

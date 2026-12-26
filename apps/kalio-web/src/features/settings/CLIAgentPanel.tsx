@@ -47,7 +47,7 @@ export function CLIAgentPanel() {
       <div className="flex items-start justify-between gap-4">
         <div>
           <h3 className="text-base font-semibold mb-1">CLI Coding Agents</h3>
-          <p className="text-sm text-base-content/60">
+          <p className="text-sm text-muted">
             Kalio can delegate coding tasks to external CLI agents. Configure each adapter below.
           </p>
         </div>
@@ -66,7 +66,7 @@ export function CLIAgentPanel() {
         <p>
           Recommended durable supervision stack for forever loops and repo browsing: <strong>Gemini -&gt; Copilot -&gt; Codex</strong>.
         </p>
-        <p className="mt-2 text-xs text-base-content/60">
+        <p className="mt-2 text-xs text-muted">
           Add the repo under Settings -&gt; Allowed Paths, then let the parent agent keep a child session alive with <code className="font-mono">spawn_cli_agent</code>,
           steer it with <code className="font-mono">message_cli_agent</code>, inspect it with <code className="font-mono">get_cli_agent_status</code>,
           and interrupt it with <code className="font-mono">stop_cli_agent</code>.
@@ -78,7 +78,7 @@ export function CLIAgentPanel() {
       )}
 
       {loading && adapters.length === 0 ? (
-        <div className="flex items-center gap-2 text-sm text-base-content/50">
+        <div className="flex items-center gap-2 text-sm text-muted">
           <Loader2 size={14} className="animate-spin" />
           Probing installed CLI agents...
         </div>

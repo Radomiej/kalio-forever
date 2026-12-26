@@ -47,7 +47,7 @@ export function VfsHtmlRenderer({ sessionId, vfsPath, title = 'App', minHeight =
     return (
       <div
         data-testid="raapp-preview-unavailable"
-        className="rounded border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning-content"
+        className="rounded border border-warning/30 bg-warning/10 px-4 py-3 text-sm text-warning"
       >
         <p className="mb-2">
           Your preview is not available yet. If the app is still building, wait a moment and retry.

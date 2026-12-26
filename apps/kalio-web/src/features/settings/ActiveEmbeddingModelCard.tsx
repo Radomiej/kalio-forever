@@ -41,16 +41,16 @@ export function ActiveEmbeddingModelCard({ status, localAvailability }: ActiveEm
         </>
       )}
       <p className="text-xs font-medium" role="status">{label}</p>
-      {status?.source === 'mock' && <p className="text-xs text-base-content/60">Deterministic test provider; no remote model is used.</p>}
-      {status?.modelParameters && <p className="text-xs text-base-content/60">Parameters: {status.modelParameters}</p>}
+      {status?.source === 'mock' && <p className="text-xs text-muted">Deterministic test provider; no remote model is used.</p>}
+      {status?.modelParameters && <p className="text-xs text-muted">Parameters: {status.modelParameters}</p>}
       {status?.source === 'local' && status.backend && (
-        <p className="text-xs text-base-content/60">
+        <p className="text-xs text-muted">
           Compute: {LOCAL_BACKEND_LABELS[status.backend] ?? status.backend}
           {status.activeBackend ? ` / active ${LOCAL_BACKEND_LABELS[status.activeBackend] ?? status.activeBackend}` : null}
         </p>
       )}
       {status?.source === 'local' && status.backend !== 'cpu' && status.gpuAvailable === false && (
-        <p className="text-xs text-base-content/60">GPU unavailable on this machine; CPU will be used.</p>
+        <p className="text-xs text-muted">GPU unavailable on this machine; CPU will be used.</p>
       )}
     </section>
   );

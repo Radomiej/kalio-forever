@@ -166,7 +166,7 @@ export function ConversationManagerPanel({
 
   if (isEmpty) {
     return (
-      <div className="flex flex-col items-center justify-center h-full gap-2 text-base-content/30 p-4">
+      <div className="flex flex-col items-center justify-center h-full gap-2 text-muted p-4">
         <BotMessageSquare size={28} />
         <p className="text-xs text-center">No active agent runs.<br />Start a chat to see live tool calls here.</p>
         <button className="btn btn-ghost btn-xs mt-2" onClick={onNavigate}>Go to chat</button>
@@ -188,7 +188,7 @@ export function ConversationManagerPanel({
 
       {continuationActions.length > 0 && (
         <div className="shrink-0 px-2 pt-2 pb-1 flex flex-col gap-1">
-          <p className="text-2xs uppercase tracking-wider text-base-content/30 px-2 pb-0.5">Runtime actions</p>
+          <p className="text-2xs uppercase tracking-wider text-muted px-2 pb-0.5">Runtime actions</p>
           {continuationActions.map((action) => (
             <div
               key={action.id}
@@ -202,7 +202,7 @@ export function ConversationManagerPanel({
                 onClick={() => openAttentionSession(action.sessionId)}
               >
                 <div className="truncate text-xs font-medium text-base-content/85">{action.label}</div>
-                <p className="mt-0.5 text-2xs leading-relaxed text-base-content/55">{action.detail}</p>
+                <p className="mt-0.5 text-2xs leading-relaxed text-muted">{action.detail}</p>
               </button>
               <button
                 type="button"
@@ -234,14 +234,14 @@ export function ConversationManagerPanel({
             <div className="flex items-start gap-2 px-2.5 py-2">
               <AlertTriangle size={13} className="mt-0.5 shrink-0 text-warning" />
               <div className="min-w-0 flex-1">
-                <p className="text-2xs uppercase tracking-wider text-base-content/35">Runtime attention</p>
+                <p className="text-2xs uppercase tracking-wider text-muted">Runtime attention</p>
                 <p className="text-xs font-medium text-base-content/85">
                   {runtimeAttentionNotice.totalRecentCount} runtime issue{runtimeAttentionNotice.totalRecentCount === 1 ? '' : 's'} in the last 5 minutes
                 </p>
               </div>
               <button
                 type="button"
-                className="btn btn-ghost btn-xs h-6 min-h-0 w-6 shrink-0 p-0 text-base-content/45 hover:text-base-content"
+                className="btn btn-ghost btn-xs h-6 min-h-0 w-6 shrink-0 p-0 text-muted hover:text-base-content"
                 aria-label="Dismiss runtime attention notice"
                 title="Dismiss runtime attention notice"
                 onClick={dismissRuntimeAttentionNotice}
@@ -269,7 +269,7 @@ export function ConversationManagerPanel({
                     <div className="truncate text-xs font-medium text-base-content/85">{item.label}</div>
                     <p
                       data-testid={`runtime-attention-detail-${item.sessionId}`}
-                      className="mt-0.5 max-h-14 overflow-hidden text-2xs leading-relaxed text-base-content/55 [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:3]"
+                      className="mt-0.5 max-h-14 overflow-hidden text-2xs leading-relaxed text-muted [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:3]"
                     >
                       {item.detail}
                     </p>
@@ -277,7 +277,7 @@ export function ConversationManagerPanel({
                 </button>
               ))}
               {runtimeAttentionNotice.hiddenRecentCount > 0 && (
-                <p className="border-t border-warning/10 px-2.5 py-1.5 text-2xs text-base-content/45">
+                <p className="border-t border-warning/10 px-2.5 py-1.5 text-2xs text-muted">
                   +{runtimeAttentionNotice.hiddenRecentCount} more in Needs attention
                 </p>
               )}
@@ -292,7 +292,7 @@ export function ConversationManagerPanel({
       {/* Active LLM sessions */}
       {runningLoops.length > 0 && (
         <div className="px-2 pt-2 pb-1 flex flex-col gap-1 shrink-0">
-          <p className="text-2xs uppercase tracking-wider text-base-content/30 px-2 pb-0.5">Running sessions</p>
+          <p className="text-2xs uppercase tracking-wider text-muted px-2 pb-0.5">Running sessions</p>
           {runningLoops.map((loop) => {
             const session = sessions.find((s) => s.id === loop.sessionId);
             return (
@@ -301,8 +301,8 @@ export function ConversationManagerPanel({
                 className="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-sky-500/10 border border-sky-500/20 text-xs"
                 data-testid={`active-loop-${loop.sessionId}`}
               >
-                <Zap size={11} className="text-sky-400 animate-pulse shrink-0" />
-                <span className="flex-1 truncate text-sky-300">
+                <Zap size={11} className="text-info animate-pulse shrink-0" />
+                <span className="flex-1 truncate text-info">
                   {session?.title ?? loop.sessionId}
                 </span>
                 <button
@@ -324,7 +324,7 @@ export function ConversationManagerPanel({
 
       {toolBudgetProgresses.length > 0 && (
         <div className="px-2 pt-2 pb-1 flex flex-col gap-1 shrink-0">
-          <p className="text-2xs uppercase tracking-wider text-base-content/30 px-2 pb-0.5">Tool budget</p>
+          <p className="text-2xs uppercase tracking-wider text-muted px-2 pb-0.5">Tool budget</p>
           {toolBudgetProgresses.slice(0, 4).map((progress) => {
             const session = sessions.find((candidate) => candidate.id === progress.sessionId);
             return (
@@ -348,8 +348,8 @@ export function ConversationManagerPanel({
       <div className="flex items-center gap-2 px-3 py-2 border-b border-base-300 shrink-0">
         {hasLiveRuntime ? (
           <>
-            <Zap size={12} className="text-sky-400 animate-pulse" />
-            <span className="text-xs text-sky-400 font-medium">Agent running</span>
+            <Zap size={12} className="text-info animate-pulse" />
+            <span className="text-xs text-info font-medium">Agent running</span>
           </>
         ) : hasAttention || hasContinuationActions ? (
           <>
@@ -358,15 +358,15 @@ export function ConversationManagerPanel({
           </>
         ) : (
           <>
-            <Zap size={12} className="text-base-content/30" />
-            <span className="text-xs text-base-content/40">Last run</span>
+            <Zap size={12} className="text-muted" />
+            <span className="text-xs text-muted">Last run</span>
           </>
         )}
-        <span className="ml-auto text-xs text-base-content/30">{toolActivities.length} call{toolActivities.length !== 1 ? 's' : ''}{llmActivities.length > 0 ? ` · ${llmActivities.length} llm` : ''}</span>
+        <span className="ml-auto text-xs text-muted">{toolActivities.length} call{toolActivities.length !== 1 ? 's' : ''}{llmActivities.length > 0 ? ` · ${llmActivities.length} llm` : ''}</span>
         {inactiveCount > 0 && (
           <button
             type="button"
-            className="btn btn-ghost btn-xs h-6 min-h-0 px-2 text-base-content/45 hover:text-base-content"
+            className="btn btn-ghost btn-xs h-6 min-h-0 px-2 text-muted hover:text-base-content"
             onClick={clearInactiveActivities}
             data-testid="clear-inactive-agents"
             title="Remove finished activity from this panel"
@@ -402,12 +402,12 @@ export function ConversationManagerPanel({
 
 function LlmActivityRow({ activity }: { activity: LlmActivity }) {
   const statusColor =
-    activity.status === 'running' ? 'text-sky-400' :
+    activity.status === 'running' ? 'text-info' :
     activity.status === 'error' ? 'text-error' :
-    'text-base-content/40';
+    'text-muted';
   return (
     <div className="flex items-center gap-2 px-2 py-1.5 rounded-lg bg-base-300/30 text-xs">
-      <Brain size={11} className={`shrink-0 ${activity.status === 'running' ? 'animate-pulse text-sky-400' : 'text-base-content/30'}`} />
+      <Brain size={11} className={`shrink-0 ${activity.status === 'running' ? 'animate-pulse text-info' : 'text-muted'}`} />
       <span className={`flex-1 truncate ${statusColor}`}>{activity.label}</span>
       {activity.status === 'running' && (
         <span className="loading loading-dots loading-xs shrink-0" />

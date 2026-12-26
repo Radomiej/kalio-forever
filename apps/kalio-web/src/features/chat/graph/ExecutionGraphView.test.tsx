@@ -287,7 +287,7 @@ describe('ExecutionGraphView empty-session state', () => {
       },
       {
         id: 'system:none',
-        name: 'Bez projektu',
+        name: 'No project',
         path: null,
         kind: 'none',
         isSystem: true,

@@ -299,6 +299,30 @@ describe('resolveLiveTurnState', () => {
     expect(state.showPlaceholderBubble).toBe(true);
   });
 
+  it('REGRESSION: stays stoppable when a history reload marks the turn done while the run is still running', () => {
+    const resolve = (status: 'running' | 'completed') => resolveLiveTurnState({
+      sessionId: 'session-1',
+      sessionMessages: [message({
+        id: 'workflow-message',
+        architectureRun: { runId: 'run-1', schemaId: 'coding_review', status, hostProjectionKind: 'workflow-envelope', trace: [] } as unknown as ChatMessage['architectureRun'],
+      })],
+      agentTurns: [turn({ turnKind: 'workflow-envelope', promptMessageId: 'prompt-1', done: true, items: [{ kind: 'text', messageId: 'workflow-message' }] })],
+      activeTurnId: null,
+      isStreaming: false,
+      streamingSessionId: null,
+      awaitingFirstChunk: false,
+      hasActiveLoop: false,
+      queuedDepth: 0,
+      activeToolActivities: [],
+      streamingChunks: {},
+      thinkingChunks: {},
+      chunkSessionIds: {},
+    });
+
+    expect(resolve('running')).toMatchObject({ workflowActive: true, stoppable: true, phase: 'pending' });
+    expect(resolve('completed')).toMatchObject({ workflowActive: false, stoppable: false, phase: 'idle' });
+  });
+
   it('does not keep stop active for a terminal workflow envelope projection', () => {
     const state = resolveLiveTurnState({
       sessionId: 'session-1',

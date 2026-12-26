@@ -62,9 +62,9 @@ export function WorkflowChildComposerNotice({ session, isStreaming, queuedDepth,
         <div className="min-w-0 flex-1">
           <p><strong>Step of workflow {schemaName} (read-only).</strong> Follow the run and send new messages in the host chat.</p>
           {hostState.status === 'missing' && (
-            <p className="text-base-content/60" data-testid="workflow-child-no-host">Open it from the host conversation in the session list.</p>
+            <p className="text-muted" data-testid="workflow-child-no-host">Open it from the host conversation in the session list.</p>
           )}
-          {queuedDepth > 0 && <p className="text-base-content/60">{queuedDepth} queued</p>}
+          {queuedDepth > 0 && <p className="text-muted">{queuedDepth} queued</p>}
         </div>
         {hostState.status === 'found' && (
           <button type="button" className="btn btn-sm btn-primary" data-testid="workflow-child-open-host"

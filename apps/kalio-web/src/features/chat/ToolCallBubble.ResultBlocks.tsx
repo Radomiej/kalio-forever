@@ -30,36 +30,36 @@ export function SubAgentFlowResultBlock({ result }: { result: SubAgentFlowResult
 
   return (
     <div className="space-y-2" data-testid="sub-agentflow-result">
-      <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-2xs font-mono text-base-content/60 bg-base-200/60 rounded px-2 py-1.5">
-        <span className="text-base-content/35">type</span>
+      <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-2xs font-mono text-muted bg-base-200/60 rounded px-2 py-1.5">
+        <span className="text-muted">type</span>
         <span className="truncate">
           {result.flowDefinitionId ? `AgentFlow ${result.flowDefinitionId}` : 'AgentFlow'}
         </span>
-        <span className="text-base-content/35">flow</span>
+        <span className="text-muted">flow</span>
         <span className="truncate">{result.flowRunId}</span>
-        <span className="text-base-content/35">status</span>
+        <span className="text-muted">status</span>
         <span className={statusTone(result.status)}>
           {result.status}
           {statusLabel(result.status) && (
-            <span className="ml-2 text-warning/80">{statusLabel(result.status)}</span>
+            <span className="ml-2 text-warning">{statusLabel(result.status)}</span>
           )}
         </span>
-        <span className="text-base-content/35">chat</span>
+        <span className="text-muted">chat</span>
         <span className="truncate">{openChatId}</span>
-        <span className="text-base-content/35">graph</span>
+        <span className="text-muted">graph</span>
         <span className="truncate">{openGraphId}</span>
         {result.returnToOrchestratorCount !== undefined && (
           <>
-            <span className="text-base-content/35">handoffs</span>
+            <span className="text-muted">handoffs</span>
             <span>{result.returnToOrchestratorCount}</span>
           </>
         )}
         {hasDetails && (
           <>
-            <span className="text-base-content/35">details</span>
+            <span className="text-muted">details</span>
             <button
               type="button"
-              className="justify-self-start text-sky-400/70 hover:text-sky-400 transition-colors"
+              className="justify-self-start text-info hover:text-info transition-colors"
               onClick={() => setDetailsOpen((value) => !value)}
               aria-label="Toggle AgentFlow details"
             >
@@ -72,16 +72,16 @@ export function SubAgentFlowResultBlock({ result }: { result: SubAgentFlowResult
         {result.summary}
       </div>
       {detailsOpen && (
-        <div className="space-y-2 text-xs text-base-content/60 bg-base-200/40 rounded px-2 py-1.5">
+        <div className="space-y-2 text-xs text-muted bg-base-200/40 rounded px-2 py-1.5">
           {result.decisions.length > 0 && (
             <div>
-              <div className="text-2xs uppercase tracking-[0.14em] text-base-content/35">decisions</div>
+              <div className="text-2xs uppercase tracking-[0.14em] text-muted">decisions</div>
               {result.decisions.map((decision) => <div key={decision}>- {decision}</div>)}
             </div>
           )}
           {result.nextActions.length > 0 && (
             <div>
-              <div className="text-2xs uppercase tracking-[0.14em] text-base-content/35">next</div>
+              <div className="text-2xs uppercase tracking-[0.14em] text-muted">next</div>
               {result.nextActions.map((action) => <div key={action}>- {action}</div>)}
             </div>
           )}
@@ -148,19 +148,19 @@ export function SubagentResultBlock({ result }: { result: SubagentToolResult }) 
           ))}
         </div>
       )}
-      <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-2xs font-mono text-base-content/60 bg-base-200/60 rounded px-2 py-1.5">
-        <span className="text-base-content/35">session</span>
+      <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-2xs font-mono text-muted bg-base-200/60 rounded px-2 py-1.5">
+        <span className="text-muted">session</span>
         <span className="truncate">{result.childSessionId}</span>
-        <span className="text-base-content/35">vfs</span>
+        <span className="text-muted">vfs</span>
         <span>{result.vfsMode}</span>
-        <span className="text-base-content/35">copied</span>
+        <span className="text-muted">copied</span>
         <span>{result.copiedFiles.length}</span>
         {hasDetails && (
           <>
-            <span className="text-base-content/35">details</span>
+            <span className="text-muted">details</span>
             <button
               type="button"
-              className="justify-self-start text-sky-400/70 hover:text-sky-400 transition-colors"
+              className="justify-self-start text-info hover:text-info transition-colors"
               onClick={() => setDetailsOpen((value) => !value)}
               aria-label="Toggle sub-agent details"
             >
@@ -170,12 +170,12 @@ export function SubagentResultBlock({ result }: { result: SubagentToolResult }) 
         )}
       </div>
       {detailsOpen && hasVerboseResult && (
-        <div className="text-xs text-base-content/60 bg-base-200/40 rounded px-2 py-1.5 max-h-40 overflow-y-auto whitespace-pre-wrap">
+        <div className="text-xs text-muted bg-base-200/40 rounded px-2 py-1.5 max-h-40 overflow-y-auto whitespace-pre-wrap">
           {result.result}
         </div>
       )}
       {detailsOpen && hasCopiedFiles && (
-        <div className="font-mono text-2xs text-base-content/50 bg-base-200/40 rounded px-2 py-1.5 max-h-32 overflow-y-auto">
+        <div className="font-mono text-2xs text-muted bg-base-200/40 rounded px-2 py-1.5 max-h-32 overflow-y-auto">
           {result.copiedFiles.map((file) => (
             <div key={file.toPath} className="truncate">{file.toPath}</div>
           ))}
@@ -194,26 +194,26 @@ export function CLIAgentSessionStatusBlock({ snapshot }: { snapshot: CLIAgentSes
         ? 'text-success'
         : snapshot.status === 'running'
           ? 'text-info'
-          : 'text-base-content/60';
+          : 'text-muted';
 
   return (
     <div className="space-y-2">
-      <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-2xs font-mono text-base-content/60 bg-base-200/60 rounded px-2 py-1.5">
-        <span className="text-base-content/35">session</span>
+      <div className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-1 text-2xs font-mono text-muted bg-base-200/60 rounded px-2 py-1.5">
+        <span className="text-muted">session</span>
         <span className="truncate">{snapshot.childSessionId}</span>
-        <span className="text-base-content/35">status</span>
+        <span className="text-muted">status</span>
         <span className={statusTone}>{snapshot.status}</span>
-        <span className="text-base-content/35">agent</span>
+        <span className="text-muted">agent</span>
         <span>{snapshot.agentId}</span>
         {snapshot.lastExitCode !== undefined && (
           <>
-            <span className="text-base-content/35">exit</span>
+            <span className="text-muted">exit</span>
             <span>{snapshot.lastExitCode}</span>
           </>
         )}
         {snapshot.workdir.trim().length > 0 && (
           <>
-            <span className="text-base-content/35">workdir</span>
+            <span className="text-muted">workdir</span>
             <span className="truncate">{snapshot.workdir}</span>
           </>
         )}
