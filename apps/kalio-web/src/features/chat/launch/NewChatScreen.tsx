@@ -143,6 +143,15 @@ export function NewChatScreen({
     }
   }, [activeWorkflowId, launchMode, onArchitectureChange, selectedArchitectureId]);
 
+  const pickQuickPrompt = (quickPrompt: string) => {
+    if (canRun) {
+      submitPrompt(quickPrompt);
+      return;
+    }
+    setPrompt(quickPrompt);
+    onDraftChange(quickPrompt);
+  };
+
   const submitPrompt = (content: string) => {
     const trimmed = content.trim();
     if (!trimmed || isBusy || !canRun) {
@@ -258,6 +267,14 @@ export function NewChatScreen({
             </button>
             </div>
           </div>
+          {prompt.trim() && !canRun && Boolean(executionProfiles?.length) && (
+            <p className="mt-2 flex flex-wrap items-center justify-end gap-2 text-xs text-warning" role="status" data-testid={`${testIdPrefix}-provider-required`}>
+              Choose a provider and model to run this.
+              {!configurationOpen && (
+                <button type="button" className="link lg:hidden" onClick={() => setConfigurationOpen(true)}>Show settings</button>
+              )}
+            </p>
+          )}
         </div>
 
         <button
@@ -376,7 +393,7 @@ export function NewChatScreen({
               key={quickPrompt}
               type="button"
               className="btn btn-sm btn-ghost border border-base-300/70 text-xs text-base-content/70 hover:border-primary/40 hover:text-primary"
-              onClick={() => submitPrompt(quickPrompt)}
+              onClick={() => pickQuickPrompt(quickPrompt)}
               disabled={isBusy || imageDraft.images.length > 0}
             >
               {quickPrompt}

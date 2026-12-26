@@ -137,6 +137,7 @@ flowchart TD
 ## Structured Output And Handoff
 
 - Router, judge, and finalizer control flow must prefer provider-native structured output/schema.
+- A sub-agent's result text is its written text, else the structured `answer`/`response`/`message`, else the streamed text. Streamed text includes thinking, so it must never hide a structured answer.
 - If a model must return a decision, use structured output. Do not parse `message.includes`, prose JSON blocks, or status words from assistant text.
 - Router/parent nodes pass downstream context as typed handoff packets derived from `ArchitectureRouterOutput`: target, action, confidence, accepted inputs, rejected inputs, conflicts, risks, and response.
 - Role prompts bound accumulated graph summaries and handoff packets. When the projection exceeds its budget, it prioritizes recent contributions per source and event type and includes durable event references. The workflow trace retains the complete evidence.

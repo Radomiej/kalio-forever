@@ -44,7 +44,9 @@ function shortSummary(step: TraceStep, maxLength = 120): string {
 function activitySummary(step: TraceStep, maxLength = 120): string {
   const status = step.stream?.status;
   const lifecycleStatus = statusForStep(step) ?? undefined;
-  const summary = lifecycleStatus === 'cancelled' || lifecycleStatus === 'failed' || status === 'started' || status === 'streaming' || status === 'failed'
+  // Planned steps can carry the "completed" wording before they have run.
+  const claimsCompletion = !step.actionSummary || step.actionSummary === architectureTraceActivitySummary(step.speaker);
+  const summary = lifecycleStatus === 'pending' || (lifecycleStatus === 'running' && claimsCompletion) || lifecycleStatus === 'cancelled' || lifecycleStatus === 'failed' || status === 'started' || status === 'streaming' || status === 'failed'
     ? architectureTraceActivitySummary(step.speaker, status, lifecycleStatus)
     : step.actionSummary ?? shortSummary(step, maxLength);
   if (summary.length <= maxLength) {

@@ -9,6 +9,8 @@ export function architectureTraceActivitySummary(
   streamStatus?: TraceStreamStatus,
   status?: TraceLifecycleStatus,
 ): string {
+  if (status === 'pending') return 'Not started yet.';
+  if (status === 'running') streamStatus = 'streaming';
   if (speaker === 'router') {
     if (status === 'cancelled') {
       return 'Router was cancelled before selecting the next graph node.';

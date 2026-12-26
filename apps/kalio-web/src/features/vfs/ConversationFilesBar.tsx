@@ -3,10 +3,13 @@ import { FolderOpen, File, Download, Archive, RefreshCw, X, Loader, Eye, FileTex
 import { apiClient, getApiBaseUrl } from '../../services/apiClient';
 import { backendHealth } from '../../services/backendHealth';
 import type { VFSFile, VFSListResult, VFSReadResult } from '@kalio/types';
+import { HtmlIframeRenderer } from '../raapp/HtmlIframeRenderer';
 
 interface ConversationFilesBarProps {
   sessionId: string;
   refreshSignal?: number;
+  /** Workflow sessions whose files belong to this conversation (see workflowFileSessions.ts). */
+  workflowSessionIds?: string[];
 }
 
 function formatSize(bytes: number): string {
@@ -32,11 +35,16 @@ function fileIcon(mimeType: string | undefined) {
 }
 
 const API_BASE = getApiBaseUrl();
+const NO_SESSIONS: string[] = [];
 
-export function ConversationFilesBar({ sessionId, refreshSignal }: ConversationFilesBarProps) {
+const isHtml = (path: string) => /\.html?$/i.test(path);
+
+export function ConversationFilesBar({ sessionId, refreshSignal, workflowSessionIds = NO_SESSIONS }: ConversationFilesBarProps) {
   const [files, setFiles] = useState<VFSFile[]>([]);
   const [loading, setLoading] = useState(false);
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selected, setSelected] = useState<{ sessionId: string; path: string } | null>(null);
+  const [showCode, setShowCode] = useState(false);
+  const [previewFailed, setPreviewFailed] = useState(false);
   const [preview, setPreview] = useState('');
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -45,12 +53,15 @@ export function ConversationFilesBar({ sessionId, refreshSignal }: ConversationF
   const dialogRef = useRef<HTMLDialogElement>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
 
+  const sourceKey = [sessionId, ...workflowSessionIds].join('\n');
+  const zipSessionIds = [...new Set(files.map((file) => file.sessionId))];
+
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await apiClient.get<VFSListResult>(`/api/sessions/${sessionId}/vfs`);
+      const results = await Promise.all(sourceKey.split('\n').map((id) => apiClient.get<VFSListResult>(`/api/sessions/${id}/vfs`)));
       backendHealth.reportSuccess();
-      setFiles(res.data.files);
+      setFiles(results.flatMap((res) => res.data.files));
       setListError(null);
     } catch (err: unknown) {
       backendHealth.reportFailure();
@@ -60,7 +71,7 @@ export function ConversationFilesBar({ sessionId, refreshSignal }: ConversationF
     } finally {
       setLoading(false);
     }
-  }, [sessionId]);
+  }, [sourceKey]);
 
   useEffect(() => { void refresh(); }, [refresh]);
   useEffect(() => { if (refreshSignal) void refresh(); }, [refreshSignal, refresh]);
@@ -70,25 +81,28 @@ export function ConversationFilesBar({ sessionId, refreshSignal }: ConversationF
     dialogRef.current?.showModal();
   }, [refresh]);
 
-  const openPreview = useCallback(async (path: string) => {
-    setSelected(path);
+  const openPreview = useCallback(async (fileSessionId: string, path: string) => {
+    setSelected({ sessionId: fileSessionId, path });
+    setShowCode(false);
+    setPreviewFailed(false);
     setLoadingPreview(true);
     try {
-      const res = await apiClient.get<VFSReadResult>(`/api/sessions/${sessionId}/vfs/read`, { params: { path } });
+      const res = await apiClient.get<VFSReadResult>(`/api/sessions/${fileSessionId}/vfs/read`, { params: { path } });
       setPreview(res.data.content);
     } catch {
       setPreview('Failed to load file.');
+      setPreviewFailed(true);
     } finally {
       setLoadingPreview(false);
     }
-  }, [sessionId]);
+  }, []);
 
-  const downloadFile = (path: string) => {
-    window.open(`${API_BASE}/api/sessions/${sessionId}/vfs/download?path=${encodeURIComponent(path)}`, '_blank');
+  const downloadFile = (file: { sessionId: string; path: string }) => {
+    window.open(`${API_BASE}/api/sessions/${file.sessionId}/vfs/download?path=${encodeURIComponent(file.path)}`, '_blank');
   };
 
-  const downloadZip = () => {
-    window.open(`${API_BASE}/api/sessions/${sessionId}/vfs/zip`, '_blank');
+  const downloadZip = (fileSessionId: string) => {
+    window.open(`${API_BASE}/api/sessions/${fileSessionId}/vfs/zip`, '_blank');
   };
 
   const uploadTextFile = useCallback(async (file: globalThis.File, filePath: string) => {
@@ -100,7 +114,7 @@ export function ConversationFilesBar({ sessionId, refreshSignal }: ConversationF
     try {
       await apiClient.post(`/api/sessions/${sessionId}/vfs/upload-text`, form);
       await refresh();
-      await openPreview(filePath);
+      await openPreview(sessionId, filePath);
     } catch (err: unknown) {
       console.error('[ConversationFilesBar] upload failed', err);
       setUploadError(formatUploadError(err));
@@ -164,17 +178,18 @@ export function ConversationFilesBar({ sessionId, refreshSignal }: ConversationF
                 {uploading ? <Loader size={14} className="animate-spin" /> : <Upload size={14} />}
                 <span className="text-xs">Upload</span>
               </button>
-              {files.length > 0 && (
+              {zipSessionIds.map((id, index) => (
                 <button
+                  key={id}
                   className="btn btn-ghost btn-sm gap-1"
-                  onClick={downloadZip}
+                  onClick={() => downloadZip(id)}
                   data-testid="conversation-files-zip"
-                  title="Download all as ZIP"
+                  title={id === sessionId ? 'Download chat files as ZIP' : 'Download workflow files as ZIP'}
                 >
                   <Archive size={14} />
-                  <span className="text-xs">ZIP</span>
+                  <span className="text-xs">{zipSessionIds.length > 1 ? `ZIP ${index + 1}` : 'ZIP'}</span>
                 </button>
-              )}
+              ))}
               <button
                 className="btn btn-ghost btn-sm"
                 onClick={() => void refresh()}
@@ -198,8 +213,8 @@ export function ConversationFilesBar({ sessionId, refreshSignal }: ConversationF
             </div>
           )}
 
-          <div className="flex flex-1 overflow-hidden">
-            <div className="w-64 shrink-0 border-r border-base-300 overflow-y-auto bg-base-200/30">
+          <div className="flex flex-1 flex-col overflow-hidden sm:flex-row">
+            <div className="max-h-32 shrink-0 overflow-y-auto border-b border-base-300 bg-base-200/30 sm:max-h-none sm:w-64 sm:border-b-0 sm:border-r">
               {listError && (
                 <div className="m-3 rounded border border-warning/25 bg-warning/10 p-2 text-2xs leading-4 text-warning" data-testid="conversation-files-list-error">
                   {listError}
@@ -207,11 +222,11 @@ export function ConversationFilesBar({ sessionId, refreshSignal }: ConversationF
               )}
               {files.map((f) => (
                 <button
-                  key={f.path}
+                  key={`${f.sessionId}:${f.path}`}
                   className={`flex items-center gap-2 w-full px-3 py-2.5 text-left transition-colors hover:bg-base-200 ${
-                    selected === f.path ? 'bg-primary/10 border-r-2 border-primary' : ''
+                    selected?.path === f.path && selected.sessionId === f.sessionId ? 'bg-primary/10 border-r-2 border-primary' : ''
                   }`}
-                  onClick={() => void openPreview(f.path)}
+                  onClick={() => void openPreview(f.sessionId, f.path)}
                   data-testid={`conv-file-${f.path.replace(/\//g, '-')}`}
                 >
                   {fileIcon(f.mimeType)}
@@ -246,7 +261,16 @@ export function ConversationFilesBar({ sessionId, refreshSignal }: ConversationF
               {selected ? (
                 <>
                   <div className="flex items-center gap-2 px-4 py-2 border-b border-base-300 bg-base-200/20 shrink-0">
-                    <span className="text-xs font-mono text-muted truncate flex-1">{selected}</span>
+                    <span className="text-xs font-mono text-muted truncate flex-1">{selected.path}</span>
+                    {isHtml(selected.path) && !previewFailed && (
+                      <button
+                        className="btn btn-ghost btn-xs"
+                        onClick={() => setShowCode((value) => !value)}
+                        data-testid="conversation-files-view-toggle"
+                      >
+                        <span className="text-2xs">{showCode ? 'Show page' : 'Show code'}</span>
+                      </button>
+                    )}
                     <button
                       className="btn btn-ghost btn-xs gap-1"
                       onClick={() => downloadFile(selected)}
@@ -259,6 +283,10 @@ export function ConversationFilesBar({ sessionId, refreshSignal }: ConversationF
                   {loadingPreview ? (
                     <div className="flex-1 flex items-center justify-center">
                       <Loader size={20} className="animate-spin text-muted" />
+                    </div>
+                  ) : isHtml(selected.path) && !previewFailed && !showCode ? (
+                    <div className="flex-1 overflow-auto p-2">
+                      <HtmlIframeRenderer key={`${selected.sessionId}:${selected.path}`} html={preview} title={selected.path} minHeight={360} />
                     </div>
                   ) : (
                     <pre

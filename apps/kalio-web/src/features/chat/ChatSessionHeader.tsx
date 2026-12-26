@@ -31,6 +31,7 @@ interface ChatSessionHeaderProps {
   contextPreview: LLMContextPreview | null;
   contextPreviewStatus: ContextPreviewStatus;
   vfsRefreshSignal: number;
+  workflowSessionIds?: string[];
   talkView?: TalkView;
   sidebarExpand?: ReactNode;
   onTalkViewChange?: (view: TalkView) => void;
@@ -57,6 +58,7 @@ export function ChatSessionHeader({
   contextPreview,
   contextPreviewStatus,
   vfsRefreshSignal,
+  workflowSessionIds,
   talkView,
   sidebarExpand,
   onTalkViewChange,
@@ -94,7 +96,7 @@ export function ChatSessionHeader({
           <ProjectPicker value={projectId} onChange={onProjectChange} disabled={projectPickerDisabled || pendingHostSession} testId="chat-project-picker" label="" />
         </div>
       )}
-      {!pendingHostSession && <ConversationFilesBar sessionId={activeSessionId} refreshSignal={vfsRefreshSignal + attachmentCount} />}
+      {!pendingHostSession && <ConversationFilesBar sessionId={activeSessionId} refreshSignal={vfsRefreshSignal + attachmentCount + (workflowSessionIds?.length ? messages.length : 0)} workflowSessionIds={workflowSessionIds} />}
       {messages.length > 0 && (
         <button
           className="btn btn-ghost btn-xs text-muted hover:text-base-content/85 max-sm:hidden"

@@ -123,6 +123,10 @@ Current behavior:
 - `CanvasPanel` (the Inspector) is shown only in conversation view on larger screens; it starts open on screens at least 1280 px wide, its toggle is available whenever a session is open, and its header shows run status (Idle / Running / Queued / Waiting for you), tool budget used/limit and sub-agent, CLI agent and AgentFlow counts
 - `ExecutionGraphView` is the graph projection for the current session
 - on phones (< 640 px) the main navigation is a bottom bar and the chat header shows only the title row plus view, files and token controls
+- the new-chat screen never blocks silently: with a prompt but no provider/model chosen it says "Choose a provider and model to run this." (on phones with a "Show settings" link), and a suggestion chip then fills the prompt instead of running
+- workflow steps that have not started say "Not started yet."; only a finished step may use completion wording
+- the chat's `Files` panel lists the chat's own files plus files written by workflows started from it (they live in the hidden workflow root session); a workflow step shows its shared workflow files
+- an HTML file in `Files` opens as a running page in the same sandbox as RA-Apps, with "Show code" to switch to the source; on phones the file list sits above the preview
 - child sessions are opened by session id, not by a separate protocol
 - moving away from Talk closes the canvas but keeps Talk mounted
 - the `Active` tab surfaces live agent runs and pending confirmations

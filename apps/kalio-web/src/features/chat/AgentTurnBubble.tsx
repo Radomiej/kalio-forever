@@ -90,7 +90,9 @@ export const AgentTurnBubble = memo(function AgentTurnBubble({ turn, toolActivit
   const pendingBudgetApprovalsForTurn = pendingBudgetApprovals[turn.sessionId] ?? [];
 
   useEffect(() => {
-    if (!pendingBudgetApprovalsForTurn.some((request) => request.requestId === submittedBudgetRequestId)) {
+    // The `?? []` above is a new array on every render, so without the null check this set state after every commit,
+    // and a burst of socket events hit React's nested update limit (error 185) and blanked the app.
+    if (submittedBudgetRequestId !== null && !pendingBudgetApprovalsForTurn.some((request) => request.requestId === submittedBudgetRequestId)) {
       setSubmittedBudgetRequestId(null);
     }
   }, [pendingBudgetApprovalsForTurn, submittedBudgetRequestId]);
