@@ -32,6 +32,7 @@ import {
 import {
   configToMcpHandle,
   createMcpTransport,
+  handleToRegistryEntry,
   rowToMcpHandle,
   type ServerHandle,
 } from './mcp-runtime.utils';
@@ -50,6 +51,7 @@ export class MCPService implements OnModuleInit, OnModuleDestroy {
   private handles = new Map<string, ServerHandle>();
   private toolNameMap = new Map<string, { serverKey: string; originalName: string }>();
   private ambiguousToolNames = new Set<string>();
+  private readonly reconnecting = new Set<ServerHandle>();
   private toolOriginalNames = new WeakMap<MCPTool, string>();
   private healthTimer: ReturnType<typeof setInterval> | null = null;
   private gatewayRef?: { emitToAll(event: string, data: unknown): void };
@@ -217,6 +219,7 @@ export class MCPService implements OnModuleInit, OnModuleDestroy {
       await this.cmdAudit?.recordInvocation({ command: handle.command, source: 'mcp.stdio.connect', launcher: 'stdio-transport' });
       await client.connect(transport);
     } catch (err) {
+      if (handle.client !== client) return; // Another connect took over.
       const msg = err instanceof Error ? err.message : String(err);
       this.logger.error(`[MCP] Connect failed for ${handle.serverKey}: ${msg}`);
       handle.status = 'error';
@@ -235,13 +238,13 @@ export class MCPService implements OnModuleInit, OnModuleDestroy {
     this.rebuildToolNameMap();
 
     transport.onclose = () => {
-      if (handle.status === 'connected') {
+      if (handle.rawTransport === transport && handle.status === 'connected') {
         this.logger.warn(`[MCP] Server ${handle.serverKey} disconnected unexpectedly`);
         handle.status = 'error';
         handle.lastError = 'Connection closed unexpectedly';
         void this.persistStatus(handle);
         this.emitStatus(handle);
-        if (!handle.permanentError) void this.attemptRestart(handle.serverKey);
+        void this.attemptRestart(handle.serverKey);
       }
     };
 
@@ -256,13 +259,17 @@ export class MCPService implements OnModuleInit, OnModuleDestroy {
   private async disconnectHandle(serverKey: string): Promise<void> {
     const handle = this.handles.get(serverKey);
     if (!handle) return;
-    try { await handle.client?.close(); } catch (err) { this.logger.warn(`[MCP] Error closing client for ${handle.serverKey}`, err instanceof Error ? err.stack : String(err)); }
-    try { await handle.rawTransport?.close(); } catch (err) { this.logger.warn(`[MCP] Error closing transport for ${handle.serverKey}`, err instanceof Error ? err.stack : String(err)); }
-    handle.status = 'disconnected';
+    handle.status = 'disconnected'; // Before closing: a wanted close must not start a reconnect.
+    await this.closeConnection(handle);
     handle.tools = [];
     this.rebuildToolNameMap();
     await this.persistStatus(handle);
     this.emitStatus(handle);
+  }
+
+  private async closeConnection(handle: ServerHandle): Promise<void> {
+    try { await handle.client?.close(); } catch (err) { this.logger.warn(`[MCP] Error closing client for ${handle.serverKey}`, err instanceof Error ? err.stack : String(err)); }
+    try { await handle.rawTransport?.close(); } catch (err) { this.logger.warn(`[MCP] Error closing transport for ${handle.serverKey}`, err instanceof Error ? err.stack : String(err)); }
   }
 
   private async discoverTools(serverKey: string, client: Client): Promise<MCPTool[]> {
@@ -316,15 +323,25 @@ export class MCPService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
+  /** Tries until the server is back, or until it is removed, reconfigured or restarted by hand. */
   private async attemptRestart(serverKey: string): Promise<void> {
     const handle = this.handles.get(serverKey);
-    if (!handle || handle.permanentError) return;
-    handle.restartCount++;
-    const delay = Math.min(BASE_RESTART_MS * 2 ** (handle.restartCount - 1), MAX_RESTART_MS);
-    this.logger.log(`[MCP] Restarting ${serverKey} in ${delay}ms (attempt ${handle.restartCount})`);
-    await new Promise((r) => setTimeout(r, delay));
-    if (!this.handles.get(serverKey)) return;
-    await this.connectHandle(this.handles.get(serverKey)!);
+    if (!handle || this.reconnecting.has(handle)) return;
+    const isLost = () => this.handles.get(serverKey) === handle && handle.status === 'error' && !handle.permanentError;
+    this.reconnecting.add(handle);
+    try {
+      while (isLost()) {
+        handle.restartCount++;
+        const delay = Math.min(BASE_RESTART_MS * 2 ** (handle.restartCount - 1), MAX_RESTART_MS);
+        this.logger.log(`[MCP] Restarting ${serverKey} in ${delay}ms (attempt ${handle.restartCount})`);
+        await new Promise((r) => setTimeout(r, delay));
+        if (!isLost()) return;
+        await this.closeConnection(handle); // A server that only stopped answering still runs.
+        await this.connectHandle(handle);
+      }
+    } finally {
+      this.reconnecting.delete(handle);
+    }
   }
 
   private emitStatus(handle: ServerHandle): void {
@@ -375,34 +392,8 @@ export class MCPService implements OnModuleInit, OnModuleDestroy {
     const rowsByServerKey = new Map(rows.map((row) => [buildServerKey('sqlite', row.id), row]));
     const managedByServerKey = new Map(managedHandles.map((handle) => [handle.serverKey, handle]));
     const resolved = resolveRegistryEntries([
-      ...rows.map((row) => ({
-        id: row.id,
-        serverKey: buildServerKey('sqlite', row.id),
-        name: row.name,
-        store: 'sqlite' as const,
-        originSource: row.originSource ?? 'manual',
-        createdAt: row.createdAt instanceof Date ? row.createdAt.getTime() : (row.createdAt as number),
-        transport: (row.transport as 'stdio' | 'http') ?? 'http',
-        url: row.url ?? undefined,
-        command: row.command ?? undefined,
-        args: row.args ?? undefined,
-        env: row.envVars ?? undefined,
-        headers: row.headers ?? undefined,
-      })),
-      ...managedHandles.map((handle) => ({
-        id: handle.id,
-        serverKey: handle.serverKey,
-        name: handle.name,
-        store: handle.store,
-        originSource: handle.originSource,
-        createdAt: handle.createdAt,
-        transport: handle.transport,
-        url: handle.url,
-        command: handle.command,
-        args: handle.args,
-        env: handle.envVars,
-        headers: handle.headers,
-      })),
+      ...rows.map((row) => handleToRegistryEntry(rowToMcpHandle(row))),
+      ...managedHandles.map(handleToRegistryEntry),
     ]);
 
     return {
