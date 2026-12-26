@@ -144,6 +144,8 @@ describe('SessionVfsController', () => {
       expect(res.set).toHaveBeenCalledWith(
         expect.objectContaining({
           'Content-Type': 'text/html; charset=utf-8',
+          'X-Content-Type-Options': 'nosniff',
+          'Content-Security-Policy': expect.stringMatching(/^sandbox (?!.*allow-same-origin)/),
         }),
       );
     });

@@ -41,6 +41,12 @@ const ALLOWED_TEXT_UPLOAD_MIMES = new Set([
   'text/x-typescript',
 ]);
 
+/**
+ * Workspace files can be pages written by a model. Opened in their own tab they would share Kalio's origin and its
+ * rights, so the browser always gives them an isolated one (docs/spec/request-origin-policy.md).
+ */
+const SERVED_FILE_CSP = 'sandbox allow-scripts allow-modals allow-popups allow-forms';
+
 const UPLOAD_MAX_BYTES = 10 << 20; // 10 MB request body
 const SERVE_PATH_MARKER = '/vfs/serve-path/';
 
@@ -92,6 +98,7 @@ export class SessionVfsController {
       'Cache-Control': 'no-store',
       'Content-Type': mimeType,
       'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': SERVED_FILE_CSP,
     });
 
     if (content !== undefined) {
