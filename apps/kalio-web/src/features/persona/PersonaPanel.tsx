@@ -67,7 +67,7 @@ export function PersonaPanel() {
                 {personas.length} persona{personas.length !== 1 ? 's' : ''}
               </span>
             </div>
-            <p className="mt-1 text-xs text-base-content/45">
+            <p className="mt-1 text-xs text-muted">
               Configure instruction profiles, model defaults, and allowed tools.
             </p>
           </div>
@@ -86,19 +86,19 @@ export function PersonaPanel() {
       <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)]">
         <aside className="min-h-0 overflow-y-auto border-b border-base-300 bg-base-200/25 p-3 lg:border-b-0 lg:border-r">
           <div className="mb-3 flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-base-content/50">Persona list</span>
-            <span className="text-xs text-base-content/40">{personas.length}</span>
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted">Persona list</span>
+            <span className="text-xs text-muted">{personas.length}</span>
           </div>
 
           {loading && personas.length === 0 && (
-            <div className="rounded-lg border border-base-300 bg-base-100/60 p-6 text-center text-xs text-base-content/40">
+            <div className="rounded-lg border border-base-300 bg-base-100/60 p-6 text-center text-xs text-muted">
               Loading...
             </div>
           )}
           {!loading && loadError && (
             <div className="rounded-lg border border-error/30 bg-error/10 p-6 text-center">
               <p className="text-sm font-medium text-error">Unable to load personas</p>
-              <p className="mt-1 text-xs text-error/70">{loadError}</p>
+              <p className="mt-1 text-xs text-error">{loadError}</p>
               <button className="btn btn-xs btn-ghost mt-3 text-error" onClick={() => void load()}>
                 Retry
               </button>
@@ -106,8 +106,8 @@ export function PersonaPanel() {
           )}
           {!loading && !loadError && personas.length === 0 && (
             <div className="rounded-lg border border-base-300 bg-base-100/60 p-6 text-center">
-              <p className="text-sm font-medium text-base-content/65">No personas yet</p>
-              <p className="mt-1 text-xs text-base-content/40">Create a persona to define an agent profile.</p>
+              <p className="text-sm font-medium text-muted">No personas yet</p>
+              <p className="mt-1 text-xs text-muted">Create a persona to define an agent profile.</p>
             </div>
           )}
 

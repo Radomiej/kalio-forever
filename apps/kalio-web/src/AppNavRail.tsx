@@ -56,7 +56,7 @@ export function AppNavRail({
             className={`btn btn-ghost btn-sm w-10 h-10 p-0 flex flex-col items-center justify-center tooltip tooltip-right ${
               activeSection === item.id && activeSection !== 'landing'
                 ? 'bg-sky-500/15 text-info border-l-2 border-sky-500'
-                : 'text-base-content/60 hover:text-base-content/90'
+                : 'text-muted hover:text-base-content/90'
             }`}
             data-tip={item.label}
             onClick={() => onSelectSection(item.id)}
@@ -94,7 +94,7 @@ export function AppNavRail({
       <ThemeToggle />
       <div className="mb-2 relative max-sm:mb-0">
         <button
-          className="btn btn-ghost btn-sm w-10 h-10 p-0 flex items-center justify-center tooltip tooltip-right text-base-content/60 hover:text-primary"
+          className="btn btn-ghost btn-sm w-10 h-10 p-0 flex items-center justify-center tooltip tooltip-right text-muted hover:text-primary"
           data-tip="Settings"
           onClick={(event) => onOpenSettings(event.currentTarget)}
           data-testid="nav-settings"

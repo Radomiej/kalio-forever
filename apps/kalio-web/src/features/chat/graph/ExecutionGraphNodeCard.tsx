@@ -211,7 +211,7 @@ export function ExecutionGraphNodeCard({
                 ? 'border-white/12 bg-white/10'
                 : 'border-white/10 bg-black/18';
             const labelClass = item.tone === 'warning'
-              ? 'text-warning/80'
+              ? 'text-warning'
               : item.tone === 'accent'
                 ? textTone.accentLabel
                 : 'text-white/52';

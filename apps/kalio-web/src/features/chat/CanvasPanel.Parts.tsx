@@ -22,13 +22,13 @@ function CLIAgentLiveSection({ callId, agentId }: { callId: string; agentId: str
 
   return (
     <div>
-      <p className="text-base-content/40 uppercase tracking-wide text-2xs mb-1 flex items-center gap-1">
+      <p className="text-muted uppercase tracking-wide text-2xs mb-1 flex items-center gap-1">
         <Terminal size={9} />
         {AGENT_LABELS[agentId] ?? agentId}
       </p>
       <pre
         ref={scrollRef}
-        className="text-2xs text-success/80 bg-neutral/80 rounded px-2 py-1.5 max-h-60 overflow-y-auto whitespace-pre-wrap break-words leading-relaxed"
+        className="text-2xs text-success bg-neutral/80 rounded px-2 py-1.5 max-h-60 overflow-y-auto whitespace-pre-wrap break-words leading-relaxed"
       >
         {output || <span className="opacity-40 text-base-content">Waiting for output…</span>}
       </pre>
@@ -75,7 +75,7 @@ function StatusIcon({ status }: { status: ToolActivity['status'] }) {
     case 'error':
       return <XCircle size={13} className="text-error" />;
     case 'cancelled':
-      return <XCircle size={13} className="text-base-content/40" />;
+      return <XCircle size={13} className="text-muted" />;
     case 'awaiting_confirmation':
       return <Clock size={13} className="text-warning animate-pulse" />;
   }
@@ -96,18 +96,18 @@ export function ToolCard({ activity }: { activity: ToolActivity }) {
         className="w-full flex items-center gap-2 px-3 py-2 bg-base-200 hover:bg-base-300/60 transition-colors"
         onClick={() => setOpen((v) => !v)}
       >
-        <Wrench size={12} className="shrink-0 text-base-content/50" />
+        <Wrench size={12} className="shrink-0 text-muted" />
         <span className="flex-1 text-left font-mono font-medium truncate">{activity.toolName}</span>
         {getToolTargetLabel(activity.toolName, activity.args) && (
           <span
             data-testid="tool-call-target"
-            className="max-w-28 shrink truncate text-left font-mono text-2xs text-base-content/60"
+            className="max-w-28 shrink truncate text-left font-mono text-2xs text-muted"
             title={getToolTargetLabel(activity.toolName, activity.args) ?? undefined}
           >
             {getToolTargetLabel(activity.toolName, activity.args)}
           </span>
         )}
-        {duration && <span className="text-base-content/40 shrink-0">{duration}</span>}
+        {duration && <span className="text-muted shrink-0">{duration}</span>}
         <StatusIcon status={activity.status} />
         {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
       </button>
@@ -115,7 +115,7 @@ export function ToolCard({ activity }: { activity: ToolActivity }) {
       {open && (
         <div className="px-3 py-2 space-y-2 bg-base-100">
           <div>
-            <p className="text-base-content/40 uppercase tracking-wide text-2xs mb-1">Args</p>
+            <p className="text-muted uppercase tracking-wide text-2xs mb-1">Args</p>
             <pre className="text-2xs text-base-content/70 overflow-x-auto whitespace-pre-wrap break-all">
               {JSON.stringify(activity.args, null, 2)}
             </pre>
@@ -128,7 +128,7 @@ export function ToolCard({ activity }: { activity: ToolActivity }) {
           )}
           {activity.result && (
             <div>
-              <p className="text-base-content/40 uppercase tracking-wide text-2xs mb-1">Result</p>
+              <p className="text-muted uppercase tracking-wide text-2xs mb-1">Result</p>
               {isCliAgent && activity.result.status === 'success' ? (
                 <CLIAgentResult data={activity.result.data} />
               ) : imageResult ? (
@@ -160,11 +160,11 @@ export function ThinkingPreview() {
     <div className="space-y-2">
       {thinking && (
         <div>
-          <div className="flex items-center gap-1 mb-1 text-2xs text-base-content/40 uppercase tracking-wide">
+          <div className="flex items-center gap-1 mb-1 text-2xs text-muted uppercase tracking-wide">
             <BrainCircuit size={10} />
             <span>Thinking</span>
           </div>
-          <div className="text-2xs text-base-content/50 whitespace-pre-wrap break-words line-clamp-6">
+          <div className="text-2xs text-muted whitespace-pre-wrap break-words line-clamp-6">
             {thinking}
           </div>
         </div>
@@ -186,7 +186,7 @@ export function SessionStats() {
   if (!activeSessionId) return null;
 
   return (
-    <div className="space-y-1 text-xs text-base-content/60">
+    <div className="space-y-1 text-xs text-muted">
       <div className="flex justify-between">
         <span>Messages</span>
         <span className="font-mono">{msgCount}</span>

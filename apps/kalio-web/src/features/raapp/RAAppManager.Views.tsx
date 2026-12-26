@@ -54,7 +54,7 @@ export function CatalogView({
     <div className="flex flex-col gap-4">
       <div>
         <h2 className="text-sm font-semibold text-base-content">Catalog ({catalogCount})</h2>
-        <p className="text-xs text-base-content/45">Installed user and core RAApps ready to run.</p>
+        <p className="text-xs text-muted">Installed user and core RAApps ready to run.</p>
       </div>
       <RAAppExecutionProfileControl value={executionProfileId} onChange={onExecutionProfileChange} />
       <label className="flex flex-col gap-1">
@@ -68,19 +68,19 @@ export function CatalogView({
           className="textarea textarea-bordered w-full font-mono text-xs"
           aria-describedby="raapp-run-inputs-help"
         />
-        <span id="raapp-run-inputs-help" className="text-2xs text-base-content/45">
+        <span id="raapp-run-inputs-help" className="text-2xs text-muted">
           Passed to the first run_raapp call. Leave empty when the app has no inputs.
         </span>
       </label>
       {catalogLoading && catalogCount === 0 && (
-        <p className="rounded-lg border border-base-300 bg-base-200/40 p-6 text-center text-sm text-base-content/45">
+        <p className="rounded-lg border border-base-300 bg-base-200/40 p-6 text-center text-sm text-muted">
           Loading catalog...
         </p>
       )}
       {!catalogLoading && catalogCount === 0 && (
         <div className="rounded-lg border border-base-300 bg-base-200/40 p-8 text-center">
           <p className="text-sm font-medium text-base-content/70">No apps in catalog</p>
-          <p className="mt-1 text-xs text-base-content/40">Upload a ZIP to add the first RAApp.</p>
+          <p className="mt-1 text-xs text-muted">Upload a ZIP to add the first RAApp.</p>
         </div>
       )}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 2xl:grid-cols-3">
@@ -131,7 +131,7 @@ export function WorkView({
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold text-base-content">Work ({workDrafts.length})</h2>
-          <p className="text-xs text-base-content/45">Drafts from the active session VFS.</p>
+          <p className="text-xs text-muted">Drafts from the active session VFS.</p>
         </div>
         {activeSessionId && (
           <button className="btn btn-sm btn-ghost gap-2" onClick={() => onOpenVFS(activeSessionId)} data-testid={`raapp-work-open-vfs-${activeSessionId}`}>
@@ -140,12 +140,12 @@ export function WorkView({
           </button>
         )}
       </div>
-      {workLoading && <p className="rounded-lg border border-base-300 p-6 text-center text-sm text-base-content/45">Loading work files...</p>}
+      {workLoading && <p className="rounded-lg border border-base-300 p-6 text-center text-sm text-muted">Loading work files...</p>}
       {!workLoading && workError && <p className="rounded-lg border border-error/40 bg-error/10 p-4 text-sm text-error">{workError}</p>}
       {!workLoading && !workError && workDrafts.length === 0 && (
         <div className="rounded-lg border border-base-300 bg-base-200/40 p-8 text-center">
           <p className="text-sm font-medium text-base-content/70">No raw drafts in the active session</p>
-          <p className="mt-1 text-xs text-base-content/40">Ask the assistant to create or update an RAApp draft.</p>
+          <p className="mt-1 text-xs text-muted">Ask the assistant to create or update an RAApp draft.</p>
         </div>
       )}
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
@@ -165,7 +165,7 @@ function WorkDraftCard({ draft, onWorkAction }: { draft: WorkDraft; onWorkAction
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm font-semibold text-base-content">{draft.id}</p>
-          <p className="text-xs text-base-content/45">{draft.files.length} files</p>
+          <p className="text-xs text-muted">{draft.files.length} files</p>
         </div>
         <div className="flex flex-wrap justify-end gap-1">
           {hasGui && <span className="badge badge-sm badge-info gap-1"><FileCode size={10} />ui</span>}
@@ -207,13 +207,13 @@ export function SessionView({
     <div className="flex flex-col gap-4">
       <div>
         <h2 className="text-sm font-semibold text-base-content">Session ({sessionApps.length})</h2>
-        <p className="text-xs text-base-content/45">Apps generated in the current conversation.</p>
+        <p className="text-xs text-muted">Apps generated in the current conversation.</p>
       </div>
       {sessionApps.length === 0 && (
         <div className="rounded-lg border border-base-300 bg-base-200/40 p-8 text-center">
           <RefreshCw size={24} className="mx-auto text-base-content/20" />
-          <p className="mt-3 text-sm font-medium text-base-content/65">No RAApps in current session</p>
-          <p className="mt-1 text-xs text-base-content/40">Ask the assistant to create an HTML or GUI app.</p>
+          <p className="mt-3 text-sm font-medium text-muted">No RAApps in current session</p>
+          <p className="mt-1 text-xs text-muted">Ask the assistant to create an HTML or GUI app.</p>
         </div>
       )}
       <div className="grid grid-cols-1 gap-2">
@@ -242,7 +242,7 @@ export function PreviewPane({ selected }: { selected: FoundRAApp | null }) {
     <aside className="min-h-[280px] overflow-y-auto bg-base-200/20 p-4">
       <div className="mb-3">
         <h2 className="text-sm font-semibold text-base-content">Preview & details</h2>
-        <p className="text-xs text-base-content/45">Session app previews appear here when selected.</p>
+        <p className="text-xs text-muted">Session app previews appear here when selected.</p>
       </div>
       {selected ? (
         <div className="rounded-lg border border-base-300 bg-base-100 p-3">
@@ -251,8 +251,8 @@ export function PreviewPane({ selected }: { selected: FoundRAApp | null }) {
       ) : (
         <div className="flex min-h-64 flex-col items-center justify-center rounded-lg border border-dashed border-base-300 bg-base-100/60 p-6 text-center">
           <Eye size={26} className="text-base-content/20" />
-          <p className="mt-3 text-sm font-medium text-base-content/60">No preview selected</p>
-          <p className="mt-1 max-w-xs text-xs text-base-content/40">
+          <p className="mt-3 text-sm font-medium text-muted">No preview selected</p>
+          <p className="mt-1 max-w-xs text-xs text-muted">
             Select a generated session app to inspect it here. Catalog and draft actions stay in the main workbench.
           </p>
         </div>

@@ -39,7 +39,7 @@ export function AgentFlowResumeAction({
   };
 
   return (
-    <div className="rounded border border-warning/25 bg-warning/10 px-2 py-1.5 text-xs text-warning/90 space-y-1">
+    <div className="rounded border border-warning/25 bg-warning/10 px-2 py-1.5 text-xs text-warning space-y-1">
       <div className="flex items-center justify-between gap-2">
         <span>Waiting on orchestrator</span>
         <button

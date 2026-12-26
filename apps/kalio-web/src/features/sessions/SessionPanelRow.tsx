@@ -45,7 +45,7 @@ function sessionKindPresentation(session: ChatSession) {
   }
   return {
     icon: MessageSquare,
-    iconClassName: 'text-base-content/55 bg-base-300/35 border-base-300/50',
+    iconClassName: 'text-muted bg-base-300/35 border-base-300/50',
     label: 'Root chat',
     badgeClassName: '',
     testId: `root-chat-session-badge-${session.id}`,
@@ -279,7 +279,7 @@ export function SessionPanelSessionItem({
                 </span>
               )}
               {personaName && (
-                <span className="min-w-0 truncate rounded bg-base-300/50 px-1 py-0.5 text-2xs leading-none text-base-content/65" title={personaName}>
+                <span className="min-w-0 truncate rounded bg-base-300/50 px-1 py-0.5 text-2xs leading-none text-muted" title={personaName}>
                   {personaName}
                 </span>
               )}
@@ -313,13 +313,13 @@ export function SessionPanelSessionItem({
                   {toolBudgetProgress.usedIterations}/{toolBudgetProgress.currentLimit}
                 </span>
               )}
-              <span className="ml-auto shrink-0 text-2xs leading-none text-base-content/60">
+              <span className="ml-auto shrink-0 text-2xs leading-none text-muted">
                 {formatRelativeTime(session.updatedAt)}
               </span>
             </div>
             {latestToolActivity && (
               <div
-                className="min-w-0 truncate pl-6 text-2xs leading-none text-base-content/55"
+                className="min-w-0 truncate pl-6 text-2xs leading-none text-muted"
                 data-testid={`session-last-tool-${session.id}`}
                 title={`${latestToolActivity.toolName} ${formatToolActivityStatus(latestToolActivity.status)}`}
               >
@@ -331,7 +331,7 @@ export function SessionPanelSessionItem({
           </div>
           <div className="flex min-w-0 shrink-0 items-start justify-end gap-1 pt-0.5">
             <button
-              className="btn btn-ghost btn-xs p-0 w-7 h-7 shrink-0 opacity-0 group-hover:opacity-100 text-base-content/40 hover:text-info"
+              className="btn btn-ghost btn-xs p-0 w-7 h-7 shrink-0 opacity-0 group-hover:opacity-100 text-muted hover:text-info"
               onClick={(event) => onStartRename(event, session)}
               title="Rename"
               aria-label={`Rename session ${displayTitle}`}
@@ -340,7 +340,7 @@ export function SessionPanelSessionItem({
             </button>
             {originFilter === 'agent' && (
               <button
-                className="btn btn-ghost btn-xs p-0 w-7 h-7 shrink-0 opacity-0 group-hover:opacity-100 text-base-content/40 hover:text-warning"
+                className="btn btn-ghost btn-xs p-0 w-7 h-7 shrink-0 opacity-0 group-hover:opacity-100 text-muted hover:text-warning"
                 onClick={(event) => void onArchiveSession(event, session.id)}
                 title="Archive"
                 aria-label={`Archive session ${displayTitle}`}
@@ -351,7 +351,7 @@ export function SessionPanelSessionItem({
             )}
             {originFilter === 'archived' && (
               <button
-                className="btn btn-ghost btn-xs p-0 w-7 h-7 shrink-0 opacity-0 group-hover:opacity-100 text-base-content/40 hover:text-success"
+                className="btn btn-ghost btn-xs p-0 w-7 h-7 shrink-0 opacity-0 group-hover:opacity-100 text-muted hover:text-success"
                 onClick={(event) => void onRestoreSession(event, session)}
                 title="Restore"
                 aria-label={`Restore session ${displayTitle}`}
@@ -361,7 +361,7 @@ export function SessionPanelSessionItem({
               </button>
             )}
             <button
-              className="btn btn-ghost btn-xs p-0 w-7 h-7 shrink-0 opacity-0 group-hover:opacity-100 text-base-content/40 hover:text-error"
+              className="btn btn-ghost btn-xs p-0 w-7 h-7 shrink-0 opacity-0 group-hover:opacity-100 text-muted hover:text-error"
               onClick={(event) => void onDeleteSession(event, session.id)}
               title="Delete"
               aria-label={`Delete session ${displayTitle}`}

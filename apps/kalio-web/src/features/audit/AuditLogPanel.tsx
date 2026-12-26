@@ -37,12 +37,12 @@ function EntryRow({ entry }: { entry: AuditLogEntry }) {
         <span className={`text-2xs font-mono font-semibold ${cfg.cls} shrink-0`}>{cfg.short}</span>
         <span className="text-xs text-base-content/80 flex-1 truncate">{entry.label}</span>
         {entry.durationMs != null && (
-          <span className="text-2xs font-mono text-base-content/35 shrink-0">{formatMs(entry.durationMs)}</span>
+          <span className="text-2xs font-mono text-muted shrink-0">{formatMs(entry.durationMs)}</span>
         )}
-        <span className="text-2xs font-mono text-base-content/30 shrink-0">{formatTime(entry.createdAt)}</span>
+        <span className="text-2xs font-mono text-muted shrink-0">{formatTime(entry.createdAt)}</span>
         {entry.data && (
           <button
-            className="ml-1 text-base-content/30 hover:text-base-content/60"
+            className="ml-1 text-muted hover:text-base-content/85"
             onClick={() => setOpen((v) => !v)}
             aria-label="Toggle data"
           >
@@ -51,7 +51,7 @@ function EntryRow({ entry }: { entry: AuditLogEntry }) {
         )}
       </div>
       {open && entry.data && (
-        <pre className="mt-1 text-2xs font-mono text-base-content/50 bg-base-200/60 rounded px-2 py-1 overflow-x-auto max-h-32 whitespace-pre-wrap">
+        <pre className="mt-1 text-2xs font-mono text-muted bg-base-200/60 rounded px-2 py-1 overflow-x-auto max-h-32 whitespace-pre-wrap">
           {JSON.stringify(entry.data, null, 2)}
         </pre>
       )}
@@ -99,7 +99,7 @@ export function AuditLogPanel() {
       {/* Header */}
       <div className="flex items-center gap-2 px-4 py-2 border-b border-base-300 shrink-0">
         <span className="text-sm font-semibold flex-1">Audit Log</span>
-        <label className="flex items-center gap-1.5 text-xs text-base-content/50 cursor-pointer select-none">
+        <label className="flex items-center gap-1.5 text-xs text-muted cursor-pointer select-none">
           <input
             type="checkbox"
             className="checkbox checkbox-xs"
@@ -120,7 +120,7 @@ export function AuditLogPanel() {
       {/* Timeline */}
       <div className="flex-1 overflow-y-auto px-3 py-2 space-y-1">
         {entries.length === 0 && !loading && (
-          <p className="text-xs text-base-content/40 text-center mt-8">No audit events yet.<br />Send a message to see activity.</p>
+          <p className="text-xs text-muted text-center mt-8">No audit events yet.<br />Send a message to see activity.</p>
         )}
         {entries.map((e) => <EntryRow key={e.id} entry={e} />)}
         <div ref={bottomRef} />

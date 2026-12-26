@@ -33,17 +33,17 @@ export const NODE_TEXT_TONES: Record<ExecutionGraphNodeKind, {
   accentLabel: string;
   accentValue: string;
 }> = {
-  prompt: { eyebrow: 'text-sky-50/90', headline: 'text-white', supporting: 'text-sky-50/78', accentLabel: 'text-info/72', accentValue: 'text-sky-50' },
+  prompt: { eyebrow: 'text-sky-50/90', headline: 'text-white', supporting: 'text-sky-50/78', accentLabel: 'text-info', accentValue: 'text-sky-50' },
   turn: { eyebrow: 'text-violet-50/90', headline: 'text-fuchsia-50', supporting: 'text-violet-50/78', accentLabel: 'text-violet-100/72', accentValue: 'text-fuchsia-50' },
-  'tool-group': { eyebrow: 'text-emerald-50/90', headline: 'text-emerald-50', supporting: 'text-emerald-50/76', accentLabel: 'text-success/72', accentValue: 'text-emerald-50' },
-  tool: { eyebrow: 'text-amber-50/90', headline: 'text-amber-50', supporting: 'text-amber-50/76', accentLabel: 'text-warning/72', accentValue: 'text-amber-50' },
+  'tool-group': { eyebrow: 'text-emerald-50/90', headline: 'text-emerald-50', supporting: 'text-emerald-50/76', accentLabel: 'text-success', accentValue: 'text-emerald-50' },
+  tool: { eyebrow: 'text-amber-50/90', headline: 'text-amber-50', supporting: 'text-amber-50/76', accentLabel: 'text-warning', accentValue: 'text-amber-50' },
   subagent: { eyebrow: 'text-indigo-50/90', headline: 'text-indigo-50', supporting: 'text-indigo-50/78', accentLabel: 'text-indigo-100/72', accentValue: 'text-indigo-50' },
   'cli-agent': { eyebrow: 'text-cyan-50/90', headline: 'text-cyan-50', supporting: 'text-cyan-50/78', accentLabel: 'text-cyan-100/72', accentValue: 'text-cyan-50' },
   'agent-flow': { eyebrow: 'text-teal-50/90', headline: 'text-teal-50', supporting: 'text-teal-50/78', accentLabel: 'text-teal-100/72', accentValue: 'text-teal-50' },
-  'tool-result': { eyebrow: 'text-rose-50/90', headline: 'text-rose-50', supporting: 'text-rose-50/78', accentLabel: 'text-error/72', accentValue: 'text-rose-50' },
+  'tool-result': { eyebrow: 'text-rose-50/90', headline: 'text-rose-50', supporting: 'text-rose-50/78', accentLabel: 'text-error', accentValue: 'text-rose-50' },
   'architecture-run': { eyebrow: 'text-blue-50/90', headline: 'text-cyan-50', supporting: 'text-blue-50/78', accentLabel: 'text-cyan-100/72', accentValue: 'text-cyan-50' },
   artifact: { eyebrow: 'text-slate-50/90', headline: 'text-slate-50', supporting: 'text-slate-50/76', accentLabel: 'text-slate-100/72', accentValue: 'text-slate-50' },
-  'final-answer': { eyebrow: 'text-emerald-50/92', headline: 'text-emerald-50', supporting: 'text-emerald-50/78', accentLabel: 'text-success/74', accentValue: 'text-emerald-50' },
+  'final-answer': { eyebrow: 'text-emerald-50/92', headline: 'text-emerald-50', supporting: 'text-emerald-50/78', accentLabel: 'text-success', accentValue: 'text-emerald-50' },
 };
 
 export function nodeIcon(kind: ExecutionGraphNodeKind) {

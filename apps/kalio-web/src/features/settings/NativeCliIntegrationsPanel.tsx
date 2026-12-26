@@ -322,12 +322,12 @@ export function NativeCliIntegrationsPanel() {
       />
 
       {loading && integrations.length === 0 ? (
-        <div className="flex items-center gap-2 text-sm text-base-content/50">
+        <div className="flex items-center gap-2 text-sm text-muted">
           <Loader2 size={14} className="animate-spin" />
           Checking native runtimes...
         </div>
       ) : integrations.length === 0 ? (
-        <div className="rounded-lg border border-base-300 px-4 py-5 text-sm text-base-content/60">
+        <div className="rounded-lg border border-base-300 px-4 py-5 text-sm text-muted">
           No native runtimes are configured yet.
         </div>
       ) : (
@@ -335,7 +335,7 @@ export function NativeCliIntegrationsPanel() {
           {integrationGroups.map((group) => (
             <details key={group.provider} className="rounded-xl border border-base-300 bg-base-200/10">
               <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3">
-                <ServerCog size={17} className="shrink-0 text-base-content/55" />
+                <ServerCog size={17} className="shrink-0 text-muted" />
                 <span className="flex-1 text-sm font-semibold">{friendlyProviderName(group.provider)}</span>
                 <span className="badge badge-sm badge-outline">{group.items.length} {group.items.length === 1 ? 'profile' : 'profiles'}</span>
               </summary>
@@ -348,10 +348,10 @@ export function NativeCliIntegrationsPanel() {
             return (
               <article key={integration.id} className="overflow-hidden rounded-xl border border-base-300">
                 <div className="flex items-center gap-3 bg-base-200/40 px-4 py-3">
-                  <ServerCog size={17} className="shrink-0 text-base-content/55" />
+                  <ServerCog size={17} className="shrink-0 text-muted" />
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-semibold">{integration.models.join(', ') || integration.displayName}</div>
-                    <div className="mt-0.5 text-2xs text-base-content/45">
+                    <div className="mt-0.5 text-2xs text-muted">
                       {integration.openSessionCount} {integration.openSessionCount === 1 ? 'session' : 'sessions'} · {integration.probeChecked === false ? 'Status not checked' : integration.connected ? 'Connected' : 'Disconnected'}
                     </div>
                   </div>
@@ -359,7 +359,7 @@ export function NativeCliIntegrationsPanel() {
                 </div>
 
                 <div className="flex flex-col gap-3 px-4 py-3">
-                  <div className="flex flex-wrap items-center gap-2 text-xs text-base-content/60">
+                  <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
                     <span className="rounded-md bg-base-200/70 px-2 py-1">
                       {integration.openSessionCount} {integration.openSessionCount === 1 ? 'open session' : 'open sessions'}
                     </span>
@@ -367,16 +367,16 @@ export function NativeCliIntegrationsPanel() {
                       {integration.probeChecked === false ? 'Not checked' : integration.connected ? 'Connected' : 'Not connected'}
                     </span>
                     <details className="ml-auto">
-                      <summary className="flex cursor-pointer list-none items-center gap-1 rounded-md px-1.5 py-1 text-2xs text-base-content/50 hover:bg-base-200/70 hover:text-base-content/80">
+                      <summary className="flex cursor-pointer list-none items-center gap-1 rounded-md px-1.5 py-1 text-2xs text-muted hover:bg-base-200/70 hover:text-base-content/80">
                         Details
                         <ChevronDown size={12} className="transition-transform" />
                       </summary>
-                      <div className="mt-2 rounded-lg border border-base-300/70 bg-base-200/25 p-3 text-2xs text-base-content/60">
+                      <div className="mt-2 rounded-lg border border-base-300/70 bg-base-200/25 p-3 text-2xs text-muted">
                         <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
-                          <div><dt className="text-base-content/40">Models</dt><dd className="break-words">{integration.models.join(', ') || 'None'}</dd></div>
-                          <div><dt className="text-base-content/40">Profiles</dt><dd className="break-words">{integration.profileIds.join(', ') || 'None'}</dd></div>
-                          <div><dt className="text-base-content/40">Auth profile</dt><dd className="break-words">{integration.authProfileId}</dd></div>
-                          <div><dt className="text-base-content/40">Process</dt><dd className="break-all font-mono">{integration.processEpoch ?? 'Not started'}</dd></div>
+                          <div><dt className="text-muted">Models</dt><dd className="break-words">{integration.models.join(', ') || 'None'}</dd></div>
+                          <div><dt className="text-muted">Profiles</dt><dd className="break-words">{integration.profileIds.join(', ') || 'None'}</dd></div>
+                          <div><dt className="text-muted">Auth profile</dt><dd className="break-words">{integration.authProfileId}</dd></div>
+                          <div><dt className="text-muted">Process</dt><dd className="break-all font-mono">{integration.processEpoch ?? 'Not started'}</dd></div>
                         </dl>
                       </div>
                     </details>
@@ -386,7 +386,7 @@ export function NativeCliIntegrationsPanel() {
                     <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-base-300 bg-base-200/20 px-3 py-2.5" title="Allow external MCP servers configured in Codex for this integration.">
                       <span className="min-w-0">
                         <span className="block text-sm font-medium">External MCP servers</span>
-                        <span className="mt-0.5 block text-xs text-base-content/50">
+                        <span className="mt-0.5 block text-xs text-muted">
                           {integration.mcp.inheritConfiguredMcp ? 'Allowed' : 'Blocked'}
                         </span>
                       </span>
@@ -455,7 +455,7 @@ function StatusBadge({ status, probeChecked = true }: { status: NativeCliIntegra
   const online = status === 'online';
   const starting = status === 'starting';
   return (
-    <span className={`inline-flex items-center gap-1 text-xs ${probeChecked ? online ? 'text-success' : starting ? 'text-warning' : 'text-error' : 'text-base-content/50'}`}>
+    <span className={`inline-flex items-center gap-1 text-xs ${probeChecked ? online ? 'text-success' : starting ? 'text-warning' : 'text-error' : 'text-muted'}`}>
       {!probeChecked ? <ServerCog size={12} /> : online ? <CheckCircle2 size={12} /> : starting ? <Loader2 size={12} className="animate-spin" /> : <XCircle size={12} />}
       {!probeChecked ? 'Not checked' : online ? 'Online' : starting ? 'Checking' : status === 'error' ? 'Error' : 'Not started'}
     </span>

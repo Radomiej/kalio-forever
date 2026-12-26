@@ -169,7 +169,7 @@ export function LiveToolCallBubble({ activity }: { activity: ToolActivity }) {
       >
       {descendantActivities.length > 0 && (
         <div className="space-y-2 rounded border border-base-300/60 bg-base-200/50 px-2 py-2">
-          <div className="text-2xs font-mono uppercase tracking-[0.14em] text-base-content/45">
+          <div className="text-2xs font-mono uppercase tracking-[0.14em] text-muted">
             Sub-agent activity
           </div>
           {descendantActivities.map((childActivity) => (
@@ -191,7 +191,7 @@ export function LiveToolCallBubble({ activity }: { activity: ToolActivity }) {
         <FullToolArguments args={activity.args} />
       )}
       {hasNonRaappResult && activity.result?.data != null && (
-        <div className="font-mono bg-base-200/60 rounded px-2 py-1 max-h-40 overflow-y-auto whitespace-pre-wrap text-xs text-base-content/60">
+        <div className="font-mono bg-base-200/60 rounded px-2 py-1 max-h-40 overflow-y-auto whitespace-pre-wrap text-xs text-muted">
           {JSON.stringify(activity.result.data, null, 2)}
         </div>
       )}
@@ -335,10 +335,10 @@ export function HistoryToolCallBubble({
         badge={
           <>
             <ToolCallStatusBadge {...status} />
-            {isAnswered && <span className="text-2xs font-mono text-base-content/60 bg-base-200/60 rounded px-1">answered</span>}
+            {isAnswered && <span className="text-2xs font-mono text-muted bg-base-200/60 rounded px-1">answered</span>}
             {displayedSubAgentFlowResult != null && agentFlowOpenChatSessionId && (
               <button
-                className="ml-1 text-2xs text-info/60 hover:text-info flex items-center gap-0.5"
+                className="ml-1 text-2xs text-info hover:text-info flex items-center gap-0.5"
                 title="Open child chat"
                 data-testid="open-agentflow-chat"
                 onClick={(e) => {
@@ -351,7 +351,7 @@ export function HistoryToolCallBubble({
             )}
             {(isSubagent || cliSessionSnapshot != null || displayedSubAgentFlowResult != null) && (
               <button
-                className="ml-1 text-2xs text-info/60 hover:text-info flex items-center gap-0.5"
+                className="ml-1 text-2xs text-info hover:text-info flex items-center gap-0.5"
                 title="View in canvas"
                 data-testid={displayedSubAgentFlowResult != null ? 'open-agentflow-canvas' : isSubagent ? 'open-subagent-canvas' : 'open-cli-agent-canvas'}
                 onClick={(e) => {
@@ -369,13 +369,13 @@ export function HistoryToolCallBubble({
         onToggle={() => setManualOpen((value) => !(value ?? defaultOpen))}
       >
         {hasArgs && (
-          <div className="font-mono bg-base-200/60 rounded px-2 py-1 text-xs text-base-content/50">
-            <div className="text-2xs text-base-content/30 mb-0.5">input</div>
+          <div className="font-mono bg-base-200/60 rounded px-2 py-1 text-xs text-muted">
+            <div className="text-2xs text-muted mb-0.5">input</div>
             <FullToolArguments args={args!} />
           </div>
         )}
         {hasResult && (
-          <div className="font-mono bg-base-200/60 rounded px-2 py-1 max-h-40 overflow-y-auto whitespace-pre-wrap text-xs text-base-content/60">
+          <div className="font-mono bg-base-200/60 rounded px-2 py-1 max-h-40 overflow-y-auto whitespace-pre-wrap text-xs text-muted">
             {typeof parsed === 'object' ? JSON.stringify(parsed, null, 2) : String(parsed)}
           </div>
         )}
@@ -407,7 +407,7 @@ export function HistoryToolCallBubble({
       </Chip>
       )}
       {raapp && isAnswered && (
-        <div className="border-l-[3px] border-l-emerald-500/20 pl-3 py-1 my-0.5 text-xs text-base-content/60 italic">
+        <div className="border-l-[3px] border-l-emerald-500/20 pl-3 py-1 my-0.5 text-xs text-muted italic">
           Interactive app — answer submitted
         </div>
       )}

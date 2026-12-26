@@ -24,7 +24,7 @@ test('saved real Devin read agrees between chat and grouped graph after F5', asy
   await expect(bubble).toContainText('nexora-home-site');
   await expect(bubble.getByTestId('tool-execution-origin')).toHaveCount(1);
   await expect(bubble).toContainText('fs_read');
-  await page.getByRole('button', { name: 'Graf', exact: true }).click();
+  await page.getByRole('button', { name: 'Graph', exact: true }).click();
   for (let reload = 0; reload < 2; reload++) {
     const group = page.getByTestId(`graph-node-tool:${callId}`);
     await expect(group).toHaveCount(1);

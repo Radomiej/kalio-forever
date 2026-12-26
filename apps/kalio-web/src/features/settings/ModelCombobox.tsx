@@ -124,7 +124,7 @@ export function ModelCombobox({
           {value && (
             <button
               type="button"
-              className="btn btn-ghost btn-xs min-h-8 w-8 px-0 text-base-content/60"
+              className="btn btn-ghost btn-xs min-h-8 w-8 px-0 text-muted"
               onClick={() => {
                 setQuery('');
                 setTypedSinceOpen(false);
@@ -139,7 +139,7 @@ export function ModelCombobox({
           )}
           <button
             type="button"
-            className="btn btn-ghost btn-xs min-h-8 w-8 px-0 text-base-content/60"
+            className="btn btn-ghost btn-xs min-h-8 w-8 px-0 text-muted"
             onClick={() => {
               if (disabled) return;
               if (open) {
@@ -162,7 +162,7 @@ export function ModelCombobox({
       {open && (
         <div className="absolute z-10 mt-1 w-full max-h-60 overflow-auto rounded-md border border-base-300 bg-base-100 shadow-lg" role="listbox">
           {filtered.length === 0 ? (
-            <div className="px-3 py-2 text-xs text-base-content/40 italic">
+            <div className="px-3 py-2 text-xs text-muted italic">
               No matches — press Enter or click Save to use “{query}”
             </div>
           ) : (

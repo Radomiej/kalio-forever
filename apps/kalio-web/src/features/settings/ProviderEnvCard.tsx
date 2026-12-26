@@ -36,7 +36,7 @@ export function EnvProviderCard({
         onClick={() => setCollapsed((value) => !value)}
       >
         <button
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-base-content/60 transition-colors hover:bg-base-300 hover:text-info"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-base-300 hover:text-info"
           onClick={(event) => {
             event.stopPropagation();
             onActivate();
@@ -59,7 +59,7 @@ export function EnvProviderCard({
           <span className="badge badge-sm badge-outline font-mono shrink-0">{providerId}</span>
           <span className="font-medium text-sm truncate">Server default (from environment)</span>
           {model ? (
-            <span className="text-xs text-base-content/50 font-mono truncate hidden sm:block">{model}</span>
+            <span className="text-xs text-muted font-mono truncate hidden sm:block">{model}</span>
           ) : null}
           {isActive ? <span className="badge badge-xs badge-info shrink-0" data-testid="provider-badge-in-use-env">In use</span> : null}
           {!isActive ? <span className="badge badge-xs badge-ghost shrink-0" data-testid="provider-badge-available-env">Available</span> : null}
@@ -71,12 +71,12 @@ export function EnvProviderCard({
       {!collapsed ? (
         <div className="px-4 pb-4 space-y-3 border-t border-base-300">
           <div className="mt-3 space-y-1">
-            <div className="text-xs text-base-content/50">
+            <div className="text-xs text-muted">
               <span className="font-medium">Provider:</span>{' '}
               <span className="font-mono">{providerLabel ?? 'Resolved from backend env configuration'}</span>
             </div>
             {(model || canEditModel) ? (
-              <div className="flex flex-wrap items-center gap-2 text-xs text-base-content/50">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
                 <span className="font-medium">Default model:</span>
                 <span className="font-mono">{model || 'not set'}</span>
                 {canEditModel ? (
@@ -95,7 +95,7 @@ export function EnvProviderCard({
                 ) : null}
               </div>
             ) : null}
-            <div className="text-xs text-base-content/60 italic">
+            <div className="text-xs text-muted italic">
               Used when none of your own providers is selected. The key is read-only and managed by the server.
             </div>
             {!isActive ? (

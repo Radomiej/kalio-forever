@@ -187,12 +187,12 @@ function EntryRow({ entry, sessionTitles }: { entry: AuditLogEntry; sessionTitle
 
         {/* chunkCount badge for llm_response */}
         {entry.type === 'llm_response' && entry.chunkCount != null && (
-          <span className="text-2xs font-mono text-info/70 shrink-0">{entry.chunkCount}c</span>
+          <span className="text-2xs font-mono text-info shrink-0">{entry.chunkCount}c</span>
         )}
 
         {/* duration */}
         {entry.durationMs != null && (
-          <span className={`text-2xs font-mono shrink-0 ${entry.durationMs > 5000 ? 'text-warning' : 'text-base-content/65'}`}>
+          <span className={`text-2xs font-mono shrink-0 ${entry.durationMs > 5000 ? 'text-warning' : 'text-muted'}`}>
             {formatMs(entry.durationMs)}
           </span>
         )}
@@ -208,12 +208,12 @@ function EntryRow({ entry, sessionTitles }: { entry: AuditLogEntry; sessionTitle
         )}
 
         {/* time */}
-        <span className="text-2xs font-mono text-base-content/65 shrink-0">{formatTime(entry.createdAt)}</span>
+        <span className="text-2xs font-mono text-muted shrink-0">{formatTime(entry.createdAt)}</span>
 
         {/* expand */}
         {entry.data && (
           <button
-            className="shrink-0 grid h-7 w-7 place-items-center rounded text-base-content/60 hover:bg-base-300/60 hover:text-base-content/80 ml-0.5"
+            className="shrink-0 grid h-7 w-7 place-items-center rounded text-muted hover:bg-base-300/60 hover:text-base-content/80 ml-0.5"
             onClick={() => setOpen((v) => !v)}
             aria-label="Toggle developer payload"
             title={open ? 'Hide developer payload' : 'Show developer payload'}
@@ -226,7 +226,7 @@ function EntryRow({ entry, sessionTitles }: { entry: AuditLogEntry; sessionTitle
       {chips.length > 0 && (
         <div className="mt-1.5 flex flex-wrap gap-1.5">
           {chips.map((chip) => (
-            <span key={chip} className="max-w-full truncate rounded border border-base-300 bg-base-300/35 px-1.5 py-0.5 text-2xs font-mono text-base-content/65" title={chip}>
+            <span key={chip} className="max-w-full truncate rounded border border-base-300 bg-base-300/35 px-1.5 py-0.5 text-2xs font-mono text-muted" title={chip}>
               {chip}
             </span>
           ))}
@@ -235,11 +235,11 @@ function EntryRow({ entry, sessionTitles }: { entry: AuditLogEntry; sessionTitle
 
       {open && entry.data && (
         <div className="mt-2 rounded border border-base-300/70 bg-base-300/35 p-2">
-          <div className="mb-1 flex items-center justify-between gap-2 text-2xs uppercase tracking-[0.14em] text-base-content/65">
+          <div className="mb-1 flex items-center justify-between gap-2 text-2xs uppercase tracking-[0.14em] text-muted">
             <span>Developer payload</span>
             <span>raw json</span>
           </div>
-          <pre className="max-h-40 overflow-x-auto rounded bg-base-100/80 px-2 py-1.5 text-2xs font-mono text-base-content/50 whitespace-pre-wrap break-words">
+          <pre className="max-h-40 overflow-x-auto rounded bg-base-100/80 px-2 py-1.5 text-2xs font-mono text-muted whitespace-pre-wrap break-words">
             {JSON.stringify(entry.data, null, 2)}
           </pre>
         </div>
@@ -335,18 +335,18 @@ function RetentionStrip({ status }: { status: AuditRetentionStatus | null }) {
     ? 'text-error border-error/30 bg-error/10'
     : pressure >= 0.7
       ? 'text-warning border-warning/30 bg-warning/10'
-      : 'text-base-content/65 border-base-300 bg-base-200/35';
+      : 'text-muted border-base-300 bg-base-200/35';
 
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-1.5 rounded border border-base-300 bg-base-200/25 px-2.5 py-1 text-2xs text-base-content/65" data-testid="audit-retention-strip">
-      <span className="font-semibold uppercase tracking-[0.12em] text-base-content/65">Storage</span>
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5 rounded border border-base-300 bg-base-200/25 px-2.5 py-1 text-2xs text-muted" data-testid="audit-retention-strip">
+      <span className="font-semibold uppercase tracking-[0.12em] text-muted">Storage</span>
       <span className={`rounded border px-1.5 py-0.5 font-mono ${pressureClass}`}>
         visible {formatCompactNumber(status.hotRows)}/{formatCompactNumber(status.maxHotRows)}
       </span>
       <span className="rounded border border-base-300 bg-base-300/30 px-1.5 py-0.5 font-mono">
         retention {status.retentionDays}d
       </span>
-      <span className={`rounded border px-1.5 py-0.5 font-mono ${status.coldStorageEnabled ? 'border-success/25 bg-success/10 text-success' : 'border-base-300 bg-base-300/30 text-base-content/65'}`}>
+      <span className={`rounded border px-1.5 py-0.5 font-mono ${status.coldStorageEnabled ? 'border-success/25 bg-success/10 text-success' : 'border-base-300 bg-base-300/30 text-muted'}`}>
         archived {formatCompactNumber(status.archivedRows)}
       </span>
       <span className="rounded border border-base-300 bg-base-300/30 px-1.5 py-0.5 font-mono">
@@ -384,10 +384,10 @@ function ArchitectureRunGroup({ entries, runId, sessionTitles }: { entries: Audi
         <span className="min-w-0 flex-1 truncate text-xs font-semibold text-base-content/90">
           Architecture run {runId.length > 12 ? `${runId.slice(0, 10)}...` : runId}
         </span>
-        <span className="shrink-0 rounded border border-warning/25 bg-base-300/40 px-1.5 py-0.5 text-2xs font-mono text-base-content/55">
+        <span className="shrink-0 rounded border border-warning/25 bg-base-300/40 px-1.5 py-0.5 text-2xs font-mono text-muted">
           {sorted.length} events
         </span>
-        <span className="hidden shrink-0 rounded border border-base-300 bg-base-300/35 px-1.5 py-0.5 text-2xs font-mono text-base-content/65 sm:inline">
+        <span className="hidden shrink-0 rounded border border-base-300 bg-base-300/35 px-1.5 py-0.5 text-2xs font-mono text-muted sm:inline">
           {nodes.size} nodes
         </span>
         {hasFinal && (
@@ -410,12 +410,12 @@ function ArchitectureRunGroup({ entries, runId, sessionTitles }: { entries: Audi
             incomplete {incompleteCount}
           </span>
         )}
-        <span className="shrink-0 text-2xs font-mono text-base-content/65">{latest ? formatTime(latest.createdAt) : ''}</span>
-        <ChevronDown size={12} className={`shrink-0 text-base-content/65 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <span className="shrink-0 text-2xs font-mono text-muted">{latest ? formatTime(latest.createdAt) : ''}</span>
+        <ChevronDown size={12} className={`shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       <div className="mt-1.5 flex flex-wrap gap-1.5">
         {[...eventTypes].slice(0, 6).map((eventType) => (
-          <span key={eventType} className="rounded border border-base-300 bg-base-300/35 px-1.5 py-0.5 text-2xs font-mono text-base-content/65">
+          <span key={eventType} className="rounded border border-base-300 bg-base-300/35 px-1.5 py-0.5 text-2xs font-mono text-muted">
             {eventType}
           </span>
         ))}
@@ -471,7 +471,7 @@ function SessionWorkflowGroup({ entries, sessionId, sessionTitles }: { entries: 
         <span className="min-w-0 flex-1 truncate text-xs font-semibold text-base-content/90">
           {title}
         </span>
-        <span className="shrink-0 rounded border border-base-300 bg-base-300/35 px-1.5 py-0.5 text-2xs font-mono text-base-content/50">
+        <span className="shrink-0 rounded border border-base-300 bg-base-300/35 px-1.5 py-0.5 text-2xs font-mono text-muted">
           {sorted.length} events
         </span>
         {tokenUsage && (
@@ -479,12 +479,12 @@ function SessionWorkflowGroup({ entries, sessionId, sessionTitles }: { entries: 
             {formatTokenUsage(tokenUsage)}
           </span>
         )}
-        <span className="shrink-0 text-2xs font-mono text-base-content/65">{latest ? formatTime(latest.createdAt) : ''}</span>
-        <ChevronDown size={12} className={`shrink-0 text-base-content/65 transition-transform ${open ? 'rotate-180' : ''}`} />
+        <span className="shrink-0 text-2xs font-mono text-muted">{latest ? formatTime(latest.createdAt) : ''}</span>
+        <ChevronDown size={12} className={`shrink-0 text-muted transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       <div className="mt-1.5 flex flex-wrap gap-1.5">
         {[...lanes].slice(0, 5).map((lane) => (
-          <span key={lane} className="rounded border border-base-300 bg-base-300/35 px-1.5 py-0.5 text-2xs font-mono text-base-content/65">
+          <span key={lane} className="rounded border border-base-300 bg-base-300/35 px-1.5 py-0.5 text-2xs font-mono text-muted">
             {lane}
           </span>
         ))}
@@ -664,7 +664,7 @@ export function ObservabilityPage() {
             <span className="hidden text-xs sm:inline">Refresh</span>
           </button>
           <button
-            className={`btn btn-ghost btn-xs gap-1 text-error/60 hover:text-error ${clearing ? 'opacity-60' : ''}`}
+            className={`btn btn-ghost btn-xs gap-1 text-error hover:text-error ${clearing ? 'opacity-60' : ''}`}
             onClick={() => { void clearLogs(); }}
             title="Clear all audit log entries"
             disabled={clearing}
@@ -673,7 +673,7 @@ export function ObservabilityPage() {
             <span className="hidden text-xs sm:inline">Clear</span>
           </button>
           <button
-            className={`btn btn-ghost btn-xs gap-1 ${autoRefresh ? 'text-info' : 'text-base-content/65'}`}
+            className={`btn btn-ghost btn-xs gap-1 ${autoRefresh ? 'text-info' : 'text-muted'}`}
             onClick={() => setAutoRefresh((v) => !v)}
             title={autoRefresh ? 'Pause auto-refresh' : 'Resume auto-refresh'}
           >
@@ -694,7 +694,7 @@ export function ObservabilityPage() {
             className={`min-h-8 rounded-md border px-3 py-1 text-xs font-semibold transition-colors ${
               viewMode === 'workflow'
                 ? 'bg-sky-500/20 text-info border-sky-500/40'
-                : 'border-base-300 text-base-content/65 hover:border-base-content/50 hover:text-base-content/80'
+                : 'border-base-300 text-muted hover:border-base-content/50 hover:text-base-content/80'
             }`}
             title="Show workflow events: LLM, sub-agents, architecture, HITL, and errors"
           >
@@ -707,7 +707,7 @@ export function ObservabilityPage() {
             className={`min-h-8 rounded-md border px-3 py-1 text-xs font-semibold transition-colors ${
               viewMode === 'tools'
                 ? 'bg-emerald-500/15 text-success border-emerald-500/35'
-                : 'border-base-300 text-base-content/65 hover:border-base-content/50 hover:text-base-content/80'
+                : 'border-base-300 text-muted hover:border-base-content/50 hover:text-base-content/80'
             }`}
             title="Show tool and VFS rows"
           >
@@ -720,7 +720,7 @@ export function ObservabilityPage() {
             className={`min-h-8 rounded-md border px-3 py-1 text-xs font-semibold transition-colors ${
               viewMode === 'all'
                 ? 'bg-base-300 text-base-content/75 border-base-300'
-                : 'border-base-300 text-base-content/65 hover:border-base-content/50 hover:text-base-content/80'
+                : 'border-base-300 text-muted hover:border-base-content/50 hover:text-base-content/80'
             }`}
             title="Show every audit row"
           >
@@ -734,14 +734,14 @@ export function ObservabilityPage() {
               className={`min-h-8 rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
                 timeRange === r.id
                   ? 'bg-sky-500/20 text-info border-sky-500/40'
-                  : 'border-base-300 text-base-content/50 hover:border-base-content/30 hover:text-base-content/70'
+                  : 'border-base-300 text-muted hover:border-base-content/30 hover:text-base-content/85'
               }`}
             >
               {r.label}
             </button>
           ))}
           <span className="text-base-content/20 text-xs ml-1">|</span>
-          <span className="font-mono text-xs text-base-content/65">{filtered.length} events</span>
+          <span className="font-mono text-xs text-muted">{filtered.length} events</span>
         </div>
 
         {/* Row 3: type filter chips */}
@@ -750,7 +750,7 @@ export function ObservabilityPage() {
             className={`min-h-8 rounded border px-2.5 py-1 text-2xs font-medium transition-colors ${
               allSelected
                 ? 'bg-base-300 text-base-content/70 border-base-300'
-                : 'border-dashed border-base-300 text-base-content/65'
+                : 'border-dashed border-base-300 text-muted'
             }`}
             onClick={toggleAll}
           >
@@ -766,7 +766,7 @@ export function ObservabilityPage() {
                 className={`flex min-h-8 items-center gap-1 rounded border px-2.5 py-1 text-2xs font-medium transition-colors ${
                   active
                     ? `${cfg.bg} ${cfg.cls} border-current/30`
-                    : 'border-base-300 text-base-content/65 opacity-80'
+                    : 'border-base-300 text-muted opacity-80'
                 }`}
               >
                 {cfg.icon}
@@ -779,7 +779,7 @@ export function ObservabilityPage() {
         {/* Row 4: search */}
         <div className="flex items-center gap-1.5">
           <div className="relative min-w-0 flex-1">
-            <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-base-content/65" />
+            <Search size={12} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
             <input
               type="text"
               data-testid="audit-search-input"
@@ -794,7 +794,7 @@ export function ObservabilityPage() {
             <button
               type="button"
               aria-label="Clear audit search"
-              className="grid h-6 w-6 shrink-0 place-items-center rounded text-base-content/65 hover:bg-base-300/70 hover:text-base-content/80"
+              className="grid h-6 w-6 shrink-0 place-items-center rounded text-muted hover:bg-base-300/70 hover:text-base-content/80"
               onClick={() => setSearch('')}
             >
               <X size={12} />
@@ -810,7 +810,7 @@ export function ObservabilityPage() {
         className="min-w-0 flex-1 space-y-1 overflow-y-auto overflow-x-hidden px-4 py-3"
       >
         {rows.length === 0 && !loading && (
-          <div className="flex flex-col items-center justify-center h-48 gap-2 text-base-content/65">
+          <div className="flex flex-col items-center justify-center h-48 gap-2 text-muted">
             <Zap size={32} className="opacity-20" />
             <p className="text-sm">No events match your filters.</p>
             <p className="text-xs">Send a message to generate activity.</p>
@@ -822,7 +822,7 @@ export function ObservabilityPage() {
             return (
               <div key={`date-${i}`} className="flex items-center gap-2 py-1">
                 <div className="flex-1 h-px bg-base-300" />
-                <span className="text-2xs text-base-content/65 font-mono">{row.date}</span>
+                <span className="text-2xs text-muted font-mono">{row.date}</span>
                 <div className="flex-1 h-px bg-base-300" />
               </div>
             );

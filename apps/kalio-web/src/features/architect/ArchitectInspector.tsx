@@ -53,7 +53,7 @@ function HelpTip({ label, value }: { label: string; value: string | undefined })
 
   return (
     <span
-      className="tooltip tooltip-left inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-base-300/80 bg-base-200/60 text-base-content/45 hover:text-info"
+      className="tooltip tooltip-left inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-base-300/80 bg-base-200/60 text-muted hover:text-info"
       data-tip={value}
       aria-label={`${label}: ${value}`}
     >
@@ -138,7 +138,7 @@ export function ArchitectInspector({
   }
 
   return (
-    <aside className="flex h-full w-[300px] shrink-0 flex-col border-l border-base-300/80 bg-base-100/95" data-testid="architect-inspector">
+    <aside className="flex h-full w-[300px] shrink-0 flex-col max-sm:absolute max-sm:inset-y-0 max-sm:right-0 max-sm:z-30 max-sm:bg-base-100 border-l border-base-300/80 bg-base-100/95" data-testid="architect-inspector">
       <div className="border-b border-base-300/80 px-3 py-2.5">
         <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-base-content/70">
           <UserRoundCog size={14} className="text-info" />
@@ -159,7 +159,7 @@ export function ArchitectInspector({
       </div>
 
       {!node && (
-        <div className="flex flex-1 items-center justify-center p-6 text-center text-xs text-base-content/60">
+        <div className="flex flex-1 items-center justify-center p-6 text-center text-xs text-muted">
           Select a node or slot to view its settings.
         </div>
       )}
@@ -199,7 +199,7 @@ export function ArchitectInspector({
           <section className="mt-3 rounded-md border border-base-300/80 bg-base-200/45 p-2.5">
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <div className="text-2xs font-bold uppercase tracking-wide text-base-content/55">Node properties</div>
+                <div className="text-2xs font-bold uppercase tracking-wide text-muted">Node properties</div>
                 <div className="mt-1 truncate text-xs text-base-content/70" data-testid="architect-node-properties-summary">
                   {NODE_KIND_LABELS[selectedNodeKind]} · {routingSummary}
                 </div>
@@ -221,7 +221,7 @@ export function ArchitectInspector({
               <div className="flex items-start gap-2">
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-xs font-semibold text-base-content">{selectedPersona.name}</div>
-                  <div className="mt-1 truncate text-2xs text-base-content/65">{selectedPersona.model ?? 'default model'}</div>
+                  <div className="mt-1 truncate text-2xs text-muted">{selectedPersona.model ?? 'default model'}</div>
                 </div>
                 <HelpTip label="Persona prompt" value={selectedPersona.systemPrompt} />
               </div>
@@ -235,7 +235,7 @@ export function ArchitectInspector({
                 <div className="min-w-0 flex-1 text-sm font-semibold text-base-content">{slot.label}</div>
                 <HelpTip label="Slot description" value={slot.description} />
               </div>
-              <div className="mt-1 text-xs text-base-content/55">{slot.slotType ?? slot.kind ?? 'slot'}</div>
+              <div className="mt-1 text-xs text-muted">{slot.slotType ?? slot.kind ?? 'slot'}</div>
             </section>
           )}
         </div>
@@ -247,7 +247,7 @@ export function ArchitectInspector({
             <div className="flex items-center gap-3 border-b border-base-300 px-4 py-3">
               <div className="min-w-0 flex-1">
                 <h2 id="architect-node-properties-title" className="truncate text-sm font-semibold text-base-content">Node properties</h2>
-                <p className="truncate text-xs text-base-content/55">{node.label}</p>
+                <p className="truncate text-xs text-muted">{node.label}</p>
               </div>
               <button
                 type="button"
@@ -294,7 +294,7 @@ export function ArchitectInspector({
 
               {outgoingEdges.length > 0 && (
                 <section className="mt-4 rounded-md border border-base-300/80 bg-base-200/50 p-2.5">
-                  <div className="text-2xs font-bold uppercase tracking-wide text-base-content/55">{selectedNodeKind === 'status_router' ? 'Routes' : 'Outgoing edge roles'}</div>
+                  <div className="text-2xs font-bold uppercase tracking-wide text-muted">{selectedNodeKind === 'status_router' ? 'Routes' : 'Outgoing edge roles'}</div>
                   <div className="mt-2 space-y-2">
                     {outgoingEdges.map((edge) => {
                       const target = nodeById.get(edge.toNodeId);
@@ -358,7 +358,7 @@ export function ArchitectInspector({
                       onChange={(event) => updateToolOverride(event.target.value)}
                       data-testid="architect-node-tool-override"
                     />
-                    <p id="architect-node-tool-override-help" className="text-2xs leading-4 text-base-content/55">
+                    <p id="architect-node-tool-override-help" className="text-2xs leading-4 text-muted">
                       Leave blank to inherit the runtime, persona, and slot policy. Enter tool names to replace the allowed tools for this node.
                     </p>
                   </div>
@@ -367,7 +367,7 @@ export function ArchitectInspector({
 
               {selectedNodeKind !== 'status_router' && roleSlotId && (
                 <section className="mt-4 rounded-md border border-base-300/80 bg-base-200/50 p-2.5">
-                  <div className="text-2xs font-bold uppercase tracking-wide text-base-content/55">Context policy</div>
+                  <div className="text-2xs font-bold uppercase tracking-wide text-muted">Context policy</div>
                   <label className="mt-2 flex items-center justify-between gap-3 text-xs text-base-content/70">
                     <span>Previous node outputs</span>
                     <input
@@ -399,7 +399,7 @@ export function ArchitectInspector({
                     />
                   </label>
                   <div className="mt-2 form-control gap-1">
-                    <label className="label-text text-2xs font-semibold text-base-content/60">Compression</label>
+                    <label className="label-text text-2xs font-semibold text-muted">Compression</label>
                     <select
                       aria-label="Context compression"
                       className="select select-bordered select-xs h-8 min-h-8 w-full"

@@ -76,7 +76,7 @@ export function ProviderCard({ credential, isActive, inUse = isActive, isSyncing
       >
         {/* Activate toggle */}
         <button
-          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-base-content/60 transition-colors hover:bg-base-300 hover:text-info"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted transition-colors hover:bg-base-300 hover:text-info"
           onClick={(e) => { e.stopPropagation(); onActivate(credential.id); }}
           title={inUse ? 'In use' : 'Use this provider'}
           aria-label={inUse ? `${credential.name} provider in use` : selectedNotInUse ? `${credential.name} provider selected but not in use` : `Activate ${credential.name} provider`}
@@ -99,7 +99,7 @@ export function ProviderCard({ credential, isActive, inUse = isActive, isSyncing
           <span className="badge badge-sm badge-outline font-mono shrink-0">{credential.provider}</span>
           <span className="font-medium text-sm truncate">{credential.name}</span>
           {credential.model && (
-            <span className="text-xs text-base-content/50 font-mono truncate hidden sm:block">{credential.model}</span>
+            <span className="text-xs text-muted font-mono truncate hidden sm:block">{credential.model}</span>
           )}
           {inUse && <span className="badge badge-xs badge-info shrink-0" data-testid={`provider-badge-in-use-${credential.id}`}>In use</span>}
           {selectedNotInUse && (
@@ -123,23 +123,23 @@ export function ProviderCard({ credential, isActive, inUse = isActive, isSyncing
       {!collapsed && (
         <div className="px-4 pb-4 space-y-3 border-t border-base-300">
           <div className="mt-3 space-y-1">
-            <div className="text-xs text-base-content/50">
+            <div className="text-xs text-muted">
               <span className="font-medium">Provider:</span>{' '}
               <span className="font-mono">{credential.provider}</span>
             </div>
             {showBaseUrl && (
-              <div className="text-xs text-base-content/50">
+              <div className="text-xs text-muted">
                 <span className="font-medium">Base URL:</span>{' '}
                 <span className="font-mono">{credential.baseUrl}</span>
               </div>
             )}
-            <div className="text-xs text-base-content/60 italic">API key stored securely — never exposed</div>
+            <div className="text-xs text-muted italic">API key stored securely — never exposed</div>
           </div>
 
           {onModelSave ? (
             <ProviderModelEditor credentialId={credential.id} model={credential.model} onSave={onModelSave} />
           ) : credential.model ? (
-            <div className="text-xs text-base-content/50">
+            <div className="text-xs text-muted">
               <span className="font-medium">Default model:</span> <span className="font-mono">{credential.model}</span>
             </div>
           ) : null}

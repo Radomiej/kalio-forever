@@ -106,7 +106,7 @@ export function MCPSettingsPanel() {
     <div className="flex flex-col gap-5" data-testid="mcp-panel">
       <div>
         <h2 className="text-base font-semibold mb-1">MCP Servers</h2>
-        <p className="text-xs text-base-content/60">
+        <p className="text-xs text-muted">
           Model Context Protocol servers extend the AI with external tools.
         </p>
       </div>
@@ -128,7 +128,7 @@ export function MCPSettingsPanel() {
         <div className="stat bg-base-200/40 rounded-lg p-3 flex-1">
           <div className="stat-title text-xs">Tools Available</div>
           <div className="stat-value text-lg flex items-center gap-1">
-            <Wrench size={16} className="text-base-content/50" /> {totalTools}
+            <Wrench size={16} className="text-muted" /> {totalTools}
           </div>
         </div>
       </div>
@@ -140,7 +140,7 @@ export function MCPSettingsPanel() {
             <Container size={14} className="text-info shrink-0" />
             <div className="min-w-0">
               <p className="text-xs font-medium">Docker MCP Gateway</p>
-              <p className="text-2xs text-base-content/50 truncate">Requires Docker Desktop with MCP Toolkit</p>
+              <p className="text-2xs text-muted truncate">Requires Docker Desktop with MCP Toolkit</p>
             </div>
           </div>
           <button
@@ -158,7 +158,7 @@ export function MCPSettingsPanel() {
       <div className="flex items-center justify-between px-3 py-2 rounded-lg border border-base-300 bg-base-200/30">
         <div className="min-w-0">
           <p className="text-xs font-medium">TOML config</p>
-          <p className="text-2xs text-base-content/50 truncate">Reload .kalio/config.toml without restarting Kalio.</p>
+          <p className="text-2xs text-muted truncate">Reload .kalio/config.toml without restarting Kalio.</p>
         </div>
         <button
           className="btn btn-sm btn-outline gap-1 shrink-0"
@@ -173,11 +173,11 @@ export function MCPSettingsPanel() {
 
       {/* Server list */}
       {loading ? (
-        <div className="flex items-center gap-2 text-xs text-base-content/50 py-2">
+        <div className="flex items-center gap-2 text-xs text-muted py-2">
           <Loader2 size={14} className="animate-spin" /> Loading servers…
         </div>
       ) : servers.length === 0 ? (
-        <p className="text-sm text-base-content/40 italic py-2" data-testid="mcp-empty">
+        <p className="text-sm text-muted italic py-2" data-testid="mcp-empty">
           No servers connected yet.
         </p>
       ) : (
@@ -224,7 +224,7 @@ export function MCPSettingsPanel() {
         )}
       </div>
 
-      <div className="flex items-center gap-2 text-xs text-base-content/40">
+      <div className="flex items-center gap-2 text-xs text-muted">
         <RefreshCw size={11} />
         <span>Server list refreshes automatically every 5 seconds.</span>
       </div>

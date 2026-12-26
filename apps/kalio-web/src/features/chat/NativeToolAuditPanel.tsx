@@ -47,7 +47,7 @@ function DevinAuditContent({ sessionId, turnId }: { sessionId: string; turnId: s
           {rows.map((row) => (
             <div key={row.key} className="break-words border-l-2 border-warning/40 pl-2">
               <span className="font-mono">{row.name}</span> · Native Devin · {row.status.replaceAll('_', ' ')}
-              <div className="text-base-content/60">Call: {row.callId}</div>
+              <div className="text-muted">Call: {row.callId}</div>
             </div>
           ))}
         </div>

@@ -56,16 +56,16 @@ export function VoiceInputControl({ scope, draft, onDraft, disabled = false, rec
       {voice.saveState === 'error' && <div className="mt-1 flex items-center gap-2 text-warning" role="status">
         <span>Not saved. Keep this window open.</span><button type="button" disabled={busy} onClick={() => void voice.retrySave()} className="underline">Retry save</button>
     </div>}
-    {voice.phase === 'transcribing' && voice.saveState === 'saving' && <span className="ml-2 text-base-content/50">Saving...</span>}
+    {voice.phase === 'transcribing' && voice.saveState === 'saving' && <span className="ml-2 text-muted">Saving...</span>}
     {!busy && (recoverable.length > 0 || voice.unsavedIds.length > 0) && <details className="mt-1 max-w-xl" open={Boolean(voice.error)}>
-      <summary className="w-fit cursor-pointer text-base-content/60">Saved recordings ({recoverable.length + voice.unsavedIds.filter((id) => !recoverable.some((item) => item.id === id)).length})</summary>
+      <summary className="w-fit cursor-pointer text-muted">Saved recordings ({recoverable.length + voice.unsavedIds.filter((id) => !recoverable.some((item) => item.id === id)).length})</summary>
       <div className="mt-1 space-y-1 rounded-lg bg-base-200 p-2">
         {recoverable.map((item) => <div key={item.id} className="flex flex-wrap items-center gap-3">
           <span>{(item.sampleCount / item.sampleRate).toFixed(1)} s{item.cleanupOnly ? wasInserted(item) ? ' - text inserted' : ' - text not inserted' : ''}</span>
           {!item.cleanupOnly && <button type="button" disabled={busy || !voice.ready} onClick={() => void voice.retry(item)} className="text-violet-400 underline">Retry</button>}
           {item.cleanupOnly && !wasInserted(item) && item.deliveryText && <button type="button" disabled={busy} onClick={() => voice.recover(item)} className="text-violet-400 underline">Recover text</button>}
           <button type="button" disabled={busy} onClick={() => void voice.remove(item.id)} className="text-base-content/70 underline">Delete</button>
-          {item.cleanupOnly && item.deliveryText && <details className="w-full"><summary className="cursor-pointer text-base-content/50">Saved text</summary><p className="whitespace-pre-wrap break-words">{item.deliveryText}</p></details>}
+          {item.cleanupOnly && item.deliveryText && <details className="w-full"><summary className="cursor-pointer text-muted">Saved text</summary><p className="whitespace-pre-wrap break-words">{item.deliveryText}</p></details>}
         </div>)}
         {voice.unsavedIds.filter((id) => !recoverable.some((item) => item.id === id)).map((id) => <button key={id} type="button" disabled={busy} onClick={() => void voice.remove(id)} className="underline">Delete unsaved</button>)}
       </div>
@@ -73,7 +73,7 @@ export function VoiceInputControl({ scope, draft, onDraft, disabled = false, rec
     {voice.transcript !== null && <div className="mt-1 max-w-xl rounded-lg bg-violet-500/10 p-2">
       <p className="whitespace-pre-wrap break-words">{voice.transcript}</p>
       <button type="button" onClick={() => void voice.insert()} className="mr-3 text-violet-400 underline">Insert</button>
-      <button type="button" onClick={voice.discard} className="text-base-content/60 underline">Dismiss</button>
+      <button type="button" onClick={voice.discard} className="text-muted underline">Dismiss</button>
     </div>}
     </div>}
   </div>;

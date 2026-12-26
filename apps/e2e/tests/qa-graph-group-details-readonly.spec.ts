@@ -13,7 +13,7 @@ test('saved Codex build exposes grouped tool details without a new turn', async 
   await page.goto('/');
   await page.getByRole('button', { name: 'Talk', exact: true }).click();
   await selectSession(page, sessionId, 'codex');
-  await page.getByRole('button', { name: 'Graf', exact: true }).click();
+  await page.getByRole('button', { name: 'Graph', exact: true }).click();
   await page.getByText('Tool group', { exact: true }).click();
   const inspector = page.getByRole('complementary');
   await expect(inspector.getByRole('heading', { name: 'Grouped tools' })).toBeVisible();
@@ -54,7 +54,7 @@ test('exact saved Devin build agrees between chat and grouped graph after F5', a
   await expect(bubble.getByTestId('tool-execution-origin')).toHaveCount(2);
   await expect(bubble).toContainText('terminal_spawn');
   await expect(bubble).toContainText('terminal_output');
-  await page.getByRole('button', { name: 'Graf', exact: true }).click();
+  await page.getByRole('button', { name: 'Graph', exact: true }).click();
   for (let reload = 0; reload < 2; reload++) {
     const group = page.getByTestId(`graph-node-tool-group:${turnId}`);
     await expect(group).toHaveCount(1);

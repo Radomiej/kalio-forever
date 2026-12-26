@@ -251,7 +251,7 @@ export const AgentTurnBubble = memo(function AgentTurnBubble({ turn, toolActivit
     <div data-testid="agent-turn-bubble" className="flex justify-start mb-2 w-full">
       <div className="min-w-0 w-full max-w-none">
         <div className="mb-1 ml-1 flex min-w-0 flex-wrap items-center gap-1.5">
-          <p className="text-xs text-base-content/50">
+          <p className="text-xs text-muted">
             {turn.agentRun?.agentType === 'subagent' ? (turn.agentRun.label ?? 'Sub-agent') : 'Kalio'}
           </p>
           <ResponseModelBadges attributions={collectResponseAttributions(turnMessages)} />
@@ -277,7 +277,7 @@ export const AgentTurnBubble = memo(function AgentTurnBubble({ turn, toolActivit
           )}
           {/* Loading indicator while turn is active but no items have arrived yet */}
           {!turn.done && turn.items.length === 0 && toolArgProgress && (
-              <span data-testid="turn-loading-indicator" className="text-xs text-base-content/60 font-mono tabular-nums">
+              <span data-testid="turn-loading-indicator" className="text-xs text-muted font-mono tabular-nums">
                 {toolArgProgress.totalChars > 0 ? (
                   <>
                     Writing <span className="text-base-content/80">{toolArgProgress.toolName}</span>…{' '}
@@ -402,7 +402,7 @@ export const AgentTurnBubble = memo(function AgentTurnBubble({ turn, toolActivit
             <FinalAnswerCard content={architectureFinalAnswer} sessionId={turn.sessionId} attributionSessionId={turnArchitectureRun.trace.filter((step) => step.speaker === 'finalizer' && step.sessionId).at(-1)?.sessionId} />
           )}
           {turn.error && (
-            <div data-testid="turn-error-indicator" className="flex items-center gap-1.5 text-xs text-warning/80 pt-1 border-t border-base-content/10">
+            <div data-testid="turn-error-indicator" className="flex items-center gap-1.5 text-xs text-warning pt-1 border-t border-base-content/10">
               <span>⚠</span>
               <span>
                 {turn.error.code === 'INTERRUPTED'
@@ -423,7 +423,7 @@ export const AgentTurnBubble = memo(function AgentTurnBubble({ turn, toolActivit
                 >
                   <div className="mb-2">
                     <div className="text-xs font-medium text-base-content/85">{action.label}</div>
-                    <p className="text-2xs text-base-content/55">{action.detail}</p>
+                    <p className="text-2xs text-muted">{action.detail}</p>
                   </div>
                   <AgentFlowResumeAction flowRunId={action.flowRunId} />
                 </div>
@@ -435,13 +435,13 @@ export const AgentTurnBubble = memo(function AgentTurnBubble({ turn, toolActivit
               {pendingBudgetApprovalsForTurn.map((pendingBudgetApproval) => (
                 <div
                   key={pendingBudgetApproval.requestId}
-                  className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning/85"
+                  className="rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning"
                   data-testid="turn-budget-approval"
                 >
                   <div className="font-medium">
                     Agent reached tool loop limit {pendingBudgetApproval.usedIterations}/{pendingBudgetApproval.currentLimit}
                   </div>
-                  <div className="mt-1 text-warning/70">
+                  <div className="mt-1 text-warning">
                     Continue with more tool requests for this run.
                   </div>
                   <div className="mt-2 flex flex-wrap gap-2">

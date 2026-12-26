@@ -1,7 +1,7 @@
 import type { ResponseAttribution } from '@kalio/types';
 import { formatResponseAttribution } from './responseAttribution';
 
-const DEFAULT_CLASS = 'border-base-content/15 bg-base-content/5 text-base-content/60';
+const DEFAULT_CLASS = 'border-base-content/15 bg-base-content/5 text-muted';
 
 /**
  * Compact "provider · model" badge for one assistant response. Renders nothing for legacy

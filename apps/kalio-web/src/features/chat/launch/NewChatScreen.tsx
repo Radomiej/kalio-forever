@@ -186,9 +186,9 @@ export function NewChatScreen({
     <section className="flex min-h-full w-full justify-center px-4 py-6 lg:py-12" data-testid={`${testIdPrefix}-screen`}>
       <div className="flex w-full min-w-0 max-w-3xl flex-col gap-6">
         <header className="flex flex-col gap-1">
-          <p className="text-xs font-medium text-base-content/60">{heading}</p>
+          <p className="text-xs font-medium text-muted">{heading}</p>
           <h2 className="text-2xl font-semibold tracking-tight text-base-content">What should we build today?</h2>
-          <p className="text-sm text-base-content/65">{subtitle}</p>
+          <p className="text-sm text-muted">{subtitle}</p>
         </header>
 
         <div className="rounded-xl border border-base-300 bg-base-100 p-3 shadow-sm">
@@ -230,7 +230,7 @@ export function NewChatScreen({
                 className={`btn btn-sm min-h-8 rounded-md border px-3 text-xs ${
                   launchMode === modeOption.id
                     ? 'border-primary/40 bg-primary/12 text-primary'
-                    : 'border-transparent bg-transparent text-base-content/65 hover:border-base-300 hover:text-base-content/85'
+                    : 'border-transparent bg-transparent text-muted hover:border-base-300 hover:text-base-content/85'
                 }`}
                 onClick={() => handleModeChange(modeOption.id)}
                 disabled={isBusy || modeOption.disabled}
@@ -356,7 +356,7 @@ export function NewChatScreen({
               disabled={isBusy}
               testId={`${testIdPrefix}-execution-profile`}
             />
-            <p className="mt-1.5 text-xs text-base-content/60">
+            <p className="mt-1.5 text-xs text-muted">
               {recommendedProfile
                 ? `${recommendedProfile.name} is recommended for this persona. Change it here for this conversation.`
                 : 'Choose a connected runtime/provider and model for this conversation.'}
@@ -384,7 +384,7 @@ export function NewChatScreen({
           ))}
         </div>
         {error && (
-          <p className="rounded-md border border-error/30 bg-error/10 px-3 py-2 text-xs text-error-content" data-testid={`${testIdPrefix}-send-error`}>
+          <p className="rounded-md border border-error/30 bg-error/10 px-3 py-2 text-xs text-error" data-testid={`${testIdPrefix}-send-error`}>
             {error}
           </p>
         )}

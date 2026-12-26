@@ -53,7 +53,7 @@ export function LLMInUseStatus({
         </div>
       ) : null}
       {showWindowsLocalHint ? (
-        <p className="text-xs text-base-content/50" data-testid="provider-health-local-hint">
+        <p className="text-xs text-muted" data-testid="provider-health-local-hint">
           Windows local provider hint: keep the local server running and use the Windows-reachable localhost URL.
         </p>
       ) : null}

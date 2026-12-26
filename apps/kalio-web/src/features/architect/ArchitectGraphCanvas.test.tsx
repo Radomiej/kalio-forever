@@ -32,6 +32,11 @@ describe('ArchitectGraphCanvas', () => {
     expect(screen.getByTestId('architect-zoom-label')).toHaveTextContent(fitted ?? '');
   });
 
+  it('keeps dark-theme colours on its dark canvas in every theme', () => {
+    renderCanvas();
+    expect(screen.getByTestId('architect-graph-canvas')).toHaveClass('kalio-dark-surface');
+  });
+
   it('saves the camera while mounted, so a refresh keeps it', () => {
     renderCanvas();
     fireEvent.click(screen.getByLabelText('Zoom in'));

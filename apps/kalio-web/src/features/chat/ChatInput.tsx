@@ -104,7 +104,7 @@ export function ChatInput({
   return (
     <div data-testid="chat-input-area" className="bg-base-100 border-t border-base-300">
       {!activeSessionId && (
-        <p data-testid="no-session-hint" className="px-4 pt-2 text-xs text-base-content/50">
+        <p data-testid="no-session-hint" className="px-4 pt-2 text-xs text-muted">
           Select or create a session to start chatting.
         </p>
       )}
@@ -135,7 +135,7 @@ export function ChatInput({
             ref={textareaRef}
             aria-label="Chat message"
             data-testid="chat-input"
-            className="min-w-0 basis-full sm:basis-0 flex-1 resize-none min-h-6 max-h-40 text-sm bg-transparent border-0 outline-none focus:outline-none leading-6 py-0 placeholder:text-base-content/45"
+            className="min-w-0 basis-full sm:basis-0 flex-1 resize-none min-h-6 max-h-40 text-sm bg-transparent border-0 outline-none focus:outline-none leading-6 py-0 placeholder:text-muted"
             placeholder={disabled && !activeSessionId ? 'Select a session first…' : 'Ask Kalio…'}
             rows={1}
             value={value}

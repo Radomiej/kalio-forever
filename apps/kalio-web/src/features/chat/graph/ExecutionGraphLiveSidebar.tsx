@@ -42,7 +42,7 @@ export function ExecutionGraphLiveSidebar({
       >
         <button
           type="button"
-          className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-base-300 text-base-content/65 transition-colors hover:text-base-content"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-base-300 text-muted transition-colors hover:text-base-content"
           aria-label="Show live graph sidebar"
           title="Show live graph sidebar"
           onClick={() => setCollapsed(false)}
@@ -68,10 +68,10 @@ export function ExecutionGraphLiveSidebar({
       data-testid="execution-graph-live-sidebar"
     >
       <div className="flex items-center justify-between gap-3">
-        <span className="text-2xs font-bold uppercase tracking-[0.14em] text-base-content/45">Activity</span>
+        <span className="text-2xs font-bold uppercase tracking-[0.14em] text-muted">Activity</span>
         <button
           type="button"
-          className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-base-300 text-base-content/55 transition-colors hover:text-base-content"
+          className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-base-300 text-muted transition-colors hover:text-base-content"
           aria-label="Hide live graph sidebar"
           title="Hide live graph sidebar"
           onClick={() => setCollapsed(true)}
@@ -90,12 +90,12 @@ export function ExecutionGraphLiveSidebar({
             {runningLoops.map((loop) => (
               <div key={`${loop.sessionId}-${loop.turnId}`} className="rounded-lg border border-sky-500/15 bg-sky-500/8 px-3 py-2">
                 <p className="text-xs font-semibold text-info">{formatSidebarLoopLabel(loop, sessionTitleById)}</p>
-                <p className="mt-1 text-xs text-base-content/60">{sessionTitleById.get(loop.sessionId) ?? loop.sessionId}</p>
+                <p className="mt-1 text-xs text-muted">{sessionTitleById.get(loop.sessionId) ?? loop.sessionId}</p>
               </div>
             ))}
           </div>
         ) : (
-          <p className="text-sm text-base-content/55">No active agent runs right now.</p>
+          <p className="text-sm text-muted">No active agent runs right now.</p>
         )}
       </section>
 
@@ -109,12 +109,12 @@ export function ExecutionGraphLiveSidebar({
             {runningToolActivities.map((activity) => (
               <div key={activity.callId} className="rounded-lg border border-amber-500/15 bg-amber-500/8 px-3 py-2">
                 <p className="text-xs font-semibold text-warning">{activity.toolName}</p>
-                <p className="mt-1 text-xs text-base-content/60">session {sessionTitleById.get(activity.sessionId ?? '') ?? 'active chat'}</p>
+                <p className="mt-1 text-xs text-muted">session {sessionTitleById.get(activity.sessionId ?? '') ?? 'active chat'}</p>
               </div>
             ))}
           </div>
         ) : (
-          <p className="text-sm text-base-content/55">No live tool calls yet.</p>
+          <p className="text-sm text-muted">No live tool calls yet.</p>
         )}
       </section>
 
@@ -129,7 +129,7 @@ export function ExecutionGraphLiveSidebar({
             <MessageSquareText size={14} className="text-base-content/70" />
             <span className="text-sm font-semibold tracking-tight">Recent sessions</span>
           </span>
-          <span className="rounded border border-base-300 px-1.5 py-0.5 text-2xs uppercase tracking-[0.12em] text-base-content/45">
+          <span className="rounded border border-base-300 px-1.5 py-0.5 text-2xs uppercase tracking-[0.12em] text-muted">
             {sessions.length}
           </span>
         </button>
@@ -144,7 +144,7 @@ export function ExecutionGraphLiveSidebar({
                 onClick={() => onSelectSession(session.id)}
               >
                 <p className="text-xs font-medium text-base-content/90">{session.title}</p>
-                <p className="mt-1 text-2xs uppercase tracking-[0.14em] text-base-content/45">{session.kind === 'subagent' ? 'subagent session' : session.kind === 'cli-agent' ? 'cli agent session' : 'chat session'}</p>
+                <p className="mt-1 text-2xs uppercase tracking-[0.14em] text-muted">{session.kind === 'subagent' ? 'subagent session' : session.kind === 'cli-agent' ? 'cli agent session' : 'chat session'}</p>
               </button>
             ))}
           </div>

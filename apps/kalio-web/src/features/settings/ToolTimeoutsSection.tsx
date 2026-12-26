@@ -48,11 +48,11 @@ export function ToolTimeoutsSection({ values, onInputChange, onCommit }: ToolTim
   return (
     <div className="border-t border-base-300 pt-4">
       <h3 className="text-sm font-semibold mb-1">Request and Tool Timeouts</h3>
-      <p className="text-xs text-base-content/60 mb-3">
+      <p className="text-xs text-muted mb-3">
         The LLM request timeout is an inactivity limit: a reply fails only when the provider sends nothing for this long. Provider probe limits only affect connection checks.
       </p>
 
-      <label className="block mb-4 text-xs text-base-content/60">
+      <label className="block mb-4 text-xs text-muted">
         LLM request timeout (seconds)
         <input
           type="number"
@@ -75,7 +75,7 @@ export function ToolTimeoutsSection({ values, onInputChange, onCommit }: ToolTim
         {TOOL_TIMEOUT_CONTROLS.map((control) => (
           <div key={control.key}>
             <div className="flex items-center justify-between mb-2">
-              <span className="text-xs text-base-content/60">{control.label}</span>
+              <span className="text-xs text-muted">{control.label}</span>
               <span className="badge badge-neutral font-mono text-xs" data-testid={`${control.testId}-value`}>
                 {formatControlValue(values[control.key])}
               </span>

@@ -9,7 +9,7 @@ test('real Devin graph shows recorded SWE-2 model after F5', async ({ page }) =>
   await page.goto('http://localhost:5288/');
   await page.getByTestId('nav-talk').click();
   await selectSession(page, 'W4fggLSunrJB41C24MV7C', 'New Chat');
-  await page.getByRole('button', { name: 'Graf', exact: true }).click();
+  await page.getByRole('button', { name: 'Graph', exact: true }).click();
   const graph = page.getByTestId('execution-graph-view');
   await expect(graph).toBeVisible();
   for (const width of [390, 1440]) {

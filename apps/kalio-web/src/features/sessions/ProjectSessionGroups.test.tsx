@@ -12,7 +12,7 @@ describe('ProjectSessionGroups accessibility', () => {
     };
     const { rerender } = render(<ProjectSessionGroups groups={[group]}>{() => <p>Conversation child</p>}</ProjectSessionGroups>);
     const toggle = screen.getByRole('button', { name: 'No project 1' });
-    expect(within(toggle).getByText('1')).toHaveClass('text-base-content/60');
+    expect(within(toggle).getByText('1')).toHaveClass('text-muted');
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'false');

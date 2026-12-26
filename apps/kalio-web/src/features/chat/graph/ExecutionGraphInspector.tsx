@@ -66,7 +66,7 @@ function InspectorRow({ label, value }: { label: string; value: string | null | 
   if (!value) return null;
   return (
     <div className="grid grid-cols-[64px,1fr] gap-2 text-xs leading-5">
-      <span className="text-base-content/45">{label}</span>
+      <span className="text-muted">{label}</span>
       <span className="line-clamp-4 break-words text-base-content/85" title={value}>{value}</span>
     </div>
   );
@@ -80,11 +80,11 @@ function InspectorTextRow({ label, value }: { label: string; value: string | nul
   return (
     <div className="space-y-1.5 text-xs leading-5">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-base-content/45">{label}</span>
+        <span className="text-muted">{label}</span>
         {expandable && (
           <button
             type="button"
-            className="rounded border border-base-300 bg-base-100/70 px-1.5 py-0.5 text-2xs uppercase tracking-[0.1em] text-base-content/55 hover:text-base-content"
+            className="rounded border border-base-300 bg-base-100/70 px-1.5 py-0.5 text-2xs uppercase tracking-[0.1em] text-muted hover:text-base-content"
             onClick={() => setExpanded((value) => !value)}
             aria-expanded={expanded}
           >
@@ -104,7 +104,7 @@ function InspectorTextRow({ label, value }: { label: string; value: string | nul
 
 function MetaChip({ label, value }: { label: string; value: string }) {
   return (
-    <span className="rounded border border-base-300 bg-base-100/70 px-1.5 py-0.5 text-2xs uppercase tracking-[0.1em] text-base-content/60">
+    <span className="rounded border border-base-300 bg-base-100/70 px-1.5 py-0.5 text-2xs uppercase tracking-[0.1em] text-muted">
       {label}: <span className="text-base-content/85">{value}</span>
     </span>
   );
@@ -167,7 +167,7 @@ export function ExecutionGraphInspector({
         <button
           type="button"
           data-testid="graph-inspector-expand"
-          className="inline-flex min-h-8 items-center gap-2 rounded-md border border-base-300 px-2 text-xs font-semibold uppercase tracking-[0.12em] text-base-content/65 transition-colors hover:text-base-content xl:h-8 xl:w-8 xl:justify-center xl:px-0"
+          className="inline-flex min-h-8 items-center gap-2 rounded-md border border-base-300 px-2 text-xs font-semibold uppercase tracking-[0.12em] text-muted transition-colors hover:text-base-content xl:h-8 xl:w-8 xl:justify-center xl:px-0"
           onClick={() => {
             if (selectedNode) {
               setUserCollapsed(false);
@@ -181,7 +181,7 @@ export function ExecutionGraphInspector({
           <ChevronRight size={14} className="xl:hidden" />
           <span className="xl:hidden">Node properties</span>
         </button>
-        <span className="truncate text-xs text-base-content/45 xl:hidden">
+        <span className="truncate text-xs text-muted xl:hidden">
           {selectedNode ? selectedNode.title : 'Select a node'}
         </span>
       </aside>
@@ -200,7 +200,7 @@ export function ExecutionGraphInspector({
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <h3 className="text-sm font-semibold tracking-tight">Node Properties</h3>
-                <p className="mt-0.5 truncate text-xs text-base-content/60" title={selectedNode.title}>{selectedNode.title}</p>
+                <p className="mt-0.5 truncate text-xs text-muted" title={selectedNode.title}>{selectedNode.title}</p>
                 <GraphNodeResponseBadges node={selectedNode} wrapperClassName="mt-1 flex flex-wrap gap-1" />
               </div>
               <div className="flex shrink-0 items-center gap-1">
@@ -208,7 +208,7 @@ export function ExecutionGraphInspector({
                 <button
                   type="button"
                   data-testid="graph-inspector-collapse"
-                  className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-base-300 bg-base-100/70 text-base-content/55 transition-colors hover:text-base-content"
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-base-300 bg-base-100/70 text-muted transition-colors hover:text-base-content"
                   onClick={() => {
                     setUserCollapsed(true);
                     setCollapsed(true);
@@ -224,7 +224,7 @@ export function ExecutionGraphInspector({
               {livePreview && (
                 <button
                   type="button"
-                  className="inline-flex items-center gap-1 rounded border border-base-300 bg-base-100/70 px-1.5 py-0.5 text-2xs uppercase tracking-[0.1em] text-base-content/55 hover:text-base-content"
+                  className="inline-flex items-center gap-1 rounded border border-base-300 bg-base-100/70 px-1.5 py-0.5 text-2xs uppercase tracking-[0.1em] text-muted hover:text-base-content"
                   onClick={() => setShowLivePreview((value) => !value)}
                   aria-expanded={showLivePreview}
                   data-testid="graph-live-preview-toggle"
@@ -235,14 +235,14 @@ export function ExecutionGraphInspector({
               )}
               <button
                 type="button"
-                className="rounded border border-base-300 bg-base-100/70 px-1.5 py-0.5 text-2xs uppercase tracking-[0.1em] text-base-content/55 hover:text-base-content"
+                className="rounded border border-base-300 bg-base-100/70 px-1.5 py-0.5 text-2xs uppercase tracking-[0.1em] text-muted hover:text-base-content"
                 onClick={() => setShowSystemDetails((value) => !value)}
               >
                 {showSystemDetails ? 'Hide details' : 'Details'}
               </button>
               <button
                 type="button"
-                className="inline-flex items-center gap-1 rounded border border-base-300 bg-base-100/70 px-1.5 py-0.5 text-2xs uppercase tracking-[0.1em] text-base-content/55 hover:text-base-content"
+                className="inline-flex items-center gap-1 rounded border border-base-300 bg-base-100/70 px-1.5 py-0.5 text-2xs uppercase tracking-[0.1em] text-muted hover:text-base-content"
                 onClick={() => setShowRawData((value) => !value)}
                 aria-expanded={showRawData}
               >
@@ -275,7 +275,7 @@ export function ExecutionGraphInspector({
                 <InspectorTextRow label="Preview" value={selectedNode.payload.textPreview} />
                 {selectedNode.payload.thinkingPreviews.length > 0 && (
                   <div>
-                    <p className="mb-1 text-xs text-base-content/45">Thinking preview</p>
+                    <p className="mb-1 text-xs text-muted">Thinking preview</p>
                     <div className="space-y-1.5">
                       {selectedNode.payload.thinkingPreviews.map((thinking, index) => (
                         <div key={`${selectedNode.id}:thinking:${index}`} className="rounded-lg border border-base-300/70 bg-base-100/65 px-2.5 py-2 text-xs leading-5 text-base-content/80">
@@ -302,12 +302,12 @@ export function ExecutionGraphInspector({
                     <summary className="cursor-pointer rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
                       <span className="font-medium">{tool.toolName}</span>
                       <span className="ml-2 text-xs text-info" title="Handled by Kalio's tool dispatcher, not the provider's native tool runtime.">Kalio</span>
-                      <span className="ml-3 text-xs uppercase tracking-[0.18em] text-base-content/45">{statusLabel(tool.status)}</span>
+                      <span className="ml-3 text-xs uppercase tracking-[0.18em] text-muted">{statusLabel(tool.status)}</span>
                     </summary>
                     <div className="mt-2 space-y-2">
-                      <p className="text-xs text-base-content/60">Arguments</p>
+                      <p className="text-xs text-muted">Arguments</p>
                       <pre role="region" aria-label={`${tool.toolName} arguments`} tabIndex={0} className="max-h-64 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] text-xs">{prettyPrint(tool.args)}</pre>
-                      <p className="text-xs text-base-content/60">Result</p>
+                      <p className="text-xs text-muted">Result</p>
                       {tool.result === null ? <p className="text-xs">No result recorded</p> : (
                         <pre role="region" aria-label={`${tool.toolName} result`} tabIndex={0} className="max-h-64 overflow-auto whitespace-pre-wrap [overflow-wrap:anywhere] text-xs">{prettyPrint(tool.result)}</pre>
                       )}
@@ -338,7 +338,7 @@ export function ExecutionGraphInspector({
                 )}
                 {selectedNode.payload.transcript.length > 0 && (
                   <div>
-                    <p className="text-sm text-base-content/45 mb-2">Transcript tail</p>
+                    <p className="text-sm text-muted mb-2">Transcript tail</p>
                     <div className="space-y-2">
                       {selectedNode.payload.transcript.slice(-3).map((message) => (
                         <div key={message.id} className="rounded-lg border border-base-300/70 bg-base-100/65 px-2.5 py-2">
@@ -425,7 +425,7 @@ export function ExecutionGraphInspector({
                 {selectedNode.payload.kind === 'artifact' ? <FileImage size={16} /> : <FileCode2 size={16} />}
                 <h4 className="text-sm font-semibold tracking-tight">Raw developer payload</h4>
               </div>
-              <pre className="max-h-80 overflow-auto rounded-lg bg-[#0c1627] p-3 text-xs leading-5 text-info/90 whitespace-pre-wrap break-words">
+              <pre className="max-h-80 overflow-auto rounded-lg bg-[#0c1627] p-3 text-xs leading-5 text-info whitespace-pre-wrap break-words">
                 {prettyPrint(selectedNode.payload)}
               </pre>
             </section>

@@ -78,11 +78,11 @@ export function WorkspacePanel() {
   return (
     <div className="p-4 flex flex-col gap-2 overflow-y-auto h-full">
       <div className="flex items-center justify-between mb-2">
-        <h2 className="text-xs font-semibold text-base-content/60 uppercase tracking-wider">
+        <h2 className="text-xs font-semibold text-muted uppercase tracking-wider">
           Session Files ({entries.filter((e) => e.files.length > 0).length})
         </h2>
         {scanning && (
-          <span className="flex items-center gap-2 text-xs text-base-content/45">
+          <span className="flex items-center gap-2 text-xs text-muted">
             <RefreshCw size={12} className="animate-spin" />
             {loadedCount}/{sessions.length}
           </span>
@@ -90,12 +90,12 @@ export function WorkspacePanel() {
       </div>
 
       {sessions.length > 0 && visibleEntries.length === 0 && (
-        <div className="rounded-lg border border-base-300 bg-base-200/30 p-8 text-center text-sm text-base-content/45">
+        <div className="rounded-lg border border-base-300 bg-base-200/30 p-8 text-center text-sm text-muted">
           {scanning ? 'Scanning session files...' : 'No files in any session'}
         </div>
       )}
       {sessions.length === 0 && (
-        <div className="rounded-lg border border-base-300 bg-base-200/30 p-8 text-center text-sm text-base-content/45">
+        <div className="rounded-lg border border-base-300 bg-base-200/30 p-8 text-center text-sm text-muted">
           No sessions yet
         </div>
       )}
@@ -109,7 +109,7 @@ export function WorkspacePanel() {
             {entry.expanded ? (
               <FolderOpen size={14} className="text-warning shrink-0" />
             ) : (
-              <Folder size={14} className="text-base-content/50 shrink-0" />
+              <Folder size={14} className="text-muted shrink-0" />
             )}
             <span className="text-sm font-medium flex-1 truncate">{entry.title}</span>
             <span className="text-xs text-base-content/70 shrink-0">{entry.error ? 'error' : entry.files.length}</span>
@@ -125,9 +125,9 @@ export function WorkspacePanel() {
               )}
               {entry.files.map((file) => (
                 <div key={file.path} className="flex items-center gap-2 px-4 py-1.5 hover:bg-base-200 text-xs">
-                  <FileText size={12} className="text-base-content/60 shrink-0" />
+                  <FileText size={12} className="text-muted shrink-0" />
                   <span className="flex-1 truncate font-mono">{file.path}</span>
-                  <span className="text-base-content/65 shrink-0">{formatSize(file.sizeBytes)}</span>
+                  <span className="text-muted shrink-0">{formatSize(file.sizeBytes)}</span>
                 </div>
               ))}
             </div>

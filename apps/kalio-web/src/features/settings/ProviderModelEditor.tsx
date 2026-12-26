@@ -54,7 +54,7 @@ export function ProviderModelEditor({ credentialId, model, onSave }: ProviderMod
 
   return (
     <div className="flex flex-col gap-1" onClick={(event) => event.stopPropagation()} data-testid={`provider-model-editor-${credentialId}`}>
-      <span className="text-xs font-medium text-base-content/50">Default model</span>
+      <span className="text-xs font-medium text-muted">Default model</span>
       <div className="flex items-start gap-2">
         <div className="flex-1">
           <ModelCombobox
@@ -78,7 +78,7 @@ export function ProviderModelEditor({ credentialId, model, onSave }: ProviderMod
           Save model
         </button>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-base-content/60">
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
         {loadError ? <span className="text-warning" role="status">Model list unavailable ({loadError}); type a model id.</span> : <span />}
         <label className="flex cursor-pointer items-center gap-1.5">
           <input

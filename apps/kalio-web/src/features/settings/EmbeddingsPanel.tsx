@@ -379,7 +379,7 @@ export function EmbeddingsPanel() {
     <div className="flex flex-col gap-5" data-testid="embeddings-panel">
       <div>
         <h2 className="text-base font-semibold mb-1">Embeddings Provider</h2>
-        <p className="text-xs text-base-content/60">
+        <p className="text-xs text-muted">
           Choose and install your embedding model here. The selected model powers memory and project search.
         </p>
       </div>
@@ -395,7 +395,7 @@ export function EmbeddingsPanel() {
       )}
 
       {loading ? (
-        <div className="flex items-center gap-2 text-xs text-base-content/50 py-4">
+        <div className="flex items-center gap-2 text-xs text-muted py-4">
           <Loader2 size={14} className="animate-spin" /> Loading...
         </div>
       ) : (
@@ -403,7 +403,7 @@ export function EmbeddingsPanel() {
           {/* Credential list */}
           <div className="flex flex-col gap-2">
             {credentials.length === 0 && !showForm && (
-              <p className="text-xs text-base-content/40">No remote embedding providers configured.</p>
+              <p className="text-xs text-muted">No remote embedding providers configured.</p>
             )}
             {credentials.map((cred) => (
               <EmbeddingCredentialCard
@@ -470,7 +470,7 @@ export function EmbeddingsPanel() {
           )}
 
           <ProjectContextCard status={status} onApplied={() => apiFetch<EmbeddingStatus>('/memory/status/embedding').then(setStatus)} />
-          <p className="text-xs text-base-content/40 border-t border-base-300 pt-3">
+          <p className="text-xs text-muted border-t border-base-300 pt-3">
             Saved search results and persona memories use the active provider. Reindex after changing providers to refresh existing recall.
           </p>
         </>

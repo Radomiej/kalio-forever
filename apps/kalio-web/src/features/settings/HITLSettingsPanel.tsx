@@ -190,7 +190,7 @@ export function HITLSettingsPanel() {
 
   if (loading) {
     return (
-      <div className="flex items-center gap-2 p-6 text-base-content/50" data-testid="hitl-settings-panel">
+      <div className="flex items-center gap-2 p-6 text-muted" data-testid="hitl-settings-panel">
         <Loader2 size={16} className="animate-spin" />
         <span className="text-sm">Loading…</span>
       </div>
@@ -201,7 +201,7 @@ export function HITLSettingsPanel() {
     <div className="p-4 space-y-5 max-w-xl" data-testid="hitl-settings-panel">
       <div>
         <h2 className="text-sm font-semibold text-base-content/80 mb-0.5">HITL Approvals</h2>
-        <p className="text-xs text-base-content/50">
+        <p className="text-xs text-muted">
           Choose how approval-gated tools and RA-App native operations are resolved.
           Manual keeps the current user confirmation flow, auto delegates the decision to one persona,
           Jev uses typed decisions with manual fallback, and bypass skips prompts only after permission and hard-rule checks.
@@ -225,14 +225,14 @@ export function HITLSettingsPanel() {
 
       <fieldset disabled={saving || !loaded} className="space-y-5">
       <div className="space-y-3 rounded-lg border border-base-300/50 bg-base-200/30 p-4">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-base-content/60">Approval mode</h3>
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">Approval mode</h3>
         <label className="flex items-start gap-3 rounded-lg border border-base-300/50 bg-base-100/50 p-3 cursor-pointer">
           <input aria-label="Ollama local verdicts" type="radio" name="hitl-mode" className="radio radio-sm mt-0.5"
             checked={config.mode === 'ollama'} onChange={() => {
               setConfig((current) => ({ ...current, mode: 'ollama', jevFallbackToPersona: false })); setError(null); setSaved(false);
             }} />
           <span><span className="block text-sm font-medium">Ollama local verdicts</span>
-            <span className="block text-xs text-base-content/60">Only eligible read-only operations use local verdicts. Protected operations and errors require manual approval. No persona fallback or probability threshold. Configure the native model in Decision Settings / Tool approvals. Save to apply this mode.</span></span>
+            <span className="block text-xs text-muted">Only eligible read-only operations use local verdicts. Protected operations and errors require manual approval. No persona fallback or probability threshold. Configure the native model in Decision Settings / Tool approvals. Save to apply this mode.</span></span>
         </label>
 
         <label className="flex items-start gap-3 rounded-lg border border-base-300/50 bg-base-100/50 p-3 cursor-pointer">
@@ -241,7 +241,7 @@ export function HITLSettingsPanel() {
               setConfig((current) => ({ ...current, mode: 'jev' })); setError(null); setSaved(false);
             }} />
           <span><span className="block text-sm font-medium">Jev typed decisions</span>
-            <span className="block text-xs text-base-content/60">Use typed decisions; uncertain requests return to manual approval.</span></span>
+            <span className="block text-xs text-muted">Use typed decisions; uncertain requests return to manual approval.</span></span>
         </label>
 
         <label className="flex items-start gap-3 rounded-lg border border-base-300/50 bg-base-100/50 p-3 cursor-pointer">
@@ -259,7 +259,7 @@ export function HITLSettingsPanel() {
           />
           <span>
             <span className="block text-sm font-medium">Manual</span>
-            <span className="block text-xs text-base-content/50">User confirms every approval request.</span>
+            <span className="block text-xs text-muted">User confirms every approval request.</span>
           </span>
         </label>
 
@@ -278,7 +278,7 @@ export function HITLSettingsPanel() {
           />
           <span>
             <span className="block text-sm font-medium">Auto persona</span>
-            <span className="block text-xs text-base-content/50">A selected persona returns JSON approval decisions.</span>
+            <span className="block text-xs text-muted">A selected persona returns JSON approval decisions.</span>
           </span>
         </label>
 
@@ -297,14 +297,14 @@ export function HITLSettingsPanel() {
           />
           <span>
             <span className="block text-sm font-medium">Bypass all</span>
-            <span className="block text-xs text-base-content/50">Skip prompts after permission and hard-rule checks. Destructive operations still require confirmation.</span>
+            <span className="block text-xs text-muted">Skip prompts after permission and hard-rule checks. Destructive operations still require confirmation.</span>
           </span>
         </label>
       </div>
 
       <div className="space-y-2 rounded-lg border border-base-300/50 bg-base-200/30 p-4">
         <label className="form-control gap-1">
-          <span className="text-xs font-semibold uppercase tracking-wide text-base-content/60">Approval persona</span>
+          <span className="text-xs font-semibold uppercase tracking-wide text-muted">Approval persona</span>
           <select
             aria-label="Approval persona"
             className="select select-sm select-bordered w-full"
@@ -325,7 +325,7 @@ export function HITLSettingsPanel() {
           </select>
         </label>
         <DeletedPersonaWarning personas={personas} selectedId={config.autoPersonaId} loaded={loaded} active={approvalPersonaActive(config)} />
-        <p className="text-xs text-base-content/50">
+        <p className="text-xs text-muted">
           The selected persona must return JSON in the shape <span className="font-mono">&#123;agree, reason&#125;</span>.
         </p>
       </div>
@@ -349,8 +349,8 @@ export function HITLSettingsPanel() {
       />
       <div className="space-y-3 rounded-lg border border-base-300/50 bg-base-200/30 p-4">
         <div>
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-base-content/60">External HITL policy service</h3>
-          <p className="text-xs text-base-content/50 mt-1">
+          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">External HITL policy service</h3>
+          <p className="text-xs text-muted mt-1">
             Exposes <span className="font-mono">POST /api/security/policy/evaluate</span> for external security approvals.
             Requests are logged to audit and, when the request has a Kalio session id, added to that conversation.
           </p>
@@ -370,12 +370,12 @@ export function HITLSettingsPanel() {
           />
           <span>
             <span className="block text-sm font-medium">Enable external security policy endpoint</span>
-            <span className="block text-xs text-base-content/50">Use a persona to allow, deny, or ask the user for external agent/tool requests.</span>
+            <span className="block text-xs text-muted">Use a persona to allow, deny, or ask the user for external agent/tool requests.</span>
           </span>
         </label>
 
         <label className="form-control gap-1">
-          <span className="text-xs font-semibold uppercase tracking-wide text-base-content/60">External policy persona</span>
+          <span className="text-xs font-semibold uppercase tracking-wide text-muted">External policy persona</span>
           <select
             aria-label="External policy persona"
             className="select select-sm select-bordered w-full"

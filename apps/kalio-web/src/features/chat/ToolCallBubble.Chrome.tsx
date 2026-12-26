@@ -35,7 +35,7 @@ export function FullToolArguments({ args }: { args: Record<string, unknown> }) {
       className="min-w-0 max-h-40 overflow-y-auto whitespace-pre-wrap [overflow-wrap:anywhere] font-mono bg-base-200/60 rounded px-2 py-1 text-xs text-base-content/70 focus-visible:outline focus-visible:outline-2 focus-visible:outline-info">
       {Object.entries(args).map(([key, value]) => (
         <div key={key}>
-          <span className="text-base-content/50">{key}:</span>{' '}
+          <span className="text-muted">{key}:</span>{' '}
           {typeof value === 'string' ? value : JSON.stringify(value ?? null, null, 2)}
         </div>
       ))}
@@ -77,7 +77,7 @@ export function Chip({
         {targetLabel && (
           <span
             data-testid="tool-call-target"
-            className="min-w-0 max-w-[16rem] truncate font-mono text-2xs text-base-content/60"
+            className="min-w-0 max-w-[16rem] truncate font-mono text-2xs text-muted"
             title={targetLabel}
           >
             {targetLabel}
@@ -85,11 +85,11 @@ export function Chip({
         )}
         {badge}
         {elapsed != null && (
-          <span className="text-2xs font-mono text-base-content/30">{formatMs(elapsed)}</span>
+          <span className="text-2xs font-mono text-muted">{formatMs(elapsed)}</span>
         )}
         {expandable && (
           <button
-            className="ml-auto text-base-content/30 hover:text-base-content/60 transition-colors"
+            className="ml-auto text-muted hover:text-base-content/85 transition-colors"
             onClick={onToggle}
             aria-label="Toggle details"
           >
@@ -153,16 +153,16 @@ export function ConfirmationInlineBubble({ activity }: { activity: ToolActivity 
         {targetLabel && (
           <span
             data-testid="tool-call-target"
-            className="min-w-0 max-w-[16rem] truncate font-mono text-2xs text-base-content/60"
+            className="min-w-0 max-w-[16rem] truncate font-mono text-2xs text-muted"
             title={targetLabel}
           >
             {targetLabel}
           </span>
         )}
-        <span className="text-2xs font-mono text-warning/70 bg-warning/10 rounded px-1">awaiting confirmation</span>
+        <span className="text-2xs font-mono text-warning bg-warning/10 rounded px-1">awaiting confirmation</span>
         {argPreview && (
           <button
-            className="ml-auto text-base-content/30 hover:text-base-content/60 transition-colors"
+            className="ml-auto text-muted hover:text-base-content/85 transition-colors"
             onClick={() => setArgsOpen((v) => !v)}
             aria-label="Toggle args"
             data-testid="confirmation-args-toggle"
@@ -173,21 +173,21 @@ export function ConfirmationInlineBubble({ activity }: { activity: ToolActivity 
       </div>
 
       {argPreview && !argsOpen && (
-        <div className="mt-1 font-mono text-2xs text-base-content/30 truncate" data-testid="args-preview">
+        <div className="mt-1 font-mono text-2xs text-muted truncate" data-testid="args-preview">
           {argPreview}
         </div>
       )}
 
       {matchingToolProgress && (
-        <div data-testid="tool-arg-progress-indicator" className="mt-1 font-mono text-2xs text-base-content/45">
+        <div data-testid="tool-arg-progress-indicator" className="mt-1 font-mono text-2xs text-muted">
           {matchingToolProgress.totalChars > 0 ? (
             <>
-              Writing <span className="text-base-content/65">{activity.toolName}</span>…{' '}
+              Writing <span className="text-muted">{activity.toolName}</span>…{' '}
               {matchingToolProgress.totalChars.toLocaleString()} chars · {matchingToolProgress.charsPerSec.toLocaleString()}/s
             </>
           ) : (
             <>
-              Preparing <span className="text-base-content/65">{activity.toolName}</span>…
+              Preparing <span className="text-muted">{activity.toolName}</span>…
             </>
           )}
         </div>

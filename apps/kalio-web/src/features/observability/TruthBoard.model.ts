@@ -372,7 +372,7 @@ export function laneStatus(laneId: TruthLaneId, count: number): { label: string;
       : { label: 'clear', className: 'bg-success/10 text-success border-success/25' };
   }
   if (count === 0) {
-    return { label: 'quiet', className: 'bg-base-300/45 text-base-content/65 border-base-300' };
+    return { label: 'quiet', className: 'bg-base-300/45 text-muted border-base-300' };
   }
   return { label: 'active', className: 'bg-info/10 text-info border-info/25' };
 }

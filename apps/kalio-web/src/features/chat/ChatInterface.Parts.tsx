@@ -131,24 +131,24 @@ function PendingChildSessionScreen({ activeSession }: { activeSession: ChatSessi
       data-testid="pending-child-session-screen"
     >
       <div className="max-w-xl">
-        <p className="text-2xs font-semibold uppercase tracking-[0.12em] text-base-content/45">
+        <p className="text-2xs font-semibold uppercase tracking-[0.12em] text-muted">
           {waitingLabel}
         </p>
         <h2 className="mt-2 text-lg font-semibold text-base-content">
           {phaseLabel} before the first persisted message
         </h2>
-        <p className="mt-3 text-sm leading-6 text-base-content/65">
+        <p className="mt-3 text-sm leading-6 text-muted">
           This child session already exists, but the agent has not written visible chat output yet.
         </p>
         <div className="mt-4 rounded-xl border border-base-300 bg-base-200/40 px-4 py-3 text-left">
-          <p className="text-2xs font-semibold uppercase tracking-[0.12em] text-base-content/45">
+          <p className="text-2xs font-semibold uppercase tracking-[0.12em] text-muted">
             Current activity
           </p>
           <p className="mt-2 text-sm font-medium text-base-content">
             {traceSummary?.action ?? 'Waiting for live workflow activity.'}
           </p>
           {traceSummary?.detail && (
-            <p className="mt-1 text-xs leading-5 text-base-content/55">
+            <p className="mt-1 text-xs leading-5 text-muted">
               {traceSummary.detail}
             </p>
           )}
@@ -362,7 +362,7 @@ export function PendingAssistantBubble({ liveTurnState }: PendingAssistantBubble
   return (
     <div className="flex justify-start" data-testid="pending-agent-bubble">
       <div className="max-w-[min(42rem,92%)] rounded-2xl border border-sky-500/20 bg-base-300/85 px-4 py-3 text-sm text-base-content shadow-sm">
-        <div className="flex items-center gap-2 text-2xs font-medium uppercase tracking-[0.12em] text-info/90">
+        <div className="flex items-center gap-2 text-2xs font-medium uppercase tracking-[0.12em] text-info">
           {liveTurnState.phase !== 'awaiting_confirmation' && <span className="loading loading-dots loading-xs" />}
           <span data-testid="pending-agent-phase">{liveTurnStatusLabel(liveTurnState)}</span>
         </div>

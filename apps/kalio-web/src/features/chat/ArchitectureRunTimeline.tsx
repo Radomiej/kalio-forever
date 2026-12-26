@@ -109,7 +109,7 @@ function RouterStep({
         <span className="text-xs font-medium text-base-content">{label}</span>
         <span className="rounded bg-warning/10 px-1.5 py-0.5 text-2xs font-mono text-warning">router</span>
         {routeLabel && (
-          <span className="text-2xs font-mono text-base-content/60">{routeLabel}</span>
+          <span className="text-2xs font-mono text-muted">{routeLabel}</span>
         )}
         {step?.nextNodeId && (
           <span className="text-2xs font-mono text-base-content/70">to {step.nextNodeId}</span>
@@ -117,7 +117,7 @@ function RouterStep({
         <StatusBadge status={status} />
       </div>
       {step && (
-        <p className="mt-1 line-clamp-2 text-2xs leading-relaxed text-base-content/55" title={compact(step)}>
+        <p className="mt-1 line-clamp-2 text-2xs leading-relaxed text-muted" title={compact(step)}>
           {activitySummary(step)}
         </p>
       )}
@@ -144,7 +144,7 @@ function RouterStep({
               </span>
             )}
           </div>
-          <p className="line-clamp-2 text-2xs leading-relaxed text-base-content/55">
+          <p className="line-clamp-2 text-2xs leading-relaxed text-muted">
             {routerOutput.selectedStrategy}: {routerOutput.mergedDecision}
           </p>
         </div>
@@ -192,7 +192,7 @@ function AgentStep({
         <StatusBadge status={status} />
       </div>
       {step && (
-        <p className="mt-1 line-clamp-2 text-2xs leading-relaxed text-base-content/55" title={compact(step)}>
+        <p className="mt-1 line-clamp-2 text-2xs leading-relaxed text-muted" title={compact(step)}>
           {activitySummary(step)}
         </p>
       )}
@@ -247,7 +247,7 @@ function ParallelBranches({
               <StatusBadge status={status} />
             </div>
             {step && (
-              <p className="mt-1 line-clamp-2 text-2xs leading-relaxed text-base-content/50" title={compact(step)}>
+              <p className="mt-1 line-clamp-2 text-2xs leading-relaxed text-muted" title={compact(step)}>
                 {activitySummary(step, 92)}
               </p>
             )}
@@ -265,7 +265,7 @@ function TimelineStatusIcon({
   status: TimelineStatus;
 }) {
   if (status === 'pending') {
-    return <Circle size={10} className="text-base-content/40" />;
+    return <Circle size={10} className="text-muted" />;
   }
   if (status === 'waiting') {
     return <AlertTriangle size={10} className="text-warning" />;
@@ -315,7 +315,7 @@ function FinalizerStep({
         <StatusBadge status={status} />
       </div>
       {step && (
-        <p className="mt-1 line-clamp-2 text-2xs leading-relaxed text-base-content/55" title={compact(step)}>
+        <p className="mt-1 line-clamp-2 text-2xs leading-relaxed text-muted" title={compact(step)}>
           {activitySummary(step)}
         </p>
       )}

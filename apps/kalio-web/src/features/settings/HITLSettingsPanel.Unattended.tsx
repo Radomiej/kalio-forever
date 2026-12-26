@@ -23,8 +23,8 @@ export function HITLUnattendedSection({
   return (
     <div className="space-y-3 rounded-lg border border-base-300/50 bg-base-200/30 p-4">
       <div>
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-base-content/60">Unattended approvals</h3>
-        <p className="text-xs text-base-content/50 mt-1">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted">Unattended approvals</h3>
+        <p className="text-xs text-muted mt-1">
           Controls what happens when a manual approval request times out. User cancellation and aborts still stop execution.
         </p>
       </div>
@@ -43,7 +43,7 @@ export function HITLUnattendedSection({
         />
         <span>
           <span className="block text-sm font-medium">Pause on timeout</span>
-          <span className="block text-xs text-base-content/50">Leave the run waiting for the user instead of guessing.</span>
+          <span className="block text-xs text-muted">Leave the run waiting for the user instead of guessing.</span>
         </span>
       </label>
 
@@ -61,12 +61,12 @@ export function HITLUnattendedSection({
         />
         <span>
           <span className="block text-sm font-medium">Representative on timeout</span>
-          <span className="block text-xs text-base-content/50">A selected persona answers only after the user did not respond.</span>
+          <span className="block text-xs text-muted">A selected persona answers only after the user did not respond.</span>
         </span>
       </label>
 
       <label className="form-control gap-1">
-        <span className="text-xs font-semibold uppercase tracking-wide text-base-content/60">Representative persona</span>
+        <span className="text-xs font-semibold uppercase tracking-wide text-muted">Representative persona</span>
         <select
           aria-label="Representative persona"
           className="select select-sm select-bordered w-full"
@@ -93,7 +93,7 @@ export function HITLUnattendedSection({
       />
 
       <label className="form-control gap-1">
-        <span className="text-xs font-semibold uppercase tracking-wide text-base-content/60">Notification channel</span>
+        <span className="text-xs font-semibold uppercase tracking-wide text-muted">Notification channel</span>
         <select
           aria-label="Notification channel"
           className="select select-sm select-bordered w-full"
@@ -110,12 +110,12 @@ export function HITLUnattendedSection({
           <option value="telegram">Telegram</option>
         </select>
       </label>
-      <p className="text-xs text-base-content/50">
+      <p className="text-xs text-muted">
         Telegram sends approval prompts to the registered relay chat. Replies must include approve or reject plus the request id.
       </p>
 
       <label className="form-control gap-1">
-        <span className="text-xs font-semibold uppercase tracking-wide text-base-content/60">RA-App approval timeout</span>
+        <span className="text-xs font-semibold uppercase tracking-wide text-muted">RA-App approval timeout</span>
         <input
           aria-label="RA-App approval timeout minutes"
           className="input input-sm input-bordered w-full"
@@ -135,7 +135,7 @@ export function HITLUnattendedSection({
             clearStatus();
           }}
         />
-        <span className="text-xs text-base-content/50">
+        <span className="text-xs text-muted">
           Minutes before pending RA-App native approvals expire. Use 0 to keep them waiting until user action.
         </span>
       </label>

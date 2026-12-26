@@ -133,16 +133,16 @@ export function ProjectPicker({ value, onChange, disabled = false, testId = 'pro
         aria-expanded={open}
         data-testid={`${testId}-trigger`}
       >
-        <Folder size={15} className="shrink-0 text-base-content/55" />
-        <span className="min-w-0 flex-1 truncate">{selected?.name ?? 'No project'}</span>
-        <span className="max-w-[45%] truncate text-2xs text-base-content/60">{selected ? displayPath(selected) : 'Sandbox VFS'}</span>
-        <ChevronDown size={14} className="shrink-0 text-base-content/45" />
+        <Folder size={15} className="shrink-0 text-muted" />
+        <span className="min-w-0 grow truncate">{selected?.name ?? 'No project'}</span>
+        <span className="min-w-0 shrink-[999] truncate text-2xs text-muted">{selected ? displayPath(selected) : 'Sandbox VFS'}</span>
+        <ChevronDown size={14} className="shrink-0 text-muted" />
       </button>
 
       {open && (
         <div className="absolute z-30 mt-1 w-full min-w-72 overflow-hidden rounded-xl border border-base-300 bg-base-200 p-1.5 shadow-2xl" role="listbox" aria-label="Choose a project">
           <div className="flex items-center gap-2 rounded-lg bg-base-100 px-2">
-            <Search size={14} className="text-base-content/45" />
+            <Search size={14} className="text-muted" />
             <input
               ref={searchRef}
               value={query}
@@ -169,15 +169,15 @@ export function ProjectPicker({ value, onChange, disabled = false, testId = 'pro
                 onMouseEnter={() => setActiveIndex(index)}
                 onClick={() => selectProject(project)}
               >
-                <Folder size={14} className="shrink-0 text-base-content/55" />
+                <Folder size={14} className="shrink-0 text-muted" />
                 <span className="min-w-0 flex-1 truncate">
                   <span className="block truncate">{project.name}</span>
-                  <span className="block truncate text-2xs text-base-content/45">{displayPath(project)}</span>
+                  <span className="block truncate text-2xs text-muted">{displayPath(project)}</span>
                 </span>
                 {project.id === value && <Check size={14} className="shrink-0 text-primary" />}
               </button>
             ))}
-            {options.length === 0 && <p className="px-2 py-3 text-xs text-base-content/50">No matching projects.</p>}
+            {options.length === 0 && <p className="px-2 py-3 text-xs text-muted">No matching projects.</p>}
           </div>
           <div className="mt-1 border-t border-base-300 pt-1">
             <button type="button" className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-xs hover:bg-base-300/70" onClick={openCreate}>
@@ -197,9 +197,9 @@ export function ProjectPicker({ value, onChange, disabled = false, testId = 'pro
               <h3 className="text-sm font-semibold">New project</h3>
               <button type="button" className="btn btn-ghost btn-xs" onClick={() => setCreateOpen(false)} aria-label="Close"><X size={15} /></button>
             </div>
-            <label className="mt-4 block text-xs text-base-content/65" htmlFor={`${testId}-name`}>Name</label>
+            <label className="mt-4 block text-xs text-muted" htmlFor={`${testId}-name`}>Name</label>
             <input id={`${testId}-name`} className="input input-bordered input-sm mt-1 w-full" value={name} onChange={(event) => setName(event.target.value)} />
-            <label className="mt-3 block text-xs text-base-content/65" htmlFor={`${testId}-path`}>Path</label>
+            <label className="mt-3 block text-xs text-muted" htmlFor={`${testId}-path`}>Path</label>
             <input id={`${testId}-path`} className="input input-bordered input-sm mt-1 w-full" value={path} onChange={(event) => { setPath(event.target.value); if (!name) setName(defaultProjectName(event.target.value)); }} autoFocus />
             {error && <p className="mt-3 text-xs text-error" role="alert">{error}</p>}
             <div className="mt-5 flex justify-end gap-2">

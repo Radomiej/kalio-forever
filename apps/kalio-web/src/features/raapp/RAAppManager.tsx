@@ -270,7 +270,7 @@ export function RAAppManager({ onOpenVFS, onRunWithAgent }: RAAppManagerProps) {
               <span className="badge badge-sm badge-ghost">{workDrafts.length} drafts</span>
               <span className="badge badge-sm badge-ghost">{sessionApps.length} session</span>
             </div>
-            <p className="mt-1 text-xs text-base-content/45">
+            <p className="mt-1 text-xs text-muted">
               Browse installed apps, manage active drafts, and preview generated session apps.
             </p>
           </div>
@@ -302,7 +302,7 @@ export function RAAppManager({ onOpenVFS, onRunWithAgent }: RAAppManagerProps) {
                 className={`rounded-lg border px-3 py-2 text-left transition-colors ${
                   activeSource === item.id
                     ? 'border-sky-500 bg-sky-500/12 text-info'
-                    : 'border-base-300 bg-base-100/60 text-base-content/65 hover:border-base-content/20 hover:text-base-content'
+                    : 'border-base-300 bg-base-100/60 text-muted hover:border-base-content/20 hover:text-base-content'
                 }`}
                 onClick={() => setActiveSource(item.id)}
               >
@@ -317,7 +317,7 @@ export function RAAppManager({ onOpenVFS, onRunWithAgent }: RAAppManagerProps) {
 
           <div
             className={`mt-3 rounded-lg border border-dashed px-3 py-3 text-center text-xs transition-colors ${
-              dragOver ? 'border-primary bg-primary/10 text-primary' : 'border-base-300 text-base-content/40 hover:border-base-content/25'
+              dragOver ? 'border-primary bg-primary/10 text-primary' : 'border-base-300 text-muted hover:border-base-content/25'
             }`}
             onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
             onDragLeave={() => setDragOver(false)}

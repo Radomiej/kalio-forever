@@ -645,7 +645,7 @@ export function SessionPanel({ onSelect }: { onSelect?: () => void } = {}) {
                 className={`block h-8 w-full rounded px-2 text-left text-2xs font-semibold transition-colors ${
                   originFilter === filter.id
                     ? 'bg-sky-500/15 text-info'
-                    : 'text-base-content/60 hover:bg-base-200 hover:text-base-content'
+                    : 'text-muted hover:bg-base-200 hover:text-base-content'
                 }`}
                 onClick={() => {
                   setOriginFilter(filter.id);
@@ -667,7 +667,7 @@ export function SessionPanel({ onSelect }: { onSelect?: () => void } = {}) {
           </ProjectSessionGroups>
         </div>
       ) : renderSessionList(sessionListEntries, (
-        <div className="text-xs text-base-content/40 text-center py-6">
+        <div className="text-xs text-muted text-center py-6">
           {originFilter === 'archived' ? 'No archived agent runs' : 'No conversations yet'}
         </div>
       ))}

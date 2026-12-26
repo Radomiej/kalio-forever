@@ -38,7 +38,7 @@ export function EmbeddingCredentialCard({
         <span className="badge badge-ghost badge-xs opacity-60">{providerLabel}</span>
         {isActive && <span className="badge badge-info badge-xs">active</span>}
       </div>
-      <div className="text-xs text-base-content/60 pl-1 flex flex-col gap-0.5">
+      <div className="text-xs text-muted pl-1 flex flex-col gap-0.5">
         <span>Model: <span className="font-mono">{cred.model}</span></span>
       </div>
       <div className="flex items-center gap-2 pt-1 flex-wrap">
@@ -74,7 +74,7 @@ export function EmbeddingCredentialCard({
           </div>
         ) : (
           <button
-            className="btn btn-ghost btn-xs gap-1 text-base-content/40 hover:text-error"
+            className="btn btn-ghost btn-xs gap-1 text-muted hover:text-error"
             onClick={() => setConfirmRemove(true)}
             data-testid="embedding-remove-btn"
           >

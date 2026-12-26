@@ -426,6 +426,22 @@ describe('ArchitectPage', () => {
     apiDelete.mockResolvedValue({ data: undefined });
   });
 
+  it('starts with both side panels collapsed on a phone and closes the preset list after a pick', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(max-width: 639px)' }));
+    try {
+      render(<ArchitectPage />);
+      const registry = await screen.findByTestId('architect-registry-panel');
+      expect(registry).toHaveAttribute('data-collapsed', 'true');
+      expect(screen.getByTestId('architect-inspector')).toHaveAttribute('data-collapsed', 'true');
+
+      fireEvent.click(registry.querySelector('button') as HTMLButtonElement);
+      fireEvent.click(await screen.findByTestId('architect-schema-strategic-decision-council'));
+      expect(screen.getByTestId('architect-registry-panel')).toHaveAttribute('data-collapsed', 'true');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('displays the seeded Strategic Decision Council schema from the registry', async () => {
     render(<ArchitectPage />);
 

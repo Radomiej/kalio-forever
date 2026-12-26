@@ -76,7 +76,7 @@ export const ExecutionGraphStoryGrid = forwardRef<HTMLDivElement, ExecutionGraph
             </marker>
           </defs>
           {edges.map((edge) => (
-            <g key={edge.id} data-testid={`story-edge-${edge.kind}`} className={edge.kind === 'route-back' ? 'text-warning/80' : 'text-info/60'}>
+            <g key={edge.id} data-testid={`story-edge-${edge.kind}`} className={edge.kind === 'route-back' ? 'text-warning' : 'text-info'}>
               <path d={edge.d} fill="none" stroke="currentColor" strokeWidth={1.6} strokeDasharray={edge.kind === 'route-back' ? '6 5' : undefined} markerEnd="url(#story-arrow)" />
               {edge.label && (
                 <text x={edge.labelX} y={edge.labelY - 4} textAnchor="middle" paintOrder="stroke" stroke="#0a1220" strokeWidth={4} className="fill-warning text-2xs">{edge.label}</text>
@@ -88,7 +88,7 @@ export const ExecutionGraphStoryGrid = forwardRef<HTMLDivElement, ExecutionGraph
           <div
             key={round.index}
             data-testid="story-round-label"
-            className="absolute left-2 text-xs font-semibold text-base-content/60"
+            className="absolute left-2 text-xs font-semibold text-muted"
             style={{ top: storyCellOrigin({ lane: 0, round: round.index }).y + 4 }}
           >
             Round {round.index}

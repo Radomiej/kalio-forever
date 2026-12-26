@@ -26,7 +26,7 @@ function slotButtonClass(slot: ArchitectSlot, selectedSlotId: string | null): st
   return `min-h-10 min-w-12 rounded-md border px-2 py-1.5 text-2xs font-medium leading-tight transition-colors ${
     selectedSlotId === slot.id
       ? 'border-info bg-sky-500/20 text-info'
-      : 'border-base-300 bg-base-100/70 text-base-content/65 hover:border-sky-500/40 hover:text-base-content'
+      : 'border-base-300 bg-base-100/70 text-muted hover:border-sky-500/40 hover:text-base-content'
   }`;
 }
 
@@ -47,7 +47,7 @@ function kindBadgeClass(node: ArchitectNode): string {
   if (node.kind === 'router' || node.kind === 'status_router') return 'border-warning/30 bg-amber-500/10 text-warning';
   if (node.kind === 'parallel') return 'border-violet-400/30 bg-violet-500/10 text-violet-200';
   if (node.kind === 'artifact') return 'border-success/30 bg-emerald-500/10 text-success';
-  return 'border-base-300/80 bg-base-200/70 text-base-content/55';
+  return 'border-base-300/80 bg-base-200/70 text-muted';
 }
 
 function nodeSurfaceClass(node: ArchitectNode): string {
@@ -196,7 +196,7 @@ export function ArchitectGraphNodeCard({
               </span>
             )}
             {node.role && (
-              <span className="truncate text-2xs uppercase tracking-wide text-base-content/60">
+              <span className="truncate text-2xs uppercase tracking-wide text-muted">
                 {node.role}
               </span>
             )}

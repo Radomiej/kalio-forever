@@ -31,7 +31,7 @@ export function KalioUpdateNotice(): React.ReactElement | null {
           )}
           {message && <p className="mt-2 text-xs text-error" role="alert">{message}</p>}
           {!status.canAutoUpdate && (
-            <p className="mt-2 text-xs text-base-content/60">
+            <p className="mt-2 text-xs text-muted">
               This install cannot update itself (source checkout). Pull the new release and rebuild, or install the packaged runtime.
             </p>
           )}

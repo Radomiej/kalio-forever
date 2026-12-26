@@ -79,7 +79,7 @@ export function AdapterCard({ info }: AdapterCardProps) {
   return (
     <div className="border border-base-300 rounded-lg overflow-hidden">
       <div className="flex items-center gap-3 px-4 py-3 bg-base-200/40">
-        <Terminal size={16} className="text-base-content/50 shrink-0" />
+        <Terminal size={16} className="text-muted shrink-0" />
         <div className="flex-1 min-w-0">
           <div className="font-semibold text-sm">{info.displayName}</div>
           {info.available ? (
@@ -122,7 +122,7 @@ export function AdapterCard({ info }: AdapterCardProps) {
           </label>
 
           <div className="form-control gap-1">
-            <label className="label-text text-xs text-base-content/60">CLI path override (leave blank for PATH)</label>
+            <label className="label-text text-xs text-muted">CLI path override (leave blank for PATH)</label>
             <input
               type="text"
               className="input input-bordered input-xs font-mono"
@@ -137,7 +137,7 @@ export function AdapterCard({ info }: AdapterCardProps) {
 
           {info.supportsModelSelection && (
             <div className="form-control gap-1">
-              <label className="label-text text-xs text-base-content/60">Model override (optional)</label>
+              <label className="label-text text-xs text-muted">Model override (optional)</label>
               <input
                 type="text"
                 className="input input-bordered input-xs font-mono"
@@ -152,7 +152,7 @@ export function AdapterCard({ info }: AdapterCardProps) {
           )}
 
           <div className="form-control gap-1">
-            <label className="label-text text-xs text-base-content/60" htmlFor={`architecture-preference-${info.id}`}>
+            <label className="label-text text-xs text-muted" htmlFor={`architecture-preference-${info.id}`}>
               Architecture run preference
             </label>
             <textarea
@@ -169,7 +169,7 @@ export function AdapterCard({ info }: AdapterCardProps) {
           </div>
 
           <div className="form-control gap-1">
-            <label className="label-text text-xs text-base-content/60">Inactivity timeout (ms)</label>
+            <label className="label-text text-xs text-muted">Inactivity timeout (ms)</label>
             <input
               type="number"
               aria-label="Inactivity timeout"
@@ -196,7 +196,7 @@ export function AdapterCard({ info }: AdapterCardProps) {
           </label>
 
           <div className="form-control gap-1">
-            <label className="label-text text-xs text-base-content/60">Hard timeout (ms)</label>
+            <label className="label-text text-xs text-muted">Hard timeout (ms)</label>
             <input
               type="number"
               aria-label="Hard timeout"
@@ -224,7 +224,7 @@ export function AdapterCard({ info }: AdapterCardProps) {
           </label>
 
           <div className="form-control gap-1">
-            <label className="label-text text-xs text-base-content/60">Auto-recovery prompt</label>
+            <label className="label-text text-xs text-muted">Auto-recovery prompt</label>
             <input
               type="text"
               className="input input-bordered input-xs"
@@ -238,7 +238,7 @@ export function AdapterCard({ info }: AdapterCardProps) {
           </div>
 
           <div className="form-control gap-1">
-            <label className="label-text text-xs text-base-content/60">Max output chars</label>
+            <label className="label-text text-xs text-muted">Max output chars</label>
             <input
               type="number"
               aria-label="Max output chars"
@@ -255,7 +255,7 @@ export function AdapterCard({ info }: AdapterCardProps) {
           </div>
 
           <div className="form-control gap-1">
-            <label className="label-text text-xs text-base-content/60">Extra args (one per line)</label>
+            <label className="label-text text-xs text-muted">Extra args (one per line)</label>
             <textarea
               className="textarea textarea-bordered textarea-xs font-mono text-xs"
               rows={2}

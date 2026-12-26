@@ -38,7 +38,7 @@ export function SessionRuntimeStatusIcon({
     return (
       <Circle
         size={10}
-        className="shrink-0 text-base-content/40"
+        className="shrink-0 text-muted"
         aria-label={label}
         data-testid={`session-pending-${sessionId}`}
       >
@@ -74,7 +74,7 @@ export function SessionRuntimeStatusIcon({
   return (
     <XCircle
       size={10}
-      className={`shrink-0 ${state === 'error' ? 'text-error' : 'text-base-content/45'}`}
+      className={`shrink-0 ${state === 'error' ? 'text-error' : 'text-muted'}`}
       aria-label={label}
       data-testid={state === 'error' ? `session-error-${sessionId}` : `session-stopped-${sessionId}`}
     >

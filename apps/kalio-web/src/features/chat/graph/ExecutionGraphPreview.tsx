@@ -114,7 +114,7 @@ export function GraphNodePreviewThumbnail({ node }: { node: ExecutionGraphNode }
 
   return (
     <div data-testid={`graph-node-preview-${node.id}`} className="mt-2 rounded border border-info/15 bg-info/10 px-2 py-1.5">
-      <div className="flex items-center justify-between gap-2 text-2xs font-semibold uppercase tracking-[0.12em] text-info/70">
+      <div className="flex items-center justify-between gap-2 text-2xs font-semibold uppercase tracking-[0.12em] text-info">
         <span>Preview</span>
         <span className="rounded bg-info/15 px-1.5 py-0.5">{preview.block.type}</span>
       </div>

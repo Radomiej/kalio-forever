@@ -58,7 +58,7 @@ export function PersonasPanel() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-12 text-base-content/40" data-testid="personas-panel">
+      <div className="flex items-center justify-center py-12 text-muted" data-testid="personas-panel">
         <Loader2 size={24} className="animate-spin" />
       </div>
     );
@@ -111,19 +111,19 @@ export function PersonasPanel() {
               <div className="flex items-center gap-2">
                 <span className="font-medium">{p.name}</span>
                 {SYSTEM_PERSONA_IDS.has(p.id) && (
-                  <span className="badge badge-xs badge-ghost text-base-content/40">system</span>
+                  <span className="badge badge-xs badge-ghost text-muted">system</span>
                 )}
               </div>
-              <p className="text-xs text-base-content/50 mt-0.5 line-clamp-1">
+              <p className="text-xs text-muted mt-0.5 line-clamp-1">
                 {p.systemPrompt.slice(0, 80)}
               </p>
-              <p className="text-xs text-base-content/30 mt-0.5">
+              <p className="text-xs text-muted mt-0.5">
                 {(p.allowedTools ?? []).length === 0
                   ? `All ${tools.length} tools`
                   : `${(p.allowedTools ?? []).length} tools`}
               </p>
             </div>
-            <ChevronRight size={16} className="text-base-content/30 shrink-0" />
+            <ChevronRight size={16} className="text-muted shrink-0" />
           </button>
         ))}
       </div>

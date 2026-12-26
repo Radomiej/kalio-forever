@@ -12,7 +12,7 @@ export function ProjectHistorySwitcher({ value, onChange }: ProjectHistorySwitch
         <button
           key={option}
           type="button"
-          className={`rounded px-2 py-1 text-2xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${value === option ? 'bg-sky-500/15 text-info' : 'text-base-content/50 hover:text-base-content/80'}`}
+          className={`rounded px-2 py-1 text-2xs font-semibold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ${value === option ? 'bg-sky-500/15 text-info' : 'text-muted hover:text-base-content/80'}`}
           aria-pressed={value === option}
           onClick={() => onChange(option)}
           data-testid={`talk-grouping-${option}`}

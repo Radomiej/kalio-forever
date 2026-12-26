@@ -22,13 +22,13 @@ function formatDate(ts: number): string {
 }
 
 function fileIcon(mimeType: string | undefined) {
-  if (!mimeType) return <File size={16} className="text-base-content/50" />;
+  if (!mimeType) return <File size={16} className="text-muted" />;
   if (mimeType === 'text/markdown') return <FileText size={16} className="text-info" />;
   if (mimeType === 'application/json') return <FileJson size={16} className="text-success" />;
   if (mimeType.startsWith('image/')) return <FileImage size={16} className="text-warning" />;
   if (mimeType === 'text/html' || mimeType === 'text/css') return <FileCode size={16} className="text-error" />;
   if (mimeType.includes('javascript') || mimeType.includes('typescript')) return <FileCode size={16} className="text-accent" />;
-  return <File size={16} className="text-base-content/50" />;
+  return <File size={16} className="text-muted" />;
 }
 
 const API_BASE = getApiBaseUrl();
@@ -130,13 +130,13 @@ export function ConversationFilesBar({ sessionId, refreshSignal }: ConversationF
         data-testid="conversation-files-toggle"
         title="Session files"
       >
-        <FolderOpen size={12} className={files.length > 0 ? 'text-primary shrink-0' : 'text-base-content/60 shrink-0'} />
+        <FolderOpen size={12} className={files.length > 0 ? 'text-primary shrink-0' : 'text-muted shrink-0'} />
         <span className={files.length > 0 ? 'font-medium text-base-content/70' : 'font-medium text-base-content/70'}>Files</span>
         {files.length > 0
           ? <span className="badge badge-xs badge-primary">{files.length}</span>
           : <span className="text-2xs text-base-content/70">empty</span>
         }
-        {loading && <Loader size={10} className="animate-spin text-base-content/60 ml-1" />}
+        {loading && <Loader size={10} className="animate-spin text-muted ml-1" />}
       </button>
 
       <dialog ref={dialogRef} className="modal" data-testid="conversation-files-modal">
@@ -144,7 +144,7 @@ export function ConversationFilesBar({ sessionId, refreshSignal }: ConversationF
           <div className="flex items-center gap-3 px-5 py-3 border-b border-base-300 shrink-0">
             <FolderOpen size={18} className="text-primary" />
             <h3 className="font-semibold text-base flex-1">Session Files</h3>
-            <span className="text-xs text-base-content/40 font-mono">{files.length} file{files.length !== 1 ? 's' : ''}</span>
+            <span className="text-xs text-muted font-mono">{files.length} file{files.length !== 1 ? 's' : ''}</span>
             <div className="flex items-center gap-1">
               <input
                 ref={uploadInputRef}
@@ -193,7 +193,7 @@ export function ConversationFilesBar({ sessionId, refreshSignal }: ConversationF
           </div>
 
           {uploadError && (
-            <div className="border-b border-error/20 bg-error/10 px-5 py-2 text-xs leading-5 text-error-content" data-testid="conversation-files-upload-error">
+            <div className="border-b border-error/20 bg-error/10 px-5 py-2 text-xs leading-5 text-error" data-testid="conversation-files-upload-error">
               {uploadError}
             </div>
           )}
@@ -218,9 +218,9 @@ export function ConversationFilesBar({ sessionId, refreshSignal }: ConversationF
                   <div className="flex-1 min-w-0">
                     <div className="text-sm truncate font-medium">{f.path.split('/').pop()}</div>
                     {f.path.includes('/') && (
-                      <div className="text-2xs text-base-content/40 truncate">{f.path}</div>
+                      <div className="text-2xs text-muted truncate">{f.path}</div>
                     )}
-                    <div className="text-2xs text-base-content/35 mt-0.5">
+                    <div className="text-2xs text-muted mt-0.5">
                       {formatSize(f.sizeBytes)} · {formatDate(f.updatedAt)}
                     </div>
                   </div>
@@ -229,15 +229,15 @@ export function ConversationFilesBar({ sessionId, refreshSignal }: ConversationF
               {files.length === 0 && !loading && !listError && (
                 <div className="flex flex-col items-center justify-center h-full p-4 gap-2">
                   <File size={24} className="text-base-content/20" />
-                  <p className="text-xs text-base-content/40 text-center">No files yet</p>
-                  <p className="text-2xs text-base-content/30 text-center max-w-[160px]">
+                  <p className="text-xs text-muted text-center">No files yet</p>
+                  <p className="text-2xs text-muted text-center max-w-[160px]">
                     Ask the agent to create files — they'll appear here.
                   </p>
                 </div>
               )}
               {loading && files.length === 0 && (
                 <div className="flex items-center justify-center h-full">
-                  <Loader size={20} className="animate-spin text-base-content/30" />
+                  <Loader size={20} className="animate-spin text-muted" />
                 </div>
               )}
             </div>
@@ -246,7 +246,7 @@ export function ConversationFilesBar({ sessionId, refreshSignal }: ConversationF
               {selected ? (
                 <>
                   <div className="flex items-center gap-2 px-4 py-2 border-b border-base-300 bg-base-200/20 shrink-0">
-                    <span className="text-xs font-mono text-base-content/60 truncate flex-1">{selected}</span>
+                    <span className="text-xs font-mono text-muted truncate flex-1">{selected}</span>
                     <button
                       className="btn btn-ghost btn-xs gap-1"
                       onClick={() => downloadFile(selected)}
@@ -258,7 +258,7 @@ export function ConversationFilesBar({ sessionId, refreshSignal }: ConversationF
                   </div>
                   {loadingPreview ? (
                     <div className="flex-1 flex items-center justify-center">
-                      <Loader size={20} className="animate-spin text-base-content/30" />
+                      <Loader size={20} className="animate-spin text-muted" />
                     </div>
                   ) : (
                     <pre
@@ -270,7 +270,7 @@ export function ConversationFilesBar({ sessionId, refreshSignal }: ConversationF
                   )}
                 </>
               ) : (
-                <div className="flex-1 flex flex-col items-center justify-center gap-3 text-base-content/30">
+                <div className="flex-1 flex flex-col items-center justify-center gap-3 text-muted">
                   <Eye size={32} />
                   <p className="text-sm">Select a file to preview</p>
                 </div>

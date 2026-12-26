@@ -138,21 +138,21 @@ export function MCPExternalImportModal({ isOpen, onClose, onImported }: Props) {
           <FolderInput size={16} className="text-base-content/70" />
           <span>Import Existing MCP Configs</span>
         </h3>
-        <p className="text-xs text-base-content/60 mt-1">
+        <p className="text-xs text-muted mt-1">
           Conservative mode: review detected configs and choose exactly what to import.
         </p>
 
         {error && <div className="alert alert-warning py-2 text-xs mt-3">{error}</div>}
 
         {loading ? (
-          <div className="flex items-center gap-2 text-xs text-base-content/60 mt-4">
+          <div className="flex items-center gap-2 text-xs text-muted mt-4">
             <Loader2 size={14} className="animate-spin" />
             Scanning Cursor, Windsurf, Codex, and Copilot configs...
           </div>
         ) : (
           <div className="mt-4 max-h-[48vh] overflow-y-auto border border-base-300 rounded-lg divide-y divide-base-300/60">
             {sortedEntries.length === 0 && (
-              <div className="p-3 text-sm text-base-content/50" data-testid="mcp-external-empty">
+              <div className="p-3 text-sm text-muted" data-testid="mcp-external-empty">
                 No external MCP configs detected.
               </div>
             )}
@@ -178,14 +178,14 @@ export function MCPExternalImportModal({ isOpen, onClose, onImported }: Props) {
                       {entry.store && <span className="badge badge-ghost badge-xs uppercase">{entry.store}</span>}
                       {entry.equivalentToExisting && <span className="badge badge-warning badge-xs">Equivalent to existing</span>}
                     </div>
-                    <p className="text-2xs text-base-content/55 font-mono mt-1 break-all">{entry.configPath}</p>
+                    <p className="text-2xs text-muted font-mono mt-1 break-all">{entry.configPath}</p>
                     <p className="text-2xs text-base-content/70 mt-1">
                       {entry.dto.transport === 'http'
                         ? `HTTP: ${entry.dto.url ?? ''}`
                         : `stdio: ${entry.dto.command ?? ''} ${(entry.dto.args ?? []).join(' ')}`}
                     </p>
                     {(entry.serverKey || entry.effectiveState || entry.originSource || entry.sourceKey) && (
-                      <p className="text-2xs text-base-content/60 mt-1">
+                      <p className="text-2xs text-muted mt-1">
                         {entry.serverKey
                           ? `serverKey: ${entry.serverKey} | sourceKey: ${entry.sourceKey}`
                           : `sourceKey: ${entry.sourceKey}`}
@@ -194,7 +194,7 @@ export function MCPExternalImportModal({ isOpen, onClose, onImported }: Props) {
                       </p>
                     )}
                     {(entry.details.envKeys.length > 0 || entry.details.headerKeys.length > 0) && (
-                      <p className="text-2xs text-base-content/60 mt-1">
+                      <p className="text-2xs text-muted mt-1">
                         env: {entry.details.envKeys.join(', ') || '-'} | headers: {entry.details.headerKeys.join(', ') || '-'}
                       </p>
                     )}

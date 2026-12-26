@@ -43,12 +43,12 @@ export function ClaudeNativeToolPicker({ selected, onChange, disabled = false }:
       <legend className="sr-only">Claude Code built-in tools</legend>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-base-content/45">Claude Code built-in tools</p>
-          <p className="mt-1 text-xs text-base-content/45">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Claude Code built-in tools</p>
+          <p className="mt-1 text-xs text-muted">
             Empty means disabled. Enabled tools run inside the Claude SDK and still require Kalio approval when requested.
           </p>
         </div>
-        <span className="text-xs font-mono text-base-content/45">{knownSelected.length} / {CLAUDE_NATIVE_TOOL_NAMES.length}</span>
+        <span className="text-xs font-mono text-muted">{knownSelected.length} / {CLAUDE_NATIVE_TOOL_NAMES.length}</span>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         {CLAUDE_NATIVE_TOOL_NAMES.map((name) => {
@@ -64,13 +64,13 @@ export function ClaudeNativeToolPicker({ selected, onChange, disabled = false }:
               />
               <span className="min-w-0">
                 <span className="block text-xs font-mono font-semibold">{detail.label}</span>
-                <span className="block text-2xs leading-4 text-base-content/50">{detail.description}</span>
+                <span className="block text-2xs leading-4 text-muted">{detail.description}</span>
               </span>
             </label>
           );
         })}
       </div>
-      <p className="text-2xs leading-4 text-warning/80">
+      <p className="text-2xs leading-4 text-warning">
         Claude child/Agent tools and external MCP tools are intentionally not offered here; use Kalio tool policy for those surfaces.
       </p>
     </fieldset>

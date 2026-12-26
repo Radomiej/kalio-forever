@@ -347,7 +347,7 @@ export function CanvasPanel() {
             <div className="flex-1 space-y-4 overflow-y-auto p-3">
               {hasActiveSessionLiveTurn && (
                 <section>
-                  <p className="mb-2 text-2xs uppercase tracking-wide text-base-content/60">Live</p>
+                  <p className="mb-2 text-2xs uppercase tracking-wide text-muted">Live</p>
                   <ThinkingPreview />
                 </section>
               )}
@@ -384,7 +384,7 @@ export function CanvasPanel() {
 
               {focusedSubAgentFlowResult && (
                 <section data-testid="agentflow-canvas-section">
-                  <p className="mb-2 text-2xs uppercase tracking-wide text-base-content/60">AgentFlow</p>
+                  <p className="mb-2 text-2xs uppercase tracking-wide text-muted">AgentFlow</p>
                   <SubAgentFlowResultBlock result={focusedSubAgentFlowResult} />
                   {isResumableAgentFlowStatus(focusedSubAgentFlowResult.status) && (
                     <AgentFlowResumeAction flowRunId={focusedSubAgentFlowResult.flowRunId} />
@@ -394,7 +394,7 @@ export function CanvasPanel() {
 
               {agentFlowPreviews.length > 0 && (
                 <section data-testid="canvas-agentflows-section">
-                  <p className="mb-2 text-2xs uppercase tracking-wide text-base-content/60">AgentFlows</p>
+                  <p className="mb-2 text-2xs uppercase tracking-wide text-muted">AgentFlows</p>
                   <div className="space-y-1.5">
                     {agentFlowPreviews.map((preview) => (
                       <AgentFlowConversationCard
@@ -417,7 +417,7 @@ export function CanvasPanel() {
 
               {cliChildPreviews.length > 0 && (
                 <section data-testid="canvas-cli-children-section">
-                  <p className="mb-2 text-2xs uppercase tracking-wide text-base-content/60">CLI children</p>
+                  <p className="mb-2 text-2xs uppercase tracking-wide text-muted">CLI children</p>
                   <div className="space-y-1.5">
                     {cliChildPreviews.map((preview) => (
                       <CliChildConversationCanvasCard
@@ -439,7 +439,7 @@ export function CanvasPanel() {
 
               {visibleSubagentPreviews.length > 0 && (
                 <section data-testid="canvas-subagents-section">
-                  <p className="mb-2 text-2xs uppercase tracking-wide text-base-content/60">Sub-agents</p>
+                  <p className="mb-2 text-2xs uppercase tracking-wide text-muted">Sub-agents</p>
                   <div className="space-y-1.5">
                     {visibleSubagentPreviews.map((preview) => (
                       <SubagentConversationCard
@@ -462,7 +462,7 @@ export function CanvasPanel() {
 
               {subagentActivities.length > 0 && (
                 <section>
-                  <p className="mb-2 text-2xs uppercase tracking-wide text-base-content/60">
+                  <p className="mb-2 text-2xs uppercase tracking-wide text-muted">
                     Sub-agent tools ({subagentActivities.length})
                   </p>
                   <div className="space-y-1.5">
@@ -475,7 +475,7 @@ export function CanvasPanel() {
 
               {visibleMasterActivities.length > 0 && (
                 <section>
-                  <p className="mb-2 text-2xs uppercase tracking-wide text-base-content/60">
+                  <p className="mb-2 text-2xs uppercase tracking-wide text-muted">
                     Tools ({visibleMasterActivities.length})
                   </p>
                   <div className="space-y-1.5">
@@ -487,7 +487,7 @@ export function CanvasPanel() {
               )}
 
               <section>
-                <p className="mb-2 text-2xs uppercase tracking-wide text-base-content/60">Session</p>
+                <p className="mb-2 text-2xs uppercase tracking-wide text-muted">Session</p>
                 <SessionStats />
               </section>
             </div>

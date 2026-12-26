@@ -39,7 +39,7 @@ export function DesktopUpdateNotice(): React.ReactElement | null {
             </p>
           )}
           {update?.body && (
-            <p className="mt-2 line-clamp-3 whitespace-pre-line text-xs text-base-content/60">{update.body}</p>
+            <p className="mt-2 line-clamp-3 whitespace-pre-line text-xs text-muted">{update.body}</p>
           )}
           {errorMessage && (
             <p className="mt-2 text-xs text-error" role="alert">{errorMessage}</p>

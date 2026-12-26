@@ -31,7 +31,7 @@ export function TerminalOutputBlock({ result, isExpanded, onToggle, agentId }: P
         aria-expanded={isExpanded}
         aria-label="Toggle CLI agent output"
       >
-        <Terminal size={11} className="text-base-content/50 shrink-0" />
+        <Terminal size={11} className="text-muted shrink-0" />
         <span className="font-mono text-xs text-base-content/70 flex-1">{label}</span>
         {success ? (
           <CheckCircle2 size={11} className="text-success shrink-0" />
@@ -41,10 +41,10 @@ export function TerminalOutputBlock({ result, isExpanded, onToggle, agentId }: P
         {!success && (
           <span className="font-mono text-2xs text-error" title={`exit code ${exitCode}`}>exit={exitCode}</span>
         )}
-        <span className="font-mono text-2xs text-base-content/30">{formatDuration(durationMs)}</span>
+        <span className="font-mono text-2xs text-muted">{formatDuration(durationMs)}</span>
         <ChevronDown
           size={11}
-          className={`text-base-content/40 transition-transform duration-150 ${isExpanded ? 'rotate-180' : ''}`}
+          className={`text-muted transition-transform duration-150 ${isExpanded ? 'rotate-180' : ''}`}
         />
       </button>
 

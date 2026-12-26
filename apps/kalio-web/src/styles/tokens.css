@@ -18,6 +18,9 @@
   --radius-xl: 8px;
   --radius-2xl: 12px;
 
+  /* Secondary text (text-muted). Each theme sets its own strength below. */
+  --color-muted: color-mix(in oklab, var(--color-base-content) 72%, transparent);
+
   --font-sans: Inter, "Segoe UI Variable", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -30,11 +33,15 @@
   --color-base-content: oklch(0.93 0.008 256);
   --color-primary: oklch(0.64 0.15 236);
   --color-primary-content: oklch(0.99 0 0);
-  --color-success: oklch(0.66 0.12 160);
+  --color-muted: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+  --color-success: oklch(0.7 0.13 160);
   --color-success-content: oklch(0.18 0.03 160);
   --color-warning: oklch(0.78 0.13 80);
-  --color-error: oklch(0.64 0.17 22);
+  --color-warning-content: oklch(0.25 0.05 75);
+  --color-error: oklch(0.72 0.15 22);
+  --color-error-content: oklch(0.18 0.03 22);
   --color-info: oklch(0.746 0.16 232.7);
+  --color-info-content: oklch(0.25 0.05 240);
 }
 
 [data-theme="light"] {
@@ -46,14 +53,15 @@
   --color-neutral-content: oklch(0.98 0 0);
   --color-primary: oklch(0.53 0.16 245);
   --color-primary-content: oklch(0.99 0 0);
-  /* Status colours double as small text: 4.5:1 on base-200 with their own 10% tint. */
-  --color-success: oklch(0.5 0.12 155);
+  --color-muted: color-mix(in oklab, var(--color-base-content) 72%, transparent);
+  /* Status colours double as small text: 4.5:1 on every surface with their own 10% tint. */
+  --color-success: oklch(0.45 0.11 155);
   --color-success-content: oklch(0.99 0 0);
-  --color-warning: oklch(0.52 0.13 60);
+  --color-warning: oklch(0.47 0.12 60);
   --color-warning-content: oklch(0.99 0 0);
-  --color-error: oklch(0.53 0.19 27);
+  --color-error: oklch(0.48 0.18 27);
   --color-error-content: oklch(0.99 0 0);
-  --color-info: oklch(0.5 0.13 240);
+  --color-info: oklch(0.45 0.125 240);
   --color-info-content: oklch(0.99 0 0);
 }
 
@@ -61,9 +69,6 @@
 .kalio-dark-surface {
   color-scheme: dark;
   color: var(--color-base-content);
-  /* Dark text on the bright fills, instead of the light theme's white. */
-  --color-warning-content: oklch(0.25 0.05 75);
-  --color-info-content: oklch(0.25 0.05 240);
 }
 
 [data-theme="light"] :is([class*="violet-"], [class*="purple-"], [class*="green-"], [class*="yellow-"], [class*="orange-"],
@@ -108,11 +113,13 @@
   --color-base-200: oklch(0.16 0 0);
   --color-base-300: oklch(0.3 0 0);
   --color-base-content: oklch(0.99 0 0);
+  --color-muted: color-mix(in oklab, var(--color-base-content) 85%, transparent);
   --color-neutral: oklch(0.25 0 0);
   --color-neutral-content: oklch(0.99 0 0);
   --color-primary: oklch(0.8 0.14 230);
   --color-primary-content: oklch(0.12 0 0);
   --color-info: oklch(0.82 0.12 225);
+  --color-info-content: oklch(0.12 0 0);
   --color-success: oklch(0.82 0.16 155);
   --color-success-content: oklch(0.12 0 0);
   --color-warning: oklch(0.88 0.16 90);
@@ -121,7 +128,7 @@
   --color-error-content: oklch(0.12 0 0);
 }
 
-/* Faded helper text (text-base-content/40 …) is lifted to 85% so nothing drops below 7:1. */
+/* Other faded text (text-base-content/70 …) is lifted to 85% so nothing drops below 7:1. */
 [data-contrast="high"] [class*="text-base-content/"] {
   color: color-mix(in oklab, var(--color-base-content) 85%, transparent);
 }

@@ -113,7 +113,7 @@ export function AgentFlowConversationCard({
         <BrainCircuit size={12} className="text-violet-300 mt-0.5 shrink-0" />
         <div className="min-w-0 flex-1">
           <p className="text-violet-200 truncate">{preview.label}</p>
-          <p className="text-base-content/55 truncate">{preview.title}</p>
+          <p className="text-muted truncate">{preview.title}</p>
           <SessionResponseBadges sessionId={preview.sessionId} latestOnly />
         </div>
         <span
