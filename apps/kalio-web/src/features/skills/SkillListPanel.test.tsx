@@ -50,6 +50,10 @@ describe('SkillListPanel', () => {
     await user.click(screen.getByText('Bug Hunter'));
     expect(onSelect).toHaveBeenCalledWith('skill-b');
 
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    await user.click(screen.getAllByTestId('skill-delete-btn')[0]!);
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Manual QA'));
+    expect(fetchMock).not.toHaveBeenCalledWith('/api/skills/skill-a', { method: 'DELETE' });
     await user.click(screen.getAllByTestId('skill-delete-btn')[0]!);
 
     await waitFor(() => {

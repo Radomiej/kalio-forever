@@ -164,6 +164,9 @@ Use semantic colours: `base-100/200/300`, `base-content`, `muted` for secondary 
 - < 640 px: one pane (list or conversation). 640–1023: list + conversation. ≥ 1024 (`lg`): list + conversation + optional inspector.
 - The start screen is one centred column (`max-w-3xl`): headline, composer, settings, quick prompts.
 - Mobile (< 640 px): the icon rail becomes a bottom bar (`h-14`, full width), the root uses `h-dvh` so the bar stays above browser toolbars, and the chat header hides the copy button and model label (each reply already shows its model).
+- Touch (`index.css`, media `hover: none` and `pointer: coarse`): tooltips are off because a tap leaves them open over the next button, buttons that appear on hover (`group-hover:opacity-100`) are always visible, and `btn-xs`/`btn-sm` are at least 36 px. Custom small controls use `pointer-coarse:min-h-9`. Hover buttons also appear on keyboard focus.
+- Deleting a chat, skill, persona or memory entry always asks first and names what will be deleted.
+- On phones, floating notices sit above the bottom bar (`max-sm:bottom-18`).
 - Home: plain `Home` heading (no glowing logo), approval cards on `base-200` with a warning left border, note field and Reject/Approve on one row from `sm`, app tiles in a muted deep palette with light text.
 - Tools: list content capped at `max-w-4xl` and centred so badges stay next to tool names.
 - The Inspector opens by default from 1280 px wide; below that it opens from its edge toggle.

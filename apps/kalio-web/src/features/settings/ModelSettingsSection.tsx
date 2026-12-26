@@ -431,8 +431,8 @@ export function ModelSettingsSection({
                 label="Max Output Tokens"
                 marks={[
                   { value: 256, label: '256' },
-                  { value: 4_096, label: '4k' },
                   { value: 65_536, label: '64k' },
+                  { value: 131_072, label: '128k' },
                   { value: 262_144, label: '256k' },
                 ]}
                 min={MAX_OUTPUT_TOKENS_MIN}

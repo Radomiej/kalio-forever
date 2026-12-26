@@ -76,6 +76,7 @@ test.describe('AC-19: Skills UI', () => {
     await expect(item).toBeVisible({ timeout: 5000 });
 
     // Hover to reveal delete button and click
+    page.once('dialog', (dialog) => void dialog.accept());
     await item.hover();
     await item.locator('[data-testid="skill-delete-btn"]').click();
 

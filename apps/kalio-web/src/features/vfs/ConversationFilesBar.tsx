@@ -140,7 +140,7 @@ export function ConversationFilesBar({ sessionId, refreshSignal, workflowSession
   return (
     <>
       <button
-        className="flex items-center gap-1.5 px-2 py-0.5 text-xs rounded hover:bg-base-300 transition-colors shrink-0"
+        className="flex items-center gap-1.5 px-2 py-0.5 pointer-coarse:min-h-9 text-xs rounded hover:bg-base-300 transition-colors shrink-0"
         onClick={openModal}
         data-testid="conversation-files-toggle"
         title="Session files"

@@ -240,7 +240,7 @@ export function MemoryPage() {
         </button>
       </div>
 
-      <div className="flex shrink-0 items-center gap-4 border-b border-base-300 bg-base-200/40 px-4 py-2 text-xs text-muted">
+      <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-1 whitespace-nowrap border-b border-base-300 bg-base-200/40 px-4 py-2 text-xs text-muted">
         <span className="flex items-center gap-1">
           <Database size={12} />
           {selectedStat?.count ?? 0} entries
@@ -250,9 +250,8 @@ export function MemoryPage() {
           {formatKb(selectedStat?.size ?? 0)}
         </span>
         <span className="text-primary">{selectedStat?.label ?? 'All memory'}</span>
-        <span className="ml-auto flex items-center gap-1 text-base-content/70" data-testid="memory-freshness">
-          Sync:
-          {freshness ? `${freshness.reason} @ ${new Date(freshness.at).toLocaleTimeString()}` : 'not yet'}
+        <span className="ml-auto flex items-center gap-1 text-base-content/70" data-testid="memory-freshness" title={freshness ? `After ${freshness.reason}` : undefined}>
+          {freshness ? `Updated ${new Date(freshness.at).toLocaleTimeString()}` : 'Not loaded yet'}
         </span>
       </div>
 

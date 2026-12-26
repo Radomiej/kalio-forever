@@ -62,7 +62,7 @@ export function TruthBoard({ entries }: { entries: AuditLogEntry[] }) {
           testId="truth-overview-work-time"
         />
       </div>
-      <div className="grid grid-cols-3 divide-x divide-base-300/55 overflow-hidden rounded-lg bg-base-200/30 ring-1 ring-inset ring-base-300/45 md:grid-cols-6">
+      <div className="grid grid-cols-3 max-sm:grid-cols-2 divide-x divide-base-300/55 overflow-hidden rounded-lg bg-base-200/30 ring-1 ring-inset ring-base-300/45 md:grid-cols-6">
       {counts.map((lane) => (
         <div key={lane.id} data-testid={`truth-lane-${lane.id}`} className="min-h-[86px] min-w-0 px-3 py-2.5 text-left">
           <div className="flex items-center justify-between gap-2">

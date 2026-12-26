@@ -168,7 +168,7 @@ function ToolRow({ tool, onToggleConfirmation }: { tool: ToolMeta; onToggleConfi
         </button>
         {/* requiresConfirmation toggle */}
         <button
-          className={`mr-2 mt-2 inline-flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-2xs font-medium transition-colors ${
+          className={`mr-2 mt-0.5 inline-flex h-7 pointer-coarse:h-9 pointer-coarse:mt-0 shrink-0 items-center gap-1 rounded-md px-2 text-2xs font-medium transition-colors ${
             tool.requiresConfirmation
               ? 'bg-warning/10 text-warning hover:bg-warning/15'
               : 'bg-base-200/65 text-muted hover:bg-base-300 hover:text-base-content/85'
