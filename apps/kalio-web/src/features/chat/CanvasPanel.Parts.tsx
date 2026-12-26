@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
-  BrainCircuit, CheckCircle2, ChevronDown, ChevronRight, Clock, Loader2, Terminal, Wrench, XCircle,
+  BrainCircuit, CheckCircle2, ChevronDown, ChevronRight, Clock, Loader2, Terminal, XCircle, type LucideIcon,
 } from 'lucide-react';
+import { ToolIcon } from '../../components/ui/ToolIcon';
 import type { ChatMessage } from '@kalio/types';
 import { useAgentStore, type ToolActivity } from '../../store/agentStore';
 import { useSessionStore } from '../../store/sessionStore';
@@ -81,6 +82,23 @@ function StatusIcon({ status }: { status: ToolActivity['status'] }) {
   }
 }
 
+export function CanvasSection({ icon: Icon, title, testId, children }: {
+  icon: LucideIcon;
+  title: string;
+  testId?: string;
+  children: ReactNode;
+}) {
+  return (
+    <section data-testid={testId}>
+      <p className="mb-2 flex items-center gap-1.5 text-2xs uppercase tracking-wide text-muted">
+        <Icon size={12} className="shrink-0" aria-hidden="true" />
+        {title}
+      </p>
+      {children}
+    </section>
+  );
+}
+
 export function ToolCard({ activity }: { activity: ToolActivity }) {
   const isCliAgent = activity.toolName === 'run_cli_agent';
   const imageResult = activity.result?.status === 'success' ? extractImageResult(activity.result.data) : null;
@@ -96,7 +114,7 @@ export function ToolCard({ activity }: { activity: ToolActivity }) {
         className="w-full flex items-center gap-2 px-3 py-2 bg-base-200 hover:bg-base-300/60 transition-colors"
         onClick={() => setOpen((v) => !v)}
       >
-        <Wrench size={12} className="shrink-0 text-muted" />
+        <ToolIcon toolName={activity.toolName} />
         <span className="flex-1 text-left font-mono font-medium truncate">{activity.toolName}</span>
         {getToolTargetLabel(activity.toolName, activity.args) && (
           <span

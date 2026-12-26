@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
-import { Plus, ChevronUp, RefreshCw, Container, Loader2, Wrench, AlertCircle, FolderInput } from 'lucide-react';
+import { Plus, ChevronUp, RefreshCw, Container, Loader2, Wrench, AlertCircle, FolderInput, Plug } from 'lucide-react';
+import { EmptyState } from '../../components/ui/EmptyState';
 import type { CreateMCPServerDto } from '@kalio/types';
 import { MCPServerRow } from './MCPServerRow';
 import { MCPAddServerForm } from './MCPAddServerForm';
@@ -177,9 +178,7 @@ export function MCPSettingsPanel() {
           <Loader2 size={14} className="animate-spin" /> Loading servers…
         </div>
       ) : servers.length === 0 ? (
-        <p className="text-sm text-muted italic py-2" data-testid="mcp-empty">
-          No servers connected yet.
-        </p>
+        <EmptyState icon={Plug} title="No servers connected yet" testId="mcp-empty" />
       ) : (
         <div className="flex flex-col gap-2">
           {rows.map((server) => (

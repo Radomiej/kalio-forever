@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { FolderOpen, File, Download, Archive, RefreshCw, X, Loader, Eye, FileText, FileJson, FileCode, FileImage, Upload } from 'lucide-react';
+import { EmptyState } from '../../components/ui/EmptyState';
 import { apiClient, getApiBaseUrl } from '../../services/apiClient';
 import { backendHealth } from '../../services/backendHealth';
 import type { VFSFile, VFSListResult, VFSReadResult } from '@kalio/types';
@@ -242,13 +243,12 @@ export function ConversationFilesBar({ sessionId, refreshSignal, workflowSession
                 </button>
               ))}
               {files.length === 0 && !loading && !listError && (
-                <div className="flex flex-col items-center justify-center h-full p-4 gap-2">
-                  <File size={24} className="text-base-content/20" />
-                  <p className="text-xs text-muted text-center">No files yet</p>
-                  <p className="text-2xs text-muted text-center max-w-[160px]">
-                    Ask the agent to create files — they'll appear here.
-                  </p>
-                </div>
+                <EmptyState
+                  icon={File}
+                  title="No files yet"
+                  hint="Ask the agent to create files — they'll appear here."
+                  className="h-full justify-center p-4"
+                />
               )}
               {loading && files.length === 0 && (
                 <div className="flex items-center justify-center h-full">

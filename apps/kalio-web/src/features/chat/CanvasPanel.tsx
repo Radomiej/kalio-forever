@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import {
-  ArrowLeftFromLine, ArrowRightToLine,
+  Activity, ArrowLeftFromLine, ArrowRightToLine, Gauge, SquareTerminal, Users, Workflow, Wrench,
 } from 'lucide-react';
 import { useAgentStore } from '../../store/agentStore';
 import { useSessionStore } from '../../store/sessionStore';
@@ -11,7 +11,7 @@ import { findArchitectureRunInMessages } from './architectureChatSummary';
 import { ArchitectureRunCanvasSection } from './CanvasPanel.ArchitectureRun';
 import { CanvasFocusSection, hasVisibleBranchTranscript } from './CanvasPanel.Focus';
 import { hydrateChildSessionTranscript, useHydrateChildSessionTranscripts } from './CanvasPanel.hydration';
-import { findFocusedSubAgentFlowResult, SessionStats, ThinkingPreview, ToolCard } from './CanvasPanel.Parts';
+import { CanvasSection, findFocusedSubAgentFlowResult, SessionStats, ThinkingPreview, ToolCard } from './CanvasPanel.Parts';
 import { AgentFlowConversationCard, buildAgentFlowPreviews } from './CanvasPanel.AgentFlows';
 import { buildSubagentPreviews, SubagentConversationCard } from './CanvasPanel.Subagents';
 import { buildCliChildPreviews, CliChildConversationCanvasCard } from './CanvasPanel.CliChildren';
@@ -19,6 +19,7 @@ import { SubAgentFlowResultBlock } from './ToolCallBubble.ResultBlocks';
 import { AgentFlowResumeAction, isResumableAgentFlowStatus } from '../agent-flow/AgentFlowResumeAction';
 import { filterRenderableSessions } from '../sessions/sessionRenderableFilter';
 import { architectureRunIdForSession, sameArchitectureRunId } from '../sessions/sessionTreeDisplay';
+import { withLatestTurnToolHistory } from './historyToolActivities';
 import { resolveLiveTurnState } from './liveTurnState';
 import { CanvasRunSummary } from './CanvasPanel.RunSummary';
 import { activateConversationSession } from './activeConversationSession';
@@ -86,7 +87,8 @@ export function CanvasPanel() {
       .map(([sessionId]) => sessionId)),
     [pendingConfirmations],
   );
-  const masterActivities = activeSessionToolActivities.filter((activity) => activity.agentRun?.agentType !== 'subagent');
+  const masterActivities = withLatestTurnToolHistory(activeSessionToolActivities, messages)
+    .filter((activity) => activity.agentRun?.agentType !== 'subagent');
   const subagentActivities = activeSessionToolActivities.filter((activity) => activity.agentRun?.agentType === 'subagent');
   const subagentPreviews = useMemo(
     () => buildSubagentPreviews(
@@ -346,10 +348,9 @@ export function CanvasPanel() {
 
             <div className="flex-1 space-y-4 overflow-y-auto p-3">
               {hasActiveSessionLiveTurn && (
-                <section>
-                  <p className="mb-2 text-2xs uppercase tracking-wide text-muted">Live</p>
+                <CanvasSection icon={Activity} title="Live">
                   <ThinkingPreview />
-                </section>
+                </CanvasSection>
               )}
 
               {canvasFocus?.kind === 'architecture-branch' && (
@@ -383,18 +384,16 @@ export function CanvasPanel() {
               )}
 
               {focusedSubAgentFlowResult && (
-                <section data-testid="agentflow-canvas-section">
-                  <p className="mb-2 text-2xs uppercase tracking-wide text-muted">AgentFlow</p>
+                <CanvasSection testId="agentflow-canvas-section" icon={Workflow} title="AgentFlow">
                   <SubAgentFlowResultBlock result={focusedSubAgentFlowResult} />
                   {isResumableAgentFlowStatus(focusedSubAgentFlowResult.status) && (
                     <AgentFlowResumeAction flowRunId={focusedSubAgentFlowResult.flowRunId} />
                   )}
-                </section>
+                </CanvasSection>
               )}
 
               {agentFlowPreviews.length > 0 && (
-                <section data-testid="canvas-agentflows-section">
-                  <p className="mb-2 text-2xs uppercase tracking-wide text-muted">AgentFlows</p>
+                <CanvasSection testId="canvas-agentflows-section" icon={Workflow} title="AgentFlows">
                   <div className="space-y-1.5">
                     {agentFlowPreviews.map((preview) => (
                       <AgentFlowConversationCard
@@ -412,12 +411,11 @@ export function CanvasPanel() {
                       />
                     ))}
                   </div>
-                </section>
+                </CanvasSection>
               )}
 
               {cliChildPreviews.length > 0 && (
-                <section data-testid="canvas-cli-children-section">
-                  <p className="mb-2 text-2xs uppercase tracking-wide text-muted">CLI children</p>
+                <CanvasSection testId="canvas-cli-children-section" icon={SquareTerminal} title="CLI children">
                   <div className="space-y-1.5">
                     {cliChildPreviews.map((preview) => (
                       <CliChildConversationCanvasCard
@@ -434,12 +432,11 @@ export function CanvasPanel() {
                       />
                     ))}
                   </div>
-                </section>
+                </CanvasSection>
               )}
 
               {visibleSubagentPreviews.length > 0 && (
-                <section data-testid="canvas-subagents-section">
-                  <p className="mb-2 text-2xs uppercase tracking-wide text-muted">Sub-agents</p>
+                <CanvasSection testId="canvas-subagents-section" icon={Users} title="Sub-agents">
                   <div className="space-y-1.5">
                     {visibleSubagentPreviews.map((preview) => (
                       <SubagentConversationCard
@@ -457,39 +454,32 @@ export function CanvasPanel() {
                       />
                     ))}
                   </div>
-                </section>
+                </CanvasSection>
               )}
 
               {subagentActivities.length > 0 && (
-                <section>
-                  <p className="mb-2 text-2xs uppercase tracking-wide text-muted">
-                    Sub-agent tools ({subagentActivities.length})
-                  </p>
+                <CanvasSection icon={Users} title={`Sub-agent tools (${subagentActivities.length})`}>
                   <div className="space-y-1.5">
                     {subagentActivities.map((a) => (
                       <ToolCard key={a.callId} activity={a} />
                     ))}
                   </div>
-                </section>
+                </CanvasSection>
               )}
 
               {visibleMasterActivities.length > 0 && (
-                <section>
-                  <p className="mb-2 text-2xs uppercase tracking-wide text-muted">
-                    Tools ({visibleMasterActivities.length})
-                  </p>
+                <CanvasSection icon={Wrench} title={`Tools (${visibleMasterActivities.length})`}>
                   <div className="space-y-1.5">
                     {visibleMasterActivities.map((a) => (
                       <ToolCard key={a.callId} activity={a} />
                     ))}
                   </div>
-                </section>
+                </CanvasSection>
               )}
 
-              <section>
-                <p className="mb-2 text-2xs uppercase tracking-wide text-muted">Session</p>
+              <CanvasSection icon={Gauge} title="Session">
                 <SessionStats />
-              </section>
+              </CanvasSection>
             </div>
           </div>
         </aside>

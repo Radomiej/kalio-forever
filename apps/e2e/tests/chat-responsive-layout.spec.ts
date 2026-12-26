@@ -40,11 +40,17 @@ test('chat controls remain reachable on narrow phones and desktop', async ({ pag
         page.getByTestId('chat-send-btn'),
         page.getByTestId('talk-conversation-switcher'),
         page.getByTestId('talk-graph-switcher'),
-        page.getByRole('button', { name: 'Copy chat to clipboard' }),
-        page.getByTestId('chat-runtime-label'),
       ];
       for (const control of controls) {
         await expect(control).toBeInViewport({ ratio: 1 });
+      }
+      // design.md: below 640 px the header hides the copy button and the model label.
+      for (const desktopControl of [
+        page.getByRole('button', { name: 'Copy chat to clipboard' }),
+        page.getByTestId('chat-runtime-label'),
+      ]) {
+        if (width < 640) await expect(desktopControl).toBeHidden();
+        else await expect(desktopControl).toBeInViewport({ ratio: 1 });
       }
       const header = page.getByTestId('chat-session-header');
       expect(await header.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);

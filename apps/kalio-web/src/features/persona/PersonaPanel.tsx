@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
-import { BrainCircuit, Plus } from 'lucide-react';
+import { BrainCircuit, Plus, UserRound } from 'lucide-react';
+import { EmptyState } from '../../components/ui/EmptyState';
 import { apiClient } from '../../services/apiClient';
 import type { Persona, CreatePersonaDto, UpdatePersonaDto } from '@kalio/types';
 import { PersonaEditorPanel } from './PersonaEditorPanel';
@@ -105,10 +106,12 @@ export function PersonaPanel() {
             </div>
           )}
           {!loading && !loadError && personas.length === 0 && (
-            <div className="rounded-lg border border-base-300 bg-base-100/60 p-6 text-center">
-              <p className="text-sm font-medium text-muted">No personas yet</p>
-              <p className="mt-1 text-xs text-muted">Create a persona to define an agent profile.</p>
-            </div>
+            <EmptyState
+              icon={UserRound}
+              title="No personas yet"
+              hint="Create a persona to define an agent profile."
+              className="rounded-lg border border-base-300 bg-base-100/60 p-6"
+            />
           )}
 
           <div className="flex flex-col gap-2">

@@ -119,7 +119,12 @@ export function ProjectPicker({ value, onChange, disabled = false, testId = 'pro
 
   return (
     <div className="relative" data-testid={testId}>
-      <span className="mb-1.5 block text-xs font-medium text-base-content/70">{label}</span>
+      {label && (
+        <span className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-base-content/70">
+          <Folder size={14} className="shrink-0" aria-hidden="true" />
+          {label}
+        </span>
+      )}
       <button
         type="button"
         className="flex min-h-9 w-full items-center gap-2 rounded-lg border border-base-300 bg-base-100 px-3 text-left text-sm hover:border-primary/50 disabled:cursor-not-allowed disabled:opacity-50"

@@ -1,4 +1,5 @@
 import { BrainCircuit, ChevronLeft, ChevronRight, MessageSquareText, Wrench } from 'lucide-react';
+import { EmptyState } from '../../../components/ui/EmptyState';
 import { useState } from 'react';
 import type { ChatSession } from '@kalio/types';
 import type { ToolActivity } from '../../../store/agentStore';
@@ -114,7 +115,7 @@ export function ExecutionGraphLiveSidebar({
             ))}
           </div>
         ) : (
-          <p className="text-sm text-muted">No live tool calls yet.</p>
+          <EmptyState icon={Wrench} title="No live tool calls yet" />
         )}
       </section>
 

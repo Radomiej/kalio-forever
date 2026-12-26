@@ -121,6 +121,8 @@ Current behavior:
 - `ConversationPanel` renders the session list and lets the user switch sessions; with the `All` and `User` filters, top-level chats are grouped into `Active` (running, pending or waiting for approval, including descendants), `Today`, `This week` and `Earlier`
 - `ChatInterface` owns the live transcript surface
 - `CanvasPanel` (the Inspector) is shown only in conversation view on larger screens; it starts open on screens at least 1280 px wide, its toggle is available whenever a session is open, and its header shows run status (Idle / Running / Queued / Waiting for you), tool budget used/limit and sub-agent, CLI agent and AgentFlow counts
+- A workflow host chat counts as running while its run is `queued` or `running`, not only while tokens arrive: Stop stays visible and the Inspector says Running between steps and after F5 (`liveTurnState.ts`).
+- The Inspector `Tools` section lists the tool calls of the latest turn. After F5 the finished calls are rebuilt from the stored messages (`historyToolActivities.ts`); workflow steps are listed under the run instead.
 - `ExecutionGraphView` is the graph projection for the current session
 - on phones (< 640 px) the main navigation is a bottom bar and the chat header shows only the title row plus view, files and token controls
 - the new-chat screen never blocks silently: with a prompt but no provider/model chosen it says "Choose a provider and model to run this." (on phones with a "Show settings" link), and a suggestion chip then fills the prompt instead of running

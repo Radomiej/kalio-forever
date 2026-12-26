@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, useRef, type ReactNode } from 'react';
-import { ChevronDown, Plus } from 'lucide-react';
+import { ChevronDown, Plus, Archive, MessageSquare } from 'lucide-react';
+import { EmptyState } from '../../components/ui/EmptyState';
 import { useSessionStore } from '../../store/sessionStore';
 import { useAgentStore } from '../../store/agentStore';
 import { apiClient } from '../../services/apiClient';
@@ -666,11 +667,9 @@ export function SessionPanel({ onSelect }: { onSelect?: () => void } = {}) {
             {(entries) => renderSessionList(entries)}
           </ProjectSessionGroups>
         </div>
-      ) : renderSessionList(sessionListEntries, (
-        <div className="text-xs text-muted text-center py-6">
-          {originFilter === 'archived' ? 'No archived agent runs' : 'No conversations yet'}
-        </div>
-      ))}
+      ) : renderSessionList(sessionListEntries, originFilter === 'archived'
+        ? <EmptyState icon={Archive} title="No archived agent runs" />
+        : <EmptyState icon={MessageSquare} title="No conversations yet" />)}
     </div>
   );
 }

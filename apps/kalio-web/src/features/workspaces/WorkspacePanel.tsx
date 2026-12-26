@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Folder, FolderOpen, FileText, RefreshCw, AlertCircle } from 'lucide-react';
+import { Folder, FolderOpen, FileText, RefreshCw, AlertCircle, MessageSquare } from 'lucide-react';
+import { EmptyState } from '../../components/ui/EmptyState';
 import { useSessionStore } from '../../store/sessionStore';
 import { apiClient } from '../../services/apiClient';
 import type { VFSListResult } from '@kalio/types';
@@ -90,14 +91,14 @@ export function WorkspacePanel() {
       </div>
 
       {sessions.length > 0 && visibleEntries.length === 0 && (
-        <div className="rounded-lg border border-base-300 bg-base-200/30 p-8 text-center text-sm text-muted">
-          {scanning ? 'Scanning session files...' : 'No files in any session'}
-        </div>
+        <EmptyState
+          icon={FolderOpen}
+          title={scanning ? 'Scanning session files...' : 'No files in any session'}
+          className="rounded-lg border border-base-300 bg-base-200/30 p-8"
+        />
       )}
       {sessions.length === 0 && (
-        <div className="rounded-lg border border-base-300 bg-base-200/30 p-8 text-center text-sm text-muted">
-          No sessions yet
-        </div>
+        <EmptyState icon={MessageSquare} title="No sessions yet" className="rounded-lg border border-base-300 bg-base-200/30 p-8" />
       )}
 
       {visibleEntries.map((entry) => (

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { BrainCircuit, Wrench, CheckCircle2, XCircle, RefreshCw, ChevronDown, Zap, ShieldAlert } from 'lucide-react';
+import { BrainCircuit, Wrench, CheckCircle2, XCircle, RefreshCw, ChevronDown, Zap, ShieldAlert, ScrollText } from 'lucide-react';
+import { EmptyState } from '../../components/ui/EmptyState';
 import type { AuditLogEntry } from '@kalio/types';
 
 const TYPE_CONFIG: Record<AuditLogEntry['type'], { icon: React.ReactNode; cls: string; short: string }> = {
@@ -120,7 +121,7 @@ export function AuditLogPanel() {
       {/* Timeline */}
       <div className="flex-1 overflow-y-auto px-3 py-2 space-y-1">
         {entries.length === 0 && !loading && (
-          <p className="text-xs text-muted text-center mt-8">No audit events yet.<br />Send a message to see activity.</p>
+          <EmptyState icon={ScrollText} title="No audit events yet" hint="Send a message to see activity." />
         )}
         {entries.map((e) => <EntryRow key={e.id} entry={e} />)}
         <div ref={bottomRef} />

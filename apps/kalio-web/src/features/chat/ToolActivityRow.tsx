@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Wrench, CheckCircle2, XCircle, Loader2, Clock, ChevronDown, AlertTriangle } from 'lucide-react';
+import { CheckCircle2, XCircle, Loader2, Clock, ChevronDown, AlertTriangle } from 'lucide-react';
+import { ToolIcon } from '../../components/ui/ToolIcon';
 import type { ToolActivity } from '../../store/agentStore';
 
 interface ToolActivityRowProps {
@@ -55,7 +56,7 @@ export function ToolActivityRow({ activity }: ToolActivityRowProps) {
       <div className="w-full rounded-xl border border-base-300 bg-base-200/60 px-2.5 py-1.5 text-xs">
         {/* Header row */}
         <div className="flex items-center gap-2">
-          <Wrench size={12} className="text-muted shrink-0" />
+          <ToolIcon toolName={activity.toolName} />
           <span className="font-mono font-medium text-info">{activity.toolName}</span>
           <span className="text-muted">{STATUS_LABEL[activity.status]}</span>
           {STATUS_ICON[activity.status]}

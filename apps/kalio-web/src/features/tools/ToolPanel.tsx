@@ -1,5 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { RefreshCw, Search, Shield, ShieldOff, Wrench, X } from 'lucide-react';
+import { ToolIcon } from '../../components/ui/ToolIcon';
 import { apiClient } from '../../services/apiClient';
 import type { ToolMeta } from '@kalio/types';
 import { groupToolsByPrefix } from './tool.utils';
@@ -140,7 +141,7 @@ function ToolRow({ tool, onToggleConfirmation }: { tool: ToolMeta; onToggleConfi
           onClick={() => setExpanded((v) => !v)}
         >
           <div className="flex items-start gap-2">
-            <Wrench size={12} className="mt-1 shrink-0 text-muted" />
+            <ToolIcon toolName={tool.name} size={14} className="mt-0.5 shrink-0 text-muted" />
             <div className="flex-1 min-w-0">
               <div className="flex flex-wrap items-center gap-1">
                 <span className="font-mono text-xs text-primary">{tool.name}</span>

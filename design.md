@@ -177,6 +177,11 @@ Use semantic colours: `base-100/200/300`, `base-content`, `muted` for secondary 
 - Primary actions sit at the trailing edge; paired actions (Approve/Reject) have equal size.
 - Touch targets are at least 40 px high on mobile (`min-h-10`).
 
+### Icons
+- Interface icons come from `lucide-react`: 12 px next to `text-2xs`/`text-xs`, 14 px on buttons and field labels, 20 px in empty states. An icon beside a text label is decorative (`aria-hidden`).
+- Tool names use `components/ui/ToolIcon` (one icon per tool family, wrench as the fallback). "Nothing here yet" screens use `components/ui/EmptyState`.
+- Generated pictures, avatars and sounds are listed in `assets.md`; do not add one that is not in the list.
+
 ### Forbidden
 - Arbitrary font sizes (`text-[10px]`): blocked by `src/styles/designTokens.guard.test.ts`.
 - New arbitrary radii, spacing or colours when a token exists; new one-off components when `components/ui` has one.

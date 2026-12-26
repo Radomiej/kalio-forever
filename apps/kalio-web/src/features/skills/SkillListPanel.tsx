@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Plus, Trash2, Sparkles } from 'lucide-react';
+import { EmptyState } from '../../components/ui/EmptyState';
 import type { Skill } from '@kalio/types';
 
 interface Props {
@@ -52,7 +53,7 @@ export function SkillListPanel({ selectedId, onSelect }: Props) {
       <div className="flex-1 overflow-y-auto">
         {loading && <p className="text-xs text-muted p-3">Loading…</p>}
         {!loading && skills.length === 0 && (
-          <p className="text-xs text-muted p-3">No skills yet. Click + to create.</p>
+          <EmptyState icon={Sparkles} title="No skills yet" hint="Click + to create one." />
         )}
         {skills.map((skill) => (
           <button

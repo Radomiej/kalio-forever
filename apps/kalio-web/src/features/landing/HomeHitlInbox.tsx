@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AlertTriangle, Check, MessageSquare, X } from 'lucide-react';
+import { AlertTriangle, CircleCheck, Check, MessageSquare, X } from 'lucide-react';
 import type { AgentBudgetApprovalRequest, ChatSession, ToolConfirmationRequest } from '@kalio/types';
 import { useAgentStore } from '../../store/agentStore';
 import { useSessionStore } from '../../store/sessionStore';
@@ -108,7 +108,9 @@ export function HomeHitlInbox({
   return (
     <section className="mb-5" data-testid="home-hitl-inbox">
       <div className="mb-3 flex items-center gap-2">
-        <AlertTriangle size={16} className={pendingActionCount > 0 ? 'text-warning animate-pulse' : 'text-muted'} />
+        {pendingActionCount > 0
+          ? <AlertTriangle size={16} className="text-warning animate-pulse" />
+          : <CircleCheck size={16} className="text-success" />}
         <div>
           <h2 className="text-sm font-bold text-base-content/80">Ongoing actions</h2>
           <p className="text-xs text-muted">

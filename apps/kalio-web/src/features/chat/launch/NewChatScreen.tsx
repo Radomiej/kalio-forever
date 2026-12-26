@@ -1,5 +1,5 @@
 import { imageInputBlockReason, useComposerImages } from '../composerImages';
-import { ChevronDown, Play } from 'lucide-react';
+import { Calculator, ChevronDown, Cpu, Image, ListChecks, MessageSquare, Play, Sparkles, UserRound, Workflow } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ExecutionProfile, Persona, Project } from '@kalio/types';
 import type { ArchitectSchema } from '../../architect/architect.types';
@@ -13,10 +13,10 @@ import { useSessionStore } from '../../../store/sessionStore';
 import { countWorkflowUse, sortWorkflowOptionsByUse } from './workflowUsage';
 
 const WELCOME_PROMPTS = [
-  'What can you do?',
-  'Build a calculator app',
-  'Create a todo list',
-  'Generate an image of a fox',
+  { text: 'What can you do?', icon: Sparkles },
+  { text: 'Build a calculator app', icon: Calculator },
+  { text: 'Create a todo list', icon: ListChecks },
+  { text: 'Generate an image of a fox', icon: Image },
 ];
 
 export interface NewChatScreenProps {
@@ -230,8 +230,8 @@ export function NewChatScreen({
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-base-300/70 pt-3">
             <div className="inline-grid grid-cols-2 gap-1 rounded-lg bg-base-200 p-1" data-testid={`${testIdPrefix}-mode-switcher`}>
             {[
-              { id: 'chat' as const, label: 'Chat mode', disabled: false },
-              { id: 'workflow' as const, label: 'Workflow mode', disabled: workflowOptions.length === 0 },
+              { id: 'chat' as const, label: 'Chat mode', icon: MessageSquare, disabled: false },
+              { id: 'workflow' as const, label: 'Workflow mode', icon: Workflow, disabled: workflowOptions.length === 0 },
             ].map((modeOption) => (
               <button
                 key={modeOption.id}
@@ -245,6 +245,7 @@ export function NewChatScreen({
                 disabled={isBusy || modeOption.disabled}
                 data-testid={`${testIdPrefix}-mode-${modeOption.id}`}
               >
+                <modeOption.icon size={14} className="shrink-0" aria-hidden="true" />
                 {modeOption.label}
               </button>
             ))}
@@ -292,7 +293,8 @@ export function NewChatScreen({
             <div>
             {launchMode === 'chat' ? (
               <>
-                <label htmlFor={`${testIdPrefix}-persona-select`} className="mb-1.5 block text-xs font-medium text-base-content/70">
+                <label htmlFor={`${testIdPrefix}-persona-select`} className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-base-content/70">
+                  <UserRound size={14} className="shrink-0" aria-hidden="true" />
                   Persona
                 </label>
                 <PersonaCombobox
@@ -306,7 +308,8 @@ export function NewChatScreen({
               </>
             ) : (
               <>
-                <label htmlFor={`${testIdPrefix}-architecture-select`} className="mb-1.5 block text-xs font-medium text-base-content/70">
+                <label htmlFor={`${testIdPrefix}-architecture-select`} className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-base-content/70">
+                  <Workflow size={14} className="shrink-0" aria-hidden="true" />
                   Workflow
                 </label>
                 <select
@@ -365,7 +368,10 @@ export function NewChatScreen({
           </div>
           {executionProfiles !== undefined && onExecutionProfileChange && (
             <div>
-              <div className="mb-1.5 block text-xs font-medium text-base-content/70">Provider and model</div>
+              <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-base-content/70">
+                <Cpu size={14} className="shrink-0" aria-hidden="true" />
+                Provider and model
+              </div>
             <ExecutionProfileCombobox
               profiles={executionProfiles}
               value={selectedExecutionProfileId ?? ''}
@@ -388,7 +394,7 @@ export function NewChatScreen({
         )}
 
         <div className="flex flex-wrap gap-2">
-          {WELCOME_PROMPTS.map((quickPrompt) => (
+          {WELCOME_PROMPTS.map(({ text: quickPrompt, icon: Icon }) => (
             <button
               key={quickPrompt}
               type="button"
@@ -396,6 +402,7 @@ export function NewChatScreen({
               onClick={() => pickQuickPrompt(quickPrompt)}
               disabled={isBusy || imageDraft.images.length > 0}
             >
+              <Icon size={14} className="shrink-0" aria-hidden="true" />
               {quickPrompt}
             </button>
           ))}

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { AlertTriangle, ChevronDown } from 'lucide-react';
+import { ToolIcon } from '../../components/ui/ToolIcon';
 import type { ToolActivity } from '../../store/agentStore';
 import { useAgentStore } from '../../store/agentStore';
 import { selectPendingConfirmationByToolCallId } from '../../store/agentRuntimeSelectors';
@@ -72,6 +73,7 @@ export function Chip({
     >
       <div data-testid="tool-call-chip" className="flex items-center gap-1.5 flex-wrap">
         {icon}
+        <ToolIcon toolName={toolName} />
         <span className="font-mono text-xs text-info">{toolName}</span>
         <KalioToolOrigin />
         {targetLabel && (
