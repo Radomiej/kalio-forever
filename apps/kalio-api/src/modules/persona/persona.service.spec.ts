@@ -15,10 +15,10 @@ describe('PersonaService', () => {
   let service: PersonaService;
   let drizzleService: DrizzleService;
   let mockDb: any;
-  let appSettings: { getAll: ReturnType<typeof vi.fn> };
+  let appSettings: { getAll: ReturnType<typeof vi.fn>; get: ReturnType<typeof vi.fn>; set: ReturnType<typeof vi.fn> };
 
   beforeEach(async () => {
-    appSettings = { getAll: vi.fn().mockResolvedValue({}) };
+    appSettings = { getAll: vi.fn().mockResolvedValue({}), get: vi.fn().mockResolvedValue(null), set: vi.fn().mockResolvedValue(undefined) };
     mockDb = {
       select: vi.fn(),
       insert: vi.fn().mockReturnValue({ values: vi.fn().mockResolvedValue(undefined) }),
@@ -1370,10 +1370,6 @@ describe('PersonaService', () => {
       expect(mockDb.delete).not.toHaveBeenCalled();
     });
 
-    it('deletes when the stored HITL id belongs to an inactive role', async () => {
-      appSettings.getAll.mockResolvedValue({ 'hitl.mode': 'manual', 'hitl.autoPersonaId': 'p1' });
-      await expect(service.remove('p1')).resolves.toBeUndefined();
-      expect(mockDb.delete).toHaveBeenCalledTimes(1);
-    });
+    // Deleting is covered on a real database in persona.service.integration.spec.ts.
   });
 });

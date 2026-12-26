@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { BrainCircuit, Plus } from 'lucide-react';
 import { apiClient } from '../../services/apiClient';
+import { useSessionStore } from '../../store/sessionStore';
 import type { Persona, CreatePersonaDto, UpdatePersonaDto } from '@kalio/types';
 import { PersonaEditorPanel } from './PersonaEditorPanel';
 import { PersonaListItem } from './PersonaListItem';
@@ -49,6 +50,9 @@ export function PersonaPanel() {
 
   const handleDelete = async (id: string) => {
     await apiClient.delete(`/api/personas/${id}`);
+    // The API moved the persona's chats to the default persona.
+    const { sessions, updateSession } = useSessionStore.getState();
+    for (const session of sessions) if (session.personaId === id) updateSession(session.id, { personaId: 'default' });
     setPersonas((prev) => prev.filter((p) => p.id !== id));
     setSelectedPersonaId((current) => (current === id ? null : current));
   };

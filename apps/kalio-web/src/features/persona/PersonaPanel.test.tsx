@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Persona } from '@kalio/types';
+import { useSessionStore } from '../../store/sessionStore';
 import { PersonaPanel } from './PersonaPanel';
 
 const apiClientMock = vi.hoisted(() => ({
@@ -192,5 +193,18 @@ describe('PersonaPanel', () => {
     expect(screen.getByText('1 persona')).toBeInTheDocument();
     expect(screen.getByTestId('persona-name-input')).toHaveValue('Existing Persona');
   });
-});
 
+  it('says that chats are kept and shows them under the default persona after a delete', async () => {
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+    setPersonaGetResponse([EXISTING_PERSONA]);
+    apiClientMock.delete.mockResolvedValueOnce({ data: undefined });
+    useSessionStore.getState().setSessions([
+      { id: 's1', personaId: EXISTING_PERSONA.id, title: 'Mine', createdAt: 1, updatedAt: 1 },
+      { id: 's2', personaId: 'dev', title: 'Other', createdAt: 1, updatedAt: 1 },
+    ]);
+    render(<PersonaPanel />);
+    fireEvent.click(await screen.findByTestId('persona-delete-btn'));
+    await waitFor(() => expect(useSessionStore.getState().sessions.map((session) => session.personaId)).toEqual(['default', 'dev']));
+    expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Its chats are kept'));
+  });
+});

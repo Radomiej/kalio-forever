@@ -267,6 +267,8 @@ classDiagram
 - The primary Kalio SQLite schema changes only through ordered Drizzle migrations.
 - Migration or required-schema validation failure is fatal to API startup; bootstrap must never run compatibility `ALTER TABLE` or silently repair primary database state.
 - A stale, interrupted, or manually altered primary database requires an explicit backup-and-reset operation or a separately invoked one-time upgrade tool. Runtime startup must not decide or perform that recovery.
+- Startup copies an existing primary database to `backups/` before it applies pending migrations and refuses to migrate without that copy. It never restores one by itself (`docs/spec/database-backups.md`).
+- Built-in personas and skills share tables with the user's own; startup refreshes only fields the user did not change (`docs/spec/seeded-items.md`).
 
 ## Runtime And SQLite Distribution
 

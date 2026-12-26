@@ -3,48 +3,46 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import { nanoid } from 'nanoid';
 import type { Skill, CreateSkillDto, UpdateSkillDto } from '@kalio/types';
+import { SeedLedger } from '../../common/seed-ledger';
+import { AppSettingsService } from '../../database/app-settings.service';
 import { DrizzleService } from '../../database/drizzle.service';
 import { skills } from '../../database/schema';
 import { eq, inArray } from 'drizzle-orm';
+
+const SEED_LEDGER_KEY = 'seed.skills';
 
 @Injectable()
 export class SkillsService implements OnApplicationBootstrap {
   private readonly logger = new Logger(SkillsService.name);
 
-  constructor(private readonly drizzle: DrizzleService) {}
+  constructor(
+    private readonly drizzle: DrizzleService,
+    private readonly appSettings: AppSettingsService,
+  ) {}
 
+  /** Adds missing built-in skills and refreshes fields the user never changed (docs/spec/seeded-items.md). */
   async onApplicationBootstrap(): Promise<void> {
-    const seededSkills = this.loadSeedSkills();
+    const storedLedger = await this.appSettings.get(SEED_LEDGER_KEY);
+    const ledger = SeedLedger.parse(storedLedger);
     const now = new Date();
-    for (const [id, seed] of Object.entries(seededSkills)) {
-      const existing = await this.drizzle.db
-        .select({ id: skills.id })
-        .from(skills)
-        .where(eq(skills.id, id))
-        .then((rows) => rows[0]);
-      if (existing) {
-        await this.drizzle.db
-          .update(skills)
-          .set({
-            name: seed.name,
-            description: seed.description ?? '',
-            prompt: seed.prompt,
-            source: seed.source ?? 'agent',
-            updatedAt: now,
-          })
-          .where(eq(skills.id, id));
-      } else {
-        await this.drizzle.db.insert(skills).values({
-          id,
-          name: seed.name,
-          description: seed.description ?? '',
-          prompt: seed.prompt,
-          source: seed.source ?? 'agent',
-          createdAt: now,
-          updatedAt: now,
-        });
+    for (const [id, seed] of Object.entries(this.loadSeedSkills())) {
+      const seeded = { name: seed.name, description: seed.description ?? '', prompt: seed.prompt, source: seed.source ?? 'agent' as const };
+      const existing = await this.drizzle.db.select().from(skills).where(eq(skills.id, id)).then((rows) => rows[0]);
+      if (!existing) {
+        await this.drizzle.db.insert(skills).values({ id, ...seeded, createdAt: now, updatedAt: now });
+        for (const [field, value] of Object.entries(seeded)) ledger.record(id, field, value);
+        continue;
       }
+      const changes: Partial<typeof seeded> = {};
+      for (const field of Object.keys(seeded) as (keyof typeof seeded)[]) {
+        const decision = ledger.decide(id, field, existing[field], seeded[field]);
+        if (decision === 'refresh') Object.assign(changes, { [field]: seeded[field] });
+        if (decision === 'refresh' || decision === 'same') ledger.record(id, field, seeded[field]);
+      }
+      if (Object.keys(changes).length > 0) await this.drizzle.db.update(skills).set(changes).where(eq(skills.id, id));
     }
+    const nextLedger = ledger.serialize();
+    if (nextLedger !== storedLedger) await this.appSettings.set(SEED_LEDGER_KEY, nextLedger);
   }
 
   private loadSeedSkills(): Record<string, { name: string; description?: string; prompt: string; source?: 'user' | 'agent' }> {

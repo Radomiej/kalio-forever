@@ -227,7 +227,7 @@ export function PersonaEditorPanel(props: Props) {
 
   const handleDelete = async () => {
     if (!persona || !onDelete) return;
-    if (!window.confirm(`Delete persona "${persona.name}"?`)) return;
+    if (!window.confirm(`Delete persona "${persona.name}"?\n\nIts chats are kept. They move to the Default persona and use its instructions and tools from the next message.`)) return;
     setDeleteError(null);
     try {
       await onDelete(persona.id);

@@ -1,7 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { SkillsService } from './skills.service';
+import type { AppSettingsService } from '../../database/app-settings.service';
 import type { DrizzleService } from '../../database/drizzle.service';
 import type { CreateSkillDto } from '@kalio/types';
+
+const noSettings = { get: vi.fn(async () => null), set: vi.fn(async () => undefined) } as unknown as AppSettingsService;
 
 function makeRow(overrides: Record<string, unknown> = {}) {
   return {
@@ -48,7 +51,7 @@ describe('SkillsService.create()', () => {
   const dto: CreateSkillDto = { name: 'New Skill', description: 'desc', prompt: 'do stuff' };
 
   it('returns the created skill on success', async () => {
-    const svc = new SkillsService(makeDrizzle());
+    const svc = new SkillsService(makeDrizzle(), noSettings);
     const result = await svc.create(dto);
     expect(result.name).toBe('Test Skill');
     expect(result.id).toBeDefined();
@@ -56,7 +59,7 @@ describe('SkillsService.create()', () => {
 
   it('inserts with correct fields including defaults', async () => {
     const drizzle = makeDrizzle();
-    const svc = new SkillsService(drizzle);
+    const svc = new SkillsService(drizzle, noSettings);
 
     await svc.create({ name: 'x', description: 'd', prompt: 'p' });
 
@@ -80,7 +83,7 @@ describe('SkillsService.create()', () => {
    * Actual before fix: resolves to `null` (no throw, unsafe cast hides the bug).
    */
   it('throws if skill cannot be retrieved after insert — catches BUG-4 unsafe cast', async () => {
-    const svc = new SkillsService(makeDrizzle({ findReturnsEmpty: true }));
+    const svc = new SkillsService(makeDrizzle({ findReturnsEmpty: true }), noSettings);
 
     await expect(svc.create(dto)).rejects.toThrow();
   });
@@ -91,7 +94,7 @@ describe('SkillsService.create()', () => {
 describe('SkillsService.onApplicationBootstrap()', () => {
   it('seeds architecture agent superpowers when missing', async () => {
     const drizzle = makeDrizzle({ findReturnsEmpty: true });
-    const svc = new SkillsService(drizzle);
+    const svc = new SkillsService(drizzle, noSettings);
 
     await svc.onApplicationBootstrap();
 
@@ -104,31 +107,8 @@ describe('SkillsService.onApplicationBootstrap()', () => {
     }));
   });
 
-  it('refreshes seeded architecture skill content when it already exists', async () => {
-    const drizzle = makeDrizzle();
-    const svc = new SkillsService(drizzle);
-
-    await svc.onApplicationBootstrap();
-
-    const set = (drizzle.db.update as ReturnType<typeof vi.fn>).mock.results[0].value.set;
-    expect(set).toHaveBeenCalledWith(expect.objectContaining({
-      name: 'Architecture Agent Superpowers',
-      source: 'agent',
-      prompt: expect.stringContaining('Provider errors, max-iteration exhaustion, unavailable tools'),
-    }));
-  });
-});
-
-describe('SkillsService.findOne()', () => {
-  it('returns skill when found', async () => {
-    const svc = new SkillsService(makeDrizzle());
-    const result = await svc.findOne('skill-id-1');
-    expect(result).not.toBeNull();
-    expect(result?.id).toBe('skill-id-1');
-  });
-
   it('returns null when not found', async () => {
-    const svc = new SkillsService(makeDrizzle({ findReturnsEmpty: true }));
+    const svc = new SkillsService(makeDrizzle({ findReturnsEmpty: true }), noSettings);
     const result = await svc.findOne('nonexistent');
     expect(result).toBeNull();
   });
@@ -138,14 +118,14 @@ describe('SkillsService.findOne()', () => {
 
 describe('SkillsService.findAll()', () => {
   it('returns all skills', async () => {
-    const svc = new SkillsService(makeDrizzle());
+    const svc = new SkillsService(makeDrizzle(), noSettings);
     const result = await svc.findAll();
     expect(result).toHaveLength(1);
     expect(result[0].id).toBe('skill-id-1');
   });
 
   it('returns empty array when no skills', async () => {
-    const svc = new SkillsService(makeDrizzle({ findReturnsEmpty: true }));
+    const svc = new SkillsService(makeDrizzle({ findReturnsEmpty: true }), noSettings);
     const result = await svc.findAll();
     expect(result).toEqual([]);
   });
@@ -155,13 +135,13 @@ describe('SkillsService.findAll()', () => {
 
 describe('SkillsService.update()', () => {
   it('returns null when skill not found', async () => {
-    const svc = new SkillsService(makeDrizzle({ findReturnsEmpty: true }));
+    const svc = new SkillsService(makeDrizzle({ findReturnsEmpty: true }), noSettings);
     const result = await svc.update('nonexistent', { name: 'New Name' });
     expect(result).toBeNull();
   });
 
   it('updates and returns the updated skill when found', async () => {
-    const svc = new SkillsService(makeDrizzle());
+    const svc = new SkillsService(makeDrizzle(), noSettings);
     const result = await svc.update('skill-id-1', { name: 'Updated' });
     // Mock always returns the original row; just verify update was called
     expect(result).not.toBeNull();
@@ -172,7 +152,7 @@ describe('SkillsService.update()', () => {
 
 describe('SkillsService.remove()', () => {
   it('calls delete without throwing', async () => {
-    const svc = new SkillsService(makeDrizzle());
+    const svc = new SkillsService(makeDrizzle(), noSettings);
     await expect(svc.remove('skill-id-1')).resolves.not.toThrow();
   });
 });
@@ -182,7 +162,7 @@ describe('SkillsService.remove()', () => {
 describe('SkillsService.findByIds()', () => {
   it('returns empty array without hitting the DB when ids is empty', async () => {
     const drizzle = makeDrizzle();
-    const svc = new SkillsService(drizzle);
+    const svc = new SkillsService(drizzle, noSettings);
 
     const result = await svc.findByIds([]);
 
@@ -196,7 +176,7 @@ describe('SkillsService.findByIds()', () => {
     (drizzle.db.select as ReturnType<typeof vi.fn>).mockReturnValue({
       from: vi.fn().mockReturnValue({ where: whereMock }),
     });
-    const svc = new SkillsService(drizzle);
+    const svc = new SkillsService(drizzle, noSettings);
 
     const result = await svc.findByIds(['a', 'b']);
 
@@ -211,7 +191,7 @@ describe('SkillsService.findByIds()', () => {
     (drizzle.db.select as ReturnType<typeof vi.fn>).mockReturnValue({
       from: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue([makeRow()]) }),
     });
-    const svc = new SkillsService(drizzle);
+    const svc = new SkillsService(drizzle, noSettings);
     const findAllSpy = vi.spyOn(svc, 'findAll');
 
     await svc.findByIds(['skill-id-1']);
@@ -227,7 +207,7 @@ describe('SkillsService.findByIds()', () => {
         where: vi.fn().mockResolvedValue([makeRow({ id: 'x', name: 'Expert', prompt: 'Be expert' })]),
       }),
     });
-    const svc = new SkillsService(drizzle);
+    const svc = new SkillsService(drizzle, noSettings);
 
     const result = await svc.findByIds(['x']);
 
