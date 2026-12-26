@@ -56,7 +56,9 @@ function mergeMessageCopies(currentMessage: ChatMessage, loadedMessage: ChatMess
   return {
     ...loadedMessage,
     ...currentMessage,
-    content: currentMessage.content || loadedMessage.content,
+    // A tab that joined halfway has only the end of an answer, and a running answer is saved later than it is shown.
+    content: loadedMessage.role === 'assistant' && loadedMessage.content.length > currentMessage.content.length
+      ? loadedMessage.content : currentMessage.content || loadedMessage.content,
     turnId: currentMessage.turnId ?? loadedMessage.turnId,
     promptMessageId: currentMessage.promptMessageId ?? loadedMessage.promptMessageId,
     thinking: mergeThinkingSnapshots(currentMessage.thinking, loadedMessage.thinking),
