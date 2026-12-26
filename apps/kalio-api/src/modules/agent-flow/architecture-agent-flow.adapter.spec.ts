@@ -3211,9 +3211,9 @@ describe('ArchitectureAgentFlowAdapter', () => {
     expect(snapshot?.result?.summary).toBe('Recovered durable result.');
   });
 
-  it('blocks live running snapshots when the architecture runtime stops making progress', async () => {
+  it('W2: a live run that is quiet for a long time stays running, because nothing stopped it', async () => {
     vi.useFakeTimers();
-    vi.setSystemTime(Date.UTC(2026, 0, 1) + 10_000);
+    vi.setSystemTime(Date.UTC(2026, 0, 1) + 60 * 60_000);
     const run: ArchitectureRun = {
       id: 'run-stale-live',
       schemaId: 'goal-master-delivery-loop',
@@ -3254,12 +3254,9 @@ describe('ArchitectureAgentFlowAdapter', () => {
       context: { maxArchitectureIdleMs: 100 },
     });
 
-    expect(snapshot?.run.status).toBe('blocked');
-    expect(snapshot?.events.at(-1)).toMatchObject({
-      type: 'flow:runtime_stalled',
-      status: 'blocked',
-    });
-    expect(snapshot?.result?.nextActions[0]).toContain('runtime watchdog detected stale running state');
+    expect(snapshot?.run.status).toBe('running');
+    expect(snapshot?.result).toBeUndefined();
+    expect(snapshot?.events.map((event) => event.type)).not.toContain('flow:runtime_stalled');
     vi.useRealTimers();
   });
 
