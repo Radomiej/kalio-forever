@@ -4,6 +4,8 @@ import { HitlRequestService } from '../hitl/hitl-request.service';
 import { SessionEventsService } from '../chat/session-events.service';
 import { routerHumanDecisionFromEvent } from './architecture-route-decision.utils';
 
+export interface PausedArchitectureRun { run: ArchitectureRun; pauseSequence: number; routerNodeId: string }
+
 /** Persists a router ask_human pause as a pending `route_decision` HITL row (T-74). */
 @Injectable()
 export class ArchitectureRouteDecisionRecorder {
@@ -21,6 +23,18 @@ export class ArchitectureRouteDecisionRecorder {
     this.record(run, event, decision).catch((error: unknown) => {
       this.logger.error(`Route decision not recorded run=${run.id} event=${event.id}: ${error instanceof Error ? error.message : String(error)}`);
     });
+  }
+
+  /** The run as it was when it paused for a decision that is still open; survives a restart. */
+  async findPausedRun(runId: string): Promise<PausedArchitectureRun | null> {
+    for (const row of await this.hitl.listPendingByKind('route_decision')) {
+      const run = row.continuation?.['run'] as ArchitectureRun | undefined;
+      const { pauseSequence, routerNodeId } = row.payload;
+      if (row.runId === runId && run?.id === runId && typeof pauseSequence === 'number' && typeof routerNodeId === 'string') {
+        return { run, pauseSequence, routerNodeId };
+      }
+    }
+    return null;
   }
 
   notifyChanged(id: string, sessionId: string, status: 'pending' | 'resolved'): void {
@@ -48,6 +62,8 @@ export class ArchitectureRouteDecisionRecorder {
         pauseEventId: event.id,
         pauseSequence: event.sequence,
       },
+      // The audit log cannot rebuild these, and the answer may come after a restart.
+      continuation: { kind: 'architecture_route_decision', run: { ...run } },
     });
     this.logger.log(`Route decision ${id} pending run=${run.id} router=${routerNodeId} options=${decision.options.length}`);
     this.notifyChanged(id, sessionId, 'pending');

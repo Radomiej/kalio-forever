@@ -63,3 +63,20 @@ export function routeDecisionResumeCursor(events: readonly ArchitectureExecution
   return { reason: 'runtime_pause', waitingNodeId: targetNodeId, pendingNodeIds: [targetNodeId], visitCounts,
     lastCompletedNodeId: routerNodeId };
 }
+
+/** Nothing but the router's own completion followed the pause. */
+export function isLatestRouterPause(events: readonly ArchitectureExecutionEvent[], pauseSequence: number, routerNodeId: string): boolean {
+  return !events.some((event) => event.sequence > pauseSequence
+    && !(event.type === 'node_completed' && event.nodeId === routerNodeId));
+}
+
+/** True when no other step was still working when the events end, so waiting is all the run was doing. */
+export function hasNoStepInFlight(events: readonly ArchitectureExecutionEvent[], routerNodeId: string): boolean {
+  const open = new Map<string, number>();
+  for (const event of events) {
+    if (!event.nodeId || event.nodeId === routerNodeId) continue;
+    if (event.type === 'node_started') open.set(event.nodeId, (open.get(event.nodeId) ?? 0) + 1);
+    if (event.type === 'node_completed' || event.type === 'node_failed') open.set(event.nodeId, (open.get(event.nodeId) ?? 0) - 1);
+  }
+  return [...open.values()].every((count) => count <= 0);
+}
