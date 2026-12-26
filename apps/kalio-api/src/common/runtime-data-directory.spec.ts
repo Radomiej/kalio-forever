@@ -51,7 +51,7 @@ describe('openRuntimeDataDirectory', () => {
     write(join(server('1.9.0'), 'data/ra-apps/tmp/x'), 'tmp');
     const directory = open(APPS);
     expect(readFileSync(join(directory, 'user/todo/history/1.0.0.zip'), 'utf8')).toBe('old zip');
-    expect(readdirSync(directory)).toEqual(['user']);
+    expect(readdirSync(directory).filter((entry) => !entry.startsWith('.'))).toEqual(['user']);
     expect(readdirSync(dataRoot)).toEqual(['ra-apps']);
   });
 
@@ -61,6 +61,24 @@ describe('openRuntimeDataDirectory', () => {
     rmSync(file);
     open(VARIANTS);
     expect(existsSync(file)).toBe(false);
+  });
+
+  it('tries again on the next start when a copy failed', () => {
+    const source = join(server('1.9.0'), 'data/ra-apps/user');
+    write(source, 'not a folder yet');
+    const directory = open(APPS);
+    mkdirSync(join(directory, 'user'), { recursive: true });
+    rmSync(source);
+    write(join(source, 'todo/current.zip'), 'zip');
+    open(APPS);
+    expect(readFileSync(join(directory, 'user/todo/current.zip'), 'utf8')).toBe('zip');
+  });
+
+  it('treats a single ZIP and an app folder of the same name as one app', () => {
+    write(join(server('1.9.0'), 'data/ra-apps/user/todo/current.zip'), 'newer');
+    write(join(server('1.2.0'), 'data/ra-apps/user/todo.zip'), 'older');
+    write(join(server('1.2.0'), 'data/ra-apps/user/.raapp-upload-1.zip'), 'unfinished');
+    expect(readdirSync(join(open(APPS), 'user'))).toEqual(['todo']);
   });
 
   it('brings the files of a desktop app from its own folder', () => {
