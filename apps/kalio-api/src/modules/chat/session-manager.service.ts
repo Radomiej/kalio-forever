@@ -250,7 +250,7 @@ export class SessionManagerService {
         if (!msg.attachments || msg.attachments.length === 0) {
           return [{ role: 'user', content: msg.content }];
         }
-        const imageParts = await this.imageHydrator.hydrate(sessionId, msg.attachments);
+        const imageParts = await this.imageHydrator.hydrateHistory(sessionId, msg.attachments);
         const textPart: LLMTextPart = { type: 'text', text: msg.content };
         const content: LLMContent = [textPart, ...imageParts];
         return [{ role: 'user', content }];

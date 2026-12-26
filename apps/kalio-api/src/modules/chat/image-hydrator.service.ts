@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import sharp from 'sharp';
-import type { ChatAttachment, LLMImagePart } from '@kalio/types';
+import type { ChatAttachment, LLMImagePart, LLMTextPart } from '@kalio/types';
 import { VFSService } from '../vfs/vfs.service';
 
 const MAX_LONG_SIDE = 1568;            // px — Anthropic guidance, also safe for OpenAI/Gemini
@@ -43,6 +43,24 @@ export class ImageHydratorService {
       parts.push(part);
     }
     return parts;
+  }
+
+  /**
+   * For chat history: an image that was deleted or cannot be read becomes a short note.
+   * One bad attachment must not make every later message of the chat fail.
+   */
+  async hydrateHistory(sessionId: string, attachments: ChatAttachment[]): Promise<Array<LLMImagePart | LLMTextPart>> {
+    return Promise.all(attachments.map(async (attachment) => {
+      try {
+        return (await this.hydrate(sessionId, [attachment]))[0]!;
+      } catch (error) {
+        const deleted = (error as NodeJS.ErrnoException).code === 'VFS_FILE_NOT_FOUND';
+        if (!deleted && !(error instanceof ImageHydrationError)) throw error;
+        const reason = deleted ? 'the file was deleted' : (error as Error).message;
+        this.logger.warn(`Attachment ${attachment.path} of session ${sessionId} left out: ${reason}`);
+        return { type: 'text' as const, text: `[The attached image ${attachment.path} is not available: ${reason}.]` };
+      }
+    }));
   }
 
   private async hydrateOne(sessionId: string, att: ChatAttachment): Promise<LLMImagePart> {

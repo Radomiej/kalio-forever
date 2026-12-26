@@ -113,4 +113,23 @@ describe('ImageHydratorService', () => {
       hydrator.hydrate('sid', [{ path: 'corrupt.png', mimeType: 'image/png' }]),
     ).rejects.toMatchObject({ code: 'UNSUPPORTED_MIME' });
   });
+
+  it('C6: a deleted or broken image in the history becomes a note, and the others are still sent', async () => {
+    const png = await makePng(10, 10);
+    const vfs = { readBinary: vi.fn((_session: string, path: string) => {
+      if (path === 'broken.png') return Buffer.from('not an image');
+      if (path === 'ok.png') return png;
+      throw Object.assign(new Error('gone'), { code: 'VFS_FILE_NOT_FOUND' });
+    }) } as unknown as VFSService;
+    const parts = await new ImageHydratorService(vfs).hydrateHistory('sid',
+      ['deleted.png', 'ok.png', 'broken.png'].map((path) => ({ path, mimeType: 'image/png' })));
+    expect(parts.map((part) => part.type)).toEqual(['text', 'image_url', 'text']);
+    expect(parts[0]).toMatchObject({ text: '[The attached image deleted.png is not available: the file was deleted.]' });
+    expect(parts[2]).toMatchObject({ text: expect.stringContaining('broken.png is not available') });
+  });
+
+  it('still reports an unexpected read error', async () => {
+    const vfs = { readBinary: () => { throw Object.assign(new Error('denied'), { code: 'EACCES' }); } } as unknown as VFSService;
+    await expect(new ImageHydratorService(vfs).hydrateHistory('sid', [{ path: 'a.png', mimeType: 'image/png' }])).rejects.toThrow('denied');
+  });
 });
