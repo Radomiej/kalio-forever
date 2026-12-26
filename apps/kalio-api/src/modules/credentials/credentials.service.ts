@@ -190,7 +190,7 @@ export class CredentialsService {
 
   // ─── Generation settings ──────────────────────────────────────────────────────
 
-  async getGenerationSettings(): Promise<{ temperature: number; maxTokens: number }> {
+  async getGenerationSettings(): Promise<{ temperature: number; maxTokens: number; maxTokensIsDefault: boolean }> {
     const rows = await this.drizzle.db.select().from(appSettings).where(
       // We'll do two separate queries for simplicity
       eq(appSettings.key, 'llm_temperature'),
@@ -205,6 +205,7 @@ export class CredentialsService {
     return {
       temperature: tempRow ? parseFloat(tempRow.value) : 0.7,
       maxTokens: maxRow ? parseInt(maxRow.value, 10) : DEFAULT_MAX_OUTPUT_TOKENS,
+      maxTokensIsDefault: !maxRow,
     };
   }
 

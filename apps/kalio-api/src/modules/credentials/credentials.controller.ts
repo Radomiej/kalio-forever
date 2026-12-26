@@ -136,7 +136,7 @@ export class CredentialsController {
   // ─── Generation settings ─────────────────────────────────────────────────────
 
   @Get('settings/generation')
-  async getGenerationSettings(): Promise<{ temperature: number; maxTokens: number }> {
+  async getGenerationSettings(): Promise<{ temperature: number; maxTokens: number; maxTokensIsDefault: boolean }> {
     return this.credentialsService.getGenerationSettings();
   }
 

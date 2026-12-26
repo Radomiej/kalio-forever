@@ -338,6 +338,7 @@ describe('CredentialsService', () => {
       const settings = await svc.getGenerationSettings();
       expect(settings.temperature).toBe(0.7);
       expect(settings.maxTokens).toBe(16384);
+      expect(settings.maxTokensIsDefault).toBe(true);
     });
 
     it('setGenerationSettings persists temperature', async () => {
@@ -350,6 +351,7 @@ describe('CredentialsService', () => {
       await svc.setGenerationSettings({ maxTokens: 8192 });
       const settings = await svc.getGenerationSettings();
       expect(settings.maxTokens).toBe(8192);
+      expect(settings.maxTokensIsDefault).toBe(false);
     });
 
     it('setGenerationSettings updates existing values (upsert)', async () => {

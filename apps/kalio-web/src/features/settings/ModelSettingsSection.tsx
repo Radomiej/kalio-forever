@@ -23,6 +23,7 @@ interface Props {
 interface GenSettings {
   temperature: number;
   maxTokens: number;
+  maxTokensIsDefault?: boolean;
 }
 
 const DEFAULT_GEN_SETTINGS: GenSettings = { temperature: 0.7, maxTokens: 16384 }; // keep in sync with the API default (T-48)
@@ -42,6 +43,7 @@ function sanitizeGenSettings(value: unknown): GenSettings {
   return {
     temperature: parseFiniteNumber(raw['temperature']) ?? DEFAULT_GEN_SETTINGS.temperature,
     maxTokens: parseFiniteNumber(raw['maxTokens']) ?? DEFAULT_GEN_SETTINGS.maxTokens,
+    maxTokensIsDefault: raw['maxTokensIsDefault'] === true,
   };
 }
 
@@ -190,6 +192,10 @@ export function ModelSettingsSection({
         method: 'PUT',
         body: JSON.stringify(patch),
       });
+      if (patch.maxTokens !== undefined) {
+        patch = { ...patch, maxTokensIsDefault: false };
+        setGenSettings((current) => ({ ...current, maxTokensIsDefault: false }));
+      }
       committedGenSettingsRef.current = { ...committedGenSettingsRef.current, ...patch };
       setGenSaved(true);
       setTimeout(() => setGenSaved(false), 2000);
@@ -205,8 +211,10 @@ export function ModelSettingsSection({
   };
 
   const handleGenSave = async () => {
-    await persistGenerationSettings(genSettings);
-  };
+    const { temperature, maxTokens, maxTokensIsDefault } = genSettings;
+    // Saving the temperature must not turn the default output limit into a chosen one.
+    const keepDefault = maxTokensIsDefault && maxTokens === committedGenSettingsRef.current.maxTokens;
+    await persistGenerationSettings({ temperature, ...(keepDefault ? {} : { maxTokens }) });  };
 
   const handleTemperatureInput = (event: React.FormEvent<HTMLInputElement>) => {
     const next = Number.parseFloat((event.target as HTMLInputElement).value);
@@ -438,6 +446,11 @@ export function ModelSettingsSection({
                 onBlur={(event) => void handleMaxTokensCommit(parseInt((event.target as HTMLInputElement).value, 10))}
                 testId="gen-max-tokens"
               />
+              {genSettings.maxTokensIsDefault && (
+                <p className="mt-1 text-xs text-base-content/70" data-testid="gen-max-tokens-default">
+                  Default. Claude models use their own, higher limit until you choose one.
+                </p>
+              )}
             </div>
 
             {genError && (
