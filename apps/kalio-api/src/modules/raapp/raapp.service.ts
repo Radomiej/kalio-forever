@@ -6,6 +6,7 @@ import { ConfigService } from '@nestjs/config';
 import extractZip from 'extract-zip';
 import yaml from 'js-yaml';
 import type { RAAppBlock, RAAppResult } from '@kalio/types';
+import { RA_APPS_DIRECTORY, openRuntimeDataDirectory } from '../../common/runtime-data-directory';
 import { compileGui } from './gui/guiDslExpand';
 import { GuiParseError } from './gui/guiDslParser';
 import { validateInteractiveQA } from './qa-interactive-validation';
@@ -30,8 +31,6 @@ export {
   deriveGeneratedAppName,
 } from './raapp.service.helpers';
 
-const DEFAULT_RUNTIME_RA_APPS_PATH = './data/ra-apps';
-
 function getPackagedRAAppsPath(): string {
   return path.resolve(__dirname, '../../assets/ra-apps');
 }
@@ -46,7 +45,7 @@ export class RAAppService implements OnApplicationBootstrap {
 
   constructor(private readonly config: ConfigService) {
     const configuredBase = this.config.get<string | undefined>('RA_APPS_PATH', undefined);
-    const runtimeBase = path.resolve(configuredBase ?? DEFAULT_RUNTIME_RA_APPS_PATH);
+    const runtimeBase = openRuntimeDataDirectory(this.config, RA_APPS_DIRECTORY);
 
     if (configuredBase) {
       this.coreDir = path.resolve(runtimeBase, 'core');

@@ -548,7 +548,8 @@ Kalio korzysta z mieszanej persystencji: SQLite dla danych aplikacyjnych, plikó
 | `memory/{personaId}.db` | Pamięć semantyczna per persona. | `$WORKSPACE_ROOT/memory/` |
 | `sessions/{sessionId}/files/` | Izolowany VFS sesji. | `$WORKSPACE_ROOT/sessions/` |
 | `sessions/{sessionId}/_kv.json` | KV store sesji. | `$WORKSPACE_ROOT/sessions/` |
-| `ra-apps/` | Katalog RA-App core/user, wersje, drafty. | `$WORKSPACE_ROOT/ra-apps` albo `RA_APPS_PATH` |
+| `ra-apps/` | Katalog RA-App core/user, wersje, drafty. | `$KALIO_DATA_ROOT/ra-apps` albo `RA_APPS_PATH` |
+| `architecture-registry/schemas/` | Własne warianty workflow z Architecta. | `$KALIO_DATA_ROOT/architecture-registry` albo `ARCHITECTURE_REGISTRY_PATH` |
 | CLI config | Konfiguracja adapterów CLI. | `~/.kalio/cli-agents/{id}.json` |
 | Logs runtime | Logi aplikacji lub stdout procesu. | Zależne od deploymentu. |
 

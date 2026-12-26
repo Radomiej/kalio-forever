@@ -269,6 +269,11 @@ classDiagram
 - The updater check is non-blocking and user-confirmed. Network, missing release configuration, or signature-check errors must leave normal Kalio startup usable; installation only proceeds through an explicit user action and ends with a relaunch.
 - The current manifest supports `windows-x86_64` and `linux-x86_64`. macOS remains a separate signing/notarization and updater-release scope.
 
+## User Files Outside The Database
+
+- Everything a user makes lives below the data root (`KALIO_DATA_ROOT`), never next to the program: each update installs into a new program folder. This covers RA-Apps (`ra-apps/user`) and Architect variants (`architecture-registry/schemas`).
+- Up to 1.5.0 those two were written into the program folder. The first start of a later version copies them once from all older folders, the newest copy winning, and leaves the originals in place. Without a data root (development) the folders stay below the working directory. See `apps/kalio-api/src/common/runtime-data-directory.ts`.
+
 ## Primary Database Migration Boundary
 
 - The primary Kalio SQLite schema changes only through ordered Drizzle migrations.
