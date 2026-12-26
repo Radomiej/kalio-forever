@@ -10,6 +10,7 @@ What Kalio does with work that was open when the API stopped (crash, update, pow
 | Tool calls without a result | The model gets an "interrupted" result for each, so the chat goes on | `unanswered-tool-calls.util.ts` |
 | Tool approval, then Deny | The denial, the tool result and the end of the turn are saved together | `hitl-request.service.ts` `denyWithoutWaiter` |
 | Tool approval, then a decision from the phone or Telegram | Same as Approve and Deny in the web app | `approval-after-restart.service.ts` |
+| CLI agent (Codex, Claude, Devin) that was working | Reported as failed with an unknown result, never as completed | `cli-agent-session-snapshot.ts` `lostTurnState` |
 | Queued messages | They stay in the run journal and are drained when the chat reconnects | `session-pipeline.service.ts` |
 | Workflow that waits for a routing decision | It keeps waiting, and the answer continues it | `architecture-interrupted-run-recovery.ts` |
 | Workflow with a step still working | It is failed as `ARCHITECTURE_RUN_INTERRUPTED` | `architecture-interrupted-run-recovery.ts` |
