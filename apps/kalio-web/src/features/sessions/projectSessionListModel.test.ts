@@ -32,10 +32,10 @@ describe('projectSessionListModel', () => {
     const projects = [
       makeProject({ id: 'project-beta', name: 'Beta', updatedAt: 20 }),
       makeProject({ id: 'project-alpha', name: 'Alpha', updatedAt: 10 }),
-      makeProject({ id: 'system:none', name: 'Bez projektu', kind: 'none', path: null, isSystem: true }),
-      makeProject({ id: 'system:external', name: 'Zewnętrzne', kind: 'external', path: null, isSystem: true }),
-      makeProject({ id: 'system:audit', name: 'Audyt', kind: 'audit', path: null, isSystem: true }),
-      makeProject({ id: 'system:other', name: 'Inne', kind: 'other', path: null, isSystem: true }),
+      makeProject({ id: 'system:none', name: 'No project', kind: 'none', path: null, isSystem: true }),
+      makeProject({ id: 'system:external', name: 'External', kind: 'external', path: null, isSystem: true }),
+      makeProject({ id: 'system:audit', name: 'Audit', kind: 'audit', path: null, isSystem: true }),
+      makeProject({ id: 'system:other', name: 'Other', kind: 'other', path: null, isSystem: true }),
     ];
     const sessions = [
       makeSession({ id: 'alpha-session', projectId: 'project-alpha', updatedAt: 10 }),

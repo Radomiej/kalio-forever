@@ -81,7 +81,7 @@ describe('SkillListPanel', () => {
 
     render(<SkillListPanel selectedId={null} onSelect={onSelect} />);
 
-    await screen.findByText('No skills yet. Click + to create.');
+    await screen.findByText('No skills yet');
     await user.click(screen.getByTestId('new-skill-btn'));
 
     expect(await screen.findByText('New Skill')).toBeInTheDocument();

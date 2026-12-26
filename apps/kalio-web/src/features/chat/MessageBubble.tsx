@@ -102,7 +102,7 @@ export const MessageBubble = memo(function MessageBubble({ message }: MessageBub
     <div data-testid="message-bubble" data-role="assistant" className="flex justify-start mb-1 w-full">
       <div className="min-w-0 w-full max-w-none">
         <div className="mb-1 ml-1 flex min-w-0 items-center gap-2">
-          <p className="text-xs text-base-content/50">Kalio</p>
+          <p className="text-xs text-muted">Kalio</p>
           <ResponseModelBadge attribution={message.attribution} />
         </div>
 
@@ -114,10 +114,10 @@ export const MessageBubble = memo(function MessageBubble({ message }: MessageBub
                 type="button"
                 aria-expanded={thinkingOpen}
                 aria-controls={thinkingContentId}
-                className="flex items-center gap-2 w-full px-3 py-2 text-xs text-base-content/50 hover:text-base-content/70 transition-colors bg-base-200/50"
+                className="flex items-center gap-2 w-full px-3 py-2 text-xs text-muted hover:text-base-content/85 transition-colors bg-base-200/50"
                 onClick={() => setThinkingOpen((v) => !v)}
               >
-                <BrainCircuit size={12} className={thinkingActive ? 'text-sky-400 animate-pulse' : 'text-base-content/40'} />
+                <BrainCircuit size={12} className={thinkingActive ? 'text-info animate-pulse' : 'text-muted'} />
                 <span>Thinking</span>
                 {thinkingActive && (
                   <span className="loading loading-dots loading-xs ml-1" />
@@ -127,7 +127,7 @@ export const MessageBubble = memo(function MessageBubble({ message }: MessageBub
                   className={`ml-auto transition-transform duration-150 ${thinkingOpen ? 'rotate-180' : ''}`}
                 />
               </button>
-              <div id={thinkingContentId} hidden={!thinkingOpen} className="px-3 py-2 text-xs text-base-content/50 font-mono whitespace-pre-wrap max-h-60 overflow-y-auto bg-base-200/20">
+              <div id={thinkingContentId} hidden={!thinkingOpen} className="px-3 py-2 text-xs text-muted font-mono whitespace-pre-wrap max-h-60 overflow-y-auto bg-base-200/20">
                 {thinkingContent}
                 {thinkingActive && (
                   <span className="inline-block h-3 w-0.5 animate-pulse bg-current ml-0.5" />

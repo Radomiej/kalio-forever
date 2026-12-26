@@ -89,11 +89,11 @@ export function DevinCliModelSelector({ profiles, model, onChange }: Props) {
         ))}
       </select>
       {filteredModels.length > MAX_VISIBLE_MODELS && (
-        <p className="text-xs text-base-content/45" data-testid="persona-devin-model-count">
+        <p className="text-xs text-muted" data-testid="persona-devin-model-count">
           Showing {MAX_VISIBLE_MODELS} of {filteredModels.length} models. Filter to narrow the list.
         </p>
       )}
-      {loading && <p className="text-xs text-base-content/45" role="status">Loading Devin models…</p>}
+      {loading && <p className="text-xs text-muted" role="status">Loading Devin models…</p>}
       {error && (
         <div className="flex items-center gap-2 text-xs text-warning" data-testid="persona-devin-catalog-error" role="alert">
           <span>{error}</span>

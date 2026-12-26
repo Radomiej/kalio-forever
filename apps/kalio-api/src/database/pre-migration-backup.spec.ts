@@ -74,7 +74,7 @@ describe('backup before a migration', () => {
   it('keeps the good copy when several migrations fail at every start, and leaves the data as it was', async () => {
     olderDatabase(total - 2);
     const last = readdirSync(migrationsFolder).filter((name) => name.endsWith('.sql')).sort().at(-1)!;
-    const table = /CREATE TABLE [`"]?(\w+)|ALTER TABLE [`"]?(\w+)/i.exec(readFileSync(join(migrationsFolder, last), 'utf8'))?.slice(1).find(Boolean);
+    const table = /CREATE TABLE [`"]?(\w+)|ALTER TABLE [`"]?(\w+)|UPDATE [`"]?(\w+)/i.exec(readFileSync(join(migrationsFolder, last), 'utf8'))?.slice(1).find(Boolean);
     expect(table, last).toBeTruthy();
     change(dbPath, `ALTER TABLE ${table} RENAME TO hidden_table`);
 

@@ -257,12 +257,12 @@ export function ModelSettingsSection({
       <div>
         <h3 className="text-sm font-semibold mb-1">Runtime provider</h3>
         {!activeRuntimeConfig ? (
-          <p className="text-xs text-base-content/50 italic">
+          <p className="text-xs text-muted italic">
             Add or select a provider in LLM Settings before changing its model.
           </p>
         ) : (
           <div className="rounded-lg border border-base-300 bg-base-200/30 p-3 flex flex-col gap-3">
-            <label className="flex flex-col gap-1 text-xs text-base-content/60">
+            <label className="flex flex-col gap-1 text-xs text-muted">
               Effective runtime provider for new turns
               <select
                 className="select select-bordered select-sm w-full"
@@ -305,7 +305,7 @@ export function ModelSettingsSection({
                 New turns use this environment fallback. Connected agent selection in LLM Settings is separate.
               </p>
             )}
-            <div className="text-xs text-base-content/60 flex flex-col gap-1">
+            <div className="text-xs text-muted flex flex-col gap-1">
               <div>Current model: <span className="font-mono text-base-content/80">{activeRuntimeConfig.model || 'not set'}</span></div>
               {activeRuntimeConfig.baseUrl ? (
                 <div>Base URL: <span className="font-mono text-base-content/80">{activeRuntimeConfig.baseUrl}</span></div>
@@ -318,12 +318,12 @@ export function ModelSettingsSection({
       <div>
         <h3 className="text-sm font-semibold mb-1">Active Model</h3>
         {!activeRuntimeConfig ? (
-          <p className="text-xs text-base-content/50 italic">
+          <p className="text-xs text-muted italic">
             No active provider configured yet.
           </p>
         ) : (
           <div className="flex flex-col gap-2">
-            <p className="text-xs text-base-content/60">
+            <p className="text-xs text-muted">
               Select the runtime model used for new turns.
             </p>
 
@@ -339,7 +339,7 @@ export function ModelSettingsSection({
                   aria-label="Active model"
                   data-testid="model-selector"
                 />
-                <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-base-content/60">
+                <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
                   <span data-testid="model-source-provider">
                     Models from: {PROVIDER_LABELS[modelsProvider ?? activeRuntimeConfig.provider] ?? modelsProvider ?? activeRuntimeConfig.provider}
                   </span>
@@ -363,7 +363,7 @@ export function ModelSettingsSection({
               </div>
 
               <button
-                className="btn btn-xs btn-ghost text-base-content/50"
+                className="btn btn-xs btn-ghost text-muted"
                 onClick={() => void fetchModels()}
                 disabled={modelsLoading}
                 title="Refresh model list"
@@ -394,11 +394,11 @@ export function ModelSettingsSection({
       {/* ── Generation Parameters ──────────────────────────────────────────────── */}
       <div>
         <h3 className="text-sm font-semibold mb-1">Generation defaults</h3>
-        <p className="text-xs text-base-content/60 mb-3">
+        <p className="text-xs text-muted mb-3">
           Saved for the selected runtime. Providers such as Codex may ignore fields they do not expose.
         </p>
         {genLoading ? (
-          <div className="flex items-center gap-2 text-xs text-base-content/50">
+          <div className="flex items-center gap-2 text-xs text-muted">
             <Loader2 size={12} className="animate-spin" /> Loading…
           </div>
         ) : (
@@ -447,7 +447,7 @@ export function ModelSettingsSection({
                 testId="gen-max-tokens"
               />
               {genSettings.maxTokensIsDefault && (
-                <p className="mt-1 text-xs text-base-content/70" data-testid="gen-max-tokens-default">
+                <p className="mt-1 text-xs text-muted" data-testid="gen-max-tokens-default">
                   Default. Claude models use their own, higher limit until you choose one.
                 </p>
               )}

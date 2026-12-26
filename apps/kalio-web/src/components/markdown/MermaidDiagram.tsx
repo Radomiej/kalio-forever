@@ -84,7 +84,7 @@ export function MermaidDiagram({ code }: MermaidDiagramProps) {
           dangerouslySetInnerHTML={{ __html: state.svg }}
         />
         <details className="mt-1 text-xs">
-          <summary className="cursor-pointer text-base-content/60">Show source</summary>
+          <summary className="cursor-pointer text-muted">Show source</summary>
           <CodeBlock language="mermaid" value={code} />
         </details>
       </div>

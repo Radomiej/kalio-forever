@@ -582,7 +582,7 @@ describe('ExecutionGraphBoard', () => {
 
     expect(screen.getByTestId('graph-node-router-input-pin-architecture-route:reply-1:0')).toBeInTheDocument();
     expect(screen.getByTestId('graph-node-router-output-pin-architecture-route:reply-1:0')).toBeInTheDocument();
-    expect(screen.getByTestId('graph-node-architecture-route:reply-1:0')).toHaveClass('border-amber-300/35');
+    expect(screen.getByTestId('graph-node-architecture-route:reply-1:0')).toHaveClass('border-warning/35');
   });
 
   it('renders input and output pins on regular execution graph nodes', () => {

@@ -90,7 +90,7 @@ export function ProviderSettingsSection({
     <section className="flex flex-col gap-4 border border-base-300 rounded-xl p-4 bg-base-200/10">
       <div>
         <h3 className="text-sm font-semibold mb-1">Providers</h3>
-        <p className="text-xs text-base-content/60">
+        <p className="text-xs text-muted">
           Choose a connected agent for new conversations, or configure API providers below.
         </p>
       </div>
@@ -135,7 +135,7 @@ export function ProviderSettingsSection({
               ))}
             </div>
           ) : (
-            <div className="text-sm text-base-content/50 italic text-center py-6">
+            <div className="text-sm text-muted italic text-center py-6">
               {emptyStateMessage}
             </div>
           )}

@@ -28,7 +28,7 @@ export function PersonaAvatarModal({ baseSeed, selected, onClose, onSelect }: Pr
     <dialog className="modal modal-open" data-testid="persona-avatar-modal">
       <div className="modal-box w-11/12 max-w-3xl" onClick={(e) => e.stopPropagation()}>
         <h3 className="font-semibold text-base">Choose avatar</h3>
-        <p className="mt-1 text-xs text-base-content/60">
+        <p className="mt-1 text-xs text-muted">
           Candidates are generated deterministically from the persona name seed.
         </p>
 

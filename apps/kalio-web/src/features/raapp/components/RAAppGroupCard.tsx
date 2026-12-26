@@ -116,7 +116,7 @@ export function RAAppGroupCard({
             </span>
           </div>
           {current.meta.description && (
-            <p className="text-xs text-base-content/50 line-clamp-2 mt-0.5">{current.meta.description}</p>
+            <p className="text-xs text-muted line-clamp-2 mt-0.5">{current.meta.description}</p>
           )}
           {current.meta.tags && current.meta.tags.length > 0 && (
             <div className="flex flex-wrap gap-1 mt-1">
@@ -184,7 +184,7 @@ export function RAAppGroupCard({
       {history.length > 0 && (
         <div>
           <button
-            className="flex items-center gap-1 text-2xs text-base-content/40 hover:text-base-content/70 transition-colors"
+            className="flex items-center gap-1 text-2xs text-muted hover:text-base-content/85 transition-colors"
             onClick={() => setHistoryOpen((v) => !v)}
           >
             {historyOpen ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
@@ -193,7 +193,7 @@ export function RAAppGroupCard({
           {historyOpen && (
             <div className="mt-1 flex flex-col gap-1 pl-2 border-l border-base-300">
               {history.map((entry) => (
-                <div key={entry.version} className="flex items-center gap-2 text-2xs text-base-content/50">
+                <div key={entry.version} className="flex items-center gap-2 text-2xs text-muted">
                   <span className="flex-1">v{entry.version}</span>
                   {onDownloadVersion && (
                     <button
@@ -248,7 +248,7 @@ export function RAAppGroupCard({
           </button>
         )}
         <button
-          className="btn btn-xs btn-ghost text-error/70 hover:text-error"
+          className="btn btn-xs btn-ghost text-error hover:text-error"
           onClick={handleDelete}
           data-testid={`raapp-delete-${group.slug}`}
           title="Delete this RA-App group"

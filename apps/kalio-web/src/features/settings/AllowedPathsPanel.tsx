@@ -71,7 +71,7 @@ export function AllowedPathsPanel() {
     <div className="flex flex-col gap-5" data-testid="allowed-paths-panel">
       <div>
         <h2 className="text-base font-semibold mb-1">Allowed Paths</h2>
-        <p className="text-xs text-base-content/60">
+        <p className="text-xs text-muted">
           Directories the agent is allowed to access via filesystem and terminal tools.
           Only absolute paths to existing directories are accepted.
         </p>
@@ -107,7 +107,7 @@ export function AllowedPathsPanel() {
             Add
           </button>
         </div>
-        <p className="text-2xs text-base-content/40">
+        <p className="text-2xs text-muted">
           Tip: On Windows use double backslashes (C:\\Users\\...) or forward slashes (C:/Users/...).
         </p>
       </div>
@@ -115,12 +115,12 @@ export function AllowedPathsPanel() {
       {/* List */}
       <div className="flex flex-col gap-1">
         {paths.length === 0 && !loading && (
-          <p className="text-xs text-base-content/40 italic text-center py-4">
+          <p className="text-xs text-muted italic text-center py-4">
             No allowed paths configured. The agent cannot access any directories outside the VFS.
           </p>
         )}
         {loading && (
-          <div className="flex items-center justify-center py-4 text-base-content/40">
+          <div className="flex items-center justify-center py-4 text-muted">
             <Loader2 size={16} className="animate-spin" />
           </div>
         )}
@@ -131,7 +131,7 @@ export function AllowedPathsPanel() {
             data-testid={`allowed-path-row-${p.id}`}
           >
             <div className="flex items-center gap-2 min-w-0">
-              <Folder size={14} className="text-base-content/40 shrink-0" />
+              <Folder size={14} className="text-muted shrink-0" />
               <span className="font-mono truncate">{p.path}</span>
             </div>
             <button

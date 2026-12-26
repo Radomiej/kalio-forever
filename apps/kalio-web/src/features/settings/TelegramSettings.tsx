@@ -75,7 +75,7 @@ export function TelegramSettings() {
     <div className="flex flex-col gap-6 p-4">
       <div>
         <h2 className="text-base font-semibold mb-1">Telegram Notifications</h2>
-        <p className="text-sm text-base-content/60">
+        <p className="text-sm text-muted">
           Connect a Telegram bot to receive escalation alerts and control agent sessions remotely.
           Paste your bot token, then link your private chat with a one-time code. Only that chat can
           use the bot.
@@ -103,7 +103,7 @@ export function TelegramSettings() {
       {status.connected ? (
         <div className="flex flex-col gap-4">
           {status.chatIdRegistered && (
-            <p className="text-sm text-base-content/60">To use another chat, disconnect the bot and connect it again.</p>
+            <p className="text-sm text-muted">To use another chat, disconnect the bot and connect it again.</p>
           )}
           {!status.chatIdRegistered && (
             <div className="rounded border border-warning/40 bg-base-200 px-3 py-2 text-sm">
@@ -167,7 +167,7 @@ export function TelegramSettings() {
               onChange={(e) => setBotToken(e.target.value)}
             />
             <div className="label">
-              <span className="label-text-alt text-xs text-base-content/50">
+              <span className="label-text-alt text-xs text-muted">
                 Create a bot via{' '}
                 <a href="https://t.me/BotFather" target="_blank" rel="noreferrer" className="link">
                   @BotFather
@@ -191,7 +191,7 @@ export function TelegramSettings() {
       )}
 
       {status.connected && (
-        <div className="text-sm text-base-content/60 space-y-1">
+        <div className="text-sm text-muted space-y-1">
           <p className="font-medium text-base-content/80">Available commands in Telegram:</p>
           <ul className="list-disc list-inside space-y-0.5">
             <li><code>/register &lt;code&gt;</code> - link your private chat with the code from here</li>

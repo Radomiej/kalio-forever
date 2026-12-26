@@ -40,15 +40,15 @@ function NativeResultsPanel({ results }: { results: RaAppNativeResult[] }) {
 
   return (
     <div data-testid="raapp-native-results" className="mt-3 rounded-xl border border-base-300/70 bg-base-200/50 p-3 text-xs">
-      <div className="mb-2 text-2xs font-semibold uppercase tracking-[0.18em] text-base-content/55">Native operations</div>
+      <div className="mb-2 text-2xs font-semibold uppercase tracking-[0.18em] text-muted">Native operations</div>
       <div className="space-y-2">
         {results.map((result) => (
           <div key={result.id} className="rounded-lg border border-base-300/60 bg-base-100/70 p-2">
             <div className="flex items-center justify-between gap-3">
               <span className="font-mono text-2xs text-base-content/80">{result.system}</span>
-              <span className="text-2xs uppercase tracking-wide text-base-content/45">{result.status}</span>
+              <span className="text-2xs uppercase tracking-wide text-muted">{result.status}</span>
             </div>
-            <pre className="mt-1 whitespace-pre-wrap break-all font-mono text-2xs text-base-content/65">
+            <pre className="mt-1 whitespace-pre-wrap break-all font-mono text-2xs text-muted">
               {result.status === 'error'
                 ? result.error ?? 'Execution failed'
                 : stringifyNativeResult(result.result)}

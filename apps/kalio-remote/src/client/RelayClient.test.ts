@@ -54,7 +54,7 @@ describe('RelayClient device protocol',()=>{
   socket.receive(snapshot('one', 11));
   expect(lastRequest(socket)).toBe(current);
   socket.receive({ ...error, requestId: current });
-  expect(events.at(-1)).toMatchObject({ kind: 'session-error', sessionId: 'B', message: expect.stringContaining('projection_failed') });
+  expect(events.at(-1)).toMatchObject({ kind: 'session-error', sessionId: 'B', message: 'Kalio could not load this chat.' });
   socket.receive({ ...error, requestId: current, payload: sessionDto('B') });
   expect(events.at(-1)).toMatchObject({ kind: 'session', value: { sessionId: 'B' } });
   relay.watch('');
@@ -208,5 +208,70 @@ describe('RelayClient device protocol',()=>{
   expect(JSON.parse(socket.sent.at(-1)!)).toMatchObject({ type: 'approval.decide', approvalId: 'approval', decision: 'approve', optionId: 'node-2' });
   relay.decide(approval, 'deny');
   expect(JSON.parse(socket.sent.at(-1)!)).not.toHaveProperty('optionId');
+ });
+ it('backs off while the relay is unreachable and starts over after a successful login', () => {
+  vi.useFakeTimers();
+  const { socket } = connectedClient();
+  const waits: number[] = [];
+  let current = socket;
+  for (let attempt = 0; attempt < 7; attempt++) {
+   const count = MockWebSocket.all.length;
+   current.close();
+   let waited = 0;
+   while (MockWebSocket.all.length === count) { vi.advanceTimersByTime(500); waited += 500; }
+   waits.push(waited);
+   current = MockWebSocket.all.at(-1)!;
+  }
+  expect(waits).toEqual([1500, 3000, 6000, 12000, 24000, 30000, 30000]);
+  current.receive({ v: 1, type: 'auth.accepted', instanceId: 'one' });
+  const count = MockWebSocket.all.length;
+  current.close();
+  vi.advanceTimersByTime(1500);
+  expect(MockWebSocket.all).toHaveLength(count + 1);
+ });
+ it('replaces a silent connection but keeps one that answers pings', () => {
+  vi.useFakeTimers();
+  const { socket, events } = connectedClient();
+  for (let i = 0; i < 6; i++) {
+   vi.advanceTimersByTime(20_000);
+   expect(JSON.parse(socket.sent.at(-1)!)).toMatchObject({ type: 'ping', instanceId: 'one' });
+   socket.receive({ v: 1, type: 'pong', instanceId: 'one' });
+  }
+  expect(MockWebSocket.all).toHaveLength(1);
+  vi.advanceTimersByTime(60_000);
+  expect(MockWebSocket.all).toHaveLength(2);
+  expect(events.at(-1)).toMatchObject({ kind: 'hydrating' });
+ });
+ it('reconnects at once when the app wakes with a quiet socket, not when it is fresh', () => {
+  vi.useFakeTimers();
+  const { relay } = connectedClient();
+  relay.wake();
+  expect(MockWebSocket.all).toHaveLength(1);
+  vi.setSystemTime(Date.now() + 60_000);
+  relay.wake();
+  expect(MockWebSocket.all).toHaveLength(2);
+ });
+ it('stops reconnecting after the relay rejects the pairing', () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('WebSocket', MockWebSocket);
+  const relay = client('one');
+  const events: RelayEvent[] = [];
+  relay.subscribe(event => events.push(event));
+  relay.connect();
+  const socket = MockWebSocket.all[0]!;
+  socket.open();
+  socket.receive({ v: 1, type: 'auth.rejected', instanceId: 'one' });
+  socket.close();
+  vi.advanceTimersByTime(120_000);
+  relay.connect(); relay.wake();
+  expect(MockWebSocket.all).toHaveLength(1);
+  expect(events.map(event => event.kind)).toEqual(['revoked']);
+ });
+ it('asks the relay to delete its access only over an authenticated connection', () => {
+  const { relay, socket } = connectedClient();
+  expect(relay.unpair()).toBe(true);
+  expect(JSON.parse(socket.sent.at(-1)!)).toEqual({ v: 1, type: 'device.unpair', instanceId: 'one' });
+  relay.disconnect();
+  expect(relay.unpair()).toBe(false);
  });
 });

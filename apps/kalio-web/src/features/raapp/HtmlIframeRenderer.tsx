@@ -14,7 +14,9 @@ interface HtmlIframeRendererProps {
   mode?: RAAppMode;
 }
 
-const SANDBOX_ATTR = 'allow-scripts allow-modals';
+// allow-forms: without it the browser silently drops form submits, so generated apps look fine but "Add" does nothing.
+// Never add allow-same-origin: generated code must stay isolated from Kalio.
+const SANDBOX_ATTR = 'allow-scripts allow-modals allow-forms';
 const MAX_INLINE_PREVIEW_HEIGHT = 1200;
 
 export function HtmlIframeRenderer({ html, src, title = 'App', minHeight = 200, mode = 'display' }: HtmlIframeRendererProps) {

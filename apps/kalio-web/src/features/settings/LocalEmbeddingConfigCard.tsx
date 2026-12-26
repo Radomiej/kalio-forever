@@ -78,7 +78,7 @@ export function LocalEmbeddingConfigCard({
       <div className="flex items-center justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold">Local provider</h3>
-          <p className="text-xs text-base-content/50">Runs locally by default. Choose a model when needed.</p>
+          <p className="text-xs text-muted">Runs locally by default. Choose a model when needed.</p>
         </div>
         <input
           type="checkbox"
@@ -95,7 +95,7 @@ export function LocalEmbeddingConfigCard({
           ))}
         </select>
       </div>
-      <div className="text-xs text-base-content/60 flex flex-col gap-1">
+      <div className="text-xs text-muted flex flex-col gap-1">
         <span>Saved local model: <span className="font-mono">{form.model}</span> ({form.dimensions}d, {LOCAL_BACKEND_LABELS[form.backend] ?? form.backend})</span>
         {localConfigWarning && (
           <span className="text-warning" data-testid="embedding-local-config-warning">
@@ -127,7 +127,7 @@ export function LocalEmbeddingConfigCard({
           </span>
         )}
       </div>
-      {status?.modelParameters && <span className="text-xs text-base-content/50">Model size: <span className="font-mono">{status.modelParameters}</span></span>}
+      {status?.modelParameters && <span className="text-xs text-muted">Model size: <span className="font-mono">{status.modelParameters}</span></span>}
       {localAvailability?.status === 'installing' && (
         <progress className="progress progress-info w-full" data-testid="embedding-local-install-progress" />
       )}

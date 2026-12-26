@@ -159,7 +159,7 @@ export function MCPAddServerForm({ onSubmit, onCancel }: Props) {
 
       {/* Name */}
       <label className="form-control gap-1">
-        <span className="text-xs text-base-content/60">Name</span>
+        <span className="text-xs text-muted">Name</span>
         <input
           className="input input-bordered input-sm"
           placeholder="My MCP Server"
@@ -194,7 +194,7 @@ export function MCPAddServerForm({ onSubmit, onCancel }: Props) {
       {transport === 'http' && (
         <>
           <label className="form-control gap-1">
-            <span className="text-xs text-base-content/60">URL</span>
+            <span className="text-xs text-muted">URL</span>
             <input
               className="input input-bordered input-sm font-mono"
               placeholder="https://mcp.example.com/sse"
@@ -205,7 +205,7 @@ export function MCPAddServerForm({ onSubmit, onCancel }: Props) {
             />
           </label>
           <label className="form-control gap-1">
-            <span className="text-xs text-base-content/60">Headers (optional, KEY=VALUE per line)</span>
+            <span className="text-xs text-muted">Headers (optional, KEY=VALUE per line)</span>
             <textarea
               className="textarea textarea-bordered textarea-sm font-mono text-xs leading-relaxed"
               rows={2}
@@ -222,7 +222,7 @@ export function MCPAddServerForm({ onSubmit, onCancel }: Props) {
       {transport === 'stdio' && (
         <>
           <label className="form-control gap-1">
-            <span className="text-xs text-base-content/60">Command</span>
+            <span className="text-xs text-muted">Command</span>
             <input
               className="input input-bordered input-sm font-mono"
               placeholder="npx"
@@ -233,7 +233,7 @@ export function MCPAddServerForm({ onSubmit, onCancel }: Props) {
             />
           </label>
           <label className="form-control gap-1">
-            <span className="text-xs text-base-content/60">Args (space-separated)</span>
+            <span className="text-xs text-muted">Args (space-separated)</span>
             <input
               className="input input-bordered input-sm font-mono"
               placeholder="-y @modelcontextprotocol/server-filesystem /tmp"
@@ -243,7 +243,7 @@ export function MCPAddServerForm({ onSubmit, onCancel }: Props) {
             />
           </label>
           <label className="form-control gap-1">
-            <span className="text-xs text-base-content/60">Env vars (optional, KEY=VALUE per line)</span>
+            <span className="text-xs text-muted">Env vars (optional, KEY=VALUE per line)</span>
             <textarea
               className="textarea textarea-bordered textarea-sm font-mono text-xs leading-relaxed"
               rows={2}

@@ -14,7 +14,7 @@ export function ProviderStreamsSection({
   return (
     <div className="border-t border-base-300 pt-4">
       <h3 className="text-sm font-semibold mb-1">Provider Streams</h3>
-      <p className="text-xs text-base-content/60 mb-3">
+      <p className="text-xs text-muted mb-3">
         Limit concurrent provider streams so parallel agent runs stay within provider rate limits.
       </p>
       <SettingsRangeField

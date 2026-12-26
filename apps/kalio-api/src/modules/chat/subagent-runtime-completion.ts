@@ -52,7 +52,8 @@ export async function completeSubagentRuntime(input: {
   const structuredDisplayText = displayTextFromStructuredOutput(loopResult.structuredOutput);
   const baseResultText = loopResult.exhausted
     ? exhaustedLoopResultText(input.maxIterations, loopResult.finalText || input.streamedText.trim())
-    : loopResult.finalText || input.streamedText.trim() || structuredDisplayText || 'Sub-agent completed with no output.';
+    // streamedText also carries thinking, so it must not hide a structured answer.
+    : loopResult.finalText || structuredDisplayText || input.streamedText.trim() || 'Sub-agent completed with no output.';
   let completionMessageId = loopResult.lastMessageId;
   if (loopResult.exhausted || baseResultText === 'Sub-agent completed with no output.') {
     const completionState = new TurnState();

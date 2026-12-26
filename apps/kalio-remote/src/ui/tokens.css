@@ -1,0 +1,50 @@
+/* Same values as apps/kalio-web/src/styles/tokens.css; tokens.test.ts fails when they differ. */
+[data-theme="dark"] {
+  --color-base-100: oklch(0.215 0.014 256);
+  --color-base-200: oklch(0.185 0.013 256);
+  --color-base-300: oklch(0.29 0.016 256);
+  --color-base-content: oklch(0.93 0.008 256);
+  --color-primary: oklch(0.64 0.15 236);
+  --color-primary-content: oklch(0.99 0 0);
+  --color-muted: color-mix(in oklab, var(--color-base-content) 62%, transparent);
+  --color-success: oklch(0.7 0.13 160);
+  --color-warning: oklch(0.78 0.13 80);
+  --color-error: oklch(0.72 0.15 22);
+  --color-info: oklch(0.746 0.16 232.7);
+}
+
+[data-theme="light"] {
+  --color-base-100: oklch(1 0 0);
+  --color-base-200: oklch(0.975 0.004 255);
+  --color-base-300: oklch(0.91 0.008 255);
+  --color-base-content: oklch(0.28 0.04 262);
+  --color-primary: oklch(0.53 0.16 245);
+  --color-primary-content: oklch(0.99 0 0);
+  --color-muted: color-mix(in oklab, var(--color-base-content) 72%, transparent);
+  --color-success: oklch(0.45 0.11 155);
+  --color-warning: oklch(0.47 0.12 60);
+  --color-error: oklch(0.48 0.18 27);
+  --color-info: oklch(0.45 0.125 240);
+}
+
+[data-contrast="high"] {
+  --color-base-100: oklch(0.12 0 0);
+  --color-base-200: oklch(0.16 0 0);
+  --color-base-300: oklch(0.3 0 0);
+  --color-base-content: oklch(0.99 0 0);
+  --color-primary: oklch(0.8 0.14 230);
+  --color-primary-content: oklch(0.12 0 0);
+  --color-muted: color-mix(in oklab, var(--color-base-content) 85%, transparent);
+  --color-success: oklch(0.82 0.16 155);
+  --color-warning: oklch(0.88 0.16 90);
+  --color-error: oklch(0.75 0.17 25);
+  --color-info: oklch(0.82 0.12 225);
+}
+
+:root {
+  --text-2xs: 11px; --text-xs: 12px; --text-sm: 13px; --text-base: 14px; --text-lg: 16px; --text-xl: 20px;
+  --radius-sm: 4px; --radius-md: 6px; --radius-lg: 8px; --radius-2xl: 12px;
+  --line: var(--color-base-300);
+  --font-sans: Inter, "Segoe UI Variable", "Segoe UI", Roboto, ui-sans-serif, system-ui, sans-serif;
+}
+[data-contrast="high"] { --line: oklch(0.62 0 0); }

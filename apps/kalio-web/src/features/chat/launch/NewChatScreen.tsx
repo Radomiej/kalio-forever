@@ -1,5 +1,5 @@
 import { imageInputBlockReason, useComposerImages } from '../composerImages';
-import { ChevronDown, Play } from 'lucide-react';
+import { Calculator, ChevronDown, Cpu, Image, ListChecks, MessageSquare, Play, Sparkles, UserRound, Workflow } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ExecutionProfile, Persona, Project } from '@kalio/types';
 import type { ArchitectSchema } from '../../architect/architect.types';
@@ -13,10 +13,10 @@ import { useSessionStore } from '../../../store/sessionStore';
 import { countWorkflowUse, sortWorkflowOptionsByUse } from './workflowUsage';
 
 const WELCOME_PROMPTS = [
-  'What can you do?',
-  'Build a calculator app',
-  'Create a todo list',
-  'Generate an image of a fox',
+  { text: 'What can you do?', icon: Sparkles },
+  { text: 'Build a calculator app', icon: Calculator },
+  { text: 'Create a todo list', icon: ListChecks },
+  { text: 'Generate an image of a fox', icon: Image },
 ];
 
 export interface NewChatScreenProps {
@@ -143,6 +143,15 @@ export function NewChatScreen({
     }
   }, [activeWorkflowId, launchMode, onArchitectureChange, selectedArchitectureId]);
 
+  const pickQuickPrompt = (quickPrompt: string) => {
+    if (canRun) {
+      submitPrompt(quickPrompt);
+      return;
+    }
+    setPrompt(quickPrompt);
+    onDraftChange(quickPrompt);
+  };
+
   const submitPrompt = (content: string) => {
     const trimmed = content.trim();
     if (!trimmed || isBusy || !canRun) {
@@ -186,9 +195,9 @@ export function NewChatScreen({
     <section className="flex min-h-full w-full justify-center px-4 py-6 lg:py-12" data-testid={`${testIdPrefix}-screen`}>
       <div className="flex w-full min-w-0 max-w-3xl flex-col gap-6">
         <header className="flex flex-col gap-1">
-          <p className="text-xs font-medium text-base-content/60">{heading}</p>
+          <p className="text-xs font-medium text-muted">{heading}</p>
           <h2 className="text-2xl font-semibold tracking-tight text-base-content">What should we build today?</h2>
-          <p className="text-sm text-base-content/65">{subtitle}</p>
+          <p className="text-sm text-muted">{subtitle}</p>
         </header>
 
         <div className="rounded-xl border border-base-300 bg-base-100 p-3 shadow-sm">
@@ -221,8 +230,8 @@ export function NewChatScreen({
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-base-300/70 pt-3">
             <div className="inline-grid grid-cols-2 gap-1 rounded-lg bg-base-200 p-1" data-testid={`${testIdPrefix}-mode-switcher`}>
             {[
-              { id: 'chat' as const, label: 'Chat mode', disabled: false },
-              { id: 'workflow' as const, label: 'Workflow mode', disabled: workflowOptions.length === 0 },
+              { id: 'chat' as const, label: 'Chat mode', icon: MessageSquare, disabled: false },
+              { id: 'workflow' as const, label: 'Workflow mode', icon: Workflow, disabled: workflowOptions.length === 0 },
             ].map((modeOption) => (
               <button
                 key={modeOption.id}
@@ -230,12 +239,13 @@ export function NewChatScreen({
                 className={`btn btn-sm min-h-8 rounded-md border px-3 text-xs ${
                   launchMode === modeOption.id
                     ? 'border-primary/40 bg-primary/12 text-primary'
-                    : 'border-transparent bg-transparent text-base-content/65 hover:border-base-300 hover:text-base-content/85'
+                    : 'border-transparent bg-transparent text-muted hover:border-base-300 hover:text-base-content/85'
                 }`}
                 onClick={() => handleModeChange(modeOption.id)}
                 disabled={isBusy || modeOption.disabled}
                 data-testid={`${testIdPrefix}-mode-${modeOption.id}`}
               >
+                <modeOption.icon size={14} className="shrink-0" aria-hidden="true" />
                 {modeOption.label}
               </button>
             ))}
@@ -258,6 +268,14 @@ export function NewChatScreen({
             </button>
             </div>
           </div>
+          {prompt.trim() && !canRun && Boolean(executionProfiles?.length) && (
+            <p className="mt-2 flex flex-wrap items-center justify-end gap-2 text-xs text-warning" role="status" data-testid={`${testIdPrefix}-provider-required`}>
+              Choose a provider and model to run this.
+              {!configurationOpen && (
+                <button type="button" className="link lg:hidden" onClick={() => setConfigurationOpen(true)}>Show settings</button>
+              )}
+            </p>
+          )}
         </div>
 
         <button
@@ -275,7 +293,8 @@ export function NewChatScreen({
             <div>
             {launchMode === 'chat' ? (
               <>
-                <label htmlFor={`${testIdPrefix}-persona-select`} className="mb-1.5 block text-xs font-medium text-base-content/70">
+                <label htmlFor={`${testIdPrefix}-persona-select`} className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-base-content/70">
+                  <UserRound size={14} className="shrink-0" aria-hidden="true" />
                   Persona
                 </label>
                 <PersonaCombobox
@@ -289,7 +308,8 @@ export function NewChatScreen({
               </>
             ) : (
               <>
-                <label htmlFor={`${testIdPrefix}-architecture-select`} className="mb-1.5 block text-xs font-medium text-base-content/70">
+                <label htmlFor={`${testIdPrefix}-architecture-select`} className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-base-content/70">
+                  <Workflow size={14} className="shrink-0" aria-hidden="true" />
                   Workflow
                 </label>
                 <select
@@ -348,7 +368,10 @@ export function NewChatScreen({
           </div>
           {executionProfiles !== undefined && onExecutionProfileChange && (
             <div>
-              <div className="mb-1.5 block text-xs font-medium text-base-content/70">Provider and model</div>
+              <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-base-content/70">
+                <Cpu size={14} className="shrink-0" aria-hidden="true" />
+                Provider and model
+              </div>
             <ExecutionProfileCombobox
               profiles={executionProfiles}
               value={selectedExecutionProfileId ?? ''}
@@ -356,7 +379,7 @@ export function NewChatScreen({
               disabled={isBusy}
               testId={`${testIdPrefix}-execution-profile`}
             />
-            <p className="mt-1.5 text-xs text-base-content/60">
+            <p className="mt-1.5 text-xs text-muted">
               {recommendedProfile
                 ? `${recommendedProfile.name} is recommended for this persona. Change it here for this conversation.`
                 : 'Choose a connected runtime/provider and model for this conversation.'}
@@ -371,20 +394,21 @@ export function NewChatScreen({
         )}
 
         <div className="flex flex-wrap gap-2">
-          {WELCOME_PROMPTS.map((quickPrompt) => (
+          {WELCOME_PROMPTS.map(({ text: quickPrompt, icon: Icon }) => (
             <button
               key={quickPrompt}
               type="button"
               className="btn btn-sm btn-ghost border border-base-300/70 text-xs text-base-content/70 hover:border-primary/40 hover:text-primary"
-              onClick={() => submitPrompt(quickPrompt)}
+              onClick={() => pickQuickPrompt(quickPrompt)}
               disabled={isBusy || imageDraft.images.length > 0}
             >
+              <Icon size={14} className="shrink-0" aria-hidden="true" />
               {quickPrompt}
             </button>
           ))}
         </div>
         {error && (
-          <p className="rounded-md border border-error/30 bg-error/10 px-3 py-2 text-xs text-error-content" data-testid={`${testIdPrefix}-send-error`}>
+          <p className="rounded-md border border-error/30 bg-error/10 px-3 py-2 text-xs text-error" data-testid={`${testIdPrefix}-send-error`}>
             {error}
           </p>
         )}

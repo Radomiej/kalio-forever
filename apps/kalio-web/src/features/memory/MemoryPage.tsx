@@ -240,7 +240,7 @@ export function MemoryPage() {
         </button>
       </div>
 
-      <div className="flex shrink-0 items-center gap-4 border-b border-base-300 bg-base-200/40 px-4 py-2 text-xs text-base-content/60">
+      <div className="flex shrink-0 items-center gap-4 border-b border-base-300 bg-base-200/40 px-4 py-2 text-xs text-muted">
         <span className="flex items-center gap-1">
           <Database size={12} />
           {selectedStat?.count ?? 0} entries
@@ -258,7 +258,7 @@ export function MemoryPage() {
 
       {ingestOpen && selectedPersona && (
         <div className="shrink-0 border-b border-base-300 bg-base-200/30 p-4">
-          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-base-content/50">
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted">
             Add to {selectedPersona.name}
           </p>
           <textarea
@@ -297,7 +297,7 @@ export function MemoryPage() {
               onKeyDown={(event) => event.key === 'Enter' && void handleSearch()}
               data-testid="memory-search-input"
             />
-            <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-base-content/40" />
+            <Search size={16} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted" />
           </div>
           <button
             className="btn btn-primary gap-1"
@@ -331,7 +331,7 @@ export function MemoryPage() {
         )}
 
         {results.length === 0 ? (
-          <div className="py-12 text-center text-base-content/40">
+          <div className="py-12 text-center text-muted">
             {loading ? (
               <span className="loading loading-spinner loading-md"></span>
             ) : (
@@ -350,7 +350,7 @@ export function MemoryPage() {
         ) : (
           <div className="space-y-3">
             {browseMode && (
-              <p className="mb-2 text-xs text-base-content/40">
+              <p className="mb-2 text-xs text-muted">
                 Showing {results.length} entr{results.length === 1 ? 'y' : 'ies'} from {selectedStat?.label ?? 'selected scope'}
               </p>
             )}

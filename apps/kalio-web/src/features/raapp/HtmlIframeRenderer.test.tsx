@@ -58,10 +58,10 @@ describe('HtmlIframeRenderer', () => {
     expect(srcDoc).not.toContain('}catch(e){}');
   });
 
-  it('has sandbox attribute allowing scripts and modals', () => {
+  it('has sandbox attribute allowing scripts, modals and forms', () => {
     render(<HtmlIframeRenderer html="<div></div>" />);
     const iframe = screen.getByTestId('raapp-iframe');
-    expect(iframe).toHaveAttribute('sandbox', 'allow-scripts allow-modals');
+    expect(iframe).toHaveAttribute('sandbox', 'allow-scripts allow-modals allow-forms');
   });
 
   it('sets initial height to minHeight prop', () => {

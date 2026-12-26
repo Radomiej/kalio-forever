@@ -6,7 +6,7 @@ import { buildInput, canSend, initialDraft, MAX_PROMPT_BYTES, withPersona } from
 
 const options: CreateOptions = {
   personas: [{ id: 'default', label: 'Default' }, { id: 'coder', label: 'Coder', executionProfileId: 'prof-2' }, { id: 'gone', label: 'Gone', executionProfileId: 'missing' }],
-  workflows: [{ id: 'wf-1', label: 'Review flow' }], projects: [{ id: 'system:none', label: 'Bez projektu' }, { id: 'p1', label: 'Alpha' }],
+  workflows: [{ id: 'wf-1', label: 'Review flow' }], projects: [{ id: 'system:none', label: 'No project' }, { id: 'p1', label: 'Alpha' }],
   executionProfiles: [{ id: 'prof-1', label: 'openai · gpt' }, { id: 'prof-2', label: 'Codex · x' }],
   defaults: { personaId: 'default', projectId: 'system:none', executionProfileId: 'prof-1' },
 };
@@ -45,19 +45,19 @@ describe('new chat form markup', () => {
       error={extra.error ?? ''} onDraft={vi.fn()} onSubmit={vi.fn()}/>);
   it('shows persona, project and provider selects in chat mode and a workflow select in workflow mode', () => {
     const chat = render({ prompt: 'x' });
-    expect(chat).toContain('Tryb czatu'); expect(chat).toContain('Tryb workflow'); expect(chat).toContain('Persona'); expect(chat).toContain('Coder');
-    expect(chat).toContain('Dostawca i model'); expect(chat).toContain('openai · gpt'); expect(chat).not.toContain('Review flow');
+    expect(chat).toContain('>Chat</button>'); expect(chat).toContain('>Workflow</button>'); expect(chat).toContain('Persona'); expect(chat).toContain('Coder');
+    expect(chat).toContain('Provider and model'); expect(chat).toContain('openai · gpt'); expect(chat).not.toContain('Review flow');
     const workflow = render({ mode: 'workflow' });
     expect(workflow).toContain('Review flow'); expect(workflow).not.toContain('>Persona<');
   });
   it('disables sending and explains a missing provider; disables workflow mode without workflows', () => {
     const html = render({ prompt: 'x', profileId: '' }, { executionProfiles: [], workflows: [] });
-    expect(html).toContain('Połącz dostawcę w Kalio');
+    expect(html).toContain('Connect a provider in Kalio');
     expect(html).toMatch(/data-testid="new-chat-send"[^>]*disabled|disabled=""[^>]*data-testid="new-chat-send"/);
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Tryb workflow/);
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Workflow/);
   });
   it('shows an error and the sending state', () => {
-    const html = render({ prompt: 'x' }, {}, { sending: true, error: 'Zbyt wiele prób. Spróbuj ponownie za minutę.' });
-    expect(html).toContain('Zbyt wiele prób'); expect(html).toContain('Wysyłanie…');
+    const html = render({ prompt: 'x' }, {}, { sending: true, error: 'Too many attempts. Try again in a minute.' });
+    expect(html).toContain('Too many attempts'); expect(html).toContain('Sending…');
   });
 });

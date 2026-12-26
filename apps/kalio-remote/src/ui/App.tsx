@@ -1,30 +1,26 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Activity, ArrowLeft, CircleHelp, Layers, Link2, Menu, Moon, Pencil, Plus, RefreshCw, Search, ShieldAlert, SlidersHorizontal, Sun, Trash2, X } from 'lucide-react';
-import { Approval, SessionSnapshot, Snapshot } from '../protocol';
-import { formatSessionActivity } from './sessionActivity';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CircleCheck, CircleHelp, CloudOff, Link2, LoaderCircle, Menu, MessageSquare, Pencil, Plus, RefreshCw, Search, ShieldAlert, SlidersHorizontal, Trash2, Unplug, X } from 'lucide-react';
+import { describeRejection, type Approval, type SessionSnapshot, type Snapshot } from '../protocol';
 import { SessionPanel } from './SessionPanel';
+import { SessionList } from './SessionList';
 import { NewChatForm } from './NewChatForm';
 import { ThreadComposer } from './ThreadComposer';
 import { FOLLOW_UP_DEMO_HINT, FOLLOW_UP_OFFLINE_HINT } from './threadComposerModel';
 import { ApprovalCard, GraphPanel as GraphSteps } from './RunDetails';
+import { GraphCanvas } from './GraphCanvas';
+import { EmptyState } from './EmptyState';
+import { RemoteSheet } from './RemoteSheet';
+import { applyTheme, readTheme, THEMES, type Theme } from './theme';
+import { useBackNavigation } from './useBackNavigation';
+import { previewClient, previewSessionFor, previewSnapshot } from './previewData';
 import { pairRelay, RelayClient } from '../client/RelayClient';
 import { canSaveHosts, readSavedHosts, saveHosts, type SavedHost } from '../client/deviceVault';
 
 type View = 'sessions' | 'approvals' | 'graph';
-type Connection = { id: string; name: string; alias?: string; client: RelayClient; snapshot: Snapshot | null; status: 'connecting'|'online'|'offline' };
-const connectionLabels = { connecting: 'Łączenie…', online: 'Online', offline: 'Offline' } as const;
-const awaitingDecisionNotice = 'Wysłano decyzję. Oczekiwanie na potwierdzenie Kalio.';
-const previewClient = { sendMessage: () => Promise.reject(new Error(FOLLOW_UP_DEMO_HINT)) };
-const fixture: Snapshot = { instance: { id: 'preview-instance', name: 'Studio workstation' }, sessions: [
- { id: 's1', title: 'Review authentication flow', active: true, project: 'kalio-web', persona: 'Architect', updatedAt: '2026-11-08T12:22:00Z' },
- { id: 's2', title: 'Mobile relay design', active: false, project: 'remote-client', persona: 'Developer', updatedAt: '2026-11-08T11:41:00Z' },
- { id: 's3', title: 'Inspect child task', active: true, project: 'kalio-api', persona: 'Researcher', parentSessionId: 's1', updatedAt: '2026-11-08T11:35:00Z' }
-], approvals: [] };
-const previewSession: SessionSnapshot = { sessionId: 's1', title: 'Przegląd uwierzytelniania', active: true, messages: [
- { id:'m1', role:'user', content:'Trace the refresh flow and identify where the session expires.', createdAt:'2026-11-08T12:20:00Z' },
- { id:'m2', role:'assistant', content:'I’m following the token refresh path and checking its expiration handling.', createdAt:'2026-11-08T12:21:00Z' },
- { id:'m3', role:'assistant', content:'The session module is open for read-only inspection.', createdAt:'2026-11-08T12:22:00Z' }
-], graph:{ available:true, runId:'preview-run', nodes:[{id:'n1',type:'prompt',label:'User request',status:'complete'},{id:'n2',type:'agent',label:'Trace refresh flow',status:'running'},{id:'n3',type:'tool',label:'Read session.ts',status:'waiting'}], edges:[{id:'e1',source:'n1',target:'n2',type:'flow'},{id:'e2',source:'n2',target:'n3',type:'tool'}] } };
+type Connection = { id: string; name: string; alias?: string; client: RelayClient; snapshot: Snapshot | null; names?: Record<string, string>; status: 'connecting'|'online'|'offline'|'revoked' };
+const connectionLabels = { connecting: 'Connecting…', online: 'Online', offline: 'Offline', revoked: 'Access removed' } as const;
+const awaitingDecisionNotice = 'Decision sent. Waiting for Kalio to confirm.';
+const SETTLED = 'Settled';
 
 export function App() {
  const [connections, setConnections] = useState<Connection[]>([]);
@@ -61,15 +57,16 @@ export function App() {
   return () => window.clearInterval(ticker);
  }, []);
  const activityNow = Date.now();
- const [theme, setTheme] = useState<'dark'|'light'>('dark');
+ const [theme, setTheme] = useState<Theme>(readTheme);
+ const namedHosts = useRef(new Set<string>());
  const persistHosts = useCallback(() => {
   writeQueue.current = writeQueue.current.then(() => saveHosts([...savedHosts.current.values()])).catch(() => {
-   setNotice('Nie udało się zapisać parowania na tym urządzeniu.');
+   setNotice('The pairing could not be saved on this device.');
   });
  }, []);
  const active = connections.find(c => c.id === selected);
  latest.current.selected = selected;
- const data = preview ? fixture : active?.snapshot ?? null;
+ const data = preview ? previewSnapshot : active?.snapshot ?? null;
  const [approvalSnapshotFresh, setApprovalSnapshotFresh] = useState(false);
  useEffect(() => {
   const refresh = () => setApprovalSnapshotFresh(active?.status === 'online' && active.client.canDecide());
@@ -80,12 +77,27 @@ export function App() {
  }, [active]);
  const canCreate = !preview && active?.status === 'online' && active.client.canCommand();
  const canDecide = !preview && active?.status === 'online' && approvalSnapshotFresh && active.client.canDecide();
- useEffect(() => { document.documentElement.dataset.theme = theme; }, [theme]);
+ useEffect(() => { applyTheme(theme); }, [theme]);
+ useEffect(() => {
+  const wake = () => { if (document.visibilityState === 'visible') clients.current.forEach(client => client.wake()); };
+  document.addEventListener('visibilitychange', wake);
+  window.addEventListener('online', wake);
+  return () => { document.removeEventListener('visibilitychange', wake); window.removeEventListener('online', wake); };
+ }, []);
  const sessions = data?.sessions ?? [];
  const projects = useMemo(()=>Array.from(new Set(sessions.flatMap(s=>s.project?[s.project]:[]))),[data]);
  const personas = useMemo(()=>Array.from(new Set(sessions.flatMap(s=>s.persona?[s.persona]:[]))),[data]);
  const filtered = sessions.filter(s => (s.title+' '+(s.project??'')+' '+(s.persona??'')).toLowerCase().includes(query.toLowerCase()) && (project==='all'||s.project===project) && (persona==='all'||s.persona===persona) && (statusFilter==='all'||(statusFilter==='active')===s.active));
 
+ /** Snapshots carry ids only; the option list has their display names. Ids stay visible if it fails. */
+ const loadNames = useCallback((id: string, client: RelayClient) => {
+  if (namedHosts.current.has(id)) return;
+  namedHosts.current.add(id);
+  client.requestCreateOptions().then(options => {
+   const names = Object.fromEntries([...options.projects, ...options.personas].map(option => [option.id, option.label]));
+   setConnections(items => items.map(item => item.id === id ? { ...item, names } : item));
+  }, (error: unknown) => console.warn('[remote] Could not load project and persona names.', error));
+ }, []);
  const registerHost = useCallback((client: RelayClient, saved?: SavedHost) => {
   const id = client.connectionKey;
   subscriptions.current.get(id)?.();
@@ -95,18 +107,21 @@ export function App() {
    if (event.kind === 'snapshot') {
     const name = event.value.instance.name;
     setConnections(items => items.map(item => item.id === id ? { ...item, snapshot: event.value, status: 'online', name } : item));
+    loadNames(id, client);
     const stored = savedHosts.current.get(id);
     if (stored && stored.name !== name) {
      savedHosts.current.set(id, { ...stored, name });
      persistHosts();
     }
    }
-   if (event.kind === 'offline' || event.kind === 'hydrating') {
-    const status = event.kind === 'offline' ? 'offline' : 'connecting';
-    setConnections(items => items.map(item => item.id === id ? { ...item, status } : item));
+   if (event.kind === 'offline' || event.kind === 'hydrating' || event.kind === 'revoked') {
+    const status = event.kind === 'hydrating' ? 'connecting' : event.kind;
+    namedHosts.current.delete(id);
+    setConnections(items => items.map(item => item.id === id ? { ...item, status, ...(status === 'revoked' ? { snapshot: null } : {}) } : item));
     setDecisions(state => ({ ...state, pending: Object.fromEntries(Object.entries(state.pending).filter(([key]) => !key.startsWith(id+'|'))) }));
     if (latest.current.selected === id) {
-     setSession(null);
+     // The open chat stays readable as last known state; the next hydration replaces it.
+     if (status === 'revoked') setSession(null);
      setSessionError(null);
      setNotice(message => message === awaitingDecisionNotice ? '' : message);
     }
@@ -123,15 +138,15 @@ export function App() {
    }
    if (event.kind === 'result') {
     const key = id+'|'+event.approvalId;
-    const message = event.reason !== undefined ? 'Decyzja odrzucona: ' + event.reason
-     : event.status === 'settled' ? 'Rozstrzygnięto' : event.status === 'stale' ? 'Decyzja nieaktualna' : 'Decyzja odrzucona';
+    const message = event.reason !== undefined ? 'Decision not delivered. ' + describeRejection(event.reason)
+     : event.status === 'settled' ? SETTLED : event.status === 'stale' ? 'No longer waiting' : 'Decision rejected';
     setDecisions(state => {
      if (state.pending[key] !== event.requestId) return state;
      const pending = { ...state.pending };
      delete pending[key];
      return { pending, results: { ...state.results, [key]: message } };
     });
-    if (event.reason !== undefined && latest.current.selected === id) setNotice(message);
+    if (latest.current.selected === id) setNotice(current => event.reason !== undefined ? message : current === awaitingDecisionNotice ? '' : current);
    }
    if (event.kind === 'error') setNotice(event.message);
   }));
@@ -139,7 +154,7 @@ export function App() {
   setConnections(items => [...items.filter(item => item.id !== id), connection]);
   client.connect();
   return id;
- }, [persistHosts]);
+ }, [persistHosts, loadNames]);
  useEffect(() => {
   let cancelled = false;
   void readSavedHosts().then(hosts => {
@@ -151,23 +166,23 @@ export function App() {
    });
    if (keys[0]) setSelected(keys[0]);
   }).catch(() => {
-   if (!cancelled) setNotice('Nie udało się odczytać zapisanego parowania. Połącz instancję ponownie.');
+   if (!cancelled) setNotice('The saved pairing could not be read. Pair this Kalio again.');
   }).finally(() => { if (!cancelled) setRestoring(false); });
   return () => { cancelled = true; };
  }, [registerHost]);
  async function doPair() {
   try {
    setPairing(true); setPairError('');
-   const client = await pairRelay(relayUrl.trim(), code.trim());
+   const client = await pairRelay(relayUrl.trim(), code.replace(/\s/g, ''));
    const previous = savedHosts.current.get(client.connectionKey);
-   if (!previous && savedHosts.current.size >= 64) throw new Error('Osiągnięto limit 64 instancji.');
+   if (!previous && savedHosts.current.size >= 64) throw new Error('This device already has 64 paired computers.');
    const saved = { ...client.credentials(), name: previous?.name, alias: previous?.alias };
    savedHosts.current.set(client.connectionKey, saved);
    persistHosts();
    selectInstance(registerHost(client, saved));
    setCode('');
   } catch (error) {
-   setPairError(error instanceof Error ? error.message : 'Nie udało się połączyć.');
+   setPairError(error instanceof Error ? error.message : 'Pairing failed. Check the internet connection and the relay address.');
   } finally {
    setPairing(false);
   }
@@ -192,12 +207,13 @@ export function App() {
    try {
     await saveHosts([...savedHosts.current].filter(([key]) => key !== id).map(([, host]) => host));
    } catch {
-    setForgetError('Nie udało się zapisać zmiany. Instancja nadal jest zapisana.');
+    setForgetError('The change could not be saved. This computer is still paired.');
     return;
    }
    savedHosts.current.delete(id);
    subscriptions.current.get(id)?.();
    subscriptions.current.delete(id);
+   const accessRemoved = clients.current.get(id)?.unpair() || active.status === 'revoked';
    clients.current.get(id)?.disconnect();
    clients.current.delete(id);
    setConnections(items => items.filter(item => item.id !== id));
@@ -206,7 +222,7 @@ export function App() {
     results: Object.fromEntries(Object.entries(results).filter(([key]) => !key.startsWith(id+'|'))),
    }));
    selectInstance(clients.current.keys().next().value ?? '');
-   setNotice('Usunięto instancję z tego urządzenia.');
+   setNotice(accessRemoved ? 'Computer removed. This device no longer has access.' : 'Computer removed from this device. The relay was not reachable, so the old access stays valid there.');
   }).finally(() => setForgetting(false));
  }
  function refreshHosts() {
@@ -225,13 +241,14 @@ export function App() {
   setSessionError(null);
   setView('sessions');
  }
+ function clearFilters() { setProject('all'); setPersona('all'); setStatusFilter('all'); setQuery(''); }
  function selectInstance(id: string) {
   setPreview(false);
   resetSession();
   setSelected(id);
   latest.current.selected = id;
   setNotice(message => message === awaitingDecisionNotice ? '' : message);
-  setProject('all'); setPersona('all'); setStatusFilter('all'); setQuery('');
+  clearFilters();
   setSheet(null);
  }
  function enterPreview() {
@@ -243,10 +260,7 @@ export function App() {
   setView('sessions');
   setSessionError(null);
   if (preview) {
-   const previewItem = fixture.sessions.find(item => item.id === id);
-   setSession(id === previewSession.sessionId ? previewSession : previewItem
-    ? { sessionId: id, title: previewItem.title, active: previewItem.active, messages: [],
-      graph: { available: false, reason: 'no_architecture_run', nodes: [], edges: [] } } : null);
+   setSession(previewSessionFor(id));
    return;
   }
   if (!active) return;
@@ -267,137 +281,132 @@ export function App() {
    });
    setNotice(awaitingDecisionNotice);
   } catch (error) {
-   setNotice(error instanceof Error ? error.message : 'Nie udało się wysłać decyzji.');
+   setNotice(error instanceof Error ? error.message : 'The decision could not be sent.');
   }
  }
  const activeCount = sessions.filter(item => item.active).length;
- const approvals = canDecide ? (data?.approvals ?? []).filter(approval => results[active.id+'|'+approval.id] !== 'Rozstrzygnięto') : [];
+ const approvals = canDecide ? (data?.approvals ?? []).filter(approval => results[active.id+'|'+approval.id] !== SETTLED) : [];
  const approvalCount = approvals.length;
- const connectionLabel = preview ? 'Demo' : active ? connectionLabels[active.status] : restoring ? 'Wczytywanie…' : 'Niepołączono';
+ const connectionLabel = preview ? 'Demo' : active ? connectionLabels[active.status] : restoring ? 'Loading…' : 'Not paired';
  const watchNotice = view !== 'approvals' && !sessionError?.dismissed ? sessionError?.message : undefined;
- const detailError = sessionError?.message ?? (active?.status === 'offline' ? 'Instancja niedostępna.' : undefined);
+ const detailError = sessionError?.message ?? (active?.status === 'offline' ? 'Kalio is offline.' : undefined);
  const visibleNotice = watchNotice ?? notice;
+ const names = active?.names ?? {};
+ const filterCount = [project, persona, statusFilter].filter(value => value !== 'all').length + (query ? 1 : 0);
+ const threadApprovals = approvals.filter(approval => approval.sessionId === selectedSessionId).length;
+ const inThread = view === 'graph' || (view === 'sessions' && selectedSessionId !== '');
+ const openPairing = () => {
+  setPairError('');
+  const { protocol, hostname, origin } = window.location;
+  setRelayUrl(url => url || (connections[0]?.client.credentials().relayUrl ?? (protocol === 'https:' && hostname !== 'localhost' ? origin : '')));
+  setSheet('pair');
+ };
+ const closeSheet = () => { if (!forgetting) setSheet(sheet === 'forget' ? 'instances' : null); };
+ useBackNavigation((sheet ? 1 : 0) + (view === 'graph' ? 1 : 0) + (selectedSessionId ? 1 : 0), () => {
+  if (sheet) closeSheet();
+  else if (view === 'graph') setView('sessions');
+  else resetSession();
+ });
  return <main className="app-shell">
   <header className="topbar">
-   <div className="brand"><span className="brand-mark">K</span><div><strong>Kalio Remote</strong><small>{preview ? 'Dane demonstracyjne' : active?.alias ?? active?.name ?? 'Podgląd instancji'}</small></div></div>
+   <div className="brand"><span className="brand-mark">K</span><div><strong>Kalio Remote</strong><small>{preview ? 'Sample data' : active?.alias ?? active?.name ?? 'Your Kalio, on the go'}</small></div></div>
    <div className="header-actions">
-    <span className="connection-status"><span className={preview ? 'preview-dot' : active?.status === 'online' ? 'live-dot' : 'offline-dot'} />{connectionLabel}</span>
-    <button className="icon-button" aria-label="Menu Remote" aria-haspopup="dialog" onClick={()=>setSheet('instances')}><Menu size={22}/></button>
+    <span className="connection-status"><span className={'dot ' + (preview ? 'dot-warning' : active?.status === 'online' ? 'dot-success' : active?.status === 'revoked' ? 'dot-error' : '')}/>{connectionLabel}</span>
+    <button className="icon-button" aria-label="Menu" aria-haspopup="dialog" onClick={()=>setSheet('instances')}><Menu size={20}/></button>
    </div>
   </header>
-  <section className={`content${view === 'graph' || (view === 'sessions' && selectedSessionId) ? ' content-focused' : ''}`} aria-label="Aktywność Kalio">
-   {visibleNotice&&<div className="notice" role="status"><ShieldAlert size={16}/>{visibleNotice}<button aria-label="Zamknij komunikat" onClick={()=>{
+  <section className={'content' + (inThread && data ? ' content-focused' : '')} aria-label="Kalio activity">
+   {visibleNotice&&<div className="notice" role="status"><ShieldAlert size={16} aria-hidden/><span>{visibleNotice}</span><button className="icon-button" aria-label="Dismiss message" onClick={()=>{
     if (watchNotice && sessionError) setSessionError({ ...sessionError, dismissed: true });
     else setNotice('');
-   }}><X size={15}/></button></div>}
-   {preview&&<div className="preview-banner"><span>DEMO</span> Przykładowe dane bez połączenia z Kalio.</div>}
-   {!preview&&active?.snapshot&&!canDecide&&<div className="stale-banner"><span className="offline-dot"/> Ostatni zapisany stan. Zgody są chwilowo niedostępne.</div>}
-   {(!data&&!preview)?<div className="empty">
-    <div className="empty-icon"><Link2/></div><h1>{restoring ? 'Wczytywanie instancji' : active?.status === 'offline' ? 'Instancja niedostępna' : active ? 'Łączenie z Kalio' : 'Połącz Kalio'}</h1>
-    {!restoring&&<p>{active ? 'Czekam na aktualny stan instancji.' : 'Zobacz aktywność i oczekujące zgody z komputera.'}</p>}
-    {!active&&!restoring&&<button className="primary-button" onClick={()=>{setPairError('');setSheet('pair')}}>Połącz instancję</button>}
-    {active?.status === 'offline'&&<button className="primary-button" onClick={refreshHosts}>Odśwież połączenie</button>}
-   </div>:<>
+   }}><X size={16}/></button></div>}
+   {preview&&<div className="preview-banner"><span className="chip chip-warning">Demo</span> Sample data. Nothing is connected.</div>}
+   {!preview&&active?.snapshot&&!canDecide&&<div className="stale-banner"><CloudOff size={16} aria-hidden/> Last known state. Approvals are paused until Kalio reconnects.</div>}
+   {!data?(restoring ? <EmptyState heading="h1" icon={LoaderCircle} title="Loading your computers"/>
+    : !active ? <EmptyState heading="h1" icon={Link2} title="Pair your Kalio"><p>Follow chats, start new ones and approve tools from this device.</p><button className="primary-button" onClick={openPairing}><Link2 size={16} aria-hidden/> Pair a computer</button></EmptyState>
+    : active.status === 'revoked' ? <EmptyState heading="h1" icon={Unplug} title="Access removed"><p>This pairing no longer works. Create a new code in Kalio and pair again.</p><button className="primary-button" onClick={openPairing}><Link2 size={16} aria-hidden/> Pair again</button></EmptyState>
+    : active.status === 'offline' ? <EmptyState heading="h1" icon={CloudOff} title="Kalio is offline"><p>Check that Kalio is running on your computer. This page reconnects by itself.</p><button className="primary-button" onClick={refreshHosts}><RefreshCw size={16} aria-hidden/> Try now</button></EmptyState>
+    : <EmptyState heading="h1" icon={LoaderCircle} title="Connecting to Kalio"><p>Waiting for the current state.</p></EmptyState>):<>
     {view==='sessions'&&<>
      <div className="page-heading session-heading">
-      <div><h1>Sesje</h1><p>{activeCount ? 'W toku: '+activeCount : 'Brak aktywnych sesji'}</p></div>
+      <div><h1>Chats</h1><p>{activeCount ? activeCount+' running' : 'Nothing is running'}</p></div>
       <div className="heading-actions">
-       <button className="primary-button new-chat-button" onClick={()=>{setNotice('');setSheet('newchat')}} disabled={!canCreate} title={canCreate?undefined:'Nowy czat wymaga połączenia z Kalio'} data-testid="new-chat-button"><Plus size={16}/> Nowy czat</button>
-       <button className="icon-button filter-button" aria-label="Filtry sesji" aria-haspopup="dialog" onClick={()=>setSheet('filters')}><SlidersHorizontal size={20}/></button>
+       <button className="icon-button filter-button" aria-label={filterCount ? `Filter chats, ${filterCount} active` : 'Filter chats'} aria-haspopup="dialog" onClick={()=>setSheet('filters')}><SlidersHorizontal size={20}/>{filterCount>0&&<b className="count">{filterCount}</b>}</button>
+       <button className="primary-button" onClick={()=>{setNotice('');setSheet('newchat')}} disabled={!canCreate} data-testid="new-chat-button"><Plus size={16} aria-hidden/> New chat</button>
       </div>
      </div>
-     {!canCreate&&<p className="form-hint new-chat-hint" role="status">{preview?'Nowy czat nie jest dostępny w trybie demo.':'Nowy czat wymaga połączenia z Kalio.'}</p>}
+     {!canCreate&&<p className="form-hint new-chat-hint" role="status">{preview?'New chats are not available in the demo.':'Kalio must be online to start a chat.'}</p>}
      <div className={'split'+(selectedSessionId?' has-session':'')}>
-      <div className="session-list">
-       {filtered.map(s => {
-        const activity = formatSessionActivity(s.updatedAt, activityNow);
-        return <button key={s.id} className={'session-row '+(selectedSessionId===s.id?'chosen':'')} onClick={()=>watchSession(s.id)}>
-         <span className={s.active?'active-mark':'idle-mark'}/>
-         <span className="session-copy">
-          <strong>{s.parentSessionId?'↳ ':''}{s.title}</strong>
-          <small>{s.project??'Bez projektu'} · {s.persona??'Domyślna persona'}</small>
-          <small className="session-activity">
-           {activity ? <><time dateTime={activity.dateTime}>{activity.absolute}</time><span>{activity.elapsed}</span></>
-            : <span>Brak danych o aktywności</span>}
-          </small>
-         </span>
-         <span className="row-status">{s.active?'W toku':'Zakończona'}</span>
-        </button>;
-       })}
-       {filtered.length===0&&<div className="empty-list">{sessions.length?'Brak wyników dla wybranych filtrów.':'Nie ma jeszcze sesji.'}</div>}
+      <div className="session-groups">
+       <SessionList sessions={filtered} selectedId={selectedSessionId} names={names} now={activityNow} onOpen={watchSession}/>
+       {filtered.length===0&&<EmptyState icon={sessions.length?Search:MessageSquare} title={sessions.length?'No chats match these filters':'No chats yet'}>{sessions.length>0&&<button className="subtle-button" onClick={clearFilters}>Clear filters</button>}</EmptyState>}
       </div>
-      {selectedSessionId&&<div className="session-detail"><button className="subtle-button back-button" onClick={resetSession}><ArrowLeft size={16}/> Wróć do sesji</button><SessionPanel session={session} error={detailError} onGraph={()=>setView('graph')}/>{(preview||active)&&<ThreadComposer key={(preview?'preview':active?.id)+'|'+selectedSessionId} client={active?.client ?? previewClient} sessionId={selectedSessionId} online={Boolean(canCreate)} hint={preview?FOLLOW_UP_DEMO_HINT:FOLLOW_UP_OFFLINE_HINT}/>}</div>}
+      {selectedSessionId&&<div className="session-detail">
+       <SessionPanel key={selectedSessionId} session={session} live={preview || active?.status === 'online'} error={detailError} onBack={resetSession} onGraph={()=>setView('graph')}/>
+       {threadApprovals>0&&<button className="approval-banner" onClick={()=>setView('approvals')}><ShieldAlert size={16} aria-hidden/><span>{threadApprovals===1?'This chat waits for your approval':`This chat waits for ${threadApprovals} approvals`}</span><strong>Review</strong></button>}
+       {(preview||active)&&<ThreadComposer key={(preview?'preview':active?.id)+'|'+selectedSessionId} client={active?.client ?? previewClient} sessionId={selectedSessionId} online={Boolean(canCreate)} hint={preview?FOLLOW_UP_DEMO_HINT:FOLLOW_UP_OFFLINE_HINT}/>}
+      </div>}
      </div>
     </>}
-    {view==='approvals'&&<><div className="page-heading"><div><h1>Zgody</h1><p>{approvalCount ? 'Oczekujące: '+approvalCount : 'Nic nie czeka na Twoją decyzję'}</p></div></div><div className="approval-list">{approvals.map(a=><ApprovalCard key={a.id} approval={a} disabled={!canDecide||a.decisionAvailable!==true||Boolean(pending[active?.id+'|'+a.id])} pending={pending[active?.id+'|'+a.id]} result={results[active?.id+'|'+a.id]} onDecide={(choice,optionId)=>decide(a,choice,optionId)}/>)}</div></>}
-    {view==='graph'&&<><button className="subtle-button back-button" onClick={()=>setView('sessions')}><ArrowLeft size={16}/> Wróć do rozmowy</button><div className="remote-graph-desktop"><GraphPanel session={session} error={detailError}/></div><div className="remote-graph-mobile"><GraphSteps session={session} error={detailError}/></div></>}
+    {view==='approvals'&&<><div className="page-heading"><div><h1>Approvals</h1>{approvalCount>0&&<p>{approvalCount} waiting for you</p>}</div></div>
+     {approvalCount===0&&(preview||canDecide?<EmptyState icon={CircleCheck} title="Nothing is waiting for you"/>:<EmptyState icon={CloudOff} title="Approvals are paused"><p>They come back when Kalio is online.</p></EmptyState>)}
+     <div className="approval-list">{approvals.map(a=><ApprovalCard key={a.id} approval={a} disabled={!canDecide||a.decisionAvailable!==true||Boolean(pending[active?.id+'|'+a.id])} pending={pending[active?.id+'|'+a.id]} result={results[active?.id+'|'+a.id]} sessionTitle={sessions.find(item=>item.id===a.sessionId)?.title} onOpen={()=>watchSession(a.sessionId)} onDecide={(choice,optionId)=>decide(a,choice,optionId)}/>)}</div></>}
+    {view==='graph'&&<><button className="subtle-button back-button" onClick={()=>setView('sessions')}>Back to chat</button><div className="remote-graph-desktop"><GraphCanvas session={session} error={detailError}/></div><div className="remote-graph-mobile"><GraphSteps session={session} error={detailError}/></div></>}
    </>}
   </section>
-  <nav className="tabs bottom-tabs" aria-label="Widoki Remote">
-   <button className={view==='sessions'||view==='graph'?'active':''} aria-current={view==='sessions'||view==='graph'?'page':undefined} onClick={resetSession}><Activity size={18}/>Sesje</button>
-   <button className={view==='approvals'?'active':''} aria-current={view==='approvals'?'page':undefined} onClick={()=>setView('approvals')} disabled={!data}><ShieldAlert size={18}/>Zgody{approvalCount>0&&<b>{approvalCount}</b>}</button>
+  <nav className="bottom-tabs" aria-label="Remote views">
+   <button className={view!=='approvals'?'active':''} aria-current={view!=='approvals'?'page':undefined} onClick={resetSession}><MessageSquare size={20} aria-hidden/>Chats</button>
+   <button className={view==='approvals'?'active':''} aria-current={view==='approvals'?'page':undefined} onClick={()=>setView('approvals')} disabled={!data}><ShieldAlert size={20} aria-hidden/>Approvals{approvalCount>0&&<b className="count">{approvalCount}</b>}</button>
   </nav>
-  {sheet==='instances'&&<RemoteSheet title="Menu Remote" onClose={()=>setSheet(null)}>
-   {connections.length>0&&<div className="instance-menu"><h3>Instancje</h3>{connections.map(c=><button key={c.id} className={'instance '+(!preview&&selected===c.id?'selected':'')} aria-pressed={!preview&&selected===c.id} onClick={()=>selectInstance(c.id)}><span className={c.status==='online'?'live-dot':'offline-dot'}/>{c.alias ?? c.name}<small>{connectionLabels[c.status]}</small></button>)}</div>}
-   {connections.length>0&&<button className="menu-action" onClick={()=>{refreshHosts();setSheet(null)}}><RefreshCw size={18}/> Odśwież połączenia</button>}
-   {active&&!preview&&<button className="menu-action" onClick={()=>{setAliasDraft(active.alias??'');setSheet('rename')}}><Pencil size={18}/> Zmień nazwę instancji</button>}
-   {active&&!preview&&<button className="menu-action" onClick={()=>{setForgetError('');setSheet('forget')}}><Trash2 size={18}/> Zapomnij instancję</button>}
-   <button className="menu-action" disabled={restoring} onClick={()=>{setPairError('');setSheet('pair')}}><Link2 size={18}/> Połącz instancję</button>
-   <button className="menu-action" onClick={enterPreview}><CircleHelp size={18}/> Podgląd demo</button>
-   <button className="menu-action" onClick={()=>{setTheme(theme==='dark'?'light':'dark');setSheet(null)}}>{theme==='dark'?<Sun size={18}/>:<Moon size={18}/>} {theme==='dark'?'Jasny motyw':'Ciemny motyw'}</button>
+  {sheet==='instances'&&<RemoteSheet title="Menu" onClose={closeSheet}>
+   {connections.length>0&&<div className="instance-menu"><h3>Computers</h3>{connections.map(c=>{
+    const waiting = c.status==='online' ? c.snapshot?.approvals.length ?? 0 : 0;
+    return <button key={c.id} className={'instance '+(!preview&&selected===c.id?'selected':'')} aria-pressed={!preview&&selected===c.id} onClick={()=>selectInstance(c.id)}><span className={'dot '+(c.status==='online'?'dot-success':c.status==='revoked'?'dot-error':'')}/><span>{c.alias ?? c.name}</span>{waiting>0?<span className="chip chip-warning">{waiting} waiting</span>:<small>{connectionLabels[c.status]}</small>}</button>;
+   })}</div>}
+   <button className="menu-action" disabled={restoring} onClick={openPairing}><Link2 size={16} aria-hidden/> Pair a computer</button>
+   {connections.length>0&&<button className="menu-action" onClick={()=>{refreshHosts();setSheet(null)}}><RefreshCw size={16} aria-hidden/> Reconnect</button>}
+   {active&&!preview&&<button className="menu-action" onClick={()=>{setAliasDraft(active.alias??'');setSheet('rename')}}><Pencil size={16} aria-hidden/> Rename computer</button>}
+   {active&&!preview&&<button className="menu-action" onClick={()=>{setForgetError('');setSheet('forget')}}><Trash2 size={16} aria-hidden/> Remove computer</button>}
+   <button className="menu-action" onClick={enterPreview}><CircleHelp size={16} aria-hidden/> Demo</button>
+   <div className="theme-choice"><h3>Theme</h3><div className="mode-switch" role="group" aria-label="Theme">{THEMES.map(item=><button key={item.id} type="button" className={theme===item.id?'active':''} aria-pressed={theme===item.id} onClick={()=>setTheme(item.id)}>{item.label}</button>)}</div></div>
   </RemoteSheet>}
-  {sheet==='rename'&&<RemoteSheet title="Zmień nazwę instancji" onClose={()=>setSheet(null)}>
+  {sheet==='rename'&&<RemoteSheet title="Rename computer" onClose={closeSheet}>
    <form className="pair-form" onSubmit={event=>{event.preventDefault();saveAlias()}}>
-    <label>Nazwa w tej aplikacji<input maxLength={80} value={aliasDraft} placeholder={active?.name} onChange={event=>setAliasDraft(event.target.value)}/></label>
-    <button className="primary-button" type="submit">Zapisz nazwę</button>
+    <label>Name on this device<input maxLength={80} value={aliasDraft} placeholder={active?.name} onChange={event=>setAliasDraft(event.target.value)}/></label>
+    <button className="primary-button" type="submit">Save name</button>
    </form>
   </RemoteSheet>}
-  {sheet==='forget'&&active&&<RemoteSheet key="forget" title="Zapomnij instancję" onClose={()=>{if(!forgetting)setSheet('instances')}}>
+  {sheet==='forget'&&active&&<RemoteSheet key="forget" title="Remove computer" onClose={closeSheet}>
    <div className="pair-form">
-    <p>Usunąć <strong>{active.alias ?? active.name}</strong> z tego urządzenia?</p>
-    <p>Połączenie zostanie zamknięte, a ponowne połączenie będzie wymagało parowania. Ta operacja nie cofa uprawnień po stronie Relay.</p>
+    <p>Remove <strong>{active.alias ?? active.name}</strong> from this device?</p>
+    <p className="form-hint">You will need a new pairing code to connect again. {active.status==='revoked'||active.client.relayConnected()?'The relay also deletes the access of this device.':'The relay is not reachable now, so the access of this device stays valid there.'}</p>
     {forgetError&&<p className="form-error" role="alert">{forgetError}</p>}
     <div className="decision-actions">
-     <button type="button" className="subtle-button" autoFocus disabled={forgetting} onClick={()=>setSheet('instances')}>Anuluj</button>
-     <button type="button" className="deny-button" disabled={forgetting} onClick={forgetActiveHost}>{forgetting?'Usuwanie…':'Usuń z urządzenia'}</button>
+     <button type="button" className="subtle-button" autoFocus disabled={forgetting} onClick={closeSheet}>Cancel</button>
+     <button type="button" className="deny-button" disabled={forgetting} onClick={forgetActiveHost}>{forgetting?'Removing…':'Remove'}</button>
     </div>
    </div>
   </RemoteSheet>}
-  {sheet==='newchat'&&active&&<RemoteSheet title="Nowy czat" onClose={()=>setSheet(null)}>
+  {sheet==='newchat'&&active&&<RemoteSheet title="New chat" onClose={closeSheet}>
    <NewChatForm client={active.client} onError={setNotice} onCreated={sessionId=>{setSheet(null);setNotice('');watchSession(sessionId)}}/>
   </RemoteSheet>}
-  {sheet==='pair'&&<RemoteSheet title="Połącz instancję" onClose={()=>setSheet(null)}>
+  {sheet==='pair'&&<RemoteSheet title="Pair a computer" onClose={closeSheet}>
    <form className="pair-form" onSubmit={event=>{event.preventDefault();void doPair()}}>
-    <label>Adres Relay<input type="url" autoComplete="off" placeholder="https://kalio-remote.nekko.software" value={relayUrl} onChange={event=>setRelayUrl(event.target.value)}/></label>
-    <label>Kod jednorazowy<input autoComplete="off" autoCapitalize="none" spellCheck={false} value={code} onChange={event=>setCode(event.target.value)}/></label>
+    <p className="form-hint">Create a pairing code on the computer that runs Kalio. It works once and expires after 2 minutes.</p>
+    <label>Relay address<input type="url" autoComplete="off" placeholder="https://relay.example.com" value={relayUrl} onChange={event=>setRelayUrl(event.target.value)}/></label>
+    <label>Pairing code<input className="code-input" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={code} onChange={event=>setCode(event.target.value)}/></label>
     {pairError&&<p className="form-error" role="alert">{pairError}</p>}
-    <button className="primary-button" type="submit" disabled={pairing||!relayUrl.trim()||!code.trim()}>{pairing?'Łączenie…':'Połącz'}</button>
+    <button className="primary-button" type="submit" disabled={pairing||!relayUrl.trim()||!code.trim()}>{pairing?'Pairing…':'Pair'}</button>
    </form>
   </RemoteSheet>}
-  {sheet==='filters'&&<RemoteSheet title="Filtry sesji" onClose={()=>setSheet(null)}>
+  {sheet==='filters'&&<RemoteSheet title="Filter chats" onClose={closeSheet}>
    <div className="pair-form">
-    <label className="search"><Search size={16}/><input aria-label="Szukaj sesji" value={query} placeholder="Szukaj sesji" onChange={e=>setQuery(e.target.value)}/></label>
-    <label>Projekt<select value={project} onChange={e=>setProject(e.target.value)}><option value="all">Wszystkie projekty</option>{projects.map(x=><option key={x}>{x}</option>)}</select></label>
-    <label>Stan<select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="all">Każdy stan</option><option value="active">Aktywna</option><option value="ended">Zakończona</option></select></label>
-    <label>Persona<select value={persona} onChange={e=>setPersona(e.target.value)}><option value="all">Wszystkie persony</option>{personas.map(x=><option key={x}>{x}</option>)}</select></label>
-    <button className="primary-button" onClick={()=>setSheet(null)}>Pokaż wyniki</button>
+    <label className="search"><Search size={16} aria-hidden/><input aria-label="Search chats" value={query} placeholder="Search chats" onChange={e=>setQuery(e.target.value)}/></label>
+    <label>Project<select value={project} onChange={e=>setProject(e.target.value)}><option value="all">All projects</option>{projects.map(x=><option key={x} value={x}>{x==='system:none'?'No project':names[x]??x}</option>)}</select></label>
+    <label>State<select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="all">Any state</option><option value="active">Running</option><option value="ended">Idle</option></select></label>
+    <label>Persona<select value={persona} onChange={e=>setPersona(e.target.value)}><option value="all">All personas</option>{personas.map(x=><option key={x} value={x}>{names[x]??x}</option>)}</select></label>
+    <button className="primary-button" onClick={()=>setSheet(null)}>Show {filtered.length} {filtered.length===1?'chat':'chats'}</button>
    </div>
   </RemoteSheet>}
  </main>;
-}
-function RemoteSheet({title,children,onClose}:{title:string;children:ReactNode;onClose:()=>void}) {
- const dialog = useRef<HTMLDialogElement>(null);
- useEffect(()=>{const element=dialog.current; if(element&&!element.open)element.showModal();},[]);
- return <dialog ref={dialog} className="remote-sheet" aria-label={title} onCancel={event=>{event.preventDefault();onClose()}}>
-  <div className="sheet-heading"><h2>{title}</h2><button className="icon-button" aria-label="Zamknij" onClick={onClose}><X size={20}/></button></div>
-  {children}
- </dialog>;
-}
-function GraphPanel({session,error}:{session:SessionSnapshot|null;error?:string}) {
- const [zoom,setZoom]=useState(1);
- const graph=session?.graph;
- if(!session||!graph?.available||graph.nodes.length===0) return <div className="graph-panel"><div className="graph-heading"><Layers size={17}/><div><strong>Execution trace</strong><small>Graf tylko do odczytu</small></div></div><div className="detail-empty">{error ?? (!session ? 'Wczytywanie grafu…' : graph?.reason==='no_architecture_run'?'Ta sesja nie ma grafu architektury.':graph?.reason==='projection_unavailable'?'Graf wykonania jest chwilowo niedostępny.':'Graf wykonania jest niedostępny.')}</div>{session&&<ol className="graph-list">{session.messages.map(m=><li key={m.id}><span className="node-dot">{m.role==='user'?'U':'K'}</span><div><strong>{m.role==='user'?'You':'Kalio'}</strong><small>{m.content}</small></div></li>)}</ol>}</div>;
- const width=Math.max(720,graph.nodes.length*210), height=Math.max(420,Math.ceil(graph.nodes.length/3)*125+100);
- const positions=new Map(graph.nodes.map((node,index)=>[node.id,{x:90+(index%3)*220,y:80+Math.floor(index/3)*125}]));
- return <div className="graph-panel"><div className="graph-heading"><Layers size={17}/><div><strong>Execution trace</strong><small>Uruchomienie {graph.runId} · pan and zoom · read-only</small></div><button className="subtle-button" onClick={()=>setZoom(z=>Math.max(.6,z-.2))} aria-label="Zoom out">−</button><button className="subtle-button" onClick={()=>setZoom(z=>Math.min(1.8,z+.2))} aria-label="Zoom in">+</button></div><div className="graph-canvas" tabIndex={0} aria-label="Pannable execution graph"><svg width={width*zoom} height={height*zoom} viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Graf wykonania with nodes and connections"><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="var(--primary)"/></marker></defs>{graph.edges.map(edge=>{const a=positions.get(edge.source),b=positions.get(edge.target);return a&&b?<g key={edge.id}><path d={`M ${a.x+65} ${a.y+25} C ${(a.x+b.x)/2} ${a.y+25}, ${(a.x+b.x)/2} ${b.y+25}, ${b.x-65} ${b.y+25}`} fill="none" stroke="var(--primary)" strokeWidth="2" markerEnd="url(#arrow)"/><text x={(a.x+b.x)/2} y={(a.y+b.y)/2+16} fill="var(--muted)" fontSize="10" textAnchor="middle">{edge.type}</text></g>:null})}{graph.nodes.map(node=>{const p=positions.get(node.id);return p?<g key={node.id}><rect x={p.x-65} y={p.y} width="130" height="52" rx="10" fill="var(--surface2)" stroke={node.status==='running'?'var(--primary)':'var(--line)'} strokeWidth="2"/><text x={p.x} y={p.y+21} fill="var(--text)" fontSize="12" textAnchor="middle">{node.label.slice(0,18)}</text><text x={p.x} y={p.y+39} fill="var(--muted)" fontSize="10" textAnchor="middle">{node.type} · {node.status??'unknown'}</text></g>:null})}</svg></div><details className="graph-accessible"><summary>Lista węzłów grafu</summary><ol>{graph.nodes.map(n=><li key={n.id}>{n.label} — {n.type}, {n.status??'unknown'}</li>)}</ol></details></div>;
 }

@@ -105,7 +105,7 @@ export function ArchitectRunConfig({
   return (
     <section className={embedded ? 'relative min-w-0 flex-1 bg-base-100/95' : 'relative shrink-0 border-b border-base-300 bg-base-100/95'} data-testid="architect-run-config">
       {credentialWarning && (
-        <div className="flex min-h-8 items-center gap-2 border-b border-warning/20 bg-warning/10 px-3 py-1.5 text-2xs text-warning-content" data-testid="architect-provider-warning">
+        <div className="flex min-h-8 items-center gap-2 border-b border-warning/20 bg-warning/10 px-3 py-1.5 text-2xs text-warning" data-testid="architect-provider-warning">
           <span className="badge badge-warning badge-xs uppercase">provider</span>
           <span className="min-w-0 truncate">{credentialWarning}</span>
         </div>
@@ -164,9 +164,9 @@ export function ArchitectRunConfig({
               {budget && <AuditFact label="Formula" value={`${budget.estimatedCalls} node executions x ${maxSubagentIterations} iters = ~${budget.estimatedLlmTurns} turns`} testId="architect-run-audit-formula" />}
               <AuditFact label="Cap" value={`${maxSteps} steps, ${maxNodeVisits} visits, ${maxSubagentIterations} iters`} />
             </div>
-            {budget && <p className="text-2xs text-base-content/60">{budget.shortDescription}</p>}
+            {budget && <p className="text-2xs text-muted">{budget.shortDescription}</p>}
             <details className="rounded-md border border-base-300/70 bg-base-100/45 px-2 py-1" data-testid="architect-run-audit-details">
-              <summary className="cursor-pointer text-2xs font-semibold uppercase tracking-[0.12em] text-base-content/55">Metric definitions</summary>
+              <summary className="cursor-pointer text-2xs font-semibold uppercase tracking-[0.12em] text-muted">Metric definitions</summary>
               <div className="mt-1 grid gap-x-4 gap-y-1 sm:grid-cols-2">
                 <AuditFact label="Roles" value="all configured role slots in the schema" />
                 <AuditFact label="Branch actors" value="participant/critic slots that can produce parallel branch outputs" />
@@ -186,7 +186,7 @@ export function ArchitectRunConfig({
           <div className="flex shrink-0 items-center justify-between gap-3 border-b border-base-300 px-4 py-3">
             <div>
               <h3 className="text-base font-bold text-base-content">Run configuration</h3>
-              <p className="text-xs text-base-content/65">Choose runtime mode, sandbox scope and execution guards before starting.</p>
+              <p className="text-xs text-muted">Choose runtime mode, sandbox scope and execution guards before starting.</p>
             </div>
             <button
               type="button"
@@ -215,7 +215,7 @@ export function ArchitectRunConfig({
                 <p role="alert">Goal Guard cannot forward an explicit execution profile yet. Choose runtime default or a standard architecture.</p>}
             </div>
             <div className="rounded-md border border-base-300 bg-base-200/45 p-3">
-              <p className="text-2xs font-bold uppercase tracking-wide text-base-content/65">Flow</p>
+              <p className="text-2xs font-bold uppercase tracking-wide text-muted">Flow</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -238,7 +238,7 @@ export function ArchitectRunConfig({
             </div>
 
             <div className="rounded-md border border-base-300 bg-base-200/45 p-3">
-              <p className="text-2xs font-bold uppercase tracking-wide text-base-content/65">Execution mode</p>
+              <p className="text-2xs font-bold uppercase tracking-wide text-muted">Execution mode</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -262,7 +262,7 @@ export function ArchitectRunConfig({
             </div>
 
             <div className="rounded-md border border-base-300 bg-base-200/45 p-3">
-              <p className="text-2xs font-bold uppercase tracking-wide text-base-content/65">Project scope</p>
+              <p className="text-2xs font-bold uppercase tracking-wide text-muted">Project scope</p>
               <div className="mt-2 grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -284,7 +284,7 @@ export function ArchitectRunConfig({
             </div>
 
             <label className="lg:col-span-2 rounded-md border border-base-300 bg-base-200/45 p-3">
-              <span className="text-2xs font-bold uppercase tracking-wide text-base-content/65">Task</span>
+              <span className="text-2xs font-bold uppercase tracking-wide text-muted">Task</span>
               <textarea
                 className="mt-2 textarea textarea-bordered min-h-24 w-full resize-none text-sm leading-6"
                 value={taskPrompt}
@@ -296,7 +296,7 @@ export function ArchitectRunConfig({
             </label>
 
             <label className="lg:col-span-2 rounded-md border border-base-300 bg-base-200/45 p-3">
-              <span className="text-2xs font-bold uppercase tracking-wide text-base-content/65">Project path</span>
+              <span className="text-2xs font-bold uppercase tracking-wide text-muted">Project path</span>
               <input
                 className="mt-2 input input-bordered input-sm w-full font-mono text-xs"
                 value={projectPath}
@@ -307,14 +307,14 @@ export function ArchitectRunConfig({
             </label>
 
             <div className="rounded-md border border-base-300 bg-base-200/45 p-3">
-              <p className="text-2xs font-bold uppercase tracking-wide text-base-content/65">Limits</p>
+              <p className="text-2xs font-bold uppercase tracking-wide text-muted">Limits</p>
               <div className="mt-2 flex flex-wrap gap-2">
                 <NumberField label="steps" value={maxSteps} min={1} max={256} onChange={onMaxStepsChange} testId="architect-max-steps" />
                 <NumberField label="visits" value={maxNodeVisits} min={1} max={32} onChange={onMaxNodeVisitsChange} testId="architect-max-node-visits" />
                 <NumberField label="iters" value={maxSubagentIterations} min={1} max={10} onChange={onMaxSubagentIterationsChange} testId="architect-max-subagent-iterations" />
               </div>
               {budget && budget.tone !== 'ok' && (
-                <div className="mt-3 flex items-start gap-2 rounded-md border border-warning/30 bg-warning/10 p-2 text-xs text-warning-content" data-testid="architect-token-budget-warning">
+                <div className="mt-3 flex items-start gap-2 rounded-md border border-warning/30 bg-warning/10 p-2 text-xs text-warning" data-testid="architect-token-budget-warning">
                   <AlertTriangle size={14} className="mt-0.5 shrink-0" />
                   <span>{budget.shortDescription}</span>
                 </div>
@@ -322,7 +322,7 @@ export function ArchitectRunConfig({
             </div>
 
             <div className="rounded-md border border-base-300 bg-base-200/45 p-3">
-              <p className="text-2xs font-bold uppercase tracking-wide text-base-content/65">Proof and writes</p>
+              <p className="text-2xs font-bold uppercase tracking-wide text-muted">Proof and writes</p>
               <div className="mt-2 grid gap-2 text-xs">
                 <ToggleField label="Goal proof" checked={requireGoalMasterLoopProof} onChange={onRequireGoalMasterLoopProofChange} testId="architect-goal-master-loop-proof" />
                 <ToggleField label="Implementer write" checked={requireImplementerWriteProof} onChange={onRequireImplementerWriteProofChange} testId="architect-implementer-write-proof" />

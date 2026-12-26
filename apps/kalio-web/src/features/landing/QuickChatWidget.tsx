@@ -52,7 +52,7 @@ export function QuickChatWidget({ onMessageSent }: QuickChatWidgetProps) {
       className="col-span-full rounded-xl bg-base-200/80 backdrop-blur border border-base-300 p-4 flex flex-col gap-2"
       data-testid="quick-chat-widget"
     >
-      <div className="flex items-center gap-2 text-xs text-base-content/50 font-medium">
+      <div className="flex items-center gap-2 text-xs text-muted font-medium">
         <span className="text-primary font-black text-base drop-shadow-[0_0_6px_oklch(0.60_0.176_232.6/0.5)]">K</span>
         <span>Quick Chat</span>
       </div>

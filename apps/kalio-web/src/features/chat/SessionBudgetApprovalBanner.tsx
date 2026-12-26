@@ -20,13 +20,13 @@ export function SessionBudgetApprovalBanner({ sessionId }: SessionBudgetApproval
       {pendingBudgetApprovalsForSession.map((pendingBudgetApproval) => (
         <div
           key={pendingBudgetApproval.requestId}
-          className="max-w-xl rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning/85"
+          className="max-w-xl rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-xs text-warning"
           data-testid="turn-budget-approval"
         >
           <div className="font-medium">
             Agent reached tool loop limit {pendingBudgetApproval.usedIterations}/{pendingBudgetApproval.currentLimit}
           </div>
-          <div className="mt-1 text-warning/70">
+          <div className="mt-1 text-warning">
             Continue with more tool requests for this run.
           </div>
           <div className="mt-2 flex flex-wrap gap-2">

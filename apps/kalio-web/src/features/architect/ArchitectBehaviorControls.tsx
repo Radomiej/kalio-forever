@@ -45,7 +45,7 @@ export function ArchitectBehaviorControls({ node, onChange }: ArchitectBehaviorC
 
   return (
     <section className="mt-4 rounded-md border border-sky-500/25 bg-sky-500/10 p-2.5">
-      <div className="text-2xs font-bold uppercase tracking-wide text-sky-300">Node routing</div>
+      <div className="text-2xs font-bold uppercase tracking-wide text-info">Node routing</div>
       <div className="mt-2 form-control gap-1">
         <label className="label-text text-xs font-semibold text-base-content/70">Strategy</label>
         <select

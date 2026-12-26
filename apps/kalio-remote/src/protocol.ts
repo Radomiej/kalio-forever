@@ -5,7 +5,7 @@ export type GraphNode = { id: string; type: string; label: string; status?: stri
 export type GraphEdge = { id: string; source: string; target: string; type: string };
 export type Approval = { id: string; sessionId: string; toolName: string; args: Record<string, unknown>; requestedAt?: string; revision: string; argsSha256: string; status?: string; decisionAvailable?: boolean; availabilityReason?: string; kind?: string; question?: string; options?: Array<{ id: string; label: string }> };
 export type Snapshot = { instance: { id: string; name: string }; sessions: SessionSummary[]; approvals: Approval[] };
-export type SessionSnapshot = { sessionId: string; title: string; updatedAt?: string; active: boolean; messages: Message[]; graph: { nodes: GraphNode[]; edges: GraphEdge[]; available: boolean; reason?: string; runId?: string } };
+export type SessionSnapshot = { sessionId: string; title: string; updatedAt?: string; active: boolean; messages: Message[]; omittedMessages?: number; graph: { nodes: GraphNode[]; edges: GraphEdge[]; available: boolean; reason?: string; runId?: string } };
 export type Envelope = { v: 1; type: string; instanceId: string; sequence?: number; requestId?: string; payload?: unknown };
 export function isRecord(value: unknown): value is UnknownRecord { return typeof value === 'object' && value !== null && !Array.isArray(value); }
 export function parseSnapshot(value: unknown): Snapshot | null {
@@ -47,7 +47,8 @@ export function parseSession(value: unknown): SessionSnapshot | null {
   const title = summary.title as string;
   const updatedAt = summary.updatedAt as number;
   const active = summary.active as boolean;
-  const model: SessionSnapshot = { sessionId, title, updatedAt: new Date(updatedAt).toISOString(), active, messages, graph:{available:false,nodes:[],edges:[]} };
+  const model: SessionSnapshot = { sessionId, title, updatedAt: new Date(updatedAt).toISOString(), active, messages, graph:{available:false,nodes:[],edges:[]},
+    ...(typeof value.omittedMessages === 'number' && value.omittedMessages > 0 ? { omittedMessages: value.omittedMessages } : {}) };
   if (graph.available === false && (graph.reason === 'no_architecture_run' || graph.reason === 'projection_unavailable')) {
     model.graph.reason = graph.reason; return model;
   }
@@ -89,12 +90,13 @@ export function parseCreateOptions(value: unknown): CreateOptions | null {
     defaults: { personaId: value.defaults.personaId, projectId: value.defaults.projectId, executionProfileId: typeof profile === 'string' ? profile : null } };
 }
 const rejectionMessages: Record<string, string> = {
-  invalid_prompt: 'Wpisz treść wiadomości.', prompt_too_long: 'Wiadomość jest za długa (maks. 8 KiB).', invalid_title: 'Nieprawidłowy tytuł.',
-  invalid_mode: 'Nieprawidłowy tryb.', invalid_option: 'Nieprawidłowy wybór.', invalid_session: 'Nieprawidłowa sesja.',
-  unknown_persona: 'Ta persona nie jest już dostępna. Odśwież opcje.', unknown_workflow: 'Ten workflow nie jest już dostępny. Odśwież opcje.',
-  unknown_project: 'Ten projekt nie jest już dostępny. Odśwież opcje.', unknown_profile: 'Ten dostawca lub model nie jest już dostępny. Odśwież opcje.',
-  profile_required: 'Wybierz dostawcę i model.', rate_limited: 'Zbyt wiele prób. Spróbuj ponownie za minutę.',
-  session_not_found: 'Nie znaleziono sesji.', session_busy: 'Sesja jest zajęta.', instance_offline: 'Kalio jest niedostępne.',
-  relay_busy: 'Relay jest zajęty. Spróbuj ponownie.', launch_failed: 'Nie udało się uruchomić czatu w Kalio.',
+  invalid_prompt: 'Write a message first.', prompt_too_long: 'The message is too long (8 KiB at most).', invalid_title: 'The title is not valid.',
+  invalid_mode: 'This mode is not valid.', invalid_option: 'This choice is not valid.', invalid_session: 'This chat is not valid.',
+  unknown_persona: 'This persona is no longer available. Reload the options.', unknown_workflow: 'This workflow is no longer available. Reload the options.',
+  unknown_project: 'This project is no longer available. Reload the options.', unknown_profile: 'This provider or model is no longer available. Reload the options.',
+  profile_required: 'Choose a provider and model.', rate_limited: 'Too many attempts. Try again in a minute.',
+  session_not_found: 'This chat was not found in Kalio.', session_busy: 'This chat is busy. Try again in a moment.', instance_offline: 'Kalio is offline.',
+  relay_busy: 'The relay is busy. Try again.', launch_failed: 'Kalio could not start the chat.',
+  projection_failed: 'Kalio could not load this chat.', watch_limit: 'Too many devices are viewing chats on this Kalio.',
 };
-export function describeRejection(reason: string): string { return rejectionMessages[reason] ?? 'Kalio odrzuciło polecenie: ' + reason; }
+export function describeRejection(reason: string): string { return rejectionMessages[reason] ?? 'Kalio rejected the request: ' + reason; }

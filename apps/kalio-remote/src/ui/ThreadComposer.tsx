@@ -8,12 +8,12 @@ export function ThreadComposerView({ text, sending, online, error, hint, onText,
   const bytes = followUpBytes(text);
   return <form className="thread-composer" data-testid="thread-composer" onSubmit={event => { event.preventDefault(); onSubmit(); }}>
     <div className="thread-composer-row">
-      <textarea rows={2} value={text} disabled={!online || sending} data-testid="thread-composer-input" aria-label="Wiadomość do sesji" placeholder="Napisz do Kalio…"
+      <textarea rows={2} value={text} disabled={!online || sending} data-testid="thread-composer-input" aria-label="Message to this chat" placeholder="Message Kalio…"
         onChange={event => onText(event.target.value)}/>
-      <button className="primary-button" type="submit" disabled={!canSendFollowUp(text, sending, online)} title={online ? undefined : hint} data-testid="thread-composer-send"><Send size={16}/> {sending ? 'Wysyłanie…' : 'Wyślij'}</button>
+      <button className="primary-button" type="submit" disabled={!canSendFollowUp(text, sending, online)} title={online ? undefined : hint} data-testid="thread-composer-send"><Send size={16} aria-hidden/> {sending ? 'Sending…' : 'Send'}</button>
     </div>
     {!online && hint && <p className="form-hint" role="status">{hint}</p>}
-    {followUpTooLong(text) && <p className="form-error" role="alert">Wiadomość jest za długa: {Math.ceil(bytes / 1024)} KiB (maks. {MAX_PROMPT_BYTES / 1024} KiB).</p>}
+    {followUpTooLong(text) && <p className="form-error" role="alert">The message is too long: {Math.ceil(bytes / 1024)} KiB ({MAX_PROMPT_BYTES / 1024} KiB at most).</p>}
     {error && <p className="form-error" role="alert">{error}</p>}
   </form>;
 }

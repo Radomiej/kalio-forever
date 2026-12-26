@@ -43,7 +43,7 @@ function ModeToggle({ mode, onChange }: { mode: ExecutionGraphMode; onChange: (m
             aria-pressed={mode === option.value}
             data-testid={`graph-mode-${option.value}`}
             onClick={() => onChange(option.value)}
-            className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs transition-colors ${mode === option.value ? 'bg-primary/15 text-base-content' : 'text-base-content/55 hover:text-base-content/85'}`}
+            className={`inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs transition-colors ${mode === option.value ? 'bg-primary/15 text-base-content' : 'text-muted hover:text-base-content/85'}`}
           >
             <Icon size={14} />
             {option.label}
@@ -92,7 +92,7 @@ export function ExecutionGraphModeSwitch(props: NonNullable<ComponentProps<typeo
   }
   return (
     <div className="flex h-full flex-col overflow-hidden">
-      <div className="flex shrink-0 items-center gap-2 border-b border-base-300 bg-base-100 px-3 py-1 text-xs text-base-content/60">
+      <div className="flex shrink-0 items-center gap-2 border-b border-base-300 bg-base-100 px-3 py-1 text-xs text-muted">
         <span>Run view</span>
         {toggle}
       </div>

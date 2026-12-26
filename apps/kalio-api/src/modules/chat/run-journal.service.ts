@@ -280,6 +280,12 @@ export class RunJournalService implements OnModuleInit {
     return rows.length === 1 ? this.toSnapshot(rows[0]!) : null;
   }
 
+  async getLatestForSession(sessionId: string): Promise<ChatRunSnapshot | null> {
+    const [row] = await this.drizzle.db.select().from(chatRuns).where(eq(chatRuns.sessionId, sessionId))
+      .orderBy(desc(chatRuns.updatedAt), desc(sql`rowid`)).limit(1);
+    return row ? this.toSnapshot(row) : null;
+  }
+
   async getLatestCompletedForSession(sessionId: string): Promise<ChatRunSnapshot | null> {
     const [row] = await this.drizzle.db
       .select()

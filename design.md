@@ -158,7 +158,7 @@ Use space instead of divider lines where grouping is clear. Odd half-steps (`1.5
 `rounded-sm` 4 px (chips, badges) · `rounded-md` 6 px (buttons, fields) · `rounded-lg`/`rounded-xl` 8 px (cards, panels) · `rounded-2xl` 12 px (dialogs) · `rounded-full` (avatars, dots).
 
 ### Colour roles
-Use semantic colours: `base-100/200/300`, `base-content` (with `/60`–`/80` for secondary text), `primary`, `info`, `success`, `warning`, `error`. Do not add new hard-coded palette shades (`text-sky-300`). The light theme maps existing shades 100–400 to the 700 shade as a legacy fallback (see the TODO in `tokens.css`).
+Use semantic colours: `base-100/200/300`, `base-content`, `muted` for secondary text, `primary`, `info`, `success`, `warning`, `error`. Do not add new hard-coded palette shades (`text-sky-300`). Status colours are migrated: sky→`info`, emerald→`success`, amber→`warning`, rose→`error`, and `designTokens.guard.test.ts` fails on light sky/emerald/amber/rose shades. The light theme still maps the remaining identity colours (violet, purple, cyan, blue, indigo, teal, slate, zinc, green, yellow, orange) to a darker shade as a legacy fallback (see the TODO in `tokens.css`). Status colours double as small text, so in dark and light they keep 4.5:1 on every surface with their own 10% tint (`themeContrast.test.ts`). Secondary text is `text-muted`; each theme sets its strength in `tokens.css`, so do not use `text-base-content/65` or fainter for text. Use `*-content` only on a solid fill, never on a tint. Surfaces that stay dark in every theme (Execution Graph, Architect canvas) carry `kalio-dark-surface`. Dark `info` is defined so the execution graph keeps a bright accent in every theme.
 
 ### Layout and breakpoints
 - < 640 px: one pane (list or conversation). 640–1023: list + conversation. ≥ 1024 (`lg`): list + conversation + optional inspector.
@@ -172,10 +172,15 @@ Use semantic colours: `base-100/200/300`, `base-content` (with `/60`–`/80` for
 - Mermaid diagrams follow the base theme (`default` palette on light, `dark` otherwise) and re-render when it changes; the execution graph canvas stays dark in every theme.
 - Mind: memory scopes with entries are cards; personas without memory collapse into one "No memory yet · N personas" disclosure of chips (opened when one of them is selected).
 - Observability: lane summaries are clamped to 3 lines, with the full text in the tooltip.
-- Architect: a `Fit whole graph` icon button sits next to zoom. The canvas takes the height of its pane (not the free-space size), and the minimum zoom is 35% so tall graphs fit.
+- Architect: a `Fit whole graph` icon button sits next to zoom. The canvas takes the height of its pane (not the free-space size), and the minimum zoom is 35% so tall graphs fit. Each preset remembers its camera for the tab (sessionStorage `kalio:architect-view`); a preset you have not opened yet fits the whole graph. Below 640 px both side panels start collapsed and open over the canvas; picking a preset closes the list.
 - Command Center (Talk, desktop): chat list grouped Active / Today / This week / Earlier; conversation in the middle; the Inspector on the right opens from its edge toggle and starts with run status, tool budget and agent counts.
 - Primary actions sit at the trailing edge; paired actions (Approve/Reject) have equal size.
 - Touch targets are at least 40 px high on mobile (`min-h-10`).
+
+### Icons
+- Interface icons come from `lucide-react`: 12 px next to `text-2xs`/`text-xs`, 14 px on buttons and field labels, 20 px in empty states. An icon beside a text label is decorative (`aria-hidden`).
+- Tool names use `components/ui/ToolIcon` (one icon per tool family, wrench as the fallback). "Nothing here yet" screens use `components/ui/EmptyState`.
+- Generated pictures, avatars and sounds are listed in `assets.md`; do not add one that is not in the list.
 
 ### Forbidden
 - Arbitrary font sizes (`text-[10px]`): blocked by `src/styles/designTokens.guard.test.ts`.

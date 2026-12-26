@@ -161,7 +161,7 @@ export function LandingPage({ onNavigateToChat, onOpenSessionInChat }: LandingPa
       <div className="mb-5 flex items-center gap-3">
         <div className="min-w-0 flex-1">
           <h1 className="text-xl font-semibold text-base-content">Home</h1>
-          <p className="text-sm text-base-content/60">Approvals, quick chat and your apps</p>
+          <p className="text-sm text-muted">Approvals, quick chat and your apps</p>
         </div>
         <HomeExecutionSettings>
           <label className="flex flex-col gap-1">
@@ -220,7 +220,7 @@ export function LandingPage({ onNavigateToChat, onOpenSessionInChat }: LandingPa
 
         {/* Empty state */}
         {!loading && tiles.length === 0 && (
-          <div className="col-span-full text-center py-12 text-base-content/40 text-sm">
+          <div className="col-span-full text-center py-12 text-muted text-sm">
             No RAApps available. Upload a ZIP or load core apps from Settings.
           </div>
         )}
