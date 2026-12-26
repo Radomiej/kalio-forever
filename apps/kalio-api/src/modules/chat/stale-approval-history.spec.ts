@@ -50,14 +50,13 @@ async function fixture() {
         promptMessageId: 'old-prompt', iteration: 1, currentLimit: 8 } });
     return run;
   };
-  /** Every assistant tool call in the provider request must be followed by its result. */
+  /** Stored tool calls without a stored result (the model's view answers those by itself, see below). */
   const danglingToolCalls = async () => {
-    const { history } = await manager.loadHistoryForLLM('session', { systemPrompt: 'system', toolMetas: [] });
-    const answered = new Set(history.flatMap(message => message.role === 'tool' && message.toolCallId ? [message.toolCallId] : []));
-    return history.flatMap(message => message.role === 'assistant' ? (message.toolCalls ?? []).map(call => call.id) : [])
-      .filter(id => !answered.has(id));
+    const stored = await repository.loadHistory('session');
+    const answered = new Set(stored.flatMap(message => message.role === 'tool_result' && message.toolCallId ? [message.toolCallId] : []));
+    return stored.flatMap(message => (message.toolCalls ?? []).map(call => call.id)).filter(id => !answered.has(id));
   };
-  return { client, requests, journal, manager, reconciler, chat, pipeline, oldTurn, danglingToolCalls };
+  return { client, repository, requests, journal, manager, reconciler, chat, pipeline, oldTurn, danglingToolCalls };
 }
 
 const STALE_RESULT = '{"status":"cancelled","errorMessage":"Closed as stale: the turn that asked for this approval is no longer active, so the tool did not run."}';
@@ -108,5 +107,48 @@ describe('T-27 J7: provider history after a stale approval sweep', () => {
     vi.spyOn(f.chat, 'handleTurn').mockImplementation(async (...args) => { await f.journal.complete(args[6]!); });
     await f.pipeline.submit({ sessionId: 'session', personaId: 'persona', content: 'new message' }, vi.fn());
     expect(await watchlist.list()).toEqual([]);
+  });
+});
+
+describe('C1: tool calls left without a result by a restart', () => {
+  const callsAndResults = (history: Awaited<ReturnType<SessionManagerService['loadHistoryForLLM']>>['history']) => history
+    .filter(message => message.role !== 'system')
+    .map(message => message.role === 'tool' ? `result:${message.toolCallId}` : message.toolCalls?.length ? `calls:${message.toolCalls.map(call => call.id).join('+')}` : message.role);
+
+  it('a chat stopped while a tool was running accepts the next message', async () => {
+    const f = await fixture();
+    const run = await f.journal.startRun({ sessionId: 'session', turnId: 'old' });
+    await f.manager.persistUserMessage('session', 'build it', undefined, { turnId: 'old', messageId: 'old-prompt' });
+    await f.repository.saveMessage({ id: 'old-assistant', sessionId: 'session', role: 'assistant', content: '', turnId: 'old',
+      promptMessageId: 'old-prompt', toolCalls: ['one', 'two', 'three'].map(id => ({ id, name: 'terminal_run', args: {} })), createdAt: Date.now() });
+    await f.manager.saveToolResult('session', 'two', '"done"', { turnId: 'old', promptMessageId: 'old-prompt' });
+    await f.journal.checkpoint(run.id, { status: 'active', phase: 'tool_running' });
+    await new RunJournalService((f.journal as unknown as { drizzle: DrizzleService }).drizzle).onModuleInit(); // the restart
+    await f.manager.persistUserMessage('session', 'go on', undefined, { turnId: 'new', messageId: 'new-prompt' });
+
+    const { history } = await f.manager.loadHistoryForLLM('session', { systemPrompt: 'system', toolMetas: [] });
+    expect(callsAndResults(history)).toEqual(['user', 'calls:one+two+three', 'result:two', 'result:one', 'result:three', 'user']);
+    expect(history.find(message => message.toolCallId === 'one')?.content).toContain('Check the current state before you run it again');
+    expect(await f.danglingToolCalls()).toEqual(['one', 'three']); // only the model's view is completed
+  });
+
+  it('a denial after a restart stores the result and ends the waiting turn', async () => {
+    const f = await fixture();
+    const run = await f.oldTurn();
+    expect(await f.chat.cancelPendingTool('approval', 'session', 'not now')).toBe(true);
+    expect(await f.requests.getById('approval')).toMatchObject({ status: 'cancelled', outcome: { message: 'not now' } });
+    expect(f.client.prepare('SELECT status,error_code FROM chat_runs WHERE id=?').get(run!.id)).toEqual({ status: 'interrupted', error_code: 'APPROVAL_DENIED' });
+    expect(f.client.prepare("SELECT content,tool_call_id FROM messages WHERE role='tool_result'").all())
+      .toEqual([{ content: '{"status":"cancelled","errorMessage":"not now"}', tool_call_id: 'call-image' }]);
+    expect(await f.chat.cancelPendingTool('approval', 'session')).toBe(false);
+  });
+
+  it('the turn stays open while another approval of the same turn is pending', async () => {
+    const f = await fixture();
+    const run = await f.oldTurn();
+    await f.requests.create({ id: 'second', kind: 'tool_confirmation', sessionId: 'session', turnId: 'old', toolCallId: 'other', runId: run!.id,
+      payload: { toolName: 'fs_write', args: {} }, continuation: { executionState: 'pending', promptMessageId: 'old-prompt' } });
+    expect(await f.chat.cancelPendingTool('approval', 'session')).toBe(true);
+    expect(f.client.prepare('SELECT status FROM chat_runs WHERE id=?').get(run!.id)).toEqual({ status: 'waiting_for_human' });
   });
 });

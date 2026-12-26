@@ -103,12 +103,7 @@ export class ChatService {
     if (!this.hitlRequests) return false;
     const pending = await this.hitlRequests.getById(requestId);
     if (!pending || pending.sessionId !== sessionId || pending.status !== 'pending') return false;
-    return this.hitlRequests.resolve(
-      pending.id,
-      pending.revision,
-      'cancelled',
-      message ? { message } : undefined,
-    );
+    return this.hitlRequests.denyWithoutWaiter(pending.id, pending.revision, message);
   }
 
   async hasPendingToolConfirmation(requestId: string, sessionId: string): Promise<boolean> {

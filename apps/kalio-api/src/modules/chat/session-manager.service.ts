@@ -6,6 +6,7 @@ import type { IMessageRepository } from './interfaces/message-repository.interfa
 import type { TurnState } from './turn-state';
 import { MESSAGE_REPOSITORY } from './chat.tokens';
 import { ImageHydratorService } from './image-hydrator.service';
+import { answerOpenToolCalls } from './unanswered-tool-calls.util';
 import { ActiveTurnContextBudgetError, prepareHistoryForLLM, sanitizeToolResultContentForLLM } from './llm-history.utils';
 import { projectActiveToolResults } from './tool-result-projection.utils';
 import type { ContextManagedLLMMessage } from '../../common/utils/context-managed-llm-message.util';
@@ -84,7 +85,7 @@ export class SessionManagerService {
       options?.rawOut?.push(entry.message);
       out.push(...await this.toLLMMessages(entry.sessionId, rows[index]!, toolContent?.get(entry.message.id)));
     }
-    return out;
+    return answerOpenToolCalls(out);
   }
 
   async loadHistoryForLLM(

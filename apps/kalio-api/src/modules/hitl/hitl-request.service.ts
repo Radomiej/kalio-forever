@@ -188,6 +188,27 @@ export class HitlRequestService {
   }
 
   /**
+   * A denial without a waiting worker (after a restart): nobody is left to end the turn, so the
+   * denial, the tool result and the end of the run are written together.
+   */
+  denyWithoutWaiter(id: string, revision: number, message?: string): boolean {
+    const toolMessage = message ?? 'Denied by the user, so the tool did not run.';
+    return this.drizzle.db.transaction((tx): boolean => {
+      const row = tx.select().from(hitlRequests).where(eq(hitlRequests.id, id)).get();
+      if (!row) return false;
+      const now = new Date();
+      const changed = tx.update(hitlRequests).set({ status: 'cancelled', outcome: message ? { message } : null,
+        revision: sql`${hitlRequests.revision} + 1`, updatedAt: now, resolvedAt: now,
+      }).where(and(eq(hitlRequests.id, id), eq(hitlRequests.status, 'pending'), eq(hitlRequests.revision, revision))).run();
+      if (changed.changes !== 1) return false;
+      if (row.kind === 'tool_confirmation' && !hasHostRequirement(row) && !isProtectedGoalRequest(row)) {
+        settleClosedRow(tx, row, now, new Set(), { runErrorCode: 'APPROVAL_DENIED', runMessage: toolMessage, toolMessage });
+      }
+      return true;
+    }, { behavior: 'immediate' });
+  }
+
+  /**
    * `requireLive` (resumed continuations without a waiter, J3): re-check liveness in the claim
    * transaction and fail closed: a stale approved row becomes `expired` and nothing is claimed.
    */

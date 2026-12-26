@@ -6,6 +6,8 @@ What Kalio does with work that was open when the API stopped (crash, update, pow
 |---|---|---|
 | Model reply, no tool running | The run is `interrupted_needs_retry`, and Retry is safe | `run-journal-recovery.helpers.ts` |
 | Parent turn that waited for a sub-agent which had finished | It continues in the background after Kalio opens | `child-execution-continuation.service.ts` |
+| Tool calls without a result | The model gets an "interrupted" result for each, so the chat goes on | `unanswered-tool-calls.util.ts` |
+| Tool approval, then Deny | The denial, the tool result and the end of the turn are saved together | `hitl-request.service.ts` `denyWithoutWaiter` |
 | Queued messages | They stay in the run journal and are drained when the chat reconnects | `session-pipeline.service.ts` |
 | Workflow that waits for a routing decision | It keeps waiting, and the answer continues it | `architecture-interrupted-run-recovery.ts` |
 | Workflow with a step still working | It is failed as `ARCHITECTURE_RUN_INTERRUPTED` | `architecture-interrupted-run-recovery.ts` |
@@ -25,3 +27,9 @@ Work without a caller must handle its own errors, because Node stops the process
 - On the first lookup after a restart, the run is handed back to the runtime when all three are true: its decision is still pending, only the router's own `node_completed` followed the pause, and no other step was in flight. Answer and Stop then work as before.
 - Decisions recorded before this change have no copy; those runs are failed as before.
 - A step that waits for a tool approval is not covered: its worker is gone.
+
+## Tool calls without a result (C1)
+Model providers refuse a history in which a tool call has no result, so one interrupted call used to break its chat for good.
+- `SessionManagerService.loadHistory` completes the model's view: every open call gets a result with `status: interrupted`, next to its call. It says that no result was recorded and that the current state must be checked before the call is repeated. Nothing is stored, so chats that broke earlier work again too.
+- This covers a tool that was running, sibling calls of an approved call, and a parent's call that is still running while a workflow branch reads the parent's history.
+- Deny after a restart has no waiting worker. `denyWithoutWaiter` writes the denial, the cancelled tool result and the interrupted run (`APPROVAL_DENIED`) in one transaction. The run stays open while another approval of the same turn is pending. As after Stop, an interrupted turn is left out of the model's history.
