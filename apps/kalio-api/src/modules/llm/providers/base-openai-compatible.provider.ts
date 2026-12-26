@@ -109,6 +109,7 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
     const toolCallBuffers: Record<string, { name: string; argsRaw: string }> = {};
     let structuredOutputRaw = '';
     let finishReason: string | undefined;
+    let sawDone = false;
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
@@ -119,9 +120,8 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
           return [];
         }
         const { done, value } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
+        // The last line may come without a line break.
+        buffer += done ? `${decoder.decode()}\n` : decoder.decode(value, { stream: true });
         const lines = buffer.split('\n');
         buffer = lines.pop() ?? '';
 
@@ -130,6 +130,7 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
           if (!trimmed.startsWith('data:')) continue;
           const data = trimmed.slice(5).trim();
           if (data === '[DONE]') {
+            sawDone = true;
             onChunk({ delta: '', done: true, sessionId, messageId });
             continue;
           }
@@ -142,6 +143,9 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
             continue;
           }
 
+          if (isPlainRecord(parsed['error'])) {
+            throw this.buildHttpError(response.status, 'error inside the stream', data);
+          }
           const usage = this.parseUsage(parsed['usage']);
           if (usage) {
             onChunk({ delta: '', done: false, sessionId, messageId, usage });
@@ -187,6 +191,11 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
             }
           }
         }
+        if (done) break;
+      }
+      // Without either marker the connection was cut: half an answer must not be saved as a finished one.
+      if (!finishReason && !sawDone && !abortSignal?.aborted) {
+        throw new LLMProviderError('LLM_PROVIDER_DOWN', `[${this.providerName}] Stream ended before the answer was finished`);
       }
     } catch (err) {
       if (abortSignal?.aborted) throw err;
@@ -219,17 +228,11 @@ export class BaseOpenAICompatibleProvider implements ILLMProvider {
       }
       options.onStructuredOutput?.(parsed.value);
     } else if (options.structuredOutput && !abortSignal?.aborted && toolCalls.length === 0) {
-      throw new LLMProviderError(
-        'LLM_BAD_STRUCTURED_OUTPUT',
-        `[${this.providerName}] Structured output response was empty`,
-      );
+      throw new LLMProviderError('LLM_BAD_STRUCTURED_OUTPUT', `[${this.providerName}] Structured output response was empty`);
     }
 
     if (finishReason === 'length' && !abortSignal?.aborted) options.onOutputTruncated?.({ providerReason: 'length' });
-    this.logger.debug(`[${this.providerName}] Streaming complete`, {
-      finishReason,
-      toolCallsCount: toolCalls.length,
-    });
+    this.logger.debug(`[${this.providerName}] Streaming complete`, { finishReason, toolCallsCount: toolCalls.length });
 
     return toolCalls;
   }

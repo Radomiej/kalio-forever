@@ -26,6 +26,34 @@ describe('BaseOpenAICompatibleProvider', () => {
     global.fetch = mockFetch;
   });
 
+  describe('C2: a stream that ends early', () => {
+    const run = async (...parts: string[]) => {
+      const text: string[] = [];
+      mockFetch.mockResolvedValueOnce({ ok: true, status: 200, body: new ReadableStream({
+        start(controller) { parts.forEach((part) => controller.enqueue(new TextEncoder().encode(part))); controller.close(); },
+      }) });
+      const calls = provider.streamChat([{ role: 'user', content: 'x' }], [], { sessionId: 's', messageId: 'm',
+        onChunk: (chunk: LLMStreamChunk) => { if (chunk.delta) text.push(chunk.delta); } });
+      return calls.then(() => ({ text: text.join('') }), (error: { code: string; message: string }) => ({ text: text.join(''), code: error.code, message: error.message }));
+    };
+    const delta = (content: string, finish: string | null = null) =>
+      `data: ${JSON.stringify({ choices: [{ delta: { content }, finish_reason: finish }] })}\n\n`;
+
+    it('fails instead of passing half an answer off as finished', async () => {
+      expect(await run(delta('Half an'))).toMatchObject({ text: 'Half an', code: 'LLM_PROVIDER_DOWN', message: expect.stringContaining('before the answer was finished') });
+      expect(await run(delta('Half an'), 'data: {"choices":[{"del')).toMatchObject({ code: 'LLM_PROVIDER_DOWN' });
+    });
+    it('accepts either end marker, also without a final line break', async () => {
+      expect(await run(delta('Whole', 'stop'))).toEqual({ text: 'Whole' });
+      expect(await run(delta('Whole'), 'data: [DONE]')).toEqual({ text: 'Whole' });
+      expect(await run(delta('Whole', 'stop').trimEnd())).toEqual({ text: 'Whole' });
+    });
+    it('reports an error that the provider sends inside the stream', async () => {
+      expect(await run(delta('Half'), 'data: {"error":{"code":502,"message":"upstream died"},"choices":[{"delta":{"content":""},"finish_reason":"error"}]}\n\n', 'data: [DONE]\n\n'))
+        .toMatchObject({ text: 'Half', message: expect.stringContaining('upstream died') });
+    });
+  });
+
   describe('streamChat - JSON Parse Error Logging (REGRESSION TEST)', () => {
     it('should log warning when SSE data JSON parse fails', async () => {
       // Arrange
