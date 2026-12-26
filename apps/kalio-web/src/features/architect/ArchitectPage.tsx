@@ -352,8 +352,8 @@ export function ArchitectPage() {
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-base-100" data-testid="architect-page">
-      <header className="flex min-h-12 shrink-0 items-center gap-3 border-b border-base-300 bg-base-100/95 px-4 max-sm:flex-wrap max-sm:gap-y-0 max-sm:py-1">
-        <div className="min-w-0 shrink-0 max-sm:w-full">
+      <header className="flex min-h-12 shrink-0 items-center gap-3 border-b border-base-300 bg-base-100/95 px-4 max-sm:flex-wrap max-sm:gap-x-1 max-sm:gap-y-1 max-sm:py-2">
+        <div className="min-w-0 shrink-0 max-sm:flex-1">
           <h1 className="truncate text-sm font-semibold text-base-content">Architect</h1>
           <p className="truncate text-2xs text-muted">
             {selectedSchema ? `Architecture Graph: ${selectedSchema.name}` : 'Architecture Graph editor'}
@@ -395,7 +395,7 @@ export function ArchitectPage() {
           embedded
         />
         {error && (
-          <div className="alert alert-error max-w-md py-1.5 text-xs">
+          <div className="alert alert-error max-w-md py-1.5 text-xs max-sm:order-last max-sm:max-w-full">
             <AlertCircle size={14} />
             <span className="truncate">{error}</span>
           </div>

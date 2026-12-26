@@ -456,6 +456,12 @@ describe('estimateArchitectureBudget', () => {
     expect(screen.getByTestId('architect-provider-warning')).toHaveTextContent(
       'Real subagent runs need a reachable LLM provider. Runtime config is still loading.',
     );
+
+    const notice = screen.getByTestId('architect-provider-warning');
+    expect(notice).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(notice);
+    expect(notice).toHaveAttribute('aria-expanded', 'true');
+    expect(notice.querySelector('.truncate')).toBeNull();
   });
 });
 

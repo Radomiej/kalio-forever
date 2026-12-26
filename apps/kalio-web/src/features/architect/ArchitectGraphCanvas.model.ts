@@ -1,13 +1,16 @@
 import type { ArchitectNode, ArchitectSchema } from './architect.types';
 import { getNodeDimensions, PIN_ANCHOR_DEFAULT_ZOOM, pinHitboxSize, pinOutwardOffset } from './ArchitectGraphGeometry';
 
-export const MIN_ZOOM = 0.35;
+export const MIN_ZOOM = 0.15;
 export const MAX_ZOOM = 1.6;
 export const ZOOM_STEP = 0.1;
 export const ZOOM_FACTOR = 1.12;
 export const DEFAULT_PAN = { x: 0, y: 0 };
 export const DEFAULT_ZOOM = 0.82;
 export const FIT_PADDING = 72;
+/** On a phone the full padding would take half of the width. */
+export const NARROW_FIT_PADDING = 12;
+const NARROW_VIEWPORT_WIDTH = 480;
 export const FREE_SPACE_WIDTH = 2800;
 export const FREE_SPACE_HEIGHT = 1800;
 export const EMPTY_NODES: ArchitectSchema['nodes'] = [];
@@ -127,7 +130,7 @@ export function fitArchitectGraphViewport({
   });
   const graphWidth = Math.max(1, bounds.maxX - bounds.minX);
   const graphHeight = Math.max(1, bounds.maxY - bounds.minY);
-  const widthZoom = (viewportWidth - FIT_PADDING * 2) / graphWidth;
+  const widthZoom = (viewportWidth - (viewportWidth < NARROW_VIEWPORT_WIDTH ? NARROW_FIT_PADDING : FIT_PADDING) * 2) / graphWidth;
   const heightZoom = (viewportHeight - FIT_PADDING * 2) / graphHeight;
   const zoom = clampZoom(Math.min(DEFAULT_ZOOM, widthZoom, heightZoom));
 
