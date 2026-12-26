@@ -241,3 +241,6 @@ A denied tool returns `cancelled` with an agent-facing explanation. Manual denia
 Project commands launched by `terminal_spawn` choose their own runtime mode. The backend's `NODE_ENV` is removed from the child environment, while PATH and other inherited variables are preserved.
 
 Managed Devin ACP may discover external MCP tools explicitly listed for its bridge connection. Calling them requires the live Kalio turn dispatcher, which applies the tool policy and HITL. Standalone bridge clients cannot call external MCP tools.
+
+## Search limits (as-built)
+`grep_search` and `vfs_grep_search` run the pattern through `LineSearch` (`tool/tools/line-search.ts`). Some patterns take practically forever on some lines, and JavaScript cannot interrupt them, which froze the whole API. The match now runs in a `node:vm` script with a time limit: 500 ms for a file and about 5 s for a search, with pauses between files for other work. The result names skipped files in `skippedFiles` and says in `note` that the search is incomplete. `node:vm` is used here only for its time limit, not as a security boundary: the script is fixed, and the pattern and the text are passed as strings.

@@ -2,7 +2,8 @@ import { Injectable } from '@nestjs/common';
 import type { ToolCallRequest } from '@kalio/types';
 import { Tool } from '../../../common/decorators/tool.decorator';
 import { VFSService } from '../../vfs/vfs.service';
-import { escapeRegex, globToRegex } from './search.utils';
+import { globToRegex } from './search.utils';
+import { LineSearch, type SearchLimits } from './line-search';
 
 @Injectable()
 @Tool({
@@ -32,7 +33,7 @@ export class VFSGrepSearchTool {
 
   async execute(
     request: ToolCallRequest,
-  ): Promise<{ matches: Array<{ file: string; line: number; text: string }>; total: number }> {
+  ): Promise<{ matches: Array<{ file: string; line: number; text: string }>; total: number } & SearchLimits> {
     const sessionId = request.vfsSessionId ?? request.sessionId;
     const query = request.args['query'] as string;
     const isRegexp = (request.args['isRegexp'] as boolean) ?? false;
@@ -41,9 +42,9 @@ export class VFSGrepSearchTool {
 
     const listing = this.vfs.listFiles(sessionId);
 
-    let pattern: RegExp;
+    let search: LineSearch;
     try {
-      pattern = isRegexp ? new RegExp(query, 'i') : new RegExp(escapeRegex(query), 'i');
+      search = new LineSearch(query, isRegexp);
     } catch {
       return { matches: [], total: 0 };
     }
@@ -53,7 +54,7 @@ export class VFSGrepSearchTool {
     const matches: Array<{ file: string; line: number; text: string }> = [];
 
     for (const file of listing.files) {
-      if (matches.length >= maxResults) break;
+      if (matches.length >= maxResults || search.outOfTime) break;
       if (globRe && !globRe.test(file.path)) continue;
 
       let content: string;
@@ -64,15 +65,11 @@ export class VFSGrepSearchTool {
         continue;
       }
 
-      const lines = content.split('\n');
-      for (let i = 0; i < lines.length && matches.length < maxResults; i++) {
-        if (pattern.test(lines[i])) {
-          matches.push({ file: file.path, line: i + 1, text: lines[i].slice(0, 300) });
-        }
-      }
+      const found = await search.find(file.path, content, maxResults - matches.length);
+      matches.push(...found.map((hit) => ({ file: file.path, ...hit })));
     }
 
-    return { matches, total: matches.length };
+    return { matches, total: matches.length, ...search.limits() };
   }
 }
 
