@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, type UIEvent } from 'react';
 import { Zap } from 'lucide-react';
 import type { AuditType, AuditLogEntry, AuditRetentionStatus } from '@kalio/types';
 import { useSessionStore } from '../../store/sessionStore';
@@ -25,7 +25,6 @@ export function ObservabilityPage() {
   const [viewMode, setViewMode] = useState<AuditViewMode>('workflow');
   const [search, setSearch] = useState('');
   const bottomRef = useRef<HTMLDivElement>(null);
-  const listRef = useRef<HTMLDivElement>(null);
   const [atBottom, setAtBottom] = useState(false);
 
   const load = useCallback(async () => {
@@ -89,9 +88,9 @@ export function ObservabilityPage() {
     }
   }, [entries.length, atBottom]);
 
-  const handleScroll = () => {
-    const el = listRef.current;
-    if (!el) return;
+  // The page scrolls on phones, the event list on wider screens; scroll events do not bubble, so both report here.
+  const handleScroll = (event: UIEvent<HTMLDivElement>) => {
+    const el = event.currentTarget;
     const threshold = 40;
     setAtBottom(el.scrollHeight - el.scrollTop - el.clientHeight < threshold);
   };
@@ -143,7 +142,7 @@ export function ObservabilityPage() {
   };
 
   return (
-    <div className="flex h-full min-w-0 flex-col overflow-x-hidden bg-base-100 max-sm:overflow-y-auto" data-testid="audit-page">
+    <div className="flex h-full min-w-0 flex-col overflow-x-hidden bg-base-100 max-sm:overflow-y-auto" onScroll={handleScroll} data-testid="audit-page">
       <ObservabilityToolbar
         filtered={filtered}
         totalCount={entries.length}
@@ -169,7 +168,6 @@ export function ObservabilityPage() {
 
       {/* ── Timeline ── On phones the whole page scrolls: the filters above would leave the events no room. */}
       <div
-        ref={listRef}
         onScroll={handleScroll}
         data-testid="audit-events"
         className="min-w-0 flex-1 space-y-1 overflow-y-auto overflow-x-hidden px-4 py-3 max-sm:flex-none max-sm:overflow-visible"

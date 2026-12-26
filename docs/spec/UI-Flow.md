@@ -31,6 +31,9 @@ Current shell behavior:
 - `Talk` stays mounted when hidden so socket listeners and in-flight streams survive navigation
 - `BackendStatusBadge` is global and visible regardless of section
 - the settings modal disables the rest of the shell while it is open
+- on phones (< 640 px) the nav rail is a bottom bar with a label under each of its seven icons; the theme switch moves to the Settings header, and both switches always show the same theme
+- deleting something that cannot be restored asks first and names it (chats and skills included)
+- on touch screens, actions that appear on hover elsewhere are always visible
 
 ---
 
@@ -211,7 +214,7 @@ Current behavior:
 
 - the page loads schemas, personas, runtime config, and active credential state
 - users can select a schema, edit node positions and overrides, and save a variant
-- the canvas toolbar has a `Fit whole graph` button next to zoom; fit sizes the graph to the visible canvas (zoom range 35–160%), so the largest presets show in full
+- the canvas toolbar has a `Fit whole graph` button next to zoom; fit sizes the graph to the visible canvas (zoom range 15–160%), so the largest presets show in full on phones too
 - each preset keeps its own pan and zoom for the browser tab, including across F5; switching to a preset not opened yet fits it
 - runs open a projection surface with explicit `Editor`, `Timeline`, `Execution Graph`, and `Chat` tabs
 - when the run reaches `waiting_on_orchestrator`, the projection shows the QA gate resume form and requires external evidence before resuming
@@ -226,6 +229,8 @@ Current behavior:
 
 - `ObservabilityPage` shows runtime and audit events
 - the page is section-scoped, not a modal
+- on phones the whole page scrolls, filters included, so the events have room; on wider screens only the event list scrolls
+- new events keep the reader at the end only while the element that scrolls is at its end
 
 Settings is a global modal overlay.
 
@@ -235,6 +240,7 @@ Current behavior:
 - it configures LLM, embeddings, web search, image generation, CLI agents, MCP, allowed paths, HITL, and conversation title behavior
 - it can be opened from any section
 - it hides the rest of the shell while active
+- on phones it fills the screen and holds the theme switch
 
 ---
 

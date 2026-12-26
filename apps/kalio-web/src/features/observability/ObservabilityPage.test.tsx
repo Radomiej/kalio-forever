@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuditLogEntry } from '@kalio/types';
 import { ObservabilityPage } from './ObservabilityPage';
@@ -26,6 +26,42 @@ describe('ObservabilityPage', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     fetchMock.mockReset();
+  });
+
+  it.each(['audit-page', 'audit-events'])('follows new events only while %s is scrolled to its end', async (scroller) => {
+    const scrollIntoView = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    try {
+      let count = 3;
+      fetchMock.mockImplementation((input: RequestInfo | URL) => Promise.resolve({
+        ok: true,
+        json: async () => (String(input).includes('/retention') ? makeRetentionStatus() : makeEntries().slice(0, count)),
+      }));
+      render(<ObservabilityPage />);
+      await screen.findByText('Architecture run run-1');
+      const element = screen.getByTestId(scroller);
+      Object.defineProperties(element, { scrollHeight: { value: 2000 }, clientHeight: { value: 800 } });
+      const refreshWith = async (next: number) => {
+        count = next;
+        fireEvent.click(screen.getByTitle('Refresh now'));
+        await waitFor(() => expect(screen.getByTestId('audit-view-all')).toHaveTextContent(`All ${next}`));
+      };
+
+      element.scrollTop = 1200;
+      fireEvent.scroll(element);
+      scrollIntoView.mockClear();
+      await refreshWith(4);
+      expect(scrollIntoView).toHaveBeenCalled();
+
+      element.scrollTop = 300;
+      fireEvent.scroll(element);
+      scrollIntoView.mockClear();
+      await refreshWith(5);
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    } finally {
+      Element.prototype.scrollIntoView = original;
+    }
   });
 
   it('defaults to workflow rows and lets tools be inspected separately', async () => {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { ThemeToggle } from './ThemeToggle';
 import { THEME_STORAGE_KEY, applyTheme } from './theme';
 
@@ -22,5 +22,14 @@ describe('ThemeToggle', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Switch to dark theme' }));
     expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
     expect(document.documentElement.hasAttribute('data-contrast')).toBe(false);
+  });
+
+  it('keeps two switches on the same theme', async () => {
+    render(<><ThemeToggle /><ThemeToggle /></>);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Switch to light theme' })[0]);
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Switch to high-contrast theme' })).toHaveLength(2));
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Switch to high-contrast theme' })[1]);
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Switch to dark theme' })).toHaveLength(2));
   });
 });

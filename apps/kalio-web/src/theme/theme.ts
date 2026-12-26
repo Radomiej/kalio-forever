@@ -40,6 +40,11 @@ export function applyTheme(theme: KalioTheme): void {
   root.style.colorScheme = base;
 }
 
+/** The theme currently applied to the document. */
+export function currentTheme(): KalioTheme {
+  return document.documentElement.getAttribute('data-contrast') === 'high' ? 'contrast' : currentBaseTheme();
+}
+
 /** The daisyUI base (`dark` or `light`) currently applied to the document. */
 export function currentBaseTheme(): 'dark' | 'light' {
   return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';

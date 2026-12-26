@@ -41,6 +41,11 @@ This file records durable product and architecture decisions that should guide a
 
 - Session-kind icons expose a named image role; small metadata and selected-view labels retain readable foregrounds without global theme overrides. Verify actual rendered contrast and semantics; see `docs/spec/chat-accessibility.md`.
 
+## Phone Layout And Destructive Actions
+
+- Phones (< 640 px) use the same sections and data as the desktop: a labelled bottom bar, full-screen Settings and an Observability page that scrolls as a whole. Layout never changes runtime state.
+- Deleting a chat or a skill asks for confirmation and names the item. The theme is one shared value: every theme switch shows and advances the theme applied to the document. See `docs/spec/UI-Flow.md` and `design.md`.
+
 ## CLI-only Startup
 
 - Direct LLM env credentials are optional at boot, including production. CLI
