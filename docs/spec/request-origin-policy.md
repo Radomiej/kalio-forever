@@ -38,3 +38,11 @@ are attachments. Do not add an open CORS header here to make a page load its own
 - With nothing configured, another web server on the same computer is trusted. Packaged, Docker and desktop starts
   configure an exact origin.
 - A non-loopback `KALIO_HOST` exposes Kalio to the network without a login; this policy stops websites, not devices.
+
+## HTML inside messages
+
+Message text comes from models, web pages and files, and Markdown allows raw HTML. `MarkdownViewer` is the only place
+that renders it; `rehype-sanitize` runs right after `rehype-raw` with `components/markdown/markdownSchema.ts` (GitHub's
+list plus the thinking block, `mark`, `small` and `u`). Scripts, frames, forms, styles, event handlers and page ids are
+removed. Mermaid runs with `securityLevel: 'strict'`. Any new place that renders HTML has to use the same schema or a
+sandboxed frame without `allow-same-origin`.

@@ -91,6 +91,45 @@ line two
     expect(document.querySelectorAll('button[title="Copy to clipboard"]')).toHaveLength(2);
   });
 
+  it.each([
+    ['a frame', '<iframe srcdoc="<script>parent.x=1</script>"></iframe>', 'iframe'],
+    ['a script', '<script>window.x=1</script>', 'script'],
+    ['a style sheet', '<style>body{display:none}</style>', 'style'],
+    ['a form', '<form action="/api/x" method="post"><button>ok</button></form>', 'form, button'],
+    ['an embedded object', '<object data="x"></object><embed src="x">', 'object, embed'],
+    ['an event handler', '<img src="https://example.com/a.png" onerror="alert(1)">', '[onerror]'],
+    ['a style attribute', '<div style="position:fixed;inset:0">x</div>', '[style]'],
+    ['a script link', '<a href="javascript:alert(1)">x</a>', '[href]'],
+    ['an id of the page', '<div id="root">x</div>', '#root'],
+    ['vector markup', '<svg onload="alert(1)"><a href="javascript:1">x</a></svg>', 'svg, [href]'],
+  ])('does not put %s from a message on the page', (_name, html, selector) => {
+    const { container } = render(<MarkdownViewer content={`Before\n\n${html}\n\nAfter`} />);
+    expect(container.querySelector(selector)).toBeNull();
+    expect(container).toHaveTextContent(/Before.*After/);
+  });
+
+  it('keeps harmless HTML, task lists, pictures and working footnotes', () => {
+    const { container } = render(<MarkdownViewer content={`<details open><summary>More</summary>\n\n**inside**\n\n</details>
+
+<mark>marked</mark> <kbd>Ctrl</kbd> H<sub>2</sub>O ![pic](https://example.com/a.png) \`<iframe>\`
+
+- [x] done
+
+| A | B |
+| --- | ---: |
+| 1 | 2<br>3 |
+
+Note[^1].
+
+[^1]: Footnote text`} />);
+    for (const selector of ['details[open] strong', 'mark', 'kbd', 'sub', 'img[src="https://example.com/a.png"][alt="pic"]', 'input[type="checkbox"][checked]', 'td br']) {
+      expect(container.querySelector(selector), selector).not.toBeNull();
+    }
+    expect(screen.getByText('<iframe>')).toBeInTheDocument();
+    const footnote = container.querySelector<HTMLAnchorElement>('a[data-footnote-ref]')!;
+    expect(container.querySelector(footnote.getAttribute('href')!)).toHaveTextContent('Footnote text');
+  });
+
   it('uses the compact prose variant when requested', () => {
     const { container } = render(<MarkdownViewer content="Compact text" compact />);
 
