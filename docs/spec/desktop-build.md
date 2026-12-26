@@ -42,7 +42,8 @@ The script installers provide the same entry point without the desktop shell:
 `-NoDesktopIcon`), and `install.sh` writes a freedesktop
 `applications/kalio.desktop` entry with `Exec=.../bin/kalio start` (opt out
 with `--no-desktop-icon`). A repeated `start` while Kalio is already running
-just opens the app page instead of failing on the runtime lock. Uninstall
+just opens the app page instead of failing on the runtime lock. A lock left by
+a crash or a reboot is replaced (see `restart-recovery.md`). Uninstall
 paths (`uninstall.ps1`, `kalio uninstall`) remove the shortcut/entry.
 
 ## Runtime data

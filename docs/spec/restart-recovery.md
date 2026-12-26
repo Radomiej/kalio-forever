@@ -4,6 +4,7 @@ What Kalio does with work that was open when the API stopped (crash, update, pow
 
 | Work that was open | After the restart | Where |
 |---|---|---|
+| The lock file `.runtime.lock` | A lock whose owner is gone is replaced, so Kalio starts | `scripts/runtime-lock-owner.mjs`, `src-tauri/src/runtime_lock.rs` |
 | Model reply, no tool running | The run is `interrupted_needs_retry`, and Retry is safe | `run-journal-recovery.helpers.ts` |
 | Parent turn that waited for a sub-agent which had finished | It continues in the background after Kalio opens | `child-execution-continuation.service.ts` |
 | Tool calls without a result | The model gets an "interrupted" result for each, so the chat goes on | `unanswered-tool-calls.util.ts` |
@@ -39,3 +40,11 @@ Model providers refuse a history in which a tool call has no result, so one inte
 After a restart no worker waits for an open approval, so the live path answers `not_found`. Kalio Remote and the Telegram bot then use `ApprovalAfterRestartService`, which takes the same path as the web app.
 - Approve is answered once the approval is stored; the resumed turn goes on in the background, and its events go to the web clients that watch the chat.
 - Host-only and native approvals are refused here, as before.
+
+## Lock file (R2)
+A crash, a killed container or a power loss leaves `.runtime.lock` behind. The command line and the desktop app share one check, `lockOwnerIsAlive`. The owner is gone when one of these is true:
+- its process id does not exist;
+- its process id is the one of the starter itself (in a container Kalio always gets the same id; the lock is in the container, not on the data volume, so two containers never share it);
+- the lock is from an earlier start of the machine: another `bootId` on Linux, or a file older than the machine's start time elsewhere.
+
+Anything that cannot be checked still counts as running: a lock that cannot be read, a leftover `.runtime.lock.recovery`, or a process of another user. The desktop app runs the check with its bundled Node. It also refuses while the old backend still answers on its port, because that backend can outlive a crashed window. The reason is written to `backend.log`.
