@@ -3,7 +3,7 @@ import { useSessionStore } from '../../../store/sessionStore';
 import { eventBus } from '../../../services/eventBus';
 import { hydrateActiveConversationSession } from '../activeConversationSession';
 
-async function reloadOpenChat(sessionId: string): Promise<void> {
+async function reloadOpenChat(sessionId: string, startedTurnId?: string): Promise<void> {
   const store = useSessionStore.getState;
   if (store().activeSessionId !== sessionId) return; // Other chats are loaded when they are opened.
   await hydrateActiveConversationSession({
@@ -14,7 +14,11 @@ async function reloadOpenChat(sessionId: string): Promise<void> {
     getSessionMessages: (id) => store().getSessionMessages(id),
     setMessages: store().setMessages,
     setSessionHistoryMeta: (id, meta) => store().setSessionHistoryMeta(id, meta),
-    setAgentTurns: store().setAgentTurns,
+    // The saved chat shows every turn as ended. The one that just started keeps its live state, or its text has no place to go.
+    setAgentTurns: (turns, id) => {
+      const live = store().getSessionAgentTurns(sessionId).find((turn) => turn.id === startedTurnId && !turn.done);
+      store().setAgentTurns(live ? [...turns.filter((turn) => turn.id !== live.id), live] : turns, id);
+    },
     getSessionAgentTurns: (id) => store().getSessionAgentTurns(id),
     getSessionActiveTurnId: (id) => store().getSessionActiveTurnId(id),
     hasActiveLoopForSession: (id) => useAgentStore.getState().hasActiveLoopForSession(id),
@@ -27,15 +31,15 @@ async function reloadOpenChat(sessionId: string): Promise<void> {
  */
 export function registerMissedMessageReload(): () => void {
   const seenFromStart = new Set<string>();
-  const reload = (sessionId: string) => {
-    void reloadOpenChat(sessionId).catch((error: unknown) => {
+  const reload = (sessionId: string, startedTurnId?: string) => {
+    void reloadOpenChat(sessionId, startedTurnId).catch((error: unknown) => {
       console.error('[ChatInterface] reload of missed messages failed', error instanceof Error ? error : new Error(String(error)));
     });
   };
   const offStart = eventBus.onAgentStart(({ sessionId, turnId, promptMessageId }) => {
     seenFromStart.add(turnId);
     if (promptMessageId && !useSessionStore.getState().getSessionMessages(sessionId).some((message) => message.id === promptMessageId)) {
-      reload(sessionId);
+      reload(sessionId, turnId);
     }
   });
   const offDone = eventBus.onAgentDone(({ sessionId, turnId }) => {

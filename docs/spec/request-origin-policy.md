@@ -7,7 +7,7 @@ Kalio is a local, single-user app and has no login. Any page open in the user's 
 
 | Request | Rule | Answer when refused |
 |---|---|---|
-| Any | `Host` is `localhost`, `*.localhost`, an IP address, a name without dots (Docker service, computer name), `*.internal`, or the host of a configured origin | 403 `HOST_NOT_ALLOWED` |
+| Any | `Host` is `localhost`, `*.localhost`, an IP address, a name without dots (Docker service, computer name), `*.internal`, or the name of a configured origin (on any port, so UI and API may use different ones) | 403 `HOST_NOT_ALLOWED` |
 | Read (`GET`, `HEAD`, `OPTIONS`) | allowed; the browser shows the answer to another site only if CORS allows that site | – |
 | Write, or a socket | `Origin` is configured, or equals the address in `Host` (name **and** port) | 403 `ORIGIN_NOT_ALLOWED` (Engine.IO answers a refused WebSocket upgrade with 400) |
 | Write or socket without `Origin` | allowed (command line, MCP clients), except with `Sec-Fetch-Site: cross-site` | 403 `ORIGIN_NOT_ALLOWED` |

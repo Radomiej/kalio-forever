@@ -704,6 +704,21 @@ describe('ArchitectureAgentFlowAdapter', () => {
     expect(snapshot?.result?.summary).toBe('AgentFlow goal_guard_delivery_loop is blocked because its architecture runtime is no longer live.');
   });
 
+  it('does not report a missing runtime for a run that this read has just brought back after a restart', async () => {
+    const run = { id: 'run-paused', schemaId: 'strategic-decision-council', prompt: 'Decide', executionMode: 'subagent_execution',
+      sourceSessionId: 'parent-1', rootSessionId: 'root', status: 'running', createdAt: 1, updatedAt: 2 } as ArchitectureRun;
+    let live: ArchitectureRun | null = null;
+    const architectureRuntime = {
+      findRun: vi.fn(() => live),
+      findRunDurable: vi.fn(async () => { live = run; return run; }),
+      getEventsDurable: vi.fn().mockResolvedValue([]),
+    };
+    const adapter = new ArchitectureAgentFlowAdapter(architectureRuntime as unknown as ArchitectureRuntimeService);
+    const snapshot = await adapter.getSnapshot('run-paused', { flowId: 'goal_guard_delivery_loop', goal: 'Decide', parentSessionId: 'parent-1' });
+    expect(snapshot?.run.status).not.toBe('blocked');
+    expect(snapshot?.events.some((event) => event.type === 'flow:runtime_missing')).toBe(false);
+  });
+
   it('does not finalize reconstructed runs while linked CLI child evidence is unresolved', async () => {
     const run: ArchitectureRun = {
       id: 'run-final-with-running-cli',

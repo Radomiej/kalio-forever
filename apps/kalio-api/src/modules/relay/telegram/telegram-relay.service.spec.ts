@@ -247,6 +247,18 @@ describe('TelegramRelayService', () => {
     });
   });
 
+  it('a new bot can be linked after the old one stopped by itself', async () => {
+    settings.get.mockImplementation(async (key?: string) => (key?.includes('token') ? 'test-token' : key?.includes('unverified') ? null : '42'));
+    grammyMock.start.mockImplementationOnce(() => Promise.reject(new Error('Conflict: terminated by other getUpdates request')));
+    const service = new TelegramRelayService(settings as never);
+    await service.onModuleInit();
+    await vi.waitFor(() => expect(service.getStatus()).toMatchObject({ connected: false, chatIdRegistered: true }));
+
+    await service.connect('new-token');
+    expect(service.getStatus()).toMatchObject({ connected: true, chatIdRegistered: false, linkCode: expect.any(String) });
+    await linkAs(service, 7);
+  });
+
   it('rejects connect and does not persist token when telegram polling fails immediately', async () => {
     grammyMock.start.mockImplementationOnce(
       () => Promise.reject(new Error('Conflict: terminated by other getUpdates request')),

@@ -157,6 +157,10 @@ export class ChildExecutionContinuationService implements OnApplicationBootstrap
         });
         return true;
       } catch (error) {
+        if (controller.signal.aborted) {
+          await this.runs.interrupt(parentRun.id, 'Turn interrupted by user');
+          return false;
+        }
         const message = error instanceof Error ? error.message : String(error);
         await this.runs.fail(parentRun.id, 'LLM_ERROR', message);
         this.logger.error(`Failed to continue parent turn ${parentRun.id}: ${message}`);

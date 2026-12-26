@@ -337,6 +337,7 @@ export class MCPService implements OnModuleInit, OnModuleDestroy {
         await new Promise((r) => setTimeout(r, delay));
         if (!isLost()) return;
         await this.closeConnection(handle); // A server that only stopped answering still runs.
+        if (!isLost()) return;
         await this.connectHandle(handle);
       }
     } finally {

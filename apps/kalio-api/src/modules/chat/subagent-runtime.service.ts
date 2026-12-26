@@ -235,7 +235,7 @@ export class SubagentRuntimeService implements SubagentRuntimePort {
       mode: runtimeKind === 'agent-flow-branch' ? 'idle' : 'active',
       signal: controller.signal, isCurrent: () => this.activeRuns.getStatus(childSessionId)?.turnId === turnId,
       onExpired: error => controller.abort(error) });
-    const slot = createSubagentSlotCallbacks(executionLease, executionBudget.beginManualToolWait);
+    const slot = createSubagentSlotCallbacks(executionLease, executionBudget.beginManualToolWait, controller.signal);
     onExecutionActivity = createSubagentActivityObserver({ sessionId: childSessionId, turnId, noteActivity: executionBudget.noteActivity,
       ...(runtimeKind === 'agent-flow-branch' ? { beginManualToolWait: executionBudget.beginManualToolWait } : {}) });
     let journalRunId: string | undefined;
@@ -245,7 +245,7 @@ export class SubagentRuntimeService implements SubagentRuntimePort {
       parentSignal?.addEventListener('abort', abortFromParent, { once: true });
       if (parentSignal?.aborted) abortFromParent();
       controller.signal.throwIfAborted();
-      await executionLease?.acquire();
+      await executionLease?.acquire(controller.signal);
       controller.signal.throwIfAborted();
       if (this.activeRuns.getStatus(childSessionId)?.turnId !== turnId) throw new Error('Sub-agent execution owner is stale.');
       executionBudget.start();

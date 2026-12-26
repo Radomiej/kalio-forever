@@ -198,4 +198,27 @@ describe('ChildExecutionContinuationService', () => {
     expect(llm.runAgentLoop).toHaveBeenCalledTimes(1);
     expect(runs.complete).toHaveBeenCalledTimes(1);
   });
+
+  it('a continued turn that the user stops is saved as interrupted, not as a model error', async () => {
+    const child = { id: 'c', kind: 'subagent', parentSessionId: 'p', parentTurnId: 't', parentToolCallId: 'call' } as ChatSession;
+    const history = [{ id: 'u', sessionId: 'p', role: 'user', content: 'Go', turnId: 't', createdAt: 1 },
+      { id: 'a', sessionId: 'p', role: 'assistant', content: '', turnId: 't', toolCalls: [{ id: 'call', name: 'run_subagent', args: {} }], createdAt: 2 }] as ChatMessage[];
+    const runs = { getTurn: vi.fn().mockResolvedValue({ id: 'run', status: 'interrupted_needs_retry', safeResume: true, revision: 1 }),
+      claimChildContinuation: vi.fn().mockResolvedValue(true), complete: vi.fn(), fail: vi.fn(), interrupt: vi.fn(), subscribeCompleted: vi.fn() };
+    const controller = new AbortController();
+    const service = new ChildExecutionContinuationService(
+      runs as unknown as RunJournalService,
+      { get: vi.fn(async (id: string) => (id === 'c' ? child : { id: 'p', personaId: 'default', title: 'Parent', kind: 'chat' })), getMessages: vi.fn().mockResolvedValue(history) } as unknown as SessionsService,
+      { saveToolResult: vi.fn() } as unknown as SessionManagerService,
+      { assembleForSessionRuntime: vi.fn().mockResolvedValue({ effectiveSystemPrompt: '', toolMetas: [], model: 'mock', personaConfig: {} }) } as unknown as ContextAssemblyService,
+      { runAgentLoop: vi.fn(async () => { controller.abort(); throw new DOMException('This operation was aborted', 'AbortError'); }) } as unknown as LLMTurnRuntimeService,
+      { getMaxToolAttempts: vi.fn().mockResolvedValue(5) } as unknown as CredentialsService,
+    );
+    Object.assign(service, { pipeline: { runContinuation: (_session: string, _turn: string, worker: (c: AbortController) => Promise<boolean>) => worker(controller) } });
+
+    await service.continueParent({ id: 'child-run', sessionId: 'c', turnId: 'ct', status: 'completed', outcome: { finalText: 'done' } } as ChatRunSnapshot);
+
+    expect(runs.interrupt).toHaveBeenCalledWith('run', 'Turn interrupted by user');
+    expect(runs.fail).not.toHaveBeenCalled();
+  });
 });

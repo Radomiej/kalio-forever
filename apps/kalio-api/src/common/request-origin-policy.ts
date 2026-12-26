@@ -42,8 +42,9 @@ function isLocalName(hostname: string): boolean {
 export function isTrustedHost(host: string | undefined, env: NodeJS.ProcessEnv = process.env): boolean {
   const url = host ? parseHost(host) : null;
   if (!url) return false;
+  // Only the name counts here: the UI and the API may use different ports of the same domain.
   return isLocalName(url.hostname) || configuredOrigins(env).some((origin) =>
-    typeof origin === 'string' && URL.canParse(origin) && new URL(origin).host === url.host);
+    typeof origin === 'string' && URL.canParse(origin) && new URL(origin).hostname === url.hostname);
 }
 
 export function isTrustedOrigin(origin: string, host: string | undefined, env: NodeJS.ProcessEnv = process.env): boolean {

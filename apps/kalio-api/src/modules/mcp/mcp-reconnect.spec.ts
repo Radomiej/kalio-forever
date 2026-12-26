@@ -75,4 +75,17 @@ describe('MCP server that drops (C3)', () => {
     await vi.waitFor(async () => expect(await status()).toBe('connected'));
     await vi.waitFor(() => expect(running()).toHaveLength(1));
   });
+
+  it('is not started again when it is switched off while the old connection closes', async () => {
+    type Handle = { status: string; client: { listTools(): Promise<unknown> } };
+    const internals = service as unknown as { handles: Map<string, Handle>; healthCheckAll(): Promise<void>; closeConnection(handle: Handle): Promise<void> };
+    const handle = internals.handles.get('toml::fixture')!;
+    vi.spyOn(handle.client, 'listTools').mockRejectedValue(new Error('Request timed out'));
+    const close = internals.closeConnection.bind(service);
+    const closing = vi.spyOn(internals, 'closeConnection').mockImplementation(async (closed) => { await close(closed); closed.status = 'disconnected'; });
+    await internals.healthCheckAll();
+    await vi.waitFor(() => expect(closing).toHaveBeenCalled(), { timeout: 5_000 });
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(pids()).toHaveLength(1);
+  });
 });

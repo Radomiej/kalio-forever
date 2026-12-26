@@ -842,9 +842,11 @@ export class ArchitectureAgentFlowAdapter implements AgentFlowRuntimePort {
   }
 
   async getSnapshot(runId: string, args: RunSubAgentFlowArgs): Promise<AgentFlowRunSnapshot | null> {
-    const liveRun = (this.architectureRuntime as LiveArchitectureRuntimeLookup).findRun?.(runId) ?? null;
-    const run = liveRun ?? await this.architectureRuntime.findRunDurable(runId);
+    const findLive = () => (this.architectureRuntime as LiveArchitectureRuntimeLookup).findRun?.(runId) ?? null;
+    const run = findLive() ?? await this.architectureRuntime.findRunDurable(runId);
     if (!run) return null;
+    // Asked again: the durable read brings a run that waits for a decision back to life after a restart.
+    const liveRun = findLive();
     const events = await this.architectureRuntime.getEventsDurable(runId);
     const snapshot = toSnapshot(args, run, events);
     // A live run is never reported as ended here, however quiet it is: its steps have their own deadline

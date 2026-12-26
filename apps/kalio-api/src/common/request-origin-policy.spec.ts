@@ -29,6 +29,14 @@ describe('request origin policy', () => {
       expect(refuse({ origin }, 'GET', configured, true)).toBeNull();
     });
 
+  it('knows the API on another port of the configured domain', () => {
+    const split = { CORS_ORIGIN: 'https://kalio.example.com:5188' };
+    const from = (origin: string, method?: string, stateful?: boolean) => refuse({ host: 'kalio.example.com:3016', origin }, method, split, stateful);
+    expect(from('https://kalio.example.com:5188')).toBeNull();
+    expect(from('https://kalio.example.com:5188', 'GET', true)).toBeNull();
+    expect(from('https://kalio.example.com:9999')).toBe('ORIGIN_NOT_ALLOWED');
+  });
+
   it('accepts the same address on the local network, but not another port on it', () => {
     expect(refuse({ host: '192.168.1.20:3016', origin: 'http://192.168.1.20:3016' })).toBeNull();
     expect(refuse({ host: '192.168.1.20:3016', origin: 'http://192.168.1.20:8080' })).toBe('ORIGIN_NOT_ALLOWED');

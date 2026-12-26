@@ -9,13 +9,14 @@ import type { BeginManualToolWait } from './interfaces/stream-context.interface'
 export function createSubagentSlotCallbacks(
   slot: RuntimeExecutionLeaseController | undefined,
   pauseClock: BeginManualToolWait,
+  signal: AbortSignal,
 ) {
   const release = async () => { slot?.release(); };
   const acquire = async () => {
     if (!slot || slot.lease) return;
     const resumeClock = pauseClock(`execution-slot:${nanoid()}`);
     try {
-      await slot.acquire();
+      await slot.acquire(signal);
     } finally {
       resumeClock();
     }

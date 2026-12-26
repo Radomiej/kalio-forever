@@ -245,6 +245,7 @@ export class TelegramRelayService extends RemoteRelayChannel implements OnModule
   }
 
   private async forgetChat(): Promise<void> {
+    this.chatId = null;
     this.linkCode.clear();
     await this.settings.delete(KEY_CHAT_ID);
     await this.settings.delete(KEY_UNVERIFIED_CHAT_ID);
