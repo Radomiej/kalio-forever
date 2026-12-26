@@ -11,6 +11,7 @@ export interface KalioUpdateStatus {
   releaseUrl: string | null;
   notes: string | null;
   error: string | null;
+  lastUpdateError?: { at: number; message: string } | null;
 }
 
 export type KalioUpdatePhase = 'idle' | 'confirming' | 'updating' | 'failed';
@@ -68,14 +69,16 @@ export function useKalioUpdate() {
     if (!target) return;
     setPhase('updating');
     setMessage(null);
+    let updateStartedAt = 0;
     try {
-      await decisionSettingsRequest('/api/updates/apply', { method: 'POST', body: '{}' });
+      const response = await decisionSettingsRequest('/api/updates/apply', { method: 'POST', body: '{}' });
+      updateStartedAt = ((await response.json()) as { startedAt: number }).startedAt;
     } catch (error) {
       setPhase('failed');
       setMessage(error instanceof Error ? error.message : 'Cannot start the update.');
       return;
     }
-    const startedAt = Date.now();
+    let lastProgressAt = Date.now();
     stopPolling();
     // The server goes away while the updater swaps versions; keep polling until the new version answers.
     pollRef.current = setInterval(() => {
@@ -83,9 +86,16 @@ export function useKalioUpdate() {
         if (next.currentVersion === target) {
           stopPolling();
           window.location.reload();
+          return;
+        }
+        if (next.updating) lastProgressAt = Date.now(); // Still downloading: a slow line is not a failure.
+        if (next.lastUpdateError && next.lastUpdateError.at >= updateStartedAt) {
+          stopPolling();
+          setPhase('failed');
+          setMessage(`The update failed: ${next.lastUpdateError.message}. You are still on ${next.currentVersion}.`);
         }
       }).catch(() => undefined);
-      if (Date.now() - startedAt > UPDATE_TIMEOUT_MS) {
+      if (Date.now() - lastProgressAt > UPDATE_TIMEOUT_MS) {
         stopPolling();
         setPhase('failed');
         setMessage('The update did not finish in time. Check logs/updater.log in your Kalio folder; the previous version is restored on failure.');

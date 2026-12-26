@@ -1,6 +1,6 @@
 import { createHash, createPublicKey, verify } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
-import { readFile, readdir } from 'node:fs/promises';
+import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -189,4 +189,16 @@ export async function loadRelease(options, current, logMessage) {
     runtime,
     platform,
   };
+}
+
+const updateFailurePath = (home) => join(home, 'logs', 'last-update-error.json');
+
+/** The server and the web page read this file: the updater runs without a window, and the server that started it is gone. */
+export async function saveUpdateFailure(home, message) {
+  await mkdir(join(home, 'logs'), { recursive: true });
+  await writeFile(updateFailurePath(home), JSON.stringify({ at: Date.now(), message }) + '\n', 'utf8');
+}
+
+export async function clearUpdateFailure(home) {
+  await rm(updateFailurePath(home), { force: true });
 }

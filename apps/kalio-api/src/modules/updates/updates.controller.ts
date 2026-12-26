@@ -16,7 +16,7 @@ export class UpdatesController {
   @Post('apply')
   @HttpCode(202)
   @UseGuards(DecisionAuthGuard)
-  apply(): Promise<{ started: true; targetVersion: string }> {
+  apply(): Promise<{ started: true; targetVersion: string; startedAt: number }> {
     return this.updates.apply();
   }
 }

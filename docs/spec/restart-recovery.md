@@ -49,3 +49,12 @@ A crash, a killed container or a power loss leaves `.runtime.lock` behind. The c
 - the lock is from an earlier start of the machine: another `bootId` on Linux, or a file older than the machine's start time elsewhere.
 
 Anything that cannot be checked still counts as running: a lock that cannot be read, a leftover `.runtime.lock.recovery`, or a process of another user. The desktop app runs the check with its bundled Node. It also refuses while the old backend still answers on its port, because that backend can outlive a crashed window. The reason is written to `backend.log`.
+
+## Update button (R3)
+The button is confirmed by the user ("running tasks will stop"), so the server starts the updater with `--force`: it may stop the running Kalio.
+- `--relaunch` makes the updater start a second, detached copy of itself and exit. On Windows `taskkill /T` stops the server with all its descendants; the working updater is no longer one of them.
+- The updater has no window, and the server that started it is stopped. The reason for a failure is therefore saved in `logs/last-update-error.json` (and in `logs/updater.log`); `GET /api/updates/status` returns it as `lastUpdateError`. The next update removes it.
+- The page shows that reason. While the server still reports `updating`, it keeps waiting, however slow the download is.
+- The new version copies the database before it migrates it. A rollback restores the program version, not that copy.
+- An installed version from before this change still has the old button. It needs one `kalio update --force` from a terminal.
+- Tested with real processes on Linux; not yet on Windows.

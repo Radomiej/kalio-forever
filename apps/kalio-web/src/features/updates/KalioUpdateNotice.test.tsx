@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { KalioUpdateNotice } from './KalioUpdateNotice';
 
@@ -42,5 +42,30 @@ describe('KalioUpdateNotice', () => {
     await user.click(screen.getByRole('button', { name: 'Dismiss update notification' }));
     expect(screen.queryByTestId('kalio-update-notice')).not.toBeInTheDocument();
     expect(sessionStorage.getItem('kalio-update-dismissed-1.0.7')).toBe('1');
+  });
+
+  it('R3: tells why the update failed instead of waiting for ever', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 100 });
+    try {
+      let status: Record<string, unknown> = { ...base, lastUpdateError: { at: 50, message: 'an older failure' } };
+      vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL) => {
+        if (String(input).includes('/api/updates/apply')) return new Response(JSON.stringify({ started: true, targetVersion: '1.0.7', startedAt: 100 }), { status: 202 });
+        return new Response(JSON.stringify(status), { status: 200 });
+      }));
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(<KalioUpdateNotice />);
+      await user.click(await screen.findByRole('button', { name: 'Update now' }));
+      await user.click(screen.getByRole('button', { name: 'Update and restart' }));
+      status = { ...status, updating: true };
+      await act(async () => { await vi.advanceTimersByTimeAsync(10 * 60_000); });
+      expect(screen.getByText(/Updating and restarting/)).toBeInTheDocument();
+
+      status = { ...status, updating: false, lastUpdateError: { at: 200, message: 'Runtime SHA-256 mismatch' } };
+      await act(async () => { await vi.advanceTimersByTimeAsync(3_000); });
+      expect(screen.getByRole('alert')).toHaveTextContent('The update failed: Runtime SHA-256 mismatch. You are still on 1.0.6.');
+      expect(screen.getByRole('button', { name: 'Retry update' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
