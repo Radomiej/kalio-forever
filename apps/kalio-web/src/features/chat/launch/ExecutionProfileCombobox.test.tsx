@@ -94,6 +94,20 @@ describe('ExecutionProfileCombobox', () => {
     } finally { log.mockRestore(); }
   });
 
+  it.each([['devin', false], ['codex', true]])('shows a Codex failure as an alert only when Codex is selected (%s)', async (value, shown) => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      vi.mocked(getCodexModels).mockRejectedValue(new Error('not installed'));
+      await act(async () => { render(<ExecutionProfileCombobox profiles={[
+        profile({ id: 'devin', kind: 'devin-cli-acp', model: 'swe-2' }),
+        profile({ id: 'codex', kind: 'codex-app-server', model: 'gpt-6.1-sol' }),
+      ]} value={value} onChange={vi.fn()} />); });
+      await act(async () => { fireEvent.focus(screen.getByRole('combobox', { name: 'Provider and model' })); });
+      expect(screen.queryAllByRole('alert').length > 0).toBe(shown);
+      expect(screen.getByRole('option', { name: /gpt-6.1-sol/ })).toHaveTextContent('Codex models unavailable');
+    } finally { log.mockRestore(); }
+  });
+
   it('distinguishes two saved Codex profiles with the same model by explicit reasoning effort', async () => {
     vi.mocked(getCodexModels).mockResolvedValue(['gpt-6.1-sol']);
     const onChange = vi.fn();

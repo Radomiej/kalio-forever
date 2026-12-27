@@ -60,8 +60,7 @@ export function ChatInterface({ talkView = 'conversation', onTalkViewChange = ()
     chunkSessionIds,
   } = useSessionStore();
   const activeSession = sessions.find((s) => s.id === activeSessionId) ?? null;
-  const backendProvider = useSettingsStore((s) => s.backendConfig?.provider);
-  const backendModel = useSettingsStore((s) => s.backendConfig?.model);
+  const backendConfig = useSettingsStore((s) => s.backendConfig);
   const {
     isStreaming,
     streamingSessionId,
@@ -119,9 +118,11 @@ export function ChatInterface({ talkView = 'conversation', onTalkViewChange = ()
     selectPersona,
     selectedExecutionProfileId,
     setSelectedExecutionProfileId,
-  } = useLaunchPersonas(activeSession?.personaId, activeSession?.executionProfileId);
+  } = useLaunchPersonas(activeSession?.personaId, activeSession?.executionProfileId, {
+    preselectActiveProvider: messages.length === 0, refreshKey: backendConfig,
+  });
   const { model: activeModel, provider: activeProvider } = useConversationRuntimeLabel(
-    activeSession, personas, messages.length > 0, selectedExecutionProfileId, backendProvider, backendModel,
+    activeSession, personas, messages.length > 0, selectedExecutionProfileId, backendConfig?.provider, backendConfig?.model,
   );
 
   const renderableConversationProjection = resolveRenderableConversationProjection({

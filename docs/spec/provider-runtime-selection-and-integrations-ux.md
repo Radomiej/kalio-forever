@@ -26,7 +26,7 @@ Make it obvious which connected service will execute a chat/run, which model is 
 
 ## Product decisions
 
-1. Persona describes role, system instructions, and persona-scoped capabilities. It may also recommend a default provider/runtime + model pair. On a new chat, that recommendation preselects a fuzzy-searchable provider/model picker; the user can keep it or choose a different connected pair. The chosen pair is persisted to the conversation/run and visible before and during execution.
+1. Persona describes role, system instructions, and persona-scoped capabilities. It may also recommend a default provider/runtime + model pair. On a new chat, that recommendation preselects a fuzzy-searchable provider/model picker; the user can keep it or choose a different connected pair. Without a saved default or recommendation, the provider that is active in Settings is preselected. The chosen pair is persisted to the conversation/run and visible before and during execution.
 2. Devin, Codex, cloud/hosted integrations, and configured custom providers should appear as usable execution choices only when connected/configured. Devin and Codex are first-class priorities. A mock provider is for development/test use and must not appear as an ordinary production/user choice.
 3. A missing credential, disconnected integration, unavailable model, or failed readiness check is an explicit blocked/error state. No silent fallback to mock, environment credentials, or another model. Environment fallback is opt-in and its source is shown.
 4. Integration connection/opt-in is a persisted user choice. Backend status refresh/reconnect follows that choice after startup; the UI shows pending, success, stale, and failure states promptly.
@@ -108,7 +108,7 @@ Run 26 dispatched exact swe-2 through Devin ACP against E:/Projekty/home-site. B
 |---|---|
 | UX-01 | Each connected execution choice identifies service, runtime/profile, model, credential source, connection/readiness and permission boundary; no silent substitution. |
 | UX-02 | Persona and provider/model are independently selectable; a persona's recommended pair is preselected, the user can override it in a provider+model fuzzy finder, and the final pair is persisted with the conversation/run and survives reload/reconnect. Legacy conversations remain readable. |
-| UX-02a | Persona recommendation is only a new-chat seed; a missing/invalid explicit selection does not silently inherit a lower-priority target. Each accepted run snapshots the resolved target/model before side effects; retry/resume keeps it immutable. |
+| UX-02a | Persona recommendation is only a new-chat seed, and the provider active in Settings seeds a new chat only when no default, recommendation or chat choice exists; a missing/invalid explicit selection does not silently inherit a lower-priority target. Each accepted run snapshots the resolved target/model before side effects; retry/resume keeps it immutable. |
 | UX-03 | Missing/unavailable provider or model blocks launch with actionable feedback; mock is absent from ordinary choices. |
 | UX-04 | Integration opt-in and connection state persist; refresh/reconnect visibly reports pending, success, stale or error. |
 | UX-05 | Models are grouped under one service/connection and searchable in a dialog; no unbounded inline catalog. |

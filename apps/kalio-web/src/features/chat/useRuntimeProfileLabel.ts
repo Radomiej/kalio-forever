@@ -11,7 +11,12 @@ export function useRuntimeProfileLabel(input: {
 }): RuntimeProfileLabel {
   const [profiles, setProfiles] = useState<ExecutionProfile[]>([]);
 
+  // A profile can be created after the page opened, by the picker or the preselected active provider.
+  const missingProfileId = profiles.some((candidate) => candidate.id === input.executionProfileId)
+    ? undefined : input.executionProfileId;
+
   useEffect(() => {
+    if (!missingProfileId) return;
     let cancelled = false;
     getExecutionProfiles()
       .then((nextProfiles) => {
@@ -23,7 +28,7 @@ export function useRuntimeProfileLabel(input: {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [missingProfileId]);
 
   const profile = useMemo(
     () => profiles.find((candidate) => candidate.id === input.executionProfileId),

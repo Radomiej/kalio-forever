@@ -128,6 +128,7 @@ Current behavior:
 - The Inspector `Tools` section lists the tool calls of the latest turn. After F5 the finished calls are rebuilt from the stored messages (`historyToolActivities.ts`); workflow steps are listed under the run instead.
 - `ExecutionGraphView` is the graph projection for the current session
 - on phones (< 640 px) the main navigation is a bottom bar and the chat header shows only the title row plus view, files and token controls
+- a new chat starts with the provider that is active in Settings unless a saved default, a persona recommendation or the chat's own choice applies; an unavailable choice stays empty instead of being replaced. A Codex connection problem is shown on the Codex rows of the picker, and as an alert only when Codex is selected
 - the new-chat screen never blocks silently: with a prompt but no provider/model chosen it says "Choose a provider and model to run this." (on phones with a "Show settings" link), and a suggestion chip then fills the prompt instead of running
 - workflow steps that have not started say "Not started yet."; only a finished step may use completion wording
 - the chat's `Files` panel lists the chat's own files plus files written by workflows started from it (they live in the hidden workflow root session); a workflow step shows its shared workflow files
