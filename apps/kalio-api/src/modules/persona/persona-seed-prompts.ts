@@ -2,6 +2,11 @@
  * TODO: legacy fallback — recognizes built-in prompts from versions that did not record what they had written. Used
  * only at the first start with the seed ledger (docs/spec/seeded-items.md).
  */
+/** Versions up to 1.5.1 shipped some prompts with a dash and an arrow garbled by a wrong encoding. */
+function repairGarbledCharacters(prompt: string): string {
+  return prompt.replaceAll('\u00e2\u20ac\u201d', '\u2014').replaceAll('\u00e2\u2020\u2019', '\u2192');
+}
+
 export function isOutdatedSeedPrompt(
   personaId: string,
   existingPrompt: string | null | undefined,
@@ -13,6 +18,10 @@ export function isOutdatedSeedPrompt(
 
   if (existingPrompt === nextPrompt) {
     return false;
+  }
+
+  if (repairGarbledCharacters(existingPrompt) === nextPrompt) {
+    return true;
   }
 
   if (matchesLegacyCliPrompt(personaId, existingPrompt)) {

@@ -402,11 +402,11 @@ export function App() {
               {mindTab === 'files' && <WorkspacePanel />}
               {mindTab === 'skills' && (
                 <div className="flex h-full">
-                  <div className="w-64 shrink-0 border-r border-base-300 overflow-hidden">
+                  <div className={`w-full shrink-0 border-base-300 overflow-hidden md:w-64 md:border-r ${selectedSkillId ? 'hidden md:block' : ''}`}>
                     <SkillListPanel selectedId={selectedSkillId} onSelect={setSelectedSkillId} />
                   </div>
-                  <div className="flex-1 overflow-hidden">
-                    <SkillEditorPanel skillId={selectedSkillId} />
+                  <div className={`min-w-0 flex-1 overflow-hidden ${selectedSkillId ? '' : 'hidden md:block'}`}>
+                    <SkillEditorPanel skillId={selectedSkillId} onBack={() => setSelectedSkillId(null)} />
                   </div>
                 </div>
               )}

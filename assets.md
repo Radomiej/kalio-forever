@@ -78,7 +78,7 @@ All paths below start from `apps/kalio-web/public/`.
 
 ## 🅺 Brand
 
-Today `favicon.png` is the full 2048×2048 logo: 4.8 MB for a 16 px icon, and the fine lines disappear at that size.
+Today `favicon.png` is the full logo scaled to 192×192 (59 KB); the fine lines still disappear at 16 px.
 
 | ID | | File | Size | Where | Prompt or task |
 |---|---|---|---|---|---|

@@ -101,10 +101,10 @@ export function ProviderSettingsSection({
         <ProviderListSkeleton />
       ) : (
         <>
-          {showEnvFallback && envFallbackProviderId.toLowerCase() === 'mock' ? (
+          {showEnvFallback && envFallbackProviderId.toLowerCase() === 'mock' ? (envFallbackActive ?
             <div className="rounded-lg border border-warning/30 bg-warning/5 px-4 py-3 text-sm" role="status" data-testid="provider-env-mock">
-              The current QA environment uses a test-only fallback. Mock is not offered as a selectable provider.
-            </div>
+              No AI provider is in use yet, so answers come from a built-in test provider. Add or choose a provider below.
+            </div> : null
           ) : showEnvFallback ? (
             <EnvProviderCard
               isActive={envFallbackActive}

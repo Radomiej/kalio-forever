@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Mic } from 'lucide-react';
-import { isLocalSpeechPage, speechApi, type SpeechStatus } from './voiceApi';
+import { isLocalSpeechPage, isSpeechUnsupported, speechApi, type SpeechStatus } from './voiceApi';
 import { voiceDraftStore } from './voiceDraftStore';
 import { VoiceInputControl } from './VoiceInputControl';
 
@@ -57,11 +57,13 @@ export function VoiceSettingsPanel() {
     }
     finally { setBusy(null); }
   };
+  const unsupported = isSpeechUnsupported(status);
   const installing = status?.status === 'installing' || status?.status === 'verifying';
   const ready = status?.status === 'ready' && status.installed;
   const hasSize = status !== null && status.totalBytes > 0;
   const availability = !local ? 'Unavailable here'
     : !status ? checking ? 'Checking availability…' : 'Unavailable'
+    : unsupported ? 'Not supported here'
     : ready ? 'Ready to dictate'
     : status.status === 'installing' ? 'Downloading'
     : status.status === 'verifying' ? 'Verifying'
@@ -84,7 +86,8 @@ export function VoiceSettingsPanel() {
         </div>
         <span role="status" className={`rounded-full px-2.5 py-1 text-xs font-medium ${ready ? 'bg-success/10 text-success' : 'bg-base-300 text-base-content'}`}>{availability}</span>
       </div>
-      {!local ? <p className="mt-4 text-sm text-base-content/70">Open Kalio on this computer at localhost to use voice input.</p> : <>
+      {!local ? <p className="mt-4 text-sm text-base-content/70">Open Kalio on this computer at localhost to use voice input.</p>
+        : unsupported ? <p className="mt-4 text-sm text-base-content/70">Voice input works only on 64-bit Windows for now. On this computer, type your message instead.</p> : <>
         {!ready && <div className="mt-4 text-sm">
           <p className="font-medium">{hasSize && status ? `${mb(status.totalBytes)} MB download` : 'Download size unavailable'}</p>
           <p className="mt-1 text-xs text-base-content/70">Includes the model and required software.</p>

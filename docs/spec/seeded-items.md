@@ -25,3 +25,5 @@ Older versions overwrote name, tools and skills of built-in personas at every st
 
 - A deleted built-in persona comes back at the next start (as before).
 - A kept field stays as it is even if a later version needs a different value, for example a renamed tool in a changed tool list.
+
+Versions up to 1.5.1 shipped five persona prompts with a dash or an arrow garbled by a wrong encoding. A start without a ledger replaces such a stored prompt when the garbled characters are its only difference (`persona-seed-prompts.ts`); with a ledger the normal rule for unedited fields does it.

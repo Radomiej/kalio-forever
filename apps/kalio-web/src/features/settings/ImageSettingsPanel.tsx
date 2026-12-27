@@ -313,6 +313,7 @@ export function ImageSettingsPanel() {
           <h3 className="text-xs font-semibold text-muted uppercase tracking-wide">Reference Image Compression</h3>
           <input
             type="checkbox"
+            aria-label="Compress reference images"
             className="checkbox checkbox-sm"
             checked={form.compressionEnabled}
             onChange={(e) => setForm((f) => ({ ...f, compressionEnabled: e.target.checked }))}

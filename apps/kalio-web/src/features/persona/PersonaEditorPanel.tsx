@@ -58,6 +58,7 @@ export function PersonaEditorPanel(props: Props) {
   const [avatarModalOpen, setAvatarModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const initializedEditorKey = useRef<string | null>(null);
 
   useEffect(() => {
@@ -166,6 +167,7 @@ export function PersonaEditorPanel(props: Props) {
   const submit = async () => {
     if (!name.trim()) return;
     setSaving(true);
+    setSaveError(null);
     try {
       let resolvedExecutionProfileId: string | undefined;
       if (runtimeKind === 'direct-llm' && directCredentialId) {
@@ -203,8 +205,8 @@ export function PersonaEditorPanel(props: Props) {
         name: name.trim(),
         model: model.trim(),
         systemPrompt: systemPrompt.trim(),
-        ...(resolvedExecutionProfileId ? { executionProfileId: resolvedExecutionProfileId } : {}),
-        ...(maxToolAttempts === '' ? {} : { maxToolAttempts }),
+        // Leaving a saved profile out would keep it; this one means "whatever provider is active".
+        ...(resolvedExecutionProfileId || persona?.executionProfileId ? { executionProfileId: resolvedExecutionProfileId ?? 'local-direct-default' } : {}),
         allowedTools,
         providerToolNames,
         mcpPolicy,
@@ -214,16 +216,19 @@ export function PersonaEditorPanel(props: Props) {
         avatarIndex: avatar.avatarIndex,
       };
       if (mode === 'create') {
-        await onSave(payload);
+        await onSave({ ...payload, ...(maxToolAttempts === '' ? {} : { maxToolAttempts }) });
       } else {
-        await onSave(payload);
+        await onSave({ ...payload, ...(maxToolAttempts !== '' ? { maxToolAttempts } : persona?.maxToolAttempts ? { maxToolAttempts: null } : {}) });
       }
+    } catch (err) {
+      console.error('[PersonaEditorPanel] save failed', err);
+      setSaveError(`Not saved. ${apiErrorMessage(err) ?? 'Check that Kalio is running and try again.'}`);
     } finally {
       setSaving(false);
     }
   };
 
-  useEffect(() => { setDeleteError(null); }, [persona?.id]);
+  useEffect(() => { setDeleteError(null); setSaveError(null); }, [persona?.id]);
 
   const handleDelete = async () => {
     if (!persona || !onDelete) return;
@@ -233,7 +238,7 @@ export function PersonaEditorPanel(props: Props) {
       await onDelete(persona.id);
     } catch (err) {
       // T-09B: the API refuses (409) a persona that HITL settings still use; show why.
-      setDeleteError(formatDeleteError(err));
+      setDeleteError(apiErrorMessage(err) ?? 'Could not delete the persona. Try again.');
     }
   };
 
@@ -260,7 +265,7 @@ export function PersonaEditorPanel(props: Props) {
       <div className="border-b border-base-300 px-5 py-4">
         <div className="flex flex-wrap items-start gap-4">
           <PersonaAvatar token={avatar} size={56} />
-          <div className="min-w-0 flex-1 grid gap-3 md:grid-cols-2">
+          <div className="order-last grid min-w-0 basis-full gap-3 md:order-none md:flex-1 md:basis-0 md:grid-cols-2">
             <input
               data-testid="persona-name-input"
               className="input input-bordered input-sm w-full"
@@ -330,7 +335,7 @@ export function PersonaEditorPanel(props: Props) {
               </p>
             )}
           </div>
-          <div className="flex gap-2">
+          <div className="ml-auto flex gap-2">
             {onCancel && (
               <button className="btn btn-ghost btn-sm" onClick={onCancel}>Cancel</button>
             )}
@@ -353,6 +358,9 @@ export function PersonaEditorPanel(props: Props) {
             </button>
           </div>
         </div>
+        {saveError && (
+          <p role="alert" className="mt-3 text-xs text-error" data-testid="persona-save-error">{saveError}</p>
+        )}
         {deleteError && (
           <p role="alert" className="mt-3 text-xs text-error" data-testid="persona-delete-error">{deleteError}</p>
         )}
@@ -450,10 +458,10 @@ export function PersonaEditorPanel(props: Props) {
   );
 }
 
-function formatDeleteError(err: unknown): string {
+function apiErrorMessage(err: unknown): string | null {
   const response = typeof err === 'object' && err !== null && 'response' in err
     ? (err as { response?: { data?: { message?: unknown } } }).response
     : undefined;
   const message = response?.data?.message;
-  return typeof message === 'string' && message.length > 0 ? message : 'Could not delete the persona. Try again.';
+  return typeof message === 'string' && message.length > 0 ? message : null;
 }

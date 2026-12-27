@@ -207,4 +207,26 @@ describe('PersonaPanel', () => {
     await waitFor(() => expect(useSessionStore.getState().sessions.map((session) => session.personaId)).toEqual(['default', 'dev']));
     expect(confirm).toHaveBeenCalledWith(expect.stringContaining('Its chats are kept'));
   });
+
+  it('shows either the list or the editor on small screens, with a way back', async () => {
+    setPersonaGetResponse([EXISTING_PERSONA]);
+    render(<PersonaPanel />);
+    const item = await screen.findByRole('button', { name: /Existing Persona/ });
+    const list = screen.getByTestId('persona-list-pane');
+    const editor = screen.getByTestId('persona-editor-pane');
+    expect(list).not.toHaveClass('hidden');
+    expect(editor).toHaveClass('hidden', 'lg:block');
+    fireEvent.click(item);
+    expect(list).toHaveClass('hidden', 'lg:block');
+    expect(editor).not.toHaveClass('hidden');
+    fireEvent.click(screen.getByRole('button', { name: 'Back to personas' }));
+    expect(list).not.toHaveClass('hidden');
+  });
+
+  it('does not offer to delete the default persona, which the server always refuses', async () => {
+    setPersonaGetResponse([{ ...EXISTING_PERSONA, id: 'default', name: 'Default' }]);
+    render(<PersonaPanel />);
+    await screen.findByTestId('persona-save-btn');
+    expect(screen.queryByTestId('persona-delete-btn')).not.toBeInTheDocument();
+  });
 });

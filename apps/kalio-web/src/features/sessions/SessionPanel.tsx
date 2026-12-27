@@ -6,6 +6,7 @@ import { useAgentStore } from '../../store/agentStore';
 import { apiClient } from '../../services/apiClient';
 import type { ChatSession, Persona, Project } from '@kalio/types';
 import { useProjectStore } from '../../store/projectStore';
+import { useSessionRowActions } from './useSessionRowActions';
 import {
   activateConversationSession,
   hydrateActiveConversationSession,
@@ -78,7 +79,6 @@ export function SessionPanel({ onSelect }: { onSelect?: () => void } = {}) {
     setMessages,
     setAgentTurns,
     removeSession,
-    updateSession,
   } = useSessionStore();
   const pendingConfirmations = useAgentStore((s) => s.pendingConfirmations);
   const pendingBudgetApprovals = useAgentStore((s) => s.pendingBudgetApprovals);
@@ -90,17 +90,17 @@ export function SessionPanel({ onSelect }: { onSelect?: () => void } = {}) {
   const sessionAgentTurns = useSessionStore((s) => s.sessionAgentTurns);
   const sessionMessages = useSessionStore((s) => s.sessionMessages);
   const [loading, setLoading] = useState(false);
-  const [renamingId, setRenamingId] = useState<string | null>(null);
-  const [renameValue, setRenameValue] = useState('');
   const [originFilter, setOriginFilter] = useState<SessionOriginFilter>('all');
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const [expandedRoots, setExpandedRoots] = useState<Set<string>>(() => new Set());
   const architectureSessionRefreshRef = useRef<{ key: string; requestedAt: number } | null>(null);
   const workflowHostHydrationRef = useRef(new Map<string, number>());
   const collapsedWorkflowCountsRef = useRef(new Map<string, number>());
-  const renameRef = useRef<HTMLInputElement>(null);
   const [personas, setPersonas] = useState<Persona[]>([]);
   const [archivedSessions, setArchivedSessions] = useState<ChatSession[]>([]);
+  const { actionError, dismissActionError, ...rowActions } = useSessionRowActions((id) => {
+    setArchivedSessions((items) => items.filter((item) => item.id !== id));
+  });
   const newPersonaId = personas[0]?.id ?? 'default';
 
   useEffect(() => {
@@ -473,63 +473,6 @@ export function SessionPanel({ onSelect }: { onSelect?: () => void } = {}) {
     setSessions,
   ]);
 
-  const deleteSession = async (e: React.MouseEvent, id: string) => {
-    e.stopPropagation();
-    try {
-      await apiClient.delete(`/api/sessions/${id}`);
-      removeSession(id);
-      useAgentStore.getState().setPendingConfirmation(id, null);
-      useAgentStore.getState().setPendingBudgetApproval?.(id, null);
-      useAgentStore.getState().clearSessionStatusSnapshot(id);
-    } catch (err) {
-      console.error('[SessionPanel] delete failed', err);
-    }
-  };
-
-  const archiveSession = async (e: React.MouseEvent, id: string) => {
-    e.stopPropagation();
-    try {
-      await apiClient.post(`/api/sessions/${id}/archive`);
-      removeSession(id);
-      useAgentStore.getState().setPendingConfirmation(id, null);
-      useAgentStore.getState().setPendingBudgetApproval?.(id, null);
-      useAgentStore.getState().clearSessionStatusSnapshot(id);
-    } catch (err) {
-      console.error('[SessionPanel] archive failed', err);
-    }
-  };
-
-  const restoreSession = async (e: React.MouseEvent, session: ChatSession) => {
-    e.stopPropagation();
-    try {
-      await apiClient.post(`/api/sessions/${session.id}/restore`);
-      setArchivedSessions((items) => items.filter((item) => item.id !== session.id));
-      addSession(session);
-    } catch (err) {
-      console.error('[SessionPanel] restore failed', err);
-    }
-  };
-
-  const startRename = (e: React.MouseEvent, session: ChatSession) => {
-    e.stopPropagation();
-    setRenamingId(session.id);
-    setRenameValue(session.title);
-    setTimeout(() => renameRef.current?.focus(), 0);
-  };
-
-  const commitRename = async (id: string) => {
-    const title = renameValue.trim();
-    if (!title) { setRenamingId(null); return; }
-    try {
-      await apiClient.patch(`/api/sessions/${id}`, { title });
-      updateSession(id, { title });
-    } catch (err) {
-      console.error('[SessionPanel] rename failed', err);
-    } finally {
-      setRenamingId(null);
-    }
-  };
-
   const toggleRootExpansion = (event: React.MouseEvent, id: string) => {
     event.stopPropagation();
     const hasArchitectureRunMetadata = hasUsableArchitectureRunSummary(sessionMessages[id] ?? []);
@@ -568,17 +511,8 @@ export function SessionPanel({ onSelect }: { onSelect?: () => void } = {}) {
     sessionMessages: sessionMessages ?? {},
     sessionToolActivities: sessionToolActivities ?? {},
     architectureSessionRuntimeStates,
-    renamingId,
-    renameValue,
-    renameRef,
+    ...rowActions,
     onSelectSession: selectSession,
-    onStartRename: startRename,
-    onCommitRename: commitRename,
-    onCancelRename: () => setRenamingId(null),
-    onRenameValueChange: setRenameValue,
-    onDeleteSession: deleteSession,
-    onArchiveSession: archiveSession,
-    onRestoreSession: restoreSession,
     onToggleRootExpansion: toggleRootExpansion,
   };
 
@@ -661,6 +595,12 @@ export function SessionPanel({ onSelect }: { onSelect?: () => void } = {}) {
           </div>
         )}
       </div>
+      {actionError && (
+        <div role="alert" className="flex shrink-0 items-start gap-2 border-b border-base-300 bg-error/10 px-3 py-2 text-xs text-error">
+          <span className="flex-1">{actionError}</span>
+          <button type="button" className="underline" onClick={dismissActionError}>Dismiss</button>
+        </div>
+      )}
       {groupingMode === 'project' ? (
         <div className="flex-1 overflow-y-auto">
           <ProjectSessionGroups groups={projectGroups} onNewChat={originFilter === 'agent' || originFilter === 'archived' ? undefined : (project) => void createSession(project)}>

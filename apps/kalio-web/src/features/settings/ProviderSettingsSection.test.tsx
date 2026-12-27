@@ -51,7 +51,7 @@ describe('ProviderSettingsSection', () => {
       />,
     );
 
-    expect(screen.getByTestId('provider-env-mock')).toHaveTextContent(/test-only fallback/i);
+    expect(screen.getByTestId('provider-env-mock')).toHaveTextContent(/No AI provider is in use yet/);
     expect(screen.queryByTestId('provider-row-env')).not.toBeInTheDocument();
     expect(screen.queryByTestId('provider-activate-env')).not.toBeInTheDocument();
     expect(onUseEnvFallback).not.toHaveBeenCalled();

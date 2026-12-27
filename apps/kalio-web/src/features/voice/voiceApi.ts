@@ -17,6 +17,11 @@ export function getLaunchSpeechScope(): SpeechScope | null {
   } catch { return null; }
 }
 
+/** The server has no speech engine for this system; installing cannot help. */
+export function isSpeechUnsupported(status: Pick<SpeechStatus, 'errorCode'> | null | undefined): boolean {
+  return status?.errorCode === 'SPEECH_PLATFORM_UNSUPPORTED';
+}
+
 export function isLocalSpeechPage(): boolean {
   const loopback = ['localhost', '127.0.0.1', '[::1]'];
   if (globalThis.location?.protocol !== 'http:' || !loopback.includes(globalThis.location.hostname)) return false;

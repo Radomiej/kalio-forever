@@ -85,7 +85,7 @@ export function PersonaRuntimeSelector({
              disabled={credentialsLoading}
             onChange={(event) => onDirectCredentialChange(event.target.value)}
           >
-            <option value="">Environment fallback · active provider</option>
+            <option value="">Active provider from Settings</option>
             {credentials.map((credential) => (
               <option key={credential.id} value={credential.id}>{formatCredentialOption(credential)}</option>
             ))}

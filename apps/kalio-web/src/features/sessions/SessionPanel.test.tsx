@@ -3392,3 +3392,34 @@ describe('REGRESSION: pendingConfirmations cleaned up on session delete', () => 
     await waitFor(() => expect(mockSetPendingBudgetApproval).toHaveBeenCalledWith('s2', null));
   });
 });
+
+describe('SessionPanel says when a chat action failed', () => {
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    mockApiGet.mockImplementation((url: string) => Promise.resolve({
+      data: url === '/api/sessions' ? mockSessions : url === '/api/personas' ? mockPersonas : [],
+    }));
+  });
+
+  it('keeps the chat and explains a failed delete until it is closed', async () => {
+    mockApiDelete.mockRejectedValueOnce(new Error('offline'));
+    mockRemoveSession.mockClear();
+    render(<SessionPanel />);
+    await waitFor(() => expect(mockSetSessions).toHaveBeenCalled());
+    vi.spyOn(window, 'confirm').mockReturnValueOnce(true);
+    fireEvent.click(screen.getAllByTitle('Delete')[0]!);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not delete the chat. Try again.');
+    expect(mockRemoveSession).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('explains a failed archive', async () => {
+    mockApiPost.mockRejectedValueOnce(new Error('offline'));
+    render(<SessionPanel />);
+    await waitFor(() => expect(mockSetSessions).toHaveBeenCalled());
+    chooseOriginFilter('agent');
+    fireEvent.click(screen.getAllByTitle('Archive')[0]!);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not archive the chat. Try again.');
+  });
+});
