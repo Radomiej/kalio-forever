@@ -300,5 +300,28 @@ describe('PersonaEditorPanel', () => {
       await waitFor(() => expect(screen.queryByTestId('persona-delete-error')).not.toBeInTheDocument());
     });
   });
+
+  it('clears a saved provider and tool limit when both are set back to the default', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    getExecutionProfilesMock.mockResolvedValueOnce([DIRECT_PROFILE]);
+    getCredentialsMock.mockResolvedValueOnce([DIRECT_CREDENTIAL]);
+    render(<PersonaEditorPanel mode="edit" persona={{ ...PERSONA, executionProfileId: DIRECT_PROFILE.id, maxToolAttempts: 7 }} onSave={onSave} onDelete={vi.fn()} />);
+    const provider = await screen.findByTestId('persona-direct-provider-select');
+    await waitFor(() => expect(provider).toHaveValue(DIRECT_CREDENTIAL.id));
+    await user.selectOptions(provider, '');
+    fireEvent.change(screen.getByTestId('persona-max-tool-attempts-input'), { target: { value: '' } });
+    await user.click(screen.getByTestId('persona-save-btn'));
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ executionProfileId: 'local-direct-default', maxToolAttempts: null })));
+  });
+
+  it('shows why a persona was not saved', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const onSave = vi.fn().mockRejectedValue({ response: { data: { message: 'Persona name is required.' } } });
+    render(<PersonaEditorPanel mode="edit" persona={PERSONA} onSave={onSave} onDelete={vi.fn()} />);
+    fireEvent.click(await screen.findByTestId('persona-save-btn'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not saved. Persona name is required.');
+    expect(screen.getByTestId('persona-save-btn')).toBeEnabled();
+  });
 });
 

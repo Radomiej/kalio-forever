@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { BrainCircuit, Plus, UserRound } from 'lucide-react';
+import { ArrowLeft, BrainCircuit, Plus, UserRound } from 'lucide-react';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { apiClient } from '../../services/apiClient';
 import { useSessionStore } from '../../store/sessionStore';
@@ -14,6 +14,8 @@ export function PersonaPanel() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [selectedPersonaId, setSelectedPersonaId] = useState<string | null>(null);
+  /** Small screens show either the list or the editor. */
+  const [editorOpen, setEditorOpen] = useState(false);
 
   const load = useCallback(async () => {
     const controller = new AbortController();
@@ -56,6 +58,7 @@ export function PersonaPanel() {
     for (const session of sessions) if (session.personaId === id) updateSession(session.id, { personaId: 'default' });
     setPersonas((prev) => prev.filter((p) => p.id !== id));
     setSelectedPersonaId((current) => (current === id ? null : current));
+    setEditorOpen(false);
   };
 
   const selectedPersona = personas.find((persona) => persona.id === selectedPersonaId) ?? null;
@@ -78,7 +81,7 @@ export function PersonaPanel() {
           </div>
           <button
             className="btn btn-primary btn-sm gap-2"
-            onClick={() => { setShowCreate(true); setSelectedPersonaId(null); }}
+            onClick={() => { setShowCreate(true); setSelectedPersonaId(null); setEditorOpen(true); }}
             title="New persona"
             data-testid="new-persona-btn"
           >
@@ -89,7 +92,7 @@ export function PersonaPanel() {
       </header>
 
       <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[360px_minmax(0,1fr)]">
-        <aside className="min-h-0 overflow-y-auto border-b border-base-300 bg-base-200/25 p-3 lg:border-b-0 lg:border-r">
+        <aside data-testid="persona-list-pane" className={`min-h-0 overflow-y-auto border-base-300 bg-base-200/25 p-3 lg:border-r ${editorOpen ? 'hidden lg:block' : ''}`}>
           <div className="mb-3 flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted">Persona list</span>
             <span className="text-xs text-muted">{personas.length}</span>
@@ -124,13 +127,16 @@ export function PersonaPanel() {
                 key={persona.id}
                 persona={persona}
                 selected={persona.id === selectedPersonaId && !showCreate}
-                onSelect={() => { setSelectedPersonaId(persona.id); setShowCreate(false); }}
+                onSelect={() => { setSelectedPersonaId(persona.id); setShowCreate(false); setEditorOpen(true); }}
               />
             ))}
           </div>
         </aside>
 
-        <main className="min-h-0 overflow-y-auto p-5">
+        <main data-testid="persona-editor-pane" className={`min-h-0 overflow-y-auto p-3 sm:p-5 ${editorOpen ? '' : 'hidden lg:block'}`}>
+          <button type="button" className="btn btn-ghost btn-sm mb-3 min-h-10 gap-2 lg:hidden" onClick={() => setEditorOpen(false)}>
+            <ArrowLeft size={14} aria-hidden="true" /> Back to personas
+          </button>
           <div className="mx-auto flex max-w-5xl flex-col gap-4">
             {loading && personas.length === 0 ? (
               <PersonaPageState title="Loading personas" body="Fetching persona profiles and tool policies." />
@@ -141,14 +147,14 @@ export function PersonaPanel() {
                 mode="create"
                 persona={null}
                 onSave={handleCreate}
-                onCancel={() => setShowCreate(false)}
+                onCancel={() => { setShowCreate(false); setEditorOpen(false); }}
               />
             ) : selectedPersona ? (
               <PersonaEditorPanel
                 mode="edit"
                 persona={selectedPersona}
                 onSave={handleUpdate}
-                onDelete={handleDelete}
+                onDelete={selectedPersona.id === 'default' ? undefined : handleDelete}
               />
             ) : (
               <PersonaPageState

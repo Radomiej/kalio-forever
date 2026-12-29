@@ -111,4 +111,11 @@ describe('voice control', () => {
     expect(mock.voice.recover).toHaveBeenCalledWith(pending);
     expect(mock.voice.retry).not.toHaveBeenCalled();
   });
+  it('leaves out the microphone where voice input cannot work', () => {
+    Object.assign(mock.voice, { status: { status: 'error', installed: false, errorCode: 'SPEECH_PLATFORM_UNSUPPORTED' } });
+    try {
+      render(<VoiceInputControl scope={{ sessionId: 's1' }} draft="" onDraft={vi.fn()} />);
+      expect(screen.queryByRole('button', { name: 'Set up microphone' })).not.toBeInTheDocument();
+    } finally { Object.assign(mock.voice, { status: undefined }); }
+  });
 });

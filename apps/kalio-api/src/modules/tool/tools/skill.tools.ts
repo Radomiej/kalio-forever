@@ -14,7 +14,7 @@ import { SkillsService } from '../../skills/skills.service';
       source: {
         type: 'string',
         enum: ['user', 'agent'],
-        description: 'Optional filter â€” only return skills created by this source.',
+        description: 'Optional filter — only return skills created by this source.',
       },
     },
   },
@@ -98,7 +98,7 @@ export class SkillCreateTool {
 @Tool({
   name: 'skill_update',
   domain: 'skill',
-  description: 'Update an existing skill by its ID. All fields are optional â€” only provided fields will be changed.',
+  description: 'Update an existing skill by its ID. All fields are optional — only provided fields will be changed.',
   parameters: {
     type: 'object',
     required: ['id'],

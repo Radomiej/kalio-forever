@@ -40,6 +40,7 @@ With no saved selection or explicit embedding configuration, the runtime and
 `GET /api/memory/embedding-local` select Google EmbeddingGemma 2 text embeddings:
 `onnx-community/embeddinggemma-2-ONNX`, 768 dimensions, CPU. Installation remains
 explicit; the default selection alone does not prove that weights are installed.
+A model that was never downloaded is reported as `missing`; `error` means a download exists but does not load.
 The existing Gemma2 adapter retains its catalog revision, text-only q4 loading
 and token budget. No image/audio/video understanding is implied.
 

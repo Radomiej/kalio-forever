@@ -59,6 +59,36 @@ describe('SkillEditorPanel', () => {
     });
     expect(await screen.findByText('✓ Saved')).toBeInTheDocument();
   });
+
+  it.each([['a server error', async () => new Response('{}', { status: 500 })], ['no connection', async () => { throw new Error('offline'); }]])(
+    'keeps the text and says it is not saved after %s', async (_name, save) => {
+      vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      vi.stubGlobal('fetch', vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => init?.method === 'PUT' ? save() : response(skill)));
+      render(<SkillEditorPanel skillId="skill-a" />);
+      fireEvent.change(await screen.findByTestId('skill-name-input'), { target: { value: 'My text' } });
+      fireEvent.click(screen.getByTestId('skill-save-btn'));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Not saved');
+      expect(screen.queryByText('✓ Saved')).not.toBeInTheDocument();
+      expect(screen.getByTestId('skill-name-input')).toHaveValue('My text');
+      expect(screen.getByTestId('skill-save-btn')).toBeEnabled();
+    });
+
+  it('says when a skill cannot be opened instead of loading forever', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('{}', { status: 500 })));
+    render(<SkillEditorPanel skillId="skill-a" />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not open this skill');
+    expect(screen.queryByText('Loading…')).not.toBeInTheDocument();
+  });
+
+  it('offers a way back to the list on small screens', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => response(skill)));
+    const onBack = vi.fn();
+    render(<SkillEditorPanel skillId="skill-a" onBack={onBack} />);
+    await screen.findByTestId('skill-editor');
+    fireEvent.click(screen.getByRole('button', { name: 'Back to skills' }));
+    expect(onBack).toHaveBeenCalledOnce();
+  });
 });
 
 function response(data: unknown): Response {

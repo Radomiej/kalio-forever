@@ -1,5 +1,6 @@
 import { Check, Mic, X } from 'lucide-react';
 import { useSettingsStore } from '../settings/settingsStore';
+import { isSpeechUnsupported } from './voiceApi';
 import { useVoiceInput } from './useVoiceInput';
 import type { SpeechScope } from './voiceApi';
 import type { VoiceDraft } from './voiceDraftStore';
@@ -21,7 +22,7 @@ export function VoiceInputControl({ scope, draft, onDraft, disabled = false, rec
     && (item.deliveryState === 'inserted' || item.expectedComposer === draft);
   const recoverable = voice.savedDrafts.filter((item) => !wasInserted(item) || Boolean(voice.error) || recoveryOnly);
   return <div className="relative min-w-0 max-w-full text-xs" data-testid="voice-input-control">
-    {!recoveryOnly && <div className={`inline-flex max-w-full items-center gap-1 rounded-full bg-[#2d2046] text-[#f4efff] shadow-sm ${busy ? 'border border-[#9e83d0]/40 p-1' : 'p-0 ring-1 ring-inset ring-[#9e83d0]/40'}`}>
+    {!recoveryOnly && !isSpeechUnsupported(voice.status) && <div className={`inline-flex max-w-full items-center gap-1 rounded-full bg-[#2d2046] text-[#f4efff] shadow-sm ${busy ? 'border border-[#9e83d0]/40 p-1' : 'p-0 ring-1 ring-inset ring-[#9e83d0]/40'}`}>
       {busy ? <>
         <button type="button" aria-label="Discard recording" title="Discard recording" onClick={voice.cancel}
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-violet-300"><X size={16} /></button>

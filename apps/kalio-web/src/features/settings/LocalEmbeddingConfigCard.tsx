@@ -82,6 +82,7 @@ export function LocalEmbeddingConfigCard({
         </div>
         <input
           type="checkbox"
+          aria-label="Use local embeddings"
           className="toggle toggle-sm toggle-info"
           checked={form.enabled}
           onChange={(e) => { onChange({ ...form, enabled: e.target.checked }); onDirtyChange(true); }}
@@ -89,7 +90,7 @@ export function LocalEmbeddingConfigCard({
         />
       </div>
       <div className="grid grid-cols-1 gap-2">
-        <select className="select select-bordered select-sm" value={form.model} onChange={(e) => handleModelChange(e.target.value)} data-testid="embedding-local-model">
+        <select aria-label="Local embedding model" className="select select-bordered select-sm w-full" value={form.model} onChange={(e) => handleModelChange(e.target.value)} data-testid="embedding-local-model">
           {LOCAL_MODELS.map((item) => (
             <option key={item.model} value={item.model}>{item.model} ({item.params})</option>
           ))}

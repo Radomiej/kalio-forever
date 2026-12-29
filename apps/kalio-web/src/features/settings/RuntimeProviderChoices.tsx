@@ -41,8 +41,8 @@ export function RuntimeProviderChoices() {
 
   if (!profiles.length && !error) return null;
   return (
-    <div className="space-y-2 border border-base-300 rounded-lg p-3">
-      <label className="form-control gap-2">
+    <div className="space-y-3 border border-base-300 rounded-lg p-3">
+      <label className="flex flex-col gap-2">
         <span className="text-sm font-medium">Connected agents</span>
         <select aria-label="Default connected agent" className="select select-bordered select-sm w-full"
           value={selected} disabled={busy} onChange={(event) => setSelected(event.target.value)}>

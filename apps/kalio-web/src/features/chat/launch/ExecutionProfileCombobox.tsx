@@ -218,7 +218,7 @@ export function ExecutionProfileCombobox({ profiles, value, onChange, disabled =
         </div>
         </div>
       )}
-      {codex.error && <p role="alert" className="mt-1 text-xs text-error">{codex.error}</p>}
+      {codex.error && selected?.kind === 'codex-app-server' && <p role="alert" className="mt-1 text-xs text-error">{codex.error}</p>}
       {resolvingModel && <p role="status" className="mt-1 text-xs text-muted">Selecting model…</p>}
       {modelError && <p role="alert" className="mt-1 text-xs text-error">{modelError}</p>}
     </div>

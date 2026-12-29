@@ -195,7 +195,7 @@ describe('LLMPanel', () => {
     expect(screen.getByTestId(`provider-test-chip-${CRED.id}`)).toHaveTextContent('Not tested');
   });
 
-  it('shows the Windows local provider hint when a local provider is selected', async () => {
+  it('shows the local provider hint when a local provider is selected', async () => {
     mockFetch(defaultMap());
     const user = userEvent.setup();
     render(<LLMPanel />);
@@ -204,10 +204,10 @@ describe('LLMPanel', () => {
     await user.click(screen.getByTestId('add-provider-btn'));
     await user.click(screen.getByRole('button', { name: 'BitNet' }));
 
-    expect(screen.getByTestId('provider-health-local-hint')).toHaveTextContent(/windows local provider hint/i);
+    expect(screen.getByTestId('provider-health-local-hint')).toHaveTextContent(/^Local provider: keep its server running/);
   });
 
-  it('shows the Windows local provider hint when a local provider is already active', async () => {
+  it('shows the local provider hint when a local provider is already active', async () => {
     const localCredential: Credential = {
       id: 'c-bitnet',
       name: 'Local BitNet',
@@ -227,7 +227,7 @@ describe('LLMPanel', () => {
     render(<LLMPanel />);
 
     await waitFor(() => expect(screen.getByTestId('provider-in-use-status')).toBeInTheDocument());
-    expect(screen.getByTestId('provider-health-local-hint')).toHaveTextContent(/windows local provider hint/i);
+    expect(screen.getByTestId('provider-health-local-hint')).toHaveTextContent(/^Local provider: keep its server running/);
   });
 
   it('shows active badge on the active credential', async () => {
@@ -1392,10 +1392,19 @@ describe('LLMPanel', () => {
       expect(screen.queryByTestId('provider-row-env')).not.toBeInTheDocument();
     });
 
-    it('shows the test-only mock notice (not a selectable row) whenever the env default is mock', async () => {
+    it('does not show the test provider notice while a saved provider is in use', async () => {
       mockFetch({ ...defaultMap({ credentials: [CRED], activeId: CRED.id, envDefault: { provider: 'mock', model: '', baseUrl: '', available: true } }) });
       render(<LLMPanel />);
-      expect(await screen.findByTestId('provider-env-mock')).toBeInTheDocument();
+      await screen.findByTestId(`provider-row-${CRED.id}`);
+      expect(screen.queryByTestId('provider-env-mock')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('provider-row-env')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('provider-activate-env')).not.toBeInTheDocument();
+    });
+
+    it('asks for a provider (never a selectable test row) while none is in use', async () => {
+      mockFetch({ ...defaultMap({ credentials: [], activeId: null, llmSource: 'env', llmProvider: 'mock', envDefault: { provider: 'mock', model: '', baseUrl: '', available: true } }) });
+      render(<LLMPanel />);
+      expect(await screen.findByTestId('provider-env-mock')).toHaveTextContent(/No AI provider is in use yet/);
       expect(screen.queryByTestId('provider-row-env')).not.toBeInTheDocument();
       expect(screen.queryByTestId('provider-activate-env')).not.toBeInTheDocument();
     });

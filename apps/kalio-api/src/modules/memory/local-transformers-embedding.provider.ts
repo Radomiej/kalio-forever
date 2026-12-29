@@ -295,7 +295,8 @@ export class LocalTransformersEmbeddingProvider implements IEmbeddingProvider {
       await this.prepare();
       return true;
     } catch (err) {
-      if (LocalTransformersEmbeddingProvider.isMissingLocalModelError(err)) {
+      // Offline, the library answers a model that was never downloaded with a raw TypeError.
+      if (LocalTransformersEmbeddingProvider.isMissingLocalModelError(err) || !fs.existsSync(path.join(this.cacheDir, this.config.model))) {
         return false;
       }
       throw err;

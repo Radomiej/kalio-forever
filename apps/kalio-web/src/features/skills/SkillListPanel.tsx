@@ -11,39 +11,49 @@ interface Props {
 export function SkillListPanel({ selectedId, onSelect }: Props) {
   const [skills, setSkills] = useState<Skill[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  const load = () => {
-    setLoading(true);
-    fetch('/api/skills')
-      .then((r) => r.json())
-      .then((data: Skill[]) => setSkills(data))
-      .catch(() => setSkills([]))
-      .finally(() => setLoading(false));
+  const fail = (action: string, message: string, err: unknown) => {
+    console.error(`[SkillListPanel] ${action} failed`, err);
+    setError(`${message} Check that Kalio is running and try again.`);
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    fetch('/api/skills')
+      .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json() as Promise<Skill[]>; })
+      .then((data) => setSkills(data))
+      .catch((err: unknown) => {
+        console.error('[SkillListPanel] load failed', err);
+        setError('Could not load the skills. Check that Kalio is running and try again.');
+      })
+      .finally(() => setLoading(false));
+  }, []);
 
   const handleCreate = async () => {
-    const res = await fetch('/api/skills', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: 'New Skill', description: '', prompt: '' }),
-    });
-    const skill = await res.json() as Skill;
-    setSkills((prev) => [...prev, skill]);
-    onSelect(skill.id);
+    setError(null);
+    try {
+      const res = await fetch('/api/skills', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'New Skill', description: '', prompt: '' }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const skill = await res.json() as Skill;
+      setSkills((prev) => [...prev, skill]);
+      onSelect(skill.id);
+    } catch (err) { fail('create', 'Could not create a skill.', err); }
   };
 
   const handleDelete = async (id: string, name: string, e: React.MouseEvent) => {
     e.stopPropagation();
     if (!window.confirm(`Delete the skill "${name}"? This cannot be undone.`)) return;
-    const response = await fetch(`/api/skills/${id}`, { method: 'DELETE' });
-    if (!response.ok) {
-      console.error('[SkillListPanel] delete failed', response.status);
-      return;
-    }
-    setSkills((prev) => prev.filter((s) => s.id !== id));
-    if (selectedId === id) onSelect(null);
+    setError(null);
+    try {
+      const response = await fetch(`/api/skills/${id}`, { method: 'DELETE' });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      setSkills((prev) => prev.filter((s) => s.id !== id));
+      if (selectedId === id) onSelect(null);
+    } catch (err) { fail('delete', `Could not delete "${name}".`, err); }
   };
 
   return (
@@ -57,7 +67,8 @@ export function SkillListPanel({ selectedId, onSelect }: Props) {
       </div>
       <div className="flex-1 overflow-y-auto">
         {loading && <p className="text-xs text-muted p-3">Loading…</p>}
-        {!loading && skills.length === 0 && (
+        {error && <p role="alert" className="p-3 text-xs text-error">{error}</p>}
+        {!loading && !error && skills.length === 0 && (
           <EmptyState icon={Sparkles} title="No skills yet" hint="Click + to create one." />
         )}
         {skills.map((skill) => (

@@ -6,7 +6,7 @@ import { VoiceSettingsPanel } from './VoiceSettingsPanel';
 const mock = vi.hoisted(() => ({
   status: vi.fn(), install: vi.fn(), cancelInstall: vi.fn(), local: vi.fn(), listLaunch: vi.fn(),
 }));
-vi.mock('./voiceApi', () => ({ isLocalSpeechPage: mock.local, speechApi: mock }));
+vi.mock('./voiceApi', async (original) => ({ ...await original<typeof import('./voiceApi')>(), isLocalSpeechPage: mock.local, speechApi: mock }));
 vi.mock('./voiceDraftStore', () => ({ voiceDraftStore: { listLaunch: mock.listLaunch } }));
 vi.mock('./VoiceInputControl', () => ({ VoiceInputControl: () => <div>Recording recovery</div> }));
 const missing = { status: 'missing', installed: false, totalBytes: 679400000, downloadedBytes: 0, phase: null, errorCode: null };
@@ -137,5 +137,15 @@ describe('voice installation settings', () => {
     expect(screen.getByLabelText('Recovered transcript')).toBeInTheDocument();
     expect(screen.getByText('Recording recovery')).toBeInTheDocument();
     expect(mock.install).not.toHaveBeenCalled();
+  });
+
+  it('says the system is not supported instead of offering an install that cannot work', async () => {
+    mock.status.mockResolvedValue({ ...missing, status: 'error', errorCode: 'SPEECH_PLATFORM_UNSUPPORTED' });
+    render(<VoiceSettingsPanel />);
+    expect(await screen.findByText(/only on 64-bit Windows/)).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Not supported here');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Install' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/MB download/)).not.toBeInTheDocument();
   });
 });

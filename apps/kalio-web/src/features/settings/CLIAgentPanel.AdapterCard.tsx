@@ -125,6 +125,7 @@ export function AdapterCard({ info }: AdapterCardProps) {
             <label className="label-text text-xs text-muted">CLI path override (leave blank for PATH)</label>
             <input
               type="text"
+              aria-label="CLI path override"
               className="input input-bordered input-xs font-mono"
               placeholder={`e.g. /usr/local/bin/${info.id}`}
               value={merged.cliPath ?? ''}
@@ -140,6 +141,7 @@ export function AdapterCard({ info }: AdapterCardProps) {
               <label className="label-text text-xs text-muted">Model override (optional)</label>
               <input
                 type="text"
+                aria-label="Model override"
                 className="input input-bordered input-xs font-mono"
                 placeholder={modelPlaceholder(info.id)}
                 value={merged.model ?? ''}
@@ -227,6 +229,7 @@ export function AdapterCard({ info }: AdapterCardProps) {
             <label className="label-text text-xs text-muted">Auto-recovery prompt</label>
             <input
               type="text"
+              aria-label="Auto-recovery prompt"
               className="input input-bordered input-xs"
               value={merged.autoRecoveryPrompt ?? 'continue'}
               disabled={!merged.autoRecoveryEnabled}
