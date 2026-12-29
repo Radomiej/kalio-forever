@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuditLogEntry } from '@kalio/types';
 import { ObservabilityPage } from './ObservabilityPage';
@@ -44,8 +44,9 @@ describe('ObservabilityPage', () => {
       Object.defineProperties(element, { scrollHeight: { value: 2000 }, clientHeight: { value: 800 } });
       const refreshWith = async (next: number) => {
         count = next;
-        fireEvent.click(screen.getByTitle('Refresh now'));
-        await waitFor(() => expect(screen.getByTestId('audit-view-all')).toHaveTextContent(`All ${next}`));
+        // act also runs the scroll effect; waiting for the text alone can return before it.
+        await act(async () => { fireEvent.click(screen.getByTitle('Refresh now')); });
+        expect(screen.getByTestId('audit-view-all')).toHaveTextContent(`All ${next}`);
       };
 
       element.scrollTop = 1200;
