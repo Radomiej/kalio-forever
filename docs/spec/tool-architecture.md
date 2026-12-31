@@ -38,6 +38,7 @@ unsupported Windows sandbox behavior.
 | Memory | `memory_ingest`, `memory_search`, `memory_ingest_conversation` | Persona-scoped long-term memory |
 | Sub-agent | `run_subagent`, `spawn_subagent`, `message_subagent` | Child chat sessions and optional VFS copy-back |
 | Image | `image_generate`, `image_edit`, `image_view` | Session VFS plus provider-backed image APIs |
+| Video | `video_watch` | Session VFS video sent to OpenAI (Files + Responses `video_read`); always confirmed |
 | CLI agent | `run_cli_agent` | External coding-agent process execution |
 | Sub-agent flow target | `run_sub_agentflow` | Target tool for launching a nested child graph run; see `sub-agentflow-target-architecture.md` |
 | Metadata and discovery | `list_tools`, `get_tool_details` | LLM tool self-discovery |

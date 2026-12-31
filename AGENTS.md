@@ -294,6 +294,7 @@ When the user corrects your approach, append a one-line rule here before ending 
 - Before trusting a vision judge's verdict on small features (faces, text, small parts), measure the feature's pixel size in the image the judge actually receives; below ~100 px, add a close-up view (blender_render `camera.target`/`frameM`) instead of changing judge models.
 - For React error 185 ("Maximum update depth"), first find what sets state inside an effect on every commit (often a `?? []`/`?? {}` fallback in the deps); the event burst named in the stack is only the load, so do not start with throttling or batching.
 - Before declaring a PR blocked only on approval, enumerate and validate its inline review threads as well as review submissions; a green CI or a short review summary does not close unresolved findings.
+- `apiClient` defaults to JSON, so every `FormData` post needs `headers: { 'Content-Type': 'multipart/form-data' }`; mocked-client unit tests do not catch the omission, so prove uploads in a real browser.
 
 ---
 

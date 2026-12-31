@@ -37,6 +37,7 @@ import { BlenderRenderService } from './blender-render.service';
 import { BlenderRenderTool } from './tools/blender-render.tool';
 import { ToolRegistryService } from './tool-registry.service';
 import { RefreshProjectContextTool, SearchProjectContextTool } from './tools/project-context.tools';
+import { VideoWatchTool } from './tools/video-watch.tool';
 
 export const TOOL_PROVIDER_CLASSES = [
   VFSWriteTool, VFSReadTool, VFSListTool, VFSGrepSearchTool, VFSFileSearchTool,
@@ -64,6 +65,7 @@ export const TOOL_PROVIDER_CLASSES = [
   EscalateTool,
   IdeQueryTool, IdeDiagnosticsTool, IdeStatusTool,
   BlenderRenderTool,
+  VideoWatchTool,
 ] as const;
 
 export const TOOL_CONFIGURATION_PROVIDERS: Provider[] = [

@@ -21,6 +21,7 @@ import { shouldSkipTraversalDirectory } from '../../common/utils/traversal-exclu
 import { DrizzleService } from '../../database/drizzle.service';
 import { sessions } from '../../database/schema';
 import { injectRaAppResizeBridge } from './raapp-preview-bridge';
+import { VIDEO_MIME_TYPES } from '../../common/utils/video-files.util';
 
 const PATH_TRAVERSAL_ERROR = 'PATH_TRAVERSAL_DENIED';
 
@@ -44,6 +45,7 @@ const MIME_TYPES: Record<string, string> = {
   '.webp': 'image/webp',
   '.woff': 'font/woff',
   '.woff2': 'font/woff2',
+  ...VIDEO_MIME_TYPES,
 };
 
 export interface VFSCopySessionFilesRequest {
@@ -175,6 +177,13 @@ export class VFSService {
       }
       throw err;
     }
+  }
+
+  /** Size of a file in bytes, so callers can reject a large one before reading it. */
+  fileSize(sessionId: string, filePath: string): number {
+    const stats = statSync(this.resolveSafe(sessionId, filePath), { throwIfNoEntry: false });
+    if (!stats?.isFile()) throw new Error(`VFS_FILE_NOT_FOUND: ${filePath} not found in session ${sessionId}`);
+    return stats.size;
   }
 
   readFile(sessionId: string, filePath: string): VFSReadResult {

@@ -315,6 +315,32 @@ describe('SessionVfsController', () => {
     });
   });
 
+  describe('uploadVideo()', () => {
+    const video = (bytes: number[]) => ({ buffer: Buffer.from(bytes), mimetype: 'video/mp4' }) as Express.Multer.File;
+
+    it('stores the bytes unchanged at the chosen path', async () => {
+      const file = video([0, 0, 0, 24, 255, 254, 128]);
+      await expect(controller.uploadVideo('sess-1', file, { filePath: 'videos/a.MP4' }))
+        .resolves.toEqual({ ok: true, path: 'videos/a.MP4', bytesWritten: 7 });
+      expect(mockVfs.writeBinary).toHaveBeenCalledWith('sess-1', 'videos/a.MP4', file.buffer);
+      expect(mockVfs.writeFile).not.toHaveBeenCalled();
+    });
+
+    it('rejects a missing file, missing path or non-video path', async () => {
+      await expect(controller.uploadVideo('sess-1', undefined, { filePath: 'a.mp4' })).rejects.toThrow(BadRequestException);
+      await expect(controller.uploadVideo('sess-1', video([1]), {})).rejects.toThrow(BadRequestException);
+      await expect(controller.uploadVideo('sess-1', video([1]), { filePath: 'a.html' })).rejects.toThrow(UnsupportedMediaTypeException);
+      expect(mockVfs.writeBinary).not.toHaveBeenCalled();
+    });
+
+    it('turns a path traversal attempt into a bad request', async () => {
+      mockVfs.writeBinary.mockImplementationOnce(() => {
+        throw Object.assign(new Error('PATH_TRAVERSAL_DENIED'), { code: 'PATH_TRAVERSAL_DENIED' });
+      });
+      await expect(controller.uploadVideo('sess-1', video([1]), { filePath: '../a.mp4' })).rejects.toThrow(BadRequestException);
+    });
+  });
+
   describe('zip()', () => {
     it('returns StreamableFile with zip content-type', () => {
       const stream = Readable.from(['zip-data']);

@@ -15,6 +15,7 @@ import { MCPModule } from '../modules/mcp/mcp.module';
 import { SearchModule } from '../modules/search/search.module';
 import { CLIAgentModule } from '../modules/cli-agent/cli-agent.module';
 import { ImageModule } from '../modules/image/image.module';
+import { VideoModule } from '../modules/video/video.module';
 import { AgentRuntimeModule } from '../modules/agent-runtime/agent-runtime.module';
 import { SkillsModule } from '../modules/skills/skills.module';
 import { PersonaModule } from '../modules/persona/persona.module';
@@ -56,7 +57,7 @@ function buildToolCatalog(reflector: Reflector): ToolCatalogPort {
 }
 
 @Module({
-  imports: [DatabaseModule, AuditModule, VFSModule, LLMModule, RAAppModule, MemoryModule, AllowedPathsModule, MCPModule, SearchModule, CLIAgentModule, AgentRuntimeModule, ImageModule, SkillsModule, PersonaModule, CredentialsModule, RelayModule, CodeIntelligenceModule],
+  imports: [DatabaseModule, AuditModule, VFSModule, LLMModule, RAAppModule, MemoryModule, AllowedPathsModule, MCPModule, SearchModule, CLIAgentModule, AgentRuntimeModule, ImageModule, VideoModule, SkillsModule, PersonaModule, CredentialsModule, RelayModule, CodeIntelligenceModule],
   providers: [
     ImageEditingService,
     { provide: IMAGE_EDITOR, useExisting: ImageEditingService },

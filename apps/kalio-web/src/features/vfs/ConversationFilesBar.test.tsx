@@ -202,7 +202,9 @@ describe('ConversationFilesBar', () => {
     fireEvent.change(input, { target: { files: [file] } });
 
     await waitFor(() => {
-      expect(apiPost).toHaveBeenCalledWith('/api/sessions/session-1/vfs/upload-text', expect.any(FormData));
+      expect(apiPost).toHaveBeenCalledWith('/api/sessions/session-1/vfs/upload-text', expect.any(FormData), {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
     });
     await waitFor(() => {
       expect(apiGet).toHaveBeenCalledWith('/api/sessions/session-1/vfs');
@@ -238,5 +240,48 @@ describe('ConversationFilesBar', () => {
 
     expect(await screen.findByTestId('conversation-files-upload-error')).toHaveTextContent('too large');
     expect(screen.getByTestId('conversation-files-upload-error')).toHaveTextContent('split the project seed');
+  });
+
+  async function chooseFile(file: File, path: string) {
+    vi.mocked(window.prompt).mockReturnValue(path);
+    render(<ConversationFilesBar sessionId="session-1" />);
+    fireEvent.click(await screen.findByTestId('conversation-files-toggle'));
+    fireEvent.change(screen.getByTestId('conversation-files-upload-input'), { target: { files: [file] } });
+  }
+
+  it('uploads a video as binary and plays it instead of reading it as text', async () => {
+    apiGet.mockResolvedValue({ data: makeListResult() });
+    apiPost.mockResolvedValue({ data: { ok: true } });
+
+    await chooseFile(new File(['film'], 'demo.mp4', { type: 'video/mp4' }), 'videos/demo.mp4');
+
+    expect(await screen.findByTestId('conversation-files-video')).toHaveAttribute(
+      'src', 'http://api.example.com/api/sessions/session-1/vfs/serve?path=videos%2Fdemo.mp4',
+    );
+    expect(window.prompt).toHaveBeenCalledWith('Upload file to VFS path', 'videos/demo.mp4');
+    expect(apiPost).toHaveBeenCalledWith('/api/sessions/session-1/vfs/upload-video', expect.any(FormData), {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    });
+    expect(apiGet).not.toHaveBeenCalledWith('/api/sessions/session-1/vfs/read', expect.anything());
+  });
+
+  it('rejects an oversized video before sending it', async () => {
+    apiGet.mockResolvedValue({ data: makeListResult() });
+    const file = new File(['film'], 'big.mp4', { type: 'video/mp4' });
+    Object.defineProperty(file, 'size', { value: 100 * 1024 * 1024 + 1 });
+
+    await chooseFile(file, 'videos/big.mp4');
+
+    expect(screen.getByTestId('conversation-files-upload-error')).toHaveTextContent('The limit is 100 MB');
+    expect(apiPost).not.toHaveBeenCalled();
+  });
+
+  it('keeps the video extension on the target path', async () => {
+    apiGet.mockResolvedValue({ data: makeListResult() });
+
+    await chooseFile(new File(['film'], 'demo.mp4', { type: 'video/mp4' }), 'videos/demo.txt');
+
+    expect(screen.getByTestId('conversation-files-upload-error')).toHaveTextContent('Keep the video extension');
+    expect(apiPost).not.toHaveBeenCalled();
   });
 });

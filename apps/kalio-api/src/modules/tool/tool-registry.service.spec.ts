@@ -45,6 +45,7 @@ import { ImageGenerateTool } from './tools/image-generate.tool';
 import { ImageEditTool } from './tools/image-edit.tool';
 import { ImageViewTool } from './tools/image-view.tool';
 import { BlenderRenderTool } from './tools/blender-render.tool';
+import { VideoWatchTool } from './tools/video-watch.tool';
 import { SkillListTool, SkillReadTool, SkillCreateTool, SkillUpdateTool, SkillDeleteTool } from './tools/skill.tools';
 import { PersonaListTool, PersonaCreateTool, PersonaUpdateTool, PersonaDeleteTool } from './tools/persona.tools';
 import { EscalateTool } from './tools/escalate.tool';
@@ -129,6 +130,7 @@ describe('ToolRegistryService — all tools registered', () => {
       stub(IdeDiagnosticsTool),
       stub(IdeStatusTool),
       stub(BlenderRenderTool),
+      stub(VideoWatchTool),
     );
   });
 
@@ -166,6 +168,8 @@ describe('ToolRegistryService — all tools registered', () => {
     'run_sub_agentflow',
     // Image
     'image_generate', 'image_edit', 'image_view',
+    // Video
+    'video_watch',
     // Skills
     'skill_list', 'skill_read', 'skill_create', 'skill_update', 'skill_delete',
     // Personas

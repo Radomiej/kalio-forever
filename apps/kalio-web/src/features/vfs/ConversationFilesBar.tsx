@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { FolderOpen, File, Download, Archive, RefreshCw, X, Loader, Eye, FileText, FileJson, FileCode, FileImage, Upload } from 'lucide-react';
+import { FolderOpen, File, Download, Archive, RefreshCw, X, Loader, Eye, FileText, FileJson, FileCode, FileImage, FileVideo, Upload } from 'lucide-react';
 import { EmptyState } from '../../components/ui/EmptyState';
 import { apiClient, getApiBaseUrl } from '../../services/apiClient';
 import { backendHealth } from '../../services/backendHealth';
 import type { VFSFile, VFSListResult, VFSReadResult } from '@kalio/types';
 import { HtmlIframeRenderer } from '../raapp/HtmlIframeRenderer';
+import { isVideoPath, MAX_VIDEO_BYTES, VIDEO_ACCEPT } from './videoFiles';
 
 interface ConversationFilesBarProps {
   sessionId: string;
@@ -25,7 +26,8 @@ function formatDate(ts: number): string {
   });
 }
 
-function fileIcon(mimeType: string | undefined) {
+function fileIcon(path: string, mimeType: string | undefined) {
+  if (isVideoPath(path)) return <FileVideo size={16} className="text-warning" />;
   if (!mimeType) return <File size={16} className="text-muted" />;
   if (mimeType === 'text/markdown') return <FileText size={16} className="text-info" />;
   if (mimeType === 'application/json') return <FileJson size={16} className="text-success" />;
@@ -86,6 +88,12 @@ export function ConversationFilesBar({ sessionId, refreshSignal, workflowSession
     setSelected({ sessionId: fileSessionId, path });
     setShowCode(false);
     setPreviewFailed(false);
+    // A video is streamed by the player below; reading it as text would only load binary noise.
+    if (isVideoPath(path)) {
+      setPreview('');
+      setLoadingPreview(false);
+      return;
+    }
     setLoadingPreview(true);
     try {
       const res = await apiClient.get<VFSReadResult>(`/api/sessions/${fileSessionId}/vfs/read`, { params: { path } });
@@ -106,14 +114,17 @@ export function ConversationFilesBar({ sessionId, refreshSignal, workflowSession
     window.open(`${API_BASE}/api/sessions/${fileSessionId}/vfs/zip`, '_blank');
   };
 
-  const uploadTextFile = useCallback(async (file: globalThis.File, filePath: string) => {
+  const uploadFile = useCallback(async (file: globalThis.File, filePath: string) => {
     const form = new FormData();
     form.append('file', file);
     form.append('filePath', filePath);
     setUploading(true);
     setUploadError(null);
     try {
-      await apiClient.post(`/api/sessions/${sessionId}/vfs/upload-text`, form);
+      await apiClient.post(`/api/sessions/${sessionId}/vfs/${isVideoPath(filePath) ? 'upload-video' : 'upload-text'}`, form, {
+        // Without this the client's JSON default turns the form into JSON and the server receives no file.
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
       await refresh();
       await openPreview(sessionId, filePath);
     } catch (err: unknown) {
@@ -125,17 +136,27 @@ export function ConversationFilesBar({ sessionId, refreshSignal, workflowSession
     }
   }, [refresh, sessionId]);
 
-  const chooseTextUpload = useCallback((fileList: FileList | null) => {
+  const chooseUpload = useCallback((fileList: FileList | null) => {
     const file = fileList?.[0];
     if (!file) return;
-    const defaultPath = `project/${file.name}`;
+    if (isVideoPath(file.name) && file.size > MAX_VIDEO_BYTES) {
+      setUploadError(`Video is too large. The limit is ${MAX_VIDEO_BYTES / 1024 / 1024} MB.`);
+      if (uploadInputRef.current) uploadInputRef.current.value = '';
+      return;
+    }
+    const defaultPath = `${isVideoPath(file.name) ? 'videos' : 'project'}/${file.name}`;
     const filePath = window.prompt('Upload file to VFS path', defaultPath)?.trim();
     if (!filePath) {
       if (uploadInputRef.current) uploadInputRef.current.value = '';
       return;
     }
-    void uploadTextFile(file, filePath);
-  }, [uploadTextFile]);
+    if (isVideoPath(file.name) !== isVideoPath(filePath)) {
+      setUploadError('Keep the video extension (.mp4, .webm or .mov) in the VFS path.');
+      if (uploadInputRef.current) uploadInputRef.current.value = '';
+      return;
+    }
+    void uploadFile(file, filePath);
+  }, [uploadFile]);
 
   return (
     <>
@@ -165,8 +186,8 @@ export function ConversationFilesBar({ sessionId, refreshSignal, workflowSession
                 ref={uploadInputRef}
                 type="file"
                 className="hidden"
-                accept=".css,.html,.js,.json,.md,.ts,.tsx,.txt,application/json,application/typescript,text/css,text/html,text/javascript,text/markdown,text/plain,text/x-typescript"
-                onChange={(event) => chooseTextUpload(event.target.files)}
+                accept={`.css,.html,.js,.json,.md,.ts,.tsx,.txt,application/json,application/typescript,text/css,text/html,text/javascript,text/markdown,text/plain,text/x-typescript,${VIDEO_ACCEPT}`}
+                onChange={(event) => chooseUpload(event.target.files)}
                 data-testid="conversation-files-upload-input"
               />
               <button
@@ -174,7 +195,7 @@ export function ConversationFilesBar({ sessionId, refreshSignal, workflowSession
                 onClick={() => uploadInputRef.current?.click()}
                 disabled={uploading}
                 data-testid="conversation-files-upload"
-                title="Upload a text file into VFS"
+                title="Upload a text or video file into VFS"
               >
                 {uploading ? <Loader size={14} className="animate-spin" /> : <Upload size={14} />}
                 <span className="text-xs">Upload</span>
@@ -230,7 +251,7 @@ export function ConversationFilesBar({ sessionId, refreshSignal, workflowSession
                   onClick={() => void openPreview(f.sessionId, f.path)}
                   data-testid={`conv-file-${f.path.replace(/\//g, '-')}`}
                 >
-                  {fileIcon(f.mimeType)}
+                  {fileIcon(f.path, f.mimeType)}
                   <div className="flex-1 min-w-0">
                     <div className="text-sm truncate font-medium">{f.path.split('/').pop()}</div>
                     {f.path.includes('/') && (
@@ -284,6 +305,17 @@ export function ConversationFilesBar({ sessionId, refreshSignal, workflowSession
                     <div className="flex-1 flex items-center justify-center">
                       <Loader size={20} className="animate-spin text-muted" />
                     </div>
+                  ) : isVideoPath(selected.path) ? (
+                    <div className="flex min-h-0 flex-1 items-center justify-center p-2">
+                      <video
+                        key={`${selected.sessionId}:${selected.path}`}
+                        className="max-h-full max-w-full rounded"
+                        src={`${API_BASE}/api/sessions/${selected.sessionId}/vfs/serve?path=${encodeURIComponent(selected.path)}`}
+                        controls
+                        preload="metadata"
+                        data-testid="conversation-files-video"
+                      />
+                    </div>
                   ) : isHtml(selected.path) && !previewFailed && !showCode ? (
                     <div className="flex-1 overflow-auto p-2">
                       <HtmlIframeRenderer key={`${selected.sessionId}:${selected.path}`} html={preview} title={selected.path} minHeight={360} />
@@ -319,11 +351,11 @@ function formatUploadError(err: unknown): string {
     ? (err as { response?: { status?: number; data?: { message?: unknown } } }).response
     : undefined;
   if (response?.status === 413) {
-    return 'Upload is too large for this endpoint. Use a smaller text file or split the project seed before uploading.';
+    return 'Upload is too large for this endpoint. Use a smaller text file or split the project seed before uploading. Videos are limited to 100 MB.';
   }
   const message = response?.data?.message;
   if (typeof message === 'string' && message.length > 0) {
     return message;
   }
-  return 'Upload failed. Check that the file is text-like and under the VFS upload limit.';
+  return 'Upload failed. Check that the file is text or an mp4, webm or mov video, and under the upload limit.';
 }

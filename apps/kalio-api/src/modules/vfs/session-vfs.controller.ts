@@ -21,6 +21,7 @@ import type { Request, Response } from 'express';
 import type { ChatAttachment, VFSListResult, VFSReadResult } from '@kalio/types';
 import { VFSService } from './vfs.service';
 import { ProjectResourceReaderService } from './project-resource-reader.service';
+import { MAX_VIDEO_BYTES, videoMimeType } from '../../common/utils/video-files.util';
 
 const ALLOWED_UPLOAD_MIMES: Record<string, string> = {
   'image/png': 'png',
@@ -256,6 +257,31 @@ export class SessionVfsController {
       throw err;
     }
     return { ok: true, path: body.filePath, bytesWritten: Buffer.byteLength(content, 'utf8') };
+  }
+
+  /** Upload a video into a caller-selected VFS path, stored byte for byte for `video_watch`. */
+  @Post('upload-video')
+  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: MAX_VIDEO_BYTES } }))
+  async uploadVideo(
+    @Param('id') sessionId: string,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Body() body: { filePath?: string },
+  ): Promise<{ ok: boolean; path: string; bytesWritten: number }> {
+    if (!file) throw new BadRequestException('No file provided in field "file"');
+    if (!body.filePath) throw new BadRequestException('filePath is required');
+    if (!videoMimeType(body.filePath)) {
+      throw new UnsupportedMediaTypeException('Unsupported video type. Use a .mp4, .webm or .mov path.');
+    }
+    try {
+      this.vfs.writeBinary(sessionId, body.filePath, file.buffer);
+      await this.vfs.touchSession(sessionId);
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'PATH_TRAVERSAL_DENIED') {
+        throw new BadRequestException((err as Error).message);
+      }
+      throw err;
+    }
+    return { ok: true, path: body.filePath, bytesWritten: file.buffer.length };
   }
 
   @Get('zip')

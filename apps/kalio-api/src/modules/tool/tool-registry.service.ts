@@ -29,6 +29,7 @@ import { RunCliAgentTool } from './tools/run-cli-agent.tool';
 import { RunSubAgentFlowTool } from './tools/run-sub-agentflow.tool';
 import { ImageGenerateTool } from './tools/image-generate.tool';
 import { BlenderRenderTool } from './tools/blender-render.tool';
+import { VideoWatchTool } from './tools/video-watch.tool';
 import { ImageEditTool } from './tools/image-edit.tool';
 import { ImageViewTool } from './tools/image-view.tool';
 import { SkillListTool, SkillReadTool, SkillCreateTool, SkillUpdateTool, SkillDeleteTool } from './tools/skill.tools';
@@ -140,6 +141,7 @@ export class ToolRegistryService {
     private readonly ideDiagnostics: IdeDiagnosticsTool,
     private readonly ideStatus: IdeStatusTool,
     private readonly blenderRender: BlenderRenderTool,
+    private readonly videoWatch: VideoWatchTool,
   ) {
     const all: object[] = [
       vfsWrite, vfsRead, vfsList, vfsGrepSearch, vfsFileSearch, subagent, spawnSubagent, messageSubagent,
@@ -165,6 +167,7 @@ export class ToolRegistryService {
       escalate,
       ideQuery, ideDiagnostics, ideStatus,
       blenderRender,
+      videoWatch,
     ];
     this.entries = all.map(t => this.toEntry(t));
   }
