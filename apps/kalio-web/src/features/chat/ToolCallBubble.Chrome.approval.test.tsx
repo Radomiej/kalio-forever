@@ -51,6 +51,16 @@ describe('inline approval preservation with the real runtime store', () => {
     expect(screen.getByRole('button', { name: 'Confirm' })).toBeVisible();
   });
 
+  it('says before the decision that watching a video sends it to OpenAI and costs money, and only there', () => {
+    const { unmount } = render(<ConfirmationInlineBubble activity={activity} />);
+    expect(screen.queryByTestId('tool-confirmation-notice')).toBeNull();
+    unmount();
+    const video = { ...request, toolName: 'video_watch', args: { path: 'videos/a.mp4', question: 'Any flash?' } };
+    useAgentStore.setState({ pendingConfirmations: { 'child-session': [video] } });
+    render(<ConfirmationInlineBubble activity={{ ...activity, toolName: 'video_watch', args: video.args }} />);
+    expect(screen.getByTestId('tool-confirmation-notice')).toHaveTextContent(/whole video to OpenAI.*paid API key/);
+  });
+
   it('removes actions when the authoritative pending projection is cleared', () => {
     render(<ConfirmationInlineBubble activity={activity} />);
     act(() => useAgentStore.getState().removePendingConfirmation('child-session', 'request-child'));

@@ -109,6 +109,11 @@ export function Chip({
   );
 }
 
+/** What a tool does beyond this computer, said where the user decides. */
+const CONFIRMATION_NOTICES: Readonly<Record<string, string>> = {
+  video_watch: 'Sends the whole video to OpenAI and uses your paid API key. The uploaded copy is deleted afterwards.',
+};
+
 export function ConfirmationInlineBubble({ activity }: { activity: ToolActivity }) {
   const [argsOpen, setArgsOpen] = useState(true);
   const [submittedRequestId, setSubmittedRequestId] = useState<string | null>(null);
@@ -201,6 +206,9 @@ export function ConfirmationInlineBubble({ activity }: { activity: ToolActivity 
         </div>
       )}
 
+      {isMatch && CONFIRMATION_NOTICES[activity.toolName] && (
+        <p className="mt-2 text-xs text-warning" data-testid="tool-confirmation-notice">{CONFIRMATION_NOTICES[activity.toolName]}</p>
+      )}
       {isMatch && (
         <div className="flex gap-2 mt-2" data-testid="confirmation-actions">
           <button

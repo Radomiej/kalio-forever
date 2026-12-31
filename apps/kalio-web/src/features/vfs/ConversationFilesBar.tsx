@@ -177,11 +177,11 @@ export function ConversationFilesBar({ sessionId, refreshSignal, workflowSession
 
       <dialog ref={dialogRef} className="modal" data-testid="conversation-files-modal">
         <div className="modal-box w-11/12 max-w-4xl h-[70vh] flex flex-col p-0 bg-base-100">
-          <div className="flex items-center gap-3 px-5 py-3 border-b border-base-300 shrink-0">
-            <FolderOpen size={18} className="text-primary" />
-            <h3 className="font-semibold text-base flex-1">Session Files</h3>
-            <span className="text-xs text-muted font-mono">{files.length} file{files.length !== 1 ? 's' : ''}</span>
-            <div className="flex items-center gap-1">
+          <div className="flex items-center gap-3 px-3 sm:px-5 py-3 border-b border-base-300 shrink-0">
+            <FolderOpen size={18} className="hidden sm:block text-primary" />
+            <h3 className="font-semibold text-base flex-1 min-w-0 truncate">Session Files</h3>
+            <span className="hidden sm:inline text-xs text-muted font-mono">{files.length} file{files.length !== 1 ? 's' : ''}</span>
+            <div className="flex items-center gap-1 shrink-0">
               <input
                 ref={uploadInputRef}
                 type="file"
